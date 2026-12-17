@@ -203,3 +203,21 @@ button { font: inherit; color: inherit; }
 /* Reduced motion: honour the OS setting and the in-app toggle. */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 .reduced *, .reduced *::before, .reduced *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+
+/* ---------- Attack Targeting Mode ---------- */
+.targeting .frame .card:not(.tgt):not(.attacker), .targeting .char:not(.tgt):not(.attacker) > span { opacity: .45; filter: saturate(.6); }
+.targeting .char.tgt .card, .targeting .char.attacker .card { opacity: 1 !important; filter: none; }
+.targeting .tgt.rested { opacity: 1 !important; filter: none; }
+.targeting .attacker { box-shadow: 0 0 0 2px var(--brand-gold), 0 0 22px rgba(255,216,106,.85); }
+.targeting .char.attacker .card { box-shadow: none; }
+.targeting .tgt { opacity: 1 !important; box-shadow: 0 0 0 3px var(--state-damage), 0 0 26px rgba(255,77,61,.95); animation: legal .9s ease-in-out infinite; }
+.tgt::before { content: ''; position: absolute; inset: 18%; z-index: 2; border: 2px solid #fff; border-radius: 50%;
+  background: radial-gradient(circle, transparent 0 3px, #fff 3.5px 4.5px, transparent 5px), linear-gradient(#fff,#fff) center/2px 100% no-repeat, linear-gradient(#fff,#fff) center/100% 2px no-repeat;
+  filter: drop-shadow(0 0 3px #000); pointer-events: none; }
+/* Leader tap area >= 44px: widen the button and move the rested rotation onto the art */
+.targeting .hud .leader.tgt { width: 44px; }
+.targeting .hud .leader.tgt.rested { transform: none; }
+.targeting .hud .leader.tgt.rested img { transform: rotate(90deg) scale(.72); }
+.targeting .tgt { outline: 2px solid #fff; outline-offset: 1px; }
+.targeting .hud .leader.tgt.rested { background: transparent; box-shadow: none; }
+.tgt::before { z-index: 2; } /* keep the reticle above the art */
