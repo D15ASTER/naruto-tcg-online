@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run engine",
     "typecheck": "tsc --noEmit",
     "data:build": "python3 scripts/build_data.py"
   },

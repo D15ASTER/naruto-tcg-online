@@ -55,5 +55,32 @@ Phase 2 maps `type` + `cardId`/`characterName` to character-specific VFX (finish
 `{ id (official), simId, name{en,fr,ja}, type: leader|character|ex_character|chakra|summon, color: red|blue|green|null, rarity, printedRarity, stats{damage,power,health,life}, traits[], skills[{labels[], text{en,fr,ja}}], support{cost,name{},timing,timingKind,text{}}|null, keywords[], artist, category: playable|sample|resource, variantOf, setCode, art: assets path }`
 Effects are **not** data-driven text: `engine/effects.ts` is a registry keyed by official ID (mirrors the simulator's hardcoded-by-ID logic).
 
-## 7. Ruling edge cases (flagged — ask Collin when official rules land)
-(see section filled in at Milestone 3)
+## 7. Ruling edge cases (flagged — mirror the simulator for now; confirm when the official rulebook lands)
+1. **Deck-out**: a player with an empty deck at any state check loses — including right after drawing their last card — not only on a failed draw (simulator `checkDeaths`).
+2. **Support targets lock at activation** ("Choose …:"). "Up to" Supports may lock 0 targets and then do nothing (the simulator would re-prompt at resolution). Locked targets are not re-checked for "rested" at resolution (simulator parity); a target that left the field = no effect.
+3. **Defender can only use Supports already set**; playing a Support from hand is own-turn only. So counter cards must be set in advance.
+4. A **summon window opens after every normal/EX summon** even if the opponent has nothing to play (they must PASS) — Phase 2 UI may auto-pass when `getLegalActions` is only PASS.
+5. **Chakra never refreshes on its own**; only Recovery. Recovery rests the Leader (no Leader attack after); attacking rests the Leader (no Recovery after).
+6. **N-001 Leader effect has no Once-Per-Turn label** → repeatable while you have face-up Chakra; cancelling the target still spends the Chakra; it may target either side's Character.
+7. **Leader attackers use printed stats** (bonuses only apply to Characters).
+8. **Interrupted attacks** (Shikamaru) still spend the attacker's attack and leave it rested.
+9. **Shisui's lock only blocks Recovery** (the engine's only face-up effect); lasts through the end of the Shisui player's next turn.
+10. **N-003 Naruto EX search** includes EX and SAMPLE "Naruto Uzumaki" cards; the deck is not shuffled afterwards (simulator parity).
+11. **N-014 On Summon K.O.** is mandatory if any target exists and may hit your own Characters (incl. itself).
+12. **No hard Character limit** (5 slots shown; extra slots are appended).
+13. **No attacks on global turns 1–2** (neither player attacks on their first turn); only global turn 1 draws 1.
+14. **Itachi freeze** = "cannot attack through global turn+1" (exactly the opponent's next turn when summoned on your turn).
+15. **Suigetsu immunity** applies only to the opponent's Support effects while a chain resolves; it doesn't protect Suigetsu itself.
+16. **Double power** = 2 × printed power + bonuses (`doublePowerUsesPrintedPower`). Life can exceed 15 (Karin).
+17. **SAMPLE-10 Tsunade is green** — there is no green Leader yet, so it can't be in a legal deck (works in sandbox/skipValidation).
+18. **EX payment** is chosen in one action (`SUMMON_EX{payment}`) instead of the simulator's step-by-step prompt; legality (exact match, current power) is identical.
+19. **Solo AI** is a greedy 1-ply evaluator with chain/choice rollout: it rarely uses N-001/N-012 Leader effects or Ino's team boost (no lookahead). Fine for V1; upgrade later.
+
+## 8. Data facts (Milestone 2)
+- 46 catalog entries: 34 gameplay cards (2 Leaders, 16 Characters, 4 EX, 12 SAMPLE vanilla Characters incl. exburst-only SAMPLE-11/12) + 12 resource cards (Chakra/Summon incl. promo variants).
+- Art: per card, larger pixel area wins (`data/art-manifest.json` records source, URL, both sizes). 36 kept from the simulator, 5 upgraded from exburst.dev (PCC0-C-002..005, PCC0-S-001), 5 exburst-only entries. exburst "hd" tier is 600 px wide, so most simulator art (744–880 px) is better.
+- Summon alt arts (`data/assets/summon-alt-arts/`): 7 artwork-only promos SAMPLE-19..25 + printed Summon variants PCC0-S-001, SP-001 = 9.
+- Chakra promo variants (PCC0-C-001..005, CP-001, CP-001-YANKEES, CP-001-CON) are cosmetic Chakra arts.
+
+## 9. Commands
+`npm test` (Vitest) · `npm run typecheck` (tsc --noEmit) · `npm run data:build` (rebuild data/ from audit/ + exburst art pass).
