@@ -1,10 +1,11 @@
 import { useState, type PointerEvent } from 'react';
 import { CARDS, requireCard, type CardData } from '../../data/cards';
 import { STARTER_DECKS } from '../../data/starter-decks';
+import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
 import { artOf, summonArt, deckCoverArt, SUMMON_ALTS, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string }
-type View = 'main' | 'decks' | 'gallery' | 'cosmetics' | 'rules';
+type View = 'main' | 'decks' | 'gallery' | 'cosmetics' | 'rules' | 'rarity';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const fmt = (f: string) => (f === 'standard' ? 'Standard · 50' : 'Classic · 30');
 const ICON = {
@@ -74,15 +75,15 @@ export function HomeMenu({ setup, canResume, cosmetics, onCosmetics, onStart, on
         </nav>
       </> : <>
         <header className="hm-head sub">
-          <button type="button" className="hm-back" onClick={() => setView('main')}>‹ Home</button>
-          <h1>{{ decks: 'Deck Builder', gallery: 'Card Gallery', cosmetics: 'Cosmetics', rules: 'Rules & Guide' }[view]}</h1>
+          <button type="button" className="hm-back" onClick={() => setView(view === 'rarity' ? 'gallery' : 'main')}>{view === 'rarity' ? '‹ Gallery' : '‹ Home'}</button>
+          <h1>{{ decks: 'Deck Builder', gallery: 'Card Gallery', cosmetics: 'Cosmetics', rules: 'Rules & Guide', rarity: 'Rarity FX Demo' }[view]}</h1>
         </header>
-        <div className="hm-scroll">
+        {view === 'rarity' ? <RarityDemo /> : <div className="hm-scroll">
           {view === 'decks' && <DeckBuilder cosmetics={cosmetics} onEditCover={setCoverFor} />}
-          {view === 'gallery' && <Gallery onInspect={setInspect} />}
+          {view === 'gallery' && <Gallery onInspect={setInspect} onDemo={() => setView('rarity')} />}
           {view === 'cosmetics' && <CosmeticsPicker value={cosmetics} onChange={onCosmetics} />}
           {view === 'rules' && <Rules />}
-        </div>
+        </div>}
       </>}
 
       {modal === 'setup' && <SetupSheet setup={setup} cosmetics={cosmetics} onStart={onStart} onClose={() => setModal(null)} />}
@@ -236,7 +237,7 @@ function CoverSheet({ deckKey, cosmetics, onCosmetics, onClose }: { deckKey: str
 }
 
 const TYPES = [['all', 'All'], ['leader', 'Leader'], ['character', 'Character'], ['ex', 'EX'], ['sample', 'Sample'], ['resource', 'Resource']] as const;
-function Gallery({ onInspect }: { onInspect: (c: CardData) => void }) {
+function Gallery({ onInspect, onDemo }: { onInspect: (c: CardData) => void; onDemo: () => void }) {
   const [type, setType] = useState<(typeof TYPES)[number][0]>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
   const list = CARDS.filter((c) =>
@@ -245,6 +246,11 @@ function Gallery({ onInspect }: { onInspect: (c: CardData) => void }) {
       : type === 'character' ? c.type === 'character' && c.category !== 'sample' : c.type === type)));
   return (
     <>
+      <button type="button" className="hm-fx-banner" onClick={onDemo}>
+        <span className="hm-fx-gem" aria-hidden="true" />
+        <span><b>Rarity FX Demo</b><small>Manga &amp; Alt Art foils · Summon cut-ins</small></span>
+        <i aria-hidden="true">&#9656;</i>
+      </button>
       <div className="hm-chips">{TYPES.map(([k, t]) => <button type="button" key={k} className={'hm-chip ' + (type === k ? 'on' : '')} onClick={() => setType(k)}>{t}</button>)}</div>
       <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
       <p className="hm-count">{list.length} cards</p>
@@ -264,11 +270,11 @@ function CardInspector({ card, onClose }: { card: CardData; onClose: () => void 
   return (
     <div className="scrim hm-full" onClick={onClose}>
       <div className="inspector" role="dialog" aria-label={card.name.en ?? ''} onClick={(e) => e.stopPropagation()}>
-        <div className={'insp-art ' + (isFoil(card) ? 'foil' : '')} onPointerMove={tilt}>
+        <div className={'insp-art ' + (isFoil(card) ? 'foil' : '') + chaseFoil(card.id)} onPointerMove={tilt}>
           <img src={artOf(card.id)} alt={card.name.en ?? ''} />
         </div>
         <div className="insp-body">
-          <div className="insp-meta">{card.id} · {card.type.replace('_', ' ')}{card.rarity ? ' · ' + card.rarity : ''}{card.color ? ' · ' + card.color : ''}</div>
+          <div className="insp-meta">{card.id} · {card.type.replace('_', ' ')}{card.rarity ? ' · ' + card.rarity : ''}{chaseTier(card.id) ? ' · ' + (chaseTier(card.id) === 'manga' ? 'Manga Rare' : 'Alt Art') : ''}{card.color ? ' · ' + card.color : ''}</div>
           <h2>{card.name.en}</h2>
           <div className="insp-stats">
             {(['power', 'damage', 'health', 'life'] as const).map((k) => card.stats[k] != null && <span key={k} className={k}><small>{k}</small>{card.stats[k]}</span>)}
