@@ -117,6 +117,12 @@ export function App() {
   const [started, setStarted] = useState(false); // a duel was started from the Home menu
   const [cosmetics, setCosmeticsState] = useState<Cosmetics>(loadCosmetics);
   const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
+  useEffect(() => {
+    document.documentElement.classList.toggle('duel-lock', screen === 'duel');
+    document.body.classList.toggle('duel-lock', screen === 'duel');
+    return () => { document.documentElement.classList.remove('duel-lock'); document.body.classList.remove('duel-lock'); };
+  }, [screen]);
+  const [hd, setHd] = useState<{ uid: string; cardId: string; x0: number; y0: number; x: number; y: number; moved: boolean; zone: string | null } | null>(null);
 
   // AI pacing: one action per natural beat so the player can watch it play.
   useEffect(() => {
@@ -142,6 +148,8 @@ export function App() {
   const act = (a: Action) => { setSel(null); setTgt(null); setPop(null); setS((cur) => applyAction(cur, a)); };
   const start = (o: Setup) => { setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const hasActs = (q: Sel) => actionsFor(s, legal, q).length > 0;
+  const EFFECT: Partial<Record<Zone, string>> = { hand: 'ACTIVATE_SUPPORT_FROM_HAND', support: 'ACTIVATE_SUPPORT', char: 'ACTIVATE_CHARACTER', leader: 'LEADER_EFFECT' };
+  const effectReady = (q: Sel) => q.owner === YOU && actionsFor(s, legal, q).some((a) => a.type === EFFECT[q.zone]) ? ' effect-ready' : '';
   const atk = s.pendingAttack;
   const swiping = !!drag?.moved;
   const atkSel = swiping ? drag!.sel : tgt; // attacker: live swipe, or tap-to-target mode from a menu
@@ -214,12 +222,64 @@ export function App() {
   }, [dragging]);
   const hoverKey = drag?.hover;
 
+  // Drag from hand: lift a hand card, drop it on your Character row (summon) or Support row (set / play from hand).
+  const handActs = (uid: string) => legal.filter((a) => 'handUid' in a && a.handUid === uid);
+  const zoneOk = (uid: string, zone: string | null) => !!zone && handActs(uid).some((a) =>
+    zone === 'char' ? a.type === 'SUMMON' || a.type === 'SUMMON_EX' : a.type === 'SET_SUPPORT' || a.type === 'ACTIVATE_SUPPORT_FROM_HAND');
+  const dropAt = (x: number, y: number) =>
+    document.elementsFromPoint(x, y).map((el) => el.closest('[data-drop-zone]')?.getAttribute('data-drop-zone')).find(Boolean) ?? null;
+  const hdRef = useRef(hd); hdRef.current = hd;
+  const dropRef = useRef({ zoneOk, legal, s }); dropRef.current = { zoneOk, legal, s };
+  const handDragging = !!hd;
+  useEffect(() => {
+    if (!handDragging) return;
+    const move = (e: globalThis.PointerEvent) => {
+      const d = hdRef.current; if (!d) return;
+      const moved = d.moved || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 10;
+      const z = moved ? dropAt(e.clientX, e.clientY) : null;
+      setHd({ ...d, x: e.clientX, y: e.clientY, moved, zone: dropRef.current.zoneOk(d.uid, z) ? z : null });
+    };
+    const up = (e: globalThis.PointerEvent) => {
+      const d = hdRef.current; setHd(null);
+      if (!d?.moved) return; // quick tap: the click opens the inspector
+      dragged.current = true;
+      setTimeout(() => { dragged.current = false; }, 0);
+      if (e.type !== 'pointerup') return;
+      const z = dropAt(e.clientX, e.clientY);
+      const { zoneOk, legal, s } = dropRef.current;
+      if (!zoneOk(d.uid, z)) return;
+      const mine = legal.filter((a) => 'handUid' in a && a.handUid === d.uid);
+      const direct = mine.find((a) => a.type === (z === 'char' ? 'SUMMON' : 'SET_SUPPORT'));
+      const opts = direct ? [direct] : mine.filter((a) => a.type === (z === 'char' ? 'SUMMON_EX' : 'ACTIVATE_SUPPORT_FROM_HAND'));
+      if (opts.length === 1) act(opts[0]); // several EX payments / targets: let the player choose in the inspector
+      else setSel({ owner: YOU, zone: 'hand', cardId: handCardId(s, d.uid) ?? d.cardId, uid: d.uid });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+  }, [handDragging]);
+
+  // iOS Safari: swallow touch scrolling/panning while any card drag is active.
+  const anyDrag = dragging || handDragging;
+  useEffect(() => {
+    if (!anyDrag) return;
+    const block = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+    window.addEventListener('touchmove', block, { passive: false });
+    return () => window.removeEventListener('touchmove', block);
+  }, [anyDrag]);
+  function dropCls(p: PlayerId, zone: 'char' | 'support') {
+    if (p !== YOU) return '';
+    const on = !!hd?.moved && zoneOk(hd.uid, zone);
+    return ' drop-zone' + (on ? ' drop-ok' + (hd!.zone === zone ? ' drop-hover' : '') : '');
+  }
+
   const leaderOf = (p: PlayerId) => {
     const pl = s.players[p];
     const q: Sel = { owner: p, zone: 'leader', cardId: pl.leaderId };
     const hit = targetAction(p, 'leader');
     return <span className={'leader-wrap ' + (swipeable(q) ? 'swipeable' : '')} data-atk-target={hit ? 'leader' : undefined} {...swipe(q)}><Card id={pl.leaderId} onClick={tap(q, hit)}
-      className={'leader ' + (hit ? 'tgt ' + (hoverKey === 'leader' ? 'hover ' : '') : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') +
+      className={'leader ' + (hit ? 'tgt ' + (hoverKey === 'leader' ? 'hover ' : '') : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') + effectReady(q) +
         (atk?.attackerUid === 'leader:' + p ? 'lunging ' : '') + (atk?.targetKind === 'leader' && atk.attacker !== p ? 'targeted' : '')} /></span>;
   };
 
@@ -259,7 +319,7 @@ export function App() {
   };
 
   const charRow = (p: PlayerId) => (
-    <div className={'row chars ' + p}>
+    <div className={'row chars ' + p + dropCls(p, 'char')} data-drop-zone={p === YOU ? 'char' : undefined}>
       {s.players[p].characters.map((c: CharacterState | null, i) => {
         if (!c) return <div key={'e' + i} className="slot" />;
         const q: Sel = { owner: p, zone: 'char', cardId: c.cardId, uid: c.uid };
@@ -267,7 +327,7 @@ export function App() {
         const hp = characterHealth(c) - c.damage;
         return (
           <div key={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
-            <Card id={c.cardId} className={(c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '')} onClick={tap(q, targetAction(p, 'char', c.uid))} />
+            <Card id={c.cardId} className={(c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={tap(q, targetAction(p, 'char', c.uid))} />
             <span className="pw">{characterPower(c, s.turn)}</span>
             <span className="dm">{characterDamage(c)}</span>
             <span key={c.damage} className={'hp ' + (c.damage ? 'hurt' : '')}>{hp}</span>
@@ -278,12 +338,12 @@ export function App() {
   );
 
   const supportRow = (p: PlayerId) => (
-    <div className="row supports">
+    <div className={'row supports' + dropCls(p, 'support')} data-drop-zone={p === YOU ? 'support' : undefined}>
       {s.players[p].supports.map((x, slot) => {
         if (!x) return <div key={'e' + slot} className="sslot" />;
         const hidden = p === AI && !x.revealed;
         const q: Sel = { owner: p, zone: 'support', cardId: x.cardId, slot };
-        return <Card key={x.uid} id={x.cardId} back={hidden} className={'set ' + (hasActs(q) ? 'legal' : '')} onClick={hidden ? undefined : tap(q)} />;
+        return <Card key={x.uid} id={x.cardId} back={hidden} className={'set ' + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : tap(q)} />;
       })}
     </div>
   );
@@ -323,7 +383,7 @@ export function App() {
     onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => setScreen('duel')} />;
 
   return (
-    <div className={'app ' + (reduced ? 'reduced ' : '') + (targeting ? 'targeting' : '')}>
+    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (targeting ? 'targeting' : '')}>
       <main className="frame" ref={frameRef}>
         <section className="side opp">{hud(AI)}{resources(AI)}{supportRow(AI)}{charRow(AI)}</section>
 
@@ -353,12 +413,14 @@ export function App() {
           <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
-              return <Card key={h.uid} id={h.cardId} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '')}
+              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting) setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); }}><Card id={h.cardId} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
                 style={{ left: i * step, rotate: off * 2.5 + 'deg', translate: '0 ' + off * off * 2.2 + 'px', zIndex: i } as CSSProperties}
-                onClick={() => !targeting && setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid })} />;
+                onClick={() => { if (dragged.current) { dragged.current = false; return; } if (!targeting) setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); }} /></span>
             })}
           </div>
         </section>
+
+        {hd?.moved && <div className="hand-ghost" style={{ left: hd.x, top: hd.y }}><Card id={hd.cardId} /></div>}
 
         {swiping && drag && (
           <svg className="swipe-line" aria-hidden="true">
