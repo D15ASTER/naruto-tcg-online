@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import {
   applyAction, characterDamage, characterHealth, characterPower, chooseAction, createGame, deciderOf, getLegalActions,
   type Action, type CharacterState, type GameEvent, type GameEventType, type GameState, type PlayerId,
@@ -85,7 +85,7 @@ function eventText(e: GameEvent | undefined): string {
 }
 
 function Card({ id, className = '', onClick, style, back, children }:
-  { id: string; className?: string; onClick?: () => void; style?: CSSProperties; back?: boolean; children?: ReactNode }) {
+  { id: string; className?: string; onClick?: (e: { currentTarget: Element }) => void; style?: CSSProperties; back?: boolean; children?: ReactNode }) {
   const c = getCard(id);
   return (
     <button type="button" className={'card ' + (c && !back && isFoil(c) ? 'foil ' : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
@@ -109,6 +109,10 @@ export function App() {
   const [fx, setFx] = useState<{ kind: VfxKind; key: number } | null>(null);
   const [banner, setBanner] = useState<{ text: string; key: number } | null>(null);
   const [ticker, setTicker] = useState('');
+  const [pop, setPop] = useState<{ sel: Sel; x: number; y: number; below: boolean } | null>(null); // compact inline menu anchored to a field card
+  const [drag, setDrag] = useState<{ sel: Sel; x0: number; y0: number; x: number; y: number; ax: number; ay: number; moved: boolean; hover: string | null } | null>(null);
+  const dragged = useRef(false); // swallow the click that follows a swipe
+  const frameRef = useRef<HTMLElement>(null);
 
   // AI pacing: one action per natural beat so the player can watch it play.
   useEffect(() => {
@@ -131,11 +135,13 @@ export function App() {
 
   const decider = deciderOf(s);
   const legal = decider === YOU ? getLegalActions(s, YOU) : [];
-  const act = (a: Action) => { setSel(null); setTgt(null); setS((cur) => applyAction(cur, a)); };
-  const start = (o: Setup) => { setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setDrawer(false); setTicker(''); };
+  const act = (a: Action) => { setSel(null); setTgt(null); setPop(null); setS((cur) => applyAction(cur, a)); };
+  const start = (o: Setup) => { setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); };
   const hasActs = (q: Sel) => actionsFor(s, legal, q).length > 0;
   const atk = s.pendingAttack;
-  const attacks = tgt ? actionsFor(s, legal, tgt).filter((a): a is Extract<Action, { type: 'DECLARE_ATTACK' }> => a.type === 'DECLARE_ATTACK') : [];
+  const swiping = !!drag?.moved;
+  const atkSel = swiping ? drag!.sel : tgt; // attacker: live swipe, or tap-to-target mode from a menu
+  const attacks = atkSel ? actionsFor(s, legal, atkSel).filter((a): a is Extract<Action, { type: 'DECLARE_ATTACK' }> => a.type === 'DECLARE_ATTACK') : [];
   const targeting = attacks.length > 0; // auto-exits if the attacker loses its legal attacks
   useEffect(() => {
     if (!targeting) return;
@@ -146,17 +152,71 @@ export function App() {
   /** In targeting mode: the DECLARE_ATTACK that hits this opponent card, if legal. */
   const targetAction = (owner: PlayerId, zone: Zone, uid?: string) =>
     targeting && owner === AI ? attacks.find((a) => (zone === 'leader' ? a.targetKind === 'leader' : zone === 'char' && a.targetUid === uid)) : undefined;
-  const isAttacker = (owner: PlayerId, zone: Zone, uid?: string) => targeting && owner === YOU && tgt!.zone === zone && tgt!.uid === uid;
+  const isAttacker = (owner: PlayerId, zone: Zone, uid?: string) => targeting && owner === YOU && atkSel!.zone === zone && atkSel!.uid === uid;
   /** Board tap: execute the attack on a legal target, ignore everything else while targeting, else inspect. */
-  const tap = (q: Sel, hit?: Action) => () => (hit ? act(hit) : targeting ? undefined : setSel(q));
+  /** Board tap: execute the attack on a legal target; your Leader / activatable field cards get a compact menu; else inspect. */
+  const tap = (q: Sel, hit?: Action) => (e: { currentTarget: Element }) => {
+    if (dragged.current) { dragged.current = false; return; }
+    if (hit) return act(hit);
+    if (targeting) return;
+    const acts = q.owner === YOU ? actionsFor(s, legal, q) : [];
+    if (q.owner === YOU && (q.zone === 'leader' || ((q.zone === 'char' || q.zone === 'support') && acts.some((a) => a.type !== 'DECLARE_ATTACK')))) {
+      const f = frameRef.current!.getBoundingClientRect(), r = e.currentTarget.getBoundingClientRect();
+      const below = r.top - f.top < 230;
+      setPop({ sel: q, x: Math.max(84, Math.min(f.width - 84, r.left + r.width / 2 - f.left)), y: (below ? r.bottom : r.top) - f.top + (below ? 6 : -6), below });
+    } else setSel(q);
+  };
+
+  // Swipe-to-attack: press your standing Character/Leader, drag past 10px, release on a highlighted enemy.
+  const swipeable = (q: Sel) => q.owner === YOU && (q.zone === 'char' || q.zone === 'leader') && !targeting &&
+    actionsFor(s, legal, q).some((a) => a.type === 'DECLARE_ATTACK');
+  const hoverAt = (x: number, y: number) =>
+    document.elementsFromPoint(x, y).map((el) => el.closest('[data-atk-target]')?.getAttribute('data-atk-target')).find(Boolean) ?? null;
+  const swipe = (q: Sel) => !swipeable(q) ? {} : {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return;
+      dragged.current = false;
+      const f = frameRef.current!.getBoundingClientRect(), r = e.currentTarget.getBoundingClientRect();
+      setPop(null);
+      setDrag({ sel: q, x0: e.clientX, y0: e.clientY, x: e.clientX - f.left, y: e.clientY - f.top, ax: r.left + r.width / 2 - f.left, ay: r.top + r.height / 2 - f.top, moved: false, hover: null });
+    },
+  };
+  const dragRef = useRef(drag); dragRef.current = drag;
+  const attacksRef = useRef(attacks); attacksRef.current = attacks;
+  // Track the swipe on window: React may swap the pressed card's DOM node mid-drag, which drops element pointer capture.
+  const dragging = !!drag;
+  useEffect(() => {
+    if (!dragging) return;
+    const move = (e: globalThis.PointerEvent) => {
+      const d = dragRef.current; if (!d) return;
+      const f = frameRef.current!.getBoundingClientRect();
+      const moved = d.moved || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 10;
+      setDrag({ ...d, x: e.clientX - f.left, y: e.clientY - f.top, moved, hover: moved ? hoverAt(e.clientX, e.clientY) : null });
+    };
+    const up = (e: globalThis.PointerEvent) => {
+      const d = dragRef.current; setDrag(null);
+      if (!d?.moved) return; // a quick tap: let the click open the menu / inspector
+      dragged.current = true;
+      setTimeout(() => { dragged.current = false; }, 0);
+      if (e.type !== 'pointerup') return;
+      const key = hoverAt(e.clientX, e.clientY);
+      const a = key && attacksRef.current.find((x) => (x.targetKind === 'leader' ? key === 'leader' : x.targetUid === key));
+      if (a) act(a);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+  }, [dragging]);
+  const hoverKey = drag?.hover;
 
   const leaderOf = (p: PlayerId) => {
     const pl = s.players[p];
     const q: Sel = { owner: p, zone: 'leader', cardId: pl.leaderId };
     const hit = targetAction(p, 'leader');
-    return <Card id={pl.leaderId} onClick={tap(q, hit)}
-      className={'leader ' + (hit ? 'tgt ' : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') +
-        (atk?.attackerUid === 'leader:' + p ? 'lunging ' : '') + (atk?.targetKind === 'leader' && atk.attacker !== p ? 'targeted' : '')} />;
+    return <span className={'leader-wrap ' + (swipeable(q) ? 'swipeable' : '')} data-atk-target={hit ? 'leader' : undefined} {...swipe(q)}><Card id={pl.leaderId} onClick={tap(q, hit)}
+      className={'leader ' + (hit ? 'tgt ' + (hoverKey === 'leader' ? 'hover ' : '') : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') +
+        (atk?.attackerUid === 'leader:' + p ? 'lunging ' : '') + (atk?.targetKind === 'leader' && atk.attacker !== p ? 'targeted' : '')} /></span>;
   };
 
   const hud = (p: PlayerId) => {
@@ -168,16 +228,27 @@ export function App() {
           <div className="hud-name">{pl.name}<small>{requireCard(pl.leaderId).name.en}</small></div>
           <div className="hud-stats">
             <span key={pl.life} className="life" aria-label={'Life ' + pl.life}>{pl.life}</span>
-            <span className="chakra" aria-label={pl.chakra.filter((c) => c.faceUp).length + ' Chakra'}>
-              {pl.chakra.map((c) => <i key={c.uid} className={c.faceUp ? 'on' : ''} />)}
-            </span>
           </div>
         </div>
         <div className="piles">
           <span><b>{pl.hand.length}</b>Hand</span><span><b>{pl.deck.length}</b>Deck</span><span><b>{pl.trash.length}</b>Trash</span>
         </div>
-        <Card id={pl.summonCardId} className={'summon ' + (pl.summonRested ? 'rested' : '')} onClick={() => !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
         {p === AI && <button type="button" className="menu-btn" disabled={targeting} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button>}
+      </div>
+    );
+  };
+
+  /** Real mini Chakra cards (face-up art / face-down card back when spent) + count badge + real Summon card (rested once used). */
+  const resources = (p: PlayerId) => {
+    const pl = s.players[p];
+    const up = pl.chakra.filter((c) => c.faceUp).length;
+    return (
+      <div className={'resources ' + p} aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
+        <div className="chakra-strip">
+          {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} back={!c.faceUp} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
+        </div>
+        <b className="chakra-count">{up}<small>/{pl.chakra.length}</small></b>
+        <Card id={pl.summonCardId} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
       </div>
     );
   };
@@ -190,7 +261,7 @@ export function App() {
         const card = requireCard(c.cardId);
         const hp = characterHealth(c) - c.damage;
         return (
-          <div key={c.uid} className={'char ' + (targetAction(p, 'char', c.uid) ? 'tgt ' : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
+          <div key={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
             <Card id={c.cardId} className={(c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '')} onClick={tap(q, targetAction(p, 'char', c.uid))} />
             <span className="pw">{characterPower(c, s.turn)}</span>
             <span className="dm">{characterDamage(c)}</span>
@@ -207,7 +278,7 @@ export function App() {
         if (!x) return <div key={'e' + slot} className="sslot" />;
         const hidden = p === AI && !x.revealed;
         const q: Sel = { owner: p, zone: 'support', cardId: x.cardId, slot };
-        return <Card key={x.uid} id={x.cardId} back={hidden} className={'set ' + (hasActs(q) ? 'legal' : '')} onClick={hidden ? undefined : () => !targeting && setSel(q)} />;
+        return <Card key={x.uid} id={x.cardId} back={hidden} className={'set ' + (hasActs(q) ? 'legal' : '')} onClick={hidden ? undefined : tap(q)} />;
       })}
     </div>
   );
@@ -219,7 +290,7 @@ export function App() {
   let prompt = 'AI is thinking…';
   let cta: ReactNode = null;
   if (targeting) {
-    prompt = 'Tap a target for ' + (requireCard(tgt!.cardId).name.en ?? '');
+    prompt = (swiping ? 'Release on a target for ' : 'Tap a target for ') + (requireCard(atkSel!.cardId).name.en ?? '');
     cta = <button type="button" className="btn ghost" onClick={() => setTgt(null)}>Cancel</button>;
   } else if (s.winner) prompt = '';
   else if (s.pendingChoice?.player === YOU) prompt = 'Choose a card for the effect';
@@ -245,8 +316,8 @@ export function App() {
 
   return (
     <div className={'app ' + (reduced ? 'reduced ' : '') + (targeting ? 'targeting' : '')}>
-      <main className="frame">
-        <section className="side opp">{hud(AI)}{supportRow(AI)}{charRow(AI)}</section>
+      <main className="frame" ref={frameRef}>
+        <section className="side opp">{hud(AI)}{resources(AI)}{supportRow(AI)}{charRow(AI)}</section>
 
         <section className={'center ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}>
           <div className="phasebar">
@@ -268,7 +339,7 @@ export function App() {
           </div>
         </section>
 
-        <section className="side you">{charRow(YOU)}{supportRow(YOU)}{hud(YOU)}</section>
+        <section className="side you">{charRow(YOU)}{supportRow(YOU)}{hud(YOU)}{resources(YOU)}</section>
 
         <section className="hand" aria-label="Your hand">
           <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>
@@ -280,6 +351,39 @@ export function App() {
             })}
           </div>
         </section>
+
+        {swiping && drag && (
+          <svg className="swipe-line" aria-hidden="true">
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill={hoverKey ? '#ff4d3d' : '#ffd86a'} /></marker></defs>
+            <line x1={drag.ax} y1={drag.ay} x2={drag.x} y2={drag.y} stroke={hoverKey ? '#ff4d3d' : '#ffd86a'} strokeWidth="3.5" strokeLinecap="round" markerEnd="url(#ah)" />
+          </svg>
+        )}
+
+        {pop && (() => {
+          const q = pop.sel;
+          const acts = actionsFor(s, legal, q);
+          const attack = acts.find((a) => a.type === 'DECLARE_ATTACK');
+          const others = acts.filter((a) => a.type !== 'DECLARE_ATTACK' && a.type !== 'LEADER_EFFECT' && a.type !== 'RECOVERY');
+          const why = s.turn <= 2 ? 'From turn 3' : 'Unavailable now';
+          const item = (text: string, a: Action | undefined, hint: string, run: () => void) =>
+            <button type="button" className="pop-btn" disabled={!a} onClick={run}><span>{text}</span>{!a && <small>{hint}</small>}</button>;
+          return (
+            <>
+              <div className="pop-dismiss" onPointerDown={() => setPop(null)} />
+              <div className={'popover ' + (pop.below ? 'below' : 'above')} role="menu" style={{ left: pop.x, top: pop.y }} aria-label={requireCard(q.cardId).name.en ?? ''}>
+                {q.zone === 'leader' ? <>
+                  {item('Attack', attack, why, () => { setTgt(q); setPop(null); })}
+                  {item('Use Effect', acts.find((a) => a.type === 'LEADER_EFFECT'), 'Unavailable now', () => act(acts.find((a) => a.type === 'LEADER_EFFECT')!))}
+                  {item('Recover Chakra', acts.find((a) => a.type === 'RECOVERY'), s.players[YOU].leaderRested ? 'Leader rested' : 'Unavailable now', () => act(acts.find((a) => a.type === 'RECOVERY')!))}
+                </> : <>
+                  {attack && <button type="button" className="pop-btn" onClick={() => { setTgt(q); setPop(null); }}><span>Attack</span></button>}
+                  {others.map((a, i) => <button type="button" key={i} className="pop-btn" onClick={() => act(a)}><span>{a.type === 'ACTIVATE_CHARACTER' ? 'Activate Ability' : 'Activate'}</span></button>)}
+                </>}
+                <button type="button" className="pop-btn inspect" onClick={() => { setSel(q); setPop(null); }}><span>Inspect</span></button>
+              </div>
+            </>
+          );
+        })()}
 
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}

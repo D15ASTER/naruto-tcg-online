@@ -221,3 +221,41 @@ button { font: inherit; color: inherit; }
 .targeting .tgt { outline: 2px solid #fff; outline-offset: 1px; }
 .targeting .hud .leader.tgt.rested { background: transparent; box-shadow: none; }
 .tgt::before { z-index: 2; } /* keep the reticle above the art */
+
+/* ---------- UX pass: vertical Supports, swipe-to-attack, Leader menu, real Chakra/Summon cards ---------- */
+.supports { height: auto; }
+.supports > * { width: min(44px, 12vw); height: auto; aspect-ratio: .716; }
+.supports .card img { object-position: 50% 50%; }
+.sslot { aspect-ratio: .716; border-radius: 6px; }
+
+.resources { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; flex: none; }
+.chakra-strip { display: flex; align-items: center; }
+.chakra-card { width: 30px; flex: none; pointer-events: none; border-radius: 4px; }
+.chakra-card + .chakra-card { margin-left: -9px; }
+.chakra-card.spent { opacity: .55; filter: saturate(.3) brightness(.7); }
+.chakra-count { font: 800 15px/1 'Fira Sans', sans-serif; color: var(--brand-gold); min-width: 26px; text-align: center; }
+.chakra-count small { font-size: 10px; color: var(--surface-textMuted); }
+.resources .summon-card { width: 30px; flex: none; margin-left: 6px; transition: transform .35s, filter .35s; }
+.resources .summon-card.rested { transform: rotate(90deg) scale(.72); filter: saturate(.4) brightness(.7); }
+
+.leader-wrap { display: flex; flex: none; width: 40px; }
+.leader-wrap .leader { width: 100%; }
+.swipeable, .swipeable * { touch-action: none; -webkit-user-select: none; user-select: none; }
+.swipe-line { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; overflow: visible; filter: drop-shadow(0 0 4px rgba(0,0,0,.8)); }
+.targeting .hover, .targeting .char.hover .card { box-shadow: 0 0 0 4px #fff, 0 0 34px rgba(255,77,61,1) !important; transform: scale(1.06); }
+.targeting .hud .leader-wrap:has(.tgt) { width: 44px; }
+
+.pop-dismiss { position: absolute; inset: 0; z-index: 45; }
+.popover { position: absolute; z-index: 46; width: 164px; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(40,27,17,.98), rgba(18,12,8,.98)); border: 1px solid rgba(255,216,106,.45); box-shadow: 0 12px 30px rgba(0,0,0,.7), 0 0 18px rgba(235,97,1,.25);
+  animation: pop-in .16s ease-out both; }
+.popover.above { transform: translate(-50%, -100%); transform-origin: 50% 100%; }
+.popover.below { transform: translate(-50%, 0); transform-origin: 50% 0; }
+@keyframes pop-in { from { opacity: 0; scale: .85; } }
+.pop-btn { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; border-radius: 10px; cursor: pointer;
+  font: 700 15px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #1c0b00;
+  background: linear-gradient(180deg, var(--brand-primaryHighlight), var(--brand-primary) 55%, var(--brand-primaryStrong)); }
+.pop-btn:active { transform: scale(.96); }
+.pop-btn small { margin-top: 2px; font: 600 9px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .04em; text-transform: none; }
+.pop-btn:disabled { color: var(--surface-textMuted); background: rgba(255,255,255,.05); box-shadow: 0 0 0 1px rgba(255,214,170,.1) inset; cursor: default; }
+.pop-btn.inspect { min-height: 32px; font-size: 12px; color: var(--surface-textSecondary); background: transparent; box-shadow: 0 0 0 1px rgba(255,214,170,.18) inset; }
