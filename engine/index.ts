@@ -9,5 +9,5 @@ export {
   supportBlock, slotSupportBlock, handSupportBlock, characterAttackBlock, leaderAttackBlock, leaderEffectBlock,
   characterAbilityBlock, recoveryBlock, canBeAttacked, type CreateGameOptions, type BlockReason,
 } from './engine';
-export { chooseAction, evaluate } from './ai';
+export { chooseAction, evaluate, type AiDifficulty } from './ai';
 export { runAiMatch, type MatchResult } from './sim';

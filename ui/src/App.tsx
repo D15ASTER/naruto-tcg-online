@@ -7,7 +7,9 @@ import { getCard, requireCard, type CardData } from '../../data/cards';
 import { expandCounts, type StarterDeck } from '../../data/starter-decks';
 import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck } from './lib/decks';
 import { onCardActionVfx, battleCues, type VfxKind, type BattleCue } from './vfx/hooks';
-import { chaseFoil } from './RarityDemo';
+import { chaseFoil, chaseTier } from './RarityDemo';
+import * as sfx from './lib/sfx';
+import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu } from './HomeMenu';
 import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
@@ -18,7 +20,7 @@ const PHASES = ['refresh', 'draw', 'main', 'end'] as const;
 
 type Zone = 'hand' | 'char' | 'support' | 'leader' | 'summon';
 interface Sel { owner: PlayerId; zone: Zone; cardId: string; uid?: string; slot?: number }
-interface Setup { you: string; ai: string; seed: number }
+interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDifficulty }
 
 const params = new URLSearchParams(location.search);
 const randomSeed = () => Math.floor(Math.random() * 0x7fffffff);
@@ -80,6 +82,24 @@ const VERB: Partial<Record<GameEventType, string>> = {
   attack_declared: 'attacked with', ko: 'lost', leader_effect: 'used', character_ability: 'activated', recovery: 'used Recovery',
   mulligan: 'redrew the hand', keep_hand: 'kept the hand', win: 'won the match',
 };
+function aiCallout(e: GameEvent, s: GameState): string | null {
+  const name = e.characterName ?? (e.cardId ? getCard(e.cardId)?.name.en : undefined) ?? '';
+  switch (e.type) {
+    case 'summon': return 'AI summoned ' + name;
+    case 'ex_summon': return 'AI EX summoned ' + name;
+    case 'set_support': return 'AI set a Support';
+    case 'support_activated': return 'AI activated Support' + (name ? ': ' + name : '');
+    case 'leader_effect': return 'AI used Leader effect';
+    case 'character_ability': return 'AI activated ' + (name || 'a Character');
+    case 'recovery': return 'AI recovered Chakra';
+    case 'attack_declared': {
+      const tgt = e.targetCardId ? getCard(e.targetCardId)?.name.en : undefined;
+      return 'AI attacked ' + (tgt ?? (e.detail === 'leader' ? requireCard(s.players[YOU].leaderId).name.en : 'your Character'));
+    }
+    default: return null;
+  }
+}
+
 function eventText(e: GameEvent | undefined): string {
   const verb = e && VERB[e.type];
   if (!e || !verb) return '';
@@ -133,21 +153,29 @@ export function App() {
     return () => { document.documentElement.classList.remove('duel-lock'); document.body.classList.remove('duel-lock'); };
   }, [screen]);
   const [hd, setHd] = useState<{ uid: string; cardId: string; x0: number; y0: number; x: number; y: number; moved: boolean; zone: string | null } | null>(null);
-  const [peek, setPeek] = useState<string | null>(null); // hand uid shown in the compact non-blocking strip
+  const [peek, setPeek] = useState<string | null>(null);
+  const [callout, setCallout] = useState<{ text: string; key: number } | null>(null); // non-blocking AI action pill // hand uid shown in the compact non-blocking strip
 
   // AI pacing: one action per natural beat so the player can watch it play.
   useEffect(() => {
     if (deciderOf(s) !== AI) return;
-    const t = setTimeout(() => setS((cur) => (cur === s ? applyAction(s, chooseAction(s, AI)) : cur)), 450 + Math.random() * 200);
+    const t = setTimeout(() => setS((cur) => (cur === s ? applyAction(s, chooseAction(s, AI, setup.aiDifficulty ?? 'standard')) : cur)), 450 + Math.random() * 200);
     return () => clearTimeout(t);
-  }, [s]);
+  }, [s, setup.aiDifficulty]);
 
   // Engine event stream -> VFX hooks, default flashes, turn banner, ticker.
   useEffect(() => {
     for (const e of s.events) {
       const kind = onCardActionVfx(e);
       if (kind) setFx({ kind, key: e.seq });
-      if (e.type === 'turn_start') setBanner({ text: s.activePlayer === YOU ? 'YOUR TURN' : 'OPPONENT TURN', key: e.seq });
+      if (e.type === 'turn_start') { setBanner({ text: s.activePlayer === YOU ? 'YOUR TURN' : 'OPPONENT TURN', key: e.seq }); sfx.playTurn(); }
+      if (e.type === 'summon' || e.type === 'ex_summon') sfx.playSummon(e.cardId ? chaseTier(skin(e.cardId, e.player)) ?? undefined : undefined);
+      else if (e.type === 'set_support') sfx.playSnap();
+      else if (e.type === 'attack_declared') sfx.playAttack();
+      else if (e.type === 'damage' && e.amount) sfx.playHit();
+      else if (e.type === 'recovery') sfx.playChakra();
+      const call = e.player === AI ? aiCallout(e, s) : null;
+      if (call) setCallout({ text: call, key: e.seq });
       const text = eventText(e);
       if (text) setTicker(text);
     }
@@ -158,6 +186,7 @@ export function App() {
   }, [s]);
   useEffect(() => { if (!cues.length) return; const t = setTimeout(() => setCues([]), 900); return () => clearTimeout(t); }, [cues]);
   useEffect(() => { if (!banner) return; const t = setTimeout(() => setBanner(null), 700); return () => clearTimeout(t); }, [banner]);
+  useEffect(() => { if (!callout) return; const t = setTimeout(() => setCallout(null), 1100); return () => clearTimeout(t); }, [callout]);
 
   const decider = deciderOf(s);
   const legal = decider === YOU ? getLegalActions(s, YOU) : [];
@@ -509,6 +538,7 @@ export function App() {
         })()}
 
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
+        {callout && <div key={callout.key} className="ai-callout" role="status">{callout.text}</div>}
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'manga' || c.kind === 'alt' ? (
           <div key={c.key} className={'bvfx bvfx-' + c.kind + ' el-' + c.color} aria-hidden="true">

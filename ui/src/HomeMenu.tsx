@@ -1,12 +1,13 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, requireCard, type CardData } from '../../data/cards';
-import { FORMATS } from '../../engine';
+import { FORMATS, type AiDifficulty } from '../../engine';
+import { loadSfx, setSfx } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
 import { artOf, summonArt, sleeveArt, deckCoverArt, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, CARD_SKIN_OPTIONS, type Cosmetics } from './lib/art';
 
-export interface DuelSetup { you: string; ai: string }
+export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
 type View = 'main' | 'decks' | 'gallery' | 'cosmetics' | 'rules' | 'rarity';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const fmt = (f: string) => (f === 'standard' ? 'Standard · 50' : 'Classic · 30');
@@ -112,6 +113,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <div className="hm-kv"><span>Summon art</span><b>{cosmetics.summon}</b></div>
             <div className="hm-kv"><span>Chakra art</span><b>{cosmetics.chakra}</b></div>
             <div className="hm-kv"><span>Card sleeve</span><b>{!cosmetics.sleeve || cosmetics.sleeve === 'default' ? 'Default Back' : cosmetics.sleeve}</b></div>
+            <SfxRow />
             <button type="button" className="btn ghost" onClick={() => onCosmetics(DEFAULT_COSMETICS)}>Reset Cosmetics</button>
             <div className="hm-kv"><span>Version</span><b>0.1.0 · Home draft</b></div>
             <button type="button" className="btn" onClick={() => setModal(null)}>Close</button>
@@ -121,6 +123,15 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} onClose={() => setCoverFor(null)} />}
       {inspect && <CardInspector card={inspect} onClose={() => setInspect(null)} />}
     </main></div>
+  );
+}
+
+function SfxRow() {
+  const [on, setOn] = useState(loadSfx);
+  return (
+    <div className="hm-kv"><span>Sound Effects</span>
+      <button type="button" role="switch" aria-checked={on} className={'hm-chip ' + (on ? 'on' : '')} onClick={() => { setSfx(!on); setOn(!on); }}>{on ? 'On' : 'Off'}</button>
+    </div>
   );
 }
 
@@ -142,7 +153,8 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
   const fmtOf = (k: string) => STARTER_DECKS.find((d) => d.key === k)!.format;
   const youFmt = fmtOf(o.you);
   const match = mode === 'auto' ? youFmt : mode;
-  const pickYou = (you: string) => setO({ you, ai: mode !== 'auto' || fmtOf(o.ai) === fmtOf(you) ? o.ai : STARTER_DECKS.find((d) => d.format === fmtOf(you) && d.key !== you)!.key });
+  const diff = o.aiDifficulty ?? 'standard';
+  const pickYou = (you: string) => setO({ ...o, you, ai: mode !== 'auto' || fmtOf(o.ai) === fmtOf(you) ? o.ai : STARTER_DECKS.find((d) => d.format === fmtOf(you) && d.key !== you)!.key });
   const pickMode = (m: typeof mode) => {
     setMode(m);
     const f = m === 'auto' ? youFmt : m;
@@ -161,6 +173,12 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
           <button type="button" className={'hm-chip ' + (mode === 'auto' ? 'on' : '')} onClick={() => pickMode('auto')}>Auto ({youFmt})</button>
           {(['standard', 'classic'] as const).map((f) => (
             <button type="button" key={f} className={'hm-chip ' + (mode === f ? 'on' : '')} onClick={() => pickMode(f)}>{f}</button>
+          ))}
+        </div>
+        <label>AI Difficulty</label>
+        <div className="hm-chips" role="radiogroup" aria-label="AI Difficulty">
+          {(['casual', 'standard', 'jonin'] as const).map((d) => (
+            <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => setO({ ...o, aiDifficulty: d })}>{d[0].toUpperCase() + d.slice(1)}</button>
           ))}
         </div>
         {youFmt !== fmtOf(o.ai) && <p className="hm-note">Cross-format match: The duel runs under your deck's {youFmt} rules.</p>}
