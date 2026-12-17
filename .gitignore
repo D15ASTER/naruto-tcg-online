@@ -4,3 +4,4 @@ audit/
 .tmp/
 *.log
 coverage-report/
+ui/dist/

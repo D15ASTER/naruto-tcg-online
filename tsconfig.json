@@ -10,14 +10,24 @@
     "skipLibCheck": true,
     "noEmit": true,
     "lib": [
-      "ES2022"
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
     ],
-    "types": [],
+    "types": [
+      "vite/client"
+    ],
     "isolatedModules": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "jsx": "react-jsx"
   },
   "include": [
     "data/**/*.ts",
-    "engine/**/*.ts"
+    "engine/**/*.ts",
+    "ui/**/*.ts",
+    "ui/**/*.tsx"
+  ],
+  "exclude": [
+    "ui/dist"
   ]
 }
