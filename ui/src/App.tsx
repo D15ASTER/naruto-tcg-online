@@ -285,7 +285,7 @@ export function App() {
       setHd({ ...d, x: e.clientX, y: e.clientY, moved, zone: dropRef.current.zoneOk(d.uid, z) ? z : null });
     };
     const up = (e: globalThis.PointerEvent) => {
-      const d = hdRef.current; setHd(null);
+      const d = hdRef.current; setHd(null); anyDrag.current = !!dragRef.current;
       if (!d?.moved) return; // quick tap: the click opens the inspector
       dragged.current = true;
       setTimeout(() => { dragged.current = false; }, 0);
@@ -315,13 +315,14 @@ export function App() {
   }, [handDragging]);
 
   // iOS Safari: swallow touch scrolling/panning while any card drag is active.
-  const anyDrag = dragging || handDragging;
+  // Installed for the whole duel (not after React commits the drag state): on iOS a touchmove that lands before the
+  // listener exists can start a native pan, which fires pointercancel and kills the drag.
+  const anyDrag = useRef(false); anyDrag.current = dragging || handDragging;
   useEffect(() => {
-    if (!anyDrag) return;
-    const block = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+    const block = (e: TouchEvent) => { if (anyDrag.current && e.cancelable) e.preventDefault(); };
     window.addEventListener('touchmove', block, { passive: false });
     return () => window.removeEventListener('touchmove', block);
-  }, [anyDrag]);
+  }, []);
   function dropCls(p: PlayerId, zone: 'char' | 'support') {
     if (p !== YOU) return '';
     const on = !!hd?.moved && zoneOk(hd.uid, zone);
@@ -468,7 +469,7 @@ export function App() {
           <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
-              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting) setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
+              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
                 style={{ left: i * step, rotate: off * 2.5 + 'deg', translate: '0 ' + off * off * 2.2 + 'px', zIndex: i } as CSSProperties}
                 onClick={() => { if (dragged.current) { dragged.current = false; return; } if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
             })}
@@ -484,7 +485,7 @@ export function App() {
           if (!h) return null;
           const c = requireCard(h.cardId);
           const acts = actionsFor(s, legal, { owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid });
-          const snip = c.support?.text.en ?? c.skills[0]?.text.en ?? '';
+          const snip = [c.support?.text.en, ...c.skills.map((sk) => sk.text.en)].filter(Boolean).join(' '); // full effect, not just the first skill line
           return (
             <>
               <div className="peek-dismiss" onPointerDown={() => setPeek(null)} />

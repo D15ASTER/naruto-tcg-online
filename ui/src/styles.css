@@ -339,7 +339,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; width: 100%; height: 100%; }
 .app.duel { position: fixed; inset: 0; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 .app.duel .side, .app.duel .center, .app.duel .hand { touch-action: none; }
-.in-hand, .in-hand * { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.fan > span, .in-hand, .in-hand * { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .in-hand.lifting { opacity: .35; }
 .hand-ghost { position: fixed; z-index: 60; width: 100px; pointer-events: none; transform: translate(-50%, -60%) rotate(-4deg) scale(1.1); filter: drop-shadow(0 14px 18px rgba(0,0,0,.75)); }
 .hand-ghost .card { width: 100%; animation: none; }
@@ -605,7 +605,7 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; po
 .peek-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .peek-info b { font: 800 15px/1.1 'Fira Sans', sans-serif; }
 .peek-info small { font: 600 10px 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-primaryHighlight); }
-.peek-info p { margin: 0; font-size: 11.5px; color: var(--surface-textSecondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek-info p { margin: 0; font-size: 11.5px; line-height: 1.35; color: var(--surface-textSecondary); white-space: normal; overflow-wrap: anywhere; max-height: 24dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 .peek-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
 .peek-acts .btn { min-height: 36px; padding: 0 12px; font-size: 13px; }
 
