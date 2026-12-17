@@ -29,6 +29,7 @@ export function HomeMenu({ setup, canResume, cosmetics, onCosmetics, onStart, on
   const [view, setView] = useState<View>('main');
   const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | null>(null);
   const [inspect, setInspect] = useState<CardData | null>(null);
+  const [coverFor, setCoverFor] = useState<string | null>(null);
   const deck = STARTER_DECKS.find((d) => d.key === setup.you) ?? STARTER_DECKS[0];
   const leader = requireCard(deck.leaderId);
 
@@ -77,7 +78,7 @@ export function HomeMenu({ setup, canResume, cosmetics, onCosmetics, onStart, on
           <h1>{{ decks: 'Deck Builder', gallery: 'Card Gallery', cosmetics: 'Cosmetics', rules: 'Rules & Guide' }[view]}</h1>
         </header>
         <div className="hm-scroll">
-          {view === 'decks' && <DeckBuilder cosmetics={cosmetics} onCosmetics={onCosmetics} />}
+          {view === 'decks' && <DeckBuilder cosmetics={cosmetics} onEditCover={setCoverFor} />}
           {view === 'gallery' && <Gallery onInspect={setInspect} />}
           {view === 'cosmetics' && <CosmeticsPicker value={cosmetics} onChange={onCosmetics} />}
           {view === 'rules' && <Rules />}
@@ -106,6 +107,7 @@ export function HomeMenu({ setup, canResume, cosmetics, onCosmetics, onStart, on
           </div>
         </div>
       )}
+      {coverFor && <CoverSheet deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} onClose={() => setCoverFor(null)} />}
       {inspect && <CardInspector card={inspect} onClose={() => setInspect(null)} />}
     </main></div>
   );
@@ -159,7 +161,12 @@ function SetupSheet({ setup, cosmetics, onStart, onClose }: { setup: DuelSetup; 
 }
 
 const SUMMON_COVERS = ['S-001', ...CARDS.filter((c) => c.type === 'summon' && c.id !== 'S-001').map((c) => c.id), ...SUMMON_ALTS];
-function DeckBuilder({ cosmetics, onCosmetics }: { cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void }) {
+const Pencil = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" />
+  </svg>
+);
+function DeckBuilder({ cosmetics, onEditCover }: { cosmetics: Cosmetics; onEditCover: (k: string) => void }) {
   const [open, setOpen] = useState<string | null>(STARTER_DECKS[0].key);
   return (
     <>
@@ -168,25 +175,15 @@ function DeckBuilder({ cosmetics, onCosmetics }: { cosmetics: Cosmetics; onCosme
         const total = Object.values(d.counts).reduce((a, b) => a + b, 0);
         return (
           <section key={d.key} className="hm-deck">
-            <button type="button" className={'deck ' + (open === d.key ? 'on' : '')} aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
-              <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {requireCard(d.leaderId).name.en}</small></span><i>{open === d.key ? '▾' : '▸'}</i>
-            </button>
-            {open === d.key && (() => {
-              const cur = cosmetics.deckCovers?.[d.key] ?? '';
-              const pick = (id: string) => onCosmetics({ ...cosmetics, deckCovers: { ...cosmetics.deckCovers, [d.key]: id } });
-              return (
-                <div className="hm-cover">
-                  <h3>Deck Image</h3>
-                  <div className="hm-covers" role="radiogroup" aria-label={'Deck image for ' + d.name}>
-                    {[['', 'Leader'], ...SUMMON_COVERS.map((id) => [id, id])].map(([id, label]) => (
-                      <button type="button" role="radio" aria-checked={cur === id} key={id || 'leader'} className={'hm-cover-opt ' + (cur === id ? 'on' : '')} onClick={() => pick(id)}>
-                        <img src={id ? summonArt(id) : artOf(d.leaderId)} alt="" loading="lazy" /><small>{id ? label : 'Leader (Default)'}</small>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })()}
+            <div className="hm-deck-row">
+              <button type="button" className={'deck ' + (open === d.key ? 'on' : '')} aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
+                <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {requireCard(d.leaderId).name.en}</small></span><i>{open === d.key ? '▾' : '▸'}</i>
+              </button>
+              <button type="button" className="hm-pencil" aria-label={'Edit cover for ' + d.name} onClick={() => onEditCover(d.key)}><Pencil /></button>
+            </div>
+            {open === d.key && (
+              <button type="button" className="hm-edit-cover" onClick={() => onEditCover(d.key)}><Pencil /> Edit Cover</button>
+            )}
             {open === d.key && (
               <ul className="hm-list">
                 <li className="lead"><img src={artOf(d.leaderId)} alt="" /><span>{requireCard(d.leaderId).name.en} <small>Leader</small></span><b>×1</b></li>
@@ -201,6 +198,40 @@ function DeckBuilder({ cosmetics, onCosmetics }: { cosmetics: Cosmetics; onCosme
         );
       })}
     </>
+  );
+}
+
+
+function CoverSheet({ deckKey, cosmetics, onCosmetics, onClose }: { deckKey: string; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onClose: () => void }) {
+  const cd = STARTER_DECKS.find((d) => d.key === deckKey)!;
+  const cur = cosmetics.deckCovers?.[cd.key] ?? '';
+  const pick = (id: string) => { onCosmetics({ ...cosmetics, deckCovers: { ...cosmetics.deckCovers, [cd.key]: id } }); onClose(); };
+  const tile = (id: string, src: string | undefined, label: string, on: boolean) => (
+    <button type="button" role="radio" aria-checked={on} key={id || 'leader'} className={'hm-cover-opt ' + (on ? 'on' : '')} onClick={() => pick(id)}>
+      <img src={src} alt="" loading="lazy" /><small>{label}</small>
+    </button>
+  );
+  return (
+  <div className="scrim hm-scrim" onClick={onClose}>
+    <div className="hm-sheet tall" role="dialog" aria-label={'Choose deck cover for ' + cd.name} onClick={(e) => e.stopPropagation()}>
+      <h3>Choose Deck Cover</h3>
+      <p className="hm-note">{cd.name}</p>
+      <section className="hm-cover">
+        <h3>Cards in this Deck</h3>
+        <div className="hm-covers" role="radiogroup" aria-label="Cards in this deck">
+          {tile('', artOf(cd.leaderId), 'Leader (Default)', !cur || cur === cd.leaderId)}
+          {Object.keys(cd.counts).filter((id) => id !== cd.leaderId).map((id) => tile(id, artOf(id), requireCard(id).name.en ?? id, cur === id))}
+        </div>
+      </section>
+      <section className="hm-cover">
+        <h3>Extra Summon Cards</h3>
+        <div className="hm-covers" role="radiogroup" aria-label="Extra Summon cards">
+          {SUMMON_COVERS.map((id) => tile(id, summonArt(id), id, cur === id))}
+        </div>
+      </section>
+      <button type="button" className="btn ghost" onClick={onClose}>Close</button>
+    </div>
+  </div>
   );
 }
 

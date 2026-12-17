@@ -436,6 +436,7 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; po
 
 /* Deck Image picker (Deck Builder) */
 .hm-cover { padding: 8px 4px 2px; }
+.hm-cover h3 { margin: 0; }
 .hm-cover h3 { margin: 0 0 6px; font: 800 12px 'Barlow Semi Condensed', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--brand-gold); }
 .hm-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
 .hm-cover-opt { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: 0; background: none; cursor: pointer; min-width: 0; }
@@ -445,3 +446,18 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; po
 .hm-cover-opt.on small { color: var(--brand-primaryHighlight); }
 /* Custom Summon cover in the lobby hero: full-bleed centered crop, never stretched */
 .hm-hero-art.cover { inset: 0; left: 0; top: 0; width: 100%; height: 100%; transform: none; object-fit: cover; object-position: center 25%; }
+
+/* Deck cover edit: pencil on each deck row + compact Edit Cover inside the expanded deck */
+.hm-deck-row { display: flex; align-items: stretch; gap: 6px; }
+.hm-deck-row .deck { flex: 1; min-width: 0; }
+.hm-pencil { flex: 0 0 48px; display: grid; place-items: center; border: 0; cursor: pointer; color: var(--brand-primaryHighlight);
+  background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,214,170,.16);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.hm-pencil svg, .hm-edit-cover svg { width: 20px; height: 20px; }
+.hm-pencil:active, .hm-edit-cover:active { transform: scale(.96); }
+.hm-edit-cover { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; cursor: pointer;
+  font: 800 12px 'Barlow Semi Condensed', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--brand-gold);
+  background: rgba(255,216,106,.08); box-shadow: inset 0 0 0 1px rgba(255,216,106,.4);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.hm-edit-cover svg { width: 16px; height: 16px; }
+.hm-sheet .hm-cover h3 { font-size: 13px; }

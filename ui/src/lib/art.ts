@@ -14,7 +14,7 @@ export function loadCosmetics(): Cosmetics {
   try { return { ...DEFAULT_COSMETICS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return DEFAULT_COSMETICS; }
 }
 export function saveCosmetics(c: Cosmetics) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* private mode */ } }
-/** Per-deck cover: a chosen Summon art, else the deck's Leader art. */
+/** Per-deck cover: a chosen Summon art or any card id, else the deck's Leader art. */
 export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) =>
   (c.deckCovers?.[deckKey] && summonArt(c.deckCovers[deckKey])) || artOf(leaderId);
 export const summonArt = (id: string) => artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');
