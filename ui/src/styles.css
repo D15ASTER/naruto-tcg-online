@@ -274,14 +274,6 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .hm-head.sub h1 { font-size: 22px; }
 .hm-gear, .hm-back { min-width: 44px; min-height: 44px; border: 1px solid rgba(255,214,170,.16); border-radius: 12px; background: rgba(255,255,255,.05); cursor: pointer; font-size: 22px; }
 .hm-back { padding: 0 12px; margin-right: 10px; font: 700 15px 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
-.hm-banner { position: relative; flex: 0 0 auto; height: clamp(170px, 27dvh, 230px); display: flex; flex-direction: column; justify-content: flex-end; padding: 16px;
-  border-radius: 20px; overflow: hidden; background-size: cover; background-position: 70% 18%; border: 1px solid rgba(235,97,1,.45);
-  box-shadow: 0 14px 34px rgba(0,0,0,.55), inset 0 0 60px rgba(235,97,1,.18), 0 0 28px rgba(235,97,1,.18); }
-.hm-banner::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 78% 40%, rgba(244,141,34,.28), transparent 42%); mix-blend-mode: screen; }
-.hm-banner small { font: 700 11px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--brand-primaryHighlight); }
-.hm-banner h2 { margin: 6px 0 4px; font: 800 30px/1 'Fira Sans', sans-serif; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
-.hm-banner p { margin: 0; font: 600 14px 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--surface-textSecondary); }
-.hm-banner em { margin-left: 6px; padding: 2px 8px; border-radius: 99px; font-style: normal; font-size: 11px; color: #1c0b00; background: var(--brand-gold); }
 .hm-cta { display: flex; flex-direction: column; gap: 8px; }
 .hm-solo { min-height: 62px; border: 0; border-radius: 16px; cursor: pointer; font: 800 24px/1 'Fira Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #fff;
   background: linear-gradient(180deg, #ff9a3a, #eb6101 55%, #c14f02); box-shadow: 0 8px 22px rgba(235,97,1,.4), inset 0 1px 0 rgba(255,255,255,.35); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
@@ -294,7 +286,6 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   border-radius: 16px; border: 1px solid rgba(255,214,170,.12); overflow: hidden; transition: transform .15s;
   background: radial-gradient(90% 80% at 100% 0%, rgba(235,97,1,.22), transparent 70%), linear-gradient(160deg, #171b24, #0e1117); }
 .hm-tile::before { position: absolute; top: 6px; right: 12px; font-size: 30px; opacity: .55; }
-.t-decks::before { content: '🗂'; } .t-gallery::before { content: '🎴'; } .t-cosmetics::before { content: '✨'; } .t-rules::before { content: '📜'; }
 .hm-tile b { font: 800 18px/1 'Fira Sans', sans-serif; }
 .hm-tile small { font-size: 11px; color: var(--surface-textMuted); }
 .hm-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
@@ -374,3 +365,71 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; po
   flex: 1;
   min-height: 0;
 }
+
+/* ---------- Master Duel-style Home Lobby (ui only) ---------- */
+.hm-ico { width: 22px; height: 22px; flex: none; }
+.frame.home { --lc: var(--red); isolation: isolate; background:
+  radial-gradient(120% 42% at 50% 0%, color-mix(in srgb, var(--lc) 30%, transparent), transparent 68%),
+  radial-gradient(90% 36% at 50% 100%, color-mix(in srgb, var(--lc) 12%, transparent), transparent 70%),
+  linear-gradient(180deg, #0d1017, #080a0f 55%, #050608); }
+.frame.home.lc-blue { --lc: var(--blue); } .frame.home.lc-green { --lc: var(--green); }
+.frame.home > :not(.hm-seal):not(.scrim) { position: relative; z-index: 1; }
+.hm-seal { position: absolute; z-index: 0; top: 4%; left: 50%; width: 460px; height: 460px; margin-left: -230px; color: var(--lc); opacity: .07; pointer-events: none; animation: seal-spin 120s linear infinite; }
+@keyframes seal-spin { to { transform: rotate(360deg); } }
+
+.hm-head { min-height: 44px; padding-bottom: 8px; border-bottom: 1px solid color-mix(in srgb, var(--lc) 28%, transparent); }
+.hm-head h1 { display: flex; align-items: center; gap: 8px; font-size: 22px; letter-spacing: .08em; }
+.hm-emblem { width: 26px; height: 26px; color: var(--brand-primaryHighlight); }
+.hm-hud-right { display: flex; align-items: center; gap: 8px; }
+.hm-fmt { padding: 5px 9px; font: 800 12px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .14em; color: var(--brand-gold);
+  background: rgba(255,216,106,.08); box-shadow: inset 0 0 0 1px rgba(255,216,106,.4); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.hm-gear { display: grid; place-items: center; color: var(--surface-textSecondary); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.hm-back { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+
+.hm-hero { position: relative; flex: 0 0 auto; height: clamp(200px, 31dvh, 270px); overflow: hidden;
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  background: #050608; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lc) 60%, transparent); }
+.hm-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lc) 55%, transparent),
+  inset 0 -90px 70px -30px rgba(5,6,8,.95); }
+.hm-hero-art { position: absolute; left: 50%; top: -62px; width: 172%; max-width: none; transform: translateX(-49%); }
+.hm-head h1 { white-space: nowrap; font-size: 20px; }
+.hm-hero::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: screen; opacity: .55;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.22) 47%, color-mix(in srgb, var(--lc) 30%, transparent) 52%, transparent 64%) 100% 100% / 300% 300%;
+  animation: sheen 7s ease-in-out infinite; }
+.hm-plate { position: absolute; z-index: 2; left: 14px; bottom: 12px; right: 104px; }
+.hm-plate small { display: flex; align-items: center; gap: 6px; font: 700 11px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--lc) 70%, #fff); }
+.hm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lc); box-shadow: 0 0 8px var(--lc); }
+.hm-plate h2 { margin: 6px 0 4px; font: 800 26px/1 'Fira Sans', sans-serif; text-shadow: 0 2px 10px rgba(0,0,0,.85); }
+.hm-plate p { margin: 0; font: 600 13px 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--surface-textSecondary); }
+.hm-plate em { margin-left: 6px; padding: 2px 8px; font-style: normal; font-size: 11px; color: #1c0b00; background: var(--brand-gold); }
+.hm-swap { position: absolute; z-index: 3; right: 12px; bottom: 14px; min-height: 44px; padding: 0 14px; border: 0; cursor: pointer;
+  font: 800 14px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #fff;
+  background: color-mix(in srgb, var(--lc) 35%, rgba(8,10,15,.85)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lc) 75%, #fff);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.hm-swap:active { transform: scale(.97); }
+
+.hm-solo { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 0;
+  clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+  background: linear-gradient(180deg, #ffb05a 0%, #f48d22 18%, #eb6101 52%, #d76422 82%, #a8430a 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 0 rgba(0,0,0,.35); }
+.hm-solo .hm-ico { width: 26px; height: 26px; }
+.hm-solo::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none; transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: cta-sweep 4.2s ease-in-out infinite; }
+@keyframes cta-sweep { 0%, 55% { left: -40%; } 85%, 100% { left: 120%; } }
+.hm-resume { border-radius: 0; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+
+.hm-tile { border-radius: 0; border: 0; padding: 14px;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  background: linear-gradient(90deg, var(--brand-primaryHighlight), transparent 60%) top / 100% 2px no-repeat,
+    radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--lc) 22%, transparent), transparent 70%), linear-gradient(160deg, rgba(26,31,42,.95), rgba(11,14,20,.95));
+  box-shadow: inset 0 0 0 1px rgba(255,214,170,.14), inset 0 -30px 40px -30px rgba(0,0,0,.9); }
+.hm-tile::before { content: none; }
+.hm-tile-ico { position: absolute; top: 12px; left: 14px; width: 34px; height: 34px; color: var(--brand-primaryHighlight); opacity: .9; }
+.hm-mini { position: absolute; top: 10px; left: 14px; display: flex; gap: 4px; }
+.hm-mini img { width: 30px; aspect-ratio: .716; object-fit: cover; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,216,106,.45), 0 3px 8px rgba(0,0,0,.6); }
+.hm-mini img + img { transform: translateY(6px) rotate(4deg); }
+
+.hm-sheet { border-radius: 0; clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%, 0 18px);
+  background: linear-gradient(180deg, rgba(22,26,35,.96), rgba(8,10,15,.98)); box-shadow: inset 0 1px 0 rgba(235,97,1,.6); backdrop-filter: blur(10px); }
+.hm-sheet .deck { border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.hm-kv { border-radius: 0; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }

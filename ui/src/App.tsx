@@ -380,7 +380,8 @@ export function App() {
   };
 
   if (screen === 'home') return <HomeMenu setup={setup} canResume={started && !s.winner} cosmetics={cosmetics} onCosmetics={setCosmetics}
-    onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => setScreen('duel')} />;
+    onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => setScreen('duel')}
+    onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))} />;
 
   return (
     <div className={'app duel ' + (reduced ? 'reduced ' : '') + (targeting ? 'targeting' : '')}>
