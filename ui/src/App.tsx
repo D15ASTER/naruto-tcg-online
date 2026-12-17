@@ -7,8 +7,8 @@ import { getCard, requireCard, type CardData } from '../../data/cards';
 import { STARTER_DECKS, expandCounts } from '../../data/starter-decks';
 import { onCardActionVfx, type VfxKind } from './vfx/hooks';
 
-const ART = import.meta.glob<string>('../../data/assets/**/*.webp', { eager: true, query: '?url', import: 'default' });
-const artOf = (id: string) => { const a = getCard(id)?.art; return a ? ART['../../data/' + a] : undefined; };
+import { HomeMenu } from './HomeMenu';
+import { artOf, summonArt, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const YOU: PlayerId = 'p1';
 const AI: PlayerId = 'p2';
@@ -84,13 +84,13 @@ function eventText(e: GameEvent | undefined): string {
   return [who, verb, name].filter(Boolean).join(' ');
 }
 
-function Card({ id, className = '', onClick, style, back, children }:
-  { id: string; className?: string; onClick?: (e: { currentTarget: Element }) => void; style?: CSSProperties; back?: boolean; children?: ReactNode }) {
+function Card({ id, className = '', onClick, style, back, src, children }:
+  { id: string; className?: string; onClick?: (e: { currentTarget: Element }) => void; style?: CSSProperties; back?: boolean; src?: string; children?: ReactNode }) {
   const c = getCard(id);
   return (
     <button type="button" className={'card ' + (c && !back && isFoil(c) ? 'foil ' : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
       onClick={onClick} aria-label={back ? 'Face-down card' : c?.name.en ?? id}>
-      {back ? <span className="back" /> : <img src={artOf(id)} alt="" draggable={false} />}
+      {back ? <span className="back" /> : <img src={src ?? artOf(id)} alt="" draggable={false} />}
       {children}
     </button>
   );
@@ -113,6 +113,10 @@ export function App() {
   const [drag, setDrag] = useState<{ sel: Sel; x0: number; y0: number; x: number; y: number; ax: number; ay: number; moved: boolean; hover: string | null } | null>(null);
   const dragged = useRef(false); // swallow the click that follows a swipe
   const frameRef = useRef<HTMLElement>(null);
+  const [screen, setScreen] = useState<'home' | 'duel'>(params.has('deck') ? 'duel' : 'home');
+  const [started, setStarted] = useState(false); // a duel was started from the Home menu
+  const [cosmetics, setCosmeticsState] = useState<Cosmetics>(loadCosmetics);
+  const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
 
   // AI pacing: one action per natural beat so the player can watch it play.
   useEffect(() => {
@@ -136,7 +140,7 @@ export function App() {
   const decider = deciderOf(s);
   const legal = decider === YOU ? getLegalActions(s, YOU) : [];
   const act = (a: Action) => { setSel(null); setTgt(null); setPop(null); setS((cur) => applyAction(cur, a)); };
-  const start = (o: Setup) => { setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); };
+  const start = (o: Setup) => { setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const hasActs = (q: Sel) => actionsFor(s, legal, q).length > 0;
   const atk = s.pendingAttack;
   const swiping = !!drag?.moved;
@@ -233,6 +237,7 @@ export function App() {
         <div className="piles">
           <span><b>{pl.hand.length}</b>Hand</span><span><b>{pl.deck.length}</b>Deck</span><span><b>{pl.trash.length}</b>Trash</span>
         </div>
+        {p === AI && <button type="button" className="home-btn" aria-label="Home menu" onClick={() => { setPop(null); setScreen('home'); }}>⌂ Home</button>}
         {p === AI && <button type="button" className="menu-btn" disabled={targeting} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button>}
       </div>
     );
@@ -245,10 +250,10 @@ export function App() {
     return (
       <div className={'resources ' + p} aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
         <div className="chakra-strip">
-          {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} back={!c.faceUp} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
+          {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : undefined} back={!c.faceUp} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
         </div>
         <b className="chakra-count">{up}<small>/{pl.chakra.length}</small></b>
-        <Card id={pl.summonCardId} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
+        <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : undefined} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
       </div>
     );
   };
@@ -313,6 +318,9 @@ export function App() {
     e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
     e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
   };
+
+  if (screen === 'home') return <HomeMenu setup={setup} canResume={started && !s.winner} cosmetics={cosmetics} onCosmetics={setCosmetics}
+    onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => setScreen('duel')} />;
 
   return (
     <div className={'app ' + (reduced ? 'reduced ' : '') + (targeting ? 'targeting' : '')}>
