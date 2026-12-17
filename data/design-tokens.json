@@ -1,0 +1,223 @@
+{
+ "brand": {
+  "primary": "#eb6101",
+  "primaryStrong": "#d76422",
+  "primaryDeep": "#c16303",
+  "primaryHighlight": "#f48d22",
+  "primarySoft": "#fe8b25",
+  "gold": "#ffd86a",
+  "goldDeep": "#fabf4d",
+  "note": "Orange primary accent (Collin). #d76422 = official Chakra card orange (CP-001); #eb6101 = simulator accent; #f48d22/#fe8b25 = Support label orange."
+ },
+ "surface": {
+  "bg": "#120c08",
+  "bgElevated": "#1c140e",
+  "panel": "#241910",
+  "ink": "#1c0b00",
+  "paper": "#f6f2ff",
+  "textPrimary": "#fff6ec",
+  "textSecondary": "#d9c4ae",
+  "textMuted": "#8f7a66",
+  "divider": "rgba(255,214,170,0.12)"
+ },
+ "cardColors": {
+  "red": {
+   "frame": "#e33b7a",
+   "nameplates": [
+    "#f6619f",
+    "#f68ab1",
+    "#f67dad",
+    "#d74572",
+    "#dd5d6b",
+    "#c63542",
+    "#cc676c",
+    "#e35453"
+   ]
+  },
+  "blue": {
+   "frame": "#01ceeb",
+   "nameplates": [
+    "#6fcbe1",
+    "#00d2e4",
+    "#22bdd6",
+    "#00afd8",
+    "#13a7c4",
+    "#22a3b7",
+    "#00a2bd",
+    "#2e9fa6"
+   ]
+  },
+  "green": {
+   "frame": "#199b8c"
+  },
+  "exBorder": [
+   "#070803",
+   "#2c1c19",
+   "#0e0a15"
+  ],
+  "chakra": [
+   "#ffd86a",
+   "#fabf4d",
+   "#c16303",
+   "#d76422",
+   "#e96b00"
+  ],
+  "supportLabel": [
+   "#f48d22",
+   "#fe8b25"
+  ]
+ },
+ "state": {
+  "life": "#e33b7a",
+  "damage": "#ff4d3d",
+  "power": "#ffd86a",
+  "health": "#3ddc97",
+  "rested": "#6b5a4c",
+  "target": "#eb6101"
+ },
+ "fonts": {
+  "display": "Fira Sans ExtraBold",
+  "displayAlt": "Barlow Semi Condensed Bold",
+  "body": "Poppins",
+  "jp": "Noto Sans JP",
+  "note": "Card fonts are raster; Fira Sans ExtraBold / Barlow Semi Condensed Bold are closest measured matches."
+ },
+ "radius": {
+  "card": 10,
+  "panel": 16,
+  "button": 12
+ },
+ "cardAspect": 0.716,
+ "sampledFromAudit": {
+  "source": "Hex values sampled with Python/Pillow from the original WebP files served by narutocardgamesimulator.com (/images/cards/en/...). Dominant pixel color of the named region.",
+  "cardColors": {
+   "leaderFrame": {
+    "red_N-001": "#e33b7a",
+    "blue_N-012": "#01ceeb"
+   },
+   "characterNameplate_red": {
+    "N-004": "#f6619f",
+    "N-008": "#f68ab1",
+    "N-011": "#f67dad",
+    "N-006": "#d74572",
+    "N-007": "#dd5d6b",
+    "K-039": "#c63542",
+    "N-choji": "#cc676c",
+    "N-hinata": "#e35453"
+   },
+   "characterNameplate_blue": {
+    "N-015": "#6fcbe1",
+    "N-013": "#00d2e4",
+    "N-016": "#22bdd6",
+    "N-019": "#00afd8",
+    "N-021": "#13a7c4",
+    "N-010": "#22a3b7",
+    "N-sakura": "#00a2bd",
+    "N-orochimaru": "#2e9fa6"
+   },
+   "sampleRevealNameplate": {
+    "red": {
+     "SAMPLE-2": "#da517b",
+     "SAMPLE-4": "#e4578d",
+     "SAMPLE-5": "#de316b",
+     "SAMPLE-8": "#dc336c",
+     "SAMPLE-9": "#d83072"
+    },
+    "blue": {
+     "SAMPLE-3": "#03b1d6",
+     "SAMPLE-6": "#009bb1",
+     "SAMPLE-7": "#2ca6ba"
+    },
+    "green": {
+     "SAMPLE-10_Tsunade": "#199b8c"
+    }
+   },
+   "exCharacter": {
+    "N-005_Gamabunta_border": "#070803",
+    "N-005_nameplate": "#ea75a3",
+    "N-014_SasukeEX_border": "#2c1c19",
+    "N-014_nameplate": "#01bbde",
+    "N-022_Manda_nameplate": "#00b2c8",
+    "N-naruto-ex_border": "#0e0a15",
+    "N-naruto-ex_band": "#d2484e"
+   },
+   "chakraCards": {
+    "C-001_border_top": "#ffd86a",
+    "C-001_border_side": "#fabf4d",
+    "C-001_footer_band": "#423e39",
+    "C-002_to_C-005_border": "#c16303",
+    "CP-001_border": "#d76422",
+    "CP-001-yankees_border": "#e96b00"
+   },
+   "summonCards": {
+    "S-001_border": "#ffffff",
+    "S-001_art_dark": "#292929",
+    "S-001_footer": "#4c4e50"
+   },
+   "supportLabelOrange": {
+    "N-004": "#f48d22",
+    "N-015": "#f7ab43",
+    "N-sakura": "#ea7532",
+    "leader_N-001": "#fe8b25",
+    "leader_N-012": "#f48721"
+   },
+   "characterCardBorder": "mostly white/off-white (#ffffff to #f0f0f0); color identity is carried by the nameplate/type band, not the outer border",
+   "nameText": {
+    "onColoredNameplate": "white / near-white (e.g. #ffe5f7, #f2ffff tints)",
+    "leaderName": "black on light panel"
+   }
+  },
+  "referenceSitePalette": {
+   "accent": "#eb6101",
+   "chainRing": "#b34209",
+   "danger_light": "#c8102e",
+   "danger_dark": "#ff6b81",
+   "ink_light": "#1c0b00",
+   "ink_dark": "#f1ecff",
+   "paper_light": "#f6f2ff",
+   "paper_dark": "#16121f",
+   "muted_light": "#8d857f",
+   "muted_dark": "#9d95ad",
+   "chips": [
+    "#0a9a88",
+    "#1c9fd8",
+    "#d81f5a"
+   ]
+  },
+  "exburstPaletteForComparison": {
+   "mainThemeColor": "#f77f00",
+   "Red": "#DB0160",
+   "Blue": "#01A3C6",
+   "Green": "#0D9E50"
+  },
+  "fonts": {
+   "officialCardFonts": "Not identifiable by name: card images are raster WebP with no embedded font metadata. The official font is not published on the simulator.",
+   "cardNameClosestMatches": [
+    {
+     "font": "Fira Sans ExtraBold",
+     "overlapScore": 0.623,
+     "note": "best aspect-preserving silhouette overlap against the N-004 name 'Naruto Uzumaki'"
+    },
+    {
+     "font": "Barlow Semi Condensed Bold",
+     "overlapScore": 0.622
+    },
+    {
+     "font": "Fira Sans Bold",
+     "overlapScore": 0.61
+    },
+    {
+     "font": "Alatsi Regular",
+     "overlapScore": 0.603
+    }
+   ],
+   "cardNameStyle": "Bold geometric/grotesk sans, slightly condensed, white on colored nameplate; leaders use black on a light panel.",
+   "traitLineAndTypeLabel": "Condensed sans (traits line, 'CHARACTER'/'LEADER' label). Automated match was unreliable because the crop was clipped, so no candidate is claimed.",
+   "referenceSiteWebFonts": [
+    "Poppins (300/500/700/900)",
+    "Noto Sans JP"
+   ]
+  },
+  "limitations": "Colors are the dominant pixel in a sampled region and can include anti-aliasing or gradients; SR/foil cards show gradients, so one hex is an approximation. Stat-badge colors were not separately sampled."
+ }
+}

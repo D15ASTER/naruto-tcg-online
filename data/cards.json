@@ -1,0 +1,1976 @@
+{
+ "schemaVersion": 1,
+ "cards": [
+  {
+   "id": "N-001",
+   "simId": "N-001",
+   "name": {
+    "en": "Naruto Uzumaki",
+    "fr": "Naruto Uzumaki",
+    "ja": "うずまきナルト"
+   },
+   "type": "leader",
+   "color": "red",
+   "rarity": "L",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 3,
+    "health": null,
+    "life": 15
+   },
+   "traits": [
+    "Wind",
+    "Jinchuriki",
+    "Hidden Leaf Village",
+    "Team 7"
+   ],
+   "skills": [
+    {
+     "labels": [
+      "Activate: Main"
+     ],
+     "text": {
+      "en": "Flip 1 of your CHAKRA face-down and choose 1 Character: The chosen card gets +3 power during this turn.",
+      "fr": "Retournez 1 de vos CHAKRA face cachée et choisissez 1 Personnage : la carte choisie gagne +3 en puissance pendant ce tour.",
+      "ja": "自分のチャクラ1枚を裏向きにし、キャラ1枚を選ぶ：選んだカードを、このターン中、パワー+3。"
+     }
+    },
+    {
+     "labels": [
+      "Recovery"
+     ],
+     "text": {
+      "en": "If it is the second turn or later, rest this card and flip all of your CHAKRA face-up.",
+      "fr": "À partir du deuxième tour, mettez cette carte au repos et retournez tous vos CHAKRA face visible.",
+      "ja": "第2ターン以降、このカードをレストにし、自分のチャクラすべてを表向きにする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "Activate: Main",
+    "Recovery"
+   ],
+   "artist": "LAYUP",
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-001.webp"
+  },
+  {
+   "id": "N-012",
+   "simId": "N-012",
+   "name": {
+    "en": "Sasuke Uchiha",
+    "fr": "Sasuke Uchiha",
+    "ja": "うちはサスケ"
+   },
+   "type": "leader",
+   "color": "blue",
+   "rarity": "L",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 3,
+    "health": null,
+    "life": 15
+   },
+   "traits": [
+    "Fire",
+    "Lightning",
+    "Uchiha Clan",
+    "The Taka"
+   ],
+   "skills": [
+    {
+     "labels": [
+      "Activate: Main",
+      "Once Per Turn"
+     ],
+     "text": {
+      "en": "Draw 1 card and place 1 card from your hand on top of your deck.",
+      "fr": "Piochez 1 carte, puis placez 1 carte de votre main sur le dessus de votre deck.",
+      "ja": "カード1枚を引き、自分の手札1枚を自分のデッキの上に置く。"
+     }
+    },
+    {
+     "labels": [
+      "Recovery"
+     ],
+     "text": {
+      "en": "If it is the second turn or later, rest this card and flip all of your CHAKRA face-up.",
+      "fr": "À partir du deuxième tour, mettez cette carte au repos et retournez tous vos CHAKRA face visible.",
+      "ja": "第2ターン以降、このカードをレストにし、自分のチャクラすべてを表向きにする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "Activate: Main",
+    "Once Per Turn",
+    "Recovery"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-012.webp"
+  },
+  {
+   "id": "N-002",
+   "simId": "N-choji",
+   "name": {
+    "en": "Choji Akimichi",
+    "fr": "Choji Akimichi",
+    "ja": "秋道チョウジ"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": "R",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 7,
+    "health": 3,
+    "life": null
+   },
+   "traits": [
+    "Taijutsu",
+    "Hidden Leaf Village",
+    "Team 10"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 1,
+    "name": {
+     "en": "Expansion Jutsu",
+     "fr": "Technique de Multiplication Corporelle",
+     "ja": "倍化の術"
+    },
+    "timing": "Quick",
+    "timingKind": "quick",
+    "text": {
+     "en": "Choose 1 Character: Summon this card, and the chosen card's power is doubled during this turn.",
+     "fr": "Choisissez 1 Personnage : invoquez cette carte, et la puissance de la carte choisie est doublée pendant ce tour.",
+     "ja": "キャラ1枚を選ぶ：このカードを登場させ、選んだカードのパワーを、このターン中、2倍にする。"
+    }
+   },
+   "keywords": [
+    "Quick"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-002.webp"
+  },
+  {
+   "id": "N-004",
+   "simId": "N-004",
+   "name": {
+    "en": "Naruto Uzumaki",
+    "fr": "Naruto Uzumaki",
+    "ja": "うずまきナルト"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": "R",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 5,
+    "health": 4,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Jinchuriki",
+    "Hidden Leaf Village",
+    "Team 7"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 2,
+    "name": {
+     "en": "Rasengan",
+     "fr": "Rasengan",
+     "ja": "螺旋丸"
+    },
+    "timing": "During Your Main",
+    "timingKind": "main",
+    "text": {
+     "en": "K.O. all Characters.",
+     "fr": "K.O. tous les Personnages.",
+     "ja": "キャラすべてをKOする。"
+    }
+   },
+   "keywords": [
+    "During Your Main"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-004.webp"
+  },
+  {
+   "id": "N-006",
+   "simId": "N-006",
+   "name": {
+    "en": "Jiraiya",
+    "fr": "Jiraiya",
+    "ja": "自来也"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": "SB",
+   "printedRarity": "SB",
+   "stats": {
+    "damage": 1,
+    "power": 7,
+    "health": 4,
+    "life": null
+   },
+   "traits": [
+    "Fire",
+    "The Legendary Sannin",
+    "Hidden Leaf Village"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 2,
+    "name": {
+     "en": "Fire Style: Toad Flame Bombs",
+     "fr": "Katon : Bombes de Flammes du Crapaud",
+     "ja": "火遁・蝦蟇油炎弾"
+    },
+    "timing": "During Your Opponent's Attack",
+    "timingKind": "counter",
+    "text": {
+     "en": "Choose up to 2 rested Characters: K.O. the chosen cards.",
+     "fr": "Choisissez jusqu'à 2 Personnages au repos : K.O. les cartes choisies.",
+     "ja": "レスト状態のキャラを2枚まで選ぶ：選んだカードをKOする。"
+    }
+   },
+   "keywords": [
+    "During Your Opponent's Attack"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-006.webp"
+  },
+  {
+   "id": "N-007",
+   "simId": "N-007",
+   "name": {
+    "en": "Minato Namikaze",
+    "fr": "Minato Namikaze",
+    "ja": "波風ミナト"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": "SR",
+   "printedRarity": null,
+   "stats": {
+    "damage": 2,
+    "power": 8,
+    "health": 8,
+    "life": null
+   },
+   "traits": [
+    "Wind",
+    "Lightning",
+    "The Five Kage",
+    "Hidden Leaf Village"
+   ],
+   "skills": [
+    {
+     "labels": [
+      "Your Turn"
+     ],
+     "text": {
+      "en": "If this Character has 10 or more power, this Character gains [Rush]. (This card can attack on the turn in which it is summoned.)",
+      "fr": "Si ce Personnage a 10 de puissance ou plus, il gagne [Rush]. (Cette carte peut attaquer lors du tour où elle est invoquée.)",
+      "ja": "このキャラのパワーが10以上なら、このキャラは[Rush]を得る。（このカードは登場したターンにアタックできる。）"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "Your Turn"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-007.webp"
+  },
+  {
+   "id": "N-008",
+   "simId": "N-008",
+   "name": {
+    "en": "Shikamaru Nara",
+    "fr": "Shikamaru Nara",
+    "ja": "奈良シカマル"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": "C",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 6,
+    "health": 4,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Hidden Leaf Village",
+    "Team 10"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 1,
+    "name": {
+     "en": "Shadow Possession Jutsu",
+     "fr": "Technique de l'Imitation de l'Ombre",
+     "ja": "影真似の術"
+    },
+    "timing": "During Your Opponent's Attack",
+    "timingKind": "counter",
+    "text": {
+     "en": "Summon this card and interrupt that attack.",
+     "fr": "Invoquez cette carte et interrompez cette attaque.",
+     "ja": "このカードを登場させ、そのアタックを中止させる。"
+    }
+   },
+   "keywords": [
+    "During Your Opponent's Attack"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-008.webp"
+  },
+  {
+   "id": "N-009",
+   "simId": "K-039",
+   "name": {
+    "en": "Kakashi Hatake",
+    "fr": "Kakashi Hatake",
+    "ja": "はたけカカシ"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": "R",
+   "printedRarity": "\"1\" (printed mark)",
+   "stats": {
+    "damage": 1,
+    "power": 7,
+    "health": 4,
+    "life": null
+   },
+   "traits": [
+    "Lightning",
+    "Hidden Leaf Village",
+    "Team 7"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 1,
+    "name": {
+     "en": "Lightning Blade",
+     "fr": "Raikiri",
+     "ja": "雷切"
+    },
+    "timing": "Support Activated",
+    "timingKind": "response",
+    "text": {
+     "en": "Negate that card. Then, reduce your life by 2.",
+     "fr": "Annulez cette carte. Ensuite, réduisez votre Vie de 2.",
+     "ja": "そのカードを無効にする。その後、自分のライフを2減らす。"
+    }
+   },
+   "keywords": [
+    "Support Activated"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-009.webp"
+  },
+  {
+   "id": "N-010",
+   "simId": "N-010",
+   "name": {
+    "en": "Karin",
+    "fr": "Karin",
+    "ja": "香燐"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": null,
+   "printedRarity": "star-like icon (no letter)",
+   "stats": {
+    "damage": 1,
+    "power": 4,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "The Taka"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 1,
+    "name": {
+     "en": "Hurry up and bite me!",
+     "fr": "Dépêche-toi de me mordre !",
+     "ja": "早く噛みなさいよ！"
+    },
+    "timing": "During Your Opponent's Attack",
+    "timingKind": "counter",
+    "text": {
+     "en": "Summon this card and you gain 2 Life.",
+     "fr": "Invoquez cette carte et gagnez 2 points de Vie.",
+     "ja": "このカードを登場させ、自分のライフを2回復する。"
+    }
+   },
+   "keywords": [
+    "During Your Opponent's Attack"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-010.webp"
+  },
+  {
+   "id": "N-011",
+   "simId": "N-011",
+   "name": {
+    "en": "Ino Yamanaka",
+    "fr": "Ino Yamanaka",
+    "ja": "山中いの"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": "C",
+   "printedRarity": null,
+   "stats": {
+    "damage": 2,
+    "power": 5,
+    "health": 8,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Hidden Leaf Village",
+    "Team 10"
+   ],
+   "skills": [
+    {
+     "labels": [
+      "Activate: Main",
+      "Once Per Turn"
+     ],
+     "text": {
+      "en": "If you have [Shikamaru Nara] and [Choji Akimichi] on the field, your [Ino Yamanaka], [Shikamaru Nara], and [Choji Akimichi] all gain [Rush] and +5 power/+1 damage during this turn. (This card can attack on the turn in which it is summoned.)",
+      "fr": "Si vous avez [Shikamaru Nara] et [Choji Akimichi] sur le terrain, vos [Ino Yamanaka], [Shikamaru Nara] et [Choji Akimichi] gagnent tous [Rush] et +5 en puissance / +1 en dégâts pendant ce tour. (Cette carte peut attaquer lors du tour où elle est invoquée.)",
+      "ja": "自分の「奈良シカマル」と「秋道チョウジ」が場にいる場合、自分の「山中いの」「奈良シカマル」「秋道チョウジ」は、このターン中、[Rush]を得て、パワー+5/ダメージ+1。（このカードは登場したターンにアタックできる。）"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "Activate: Main",
+    "Once Per Turn"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-011.webp"
+  },
+  {
+   "id": "N-013",
+   "simId": "N-013",
+   "name": {
+    "en": "Itachi Uchiha",
+    "fr": "Itachi Uchiha",
+    "ja": "うちはイタチ"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": "SR",
+   "printedRarity": null,
+   "stats": {
+    "damage": 2,
+    "power": 8,
+    "health": 8,
+    "life": null
+   },
+   "traits": [
+    "Fire",
+    "Illusion",
+    "Uchiha Clan",
+    "Akatsuki"
+   ],
+   "skills": [
+    {
+     "labels": [
+      "On Summon"
+     ],
+     "text": {
+      "en": "Choose 1 Leader or Character: Reveal the top card of your deck, and if the revealed card has the {Uchiha Clan} type, the selected card cannot attack during your opponent's next turn.",
+      "fr": "Choisissez 1 Leader ou Personnage : révélez la carte du dessus de votre deck, et si la carte révélée a le type {Uchiha Clan}, la carte choisie ne peut pas attaquer pendant le prochain tour de votre adversaire.",
+      "ja": "リーダーかキャラ1枚を選ぶ：自分のデッキの上から1枚を公開し、公開したカードが{うちは一族}タイプなら、選んだカードは相手の次のターン中アタックできない。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "On Summon"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-013.webp"
+  },
+  {
+   "id": "N-015",
+   "simId": "N-015",
+   "name": {
+    "en": "Sasuke Uchiha",
+    "fr": "Sasuke Uchiha",
+    "ja": "うちはサスケ"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": "R",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 4,
+    "health": 5,
+    "life": null
+   },
+   "traits": [
+    "Lightning",
+    "Uchiha Clan"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 2,
+    "name": {
+     "en": "Chidori: One Thousand Birds",
+     "fr": "Chidori : Mille Oiseaux",
+     "ja": "千鳥"
+    },
+    "timing": "During Your Main",
+    "timingKind": "main",
+    "text": {
+     "en": "K.O. all Characters.",
+     "fr": "K.O. tous les Personnages.",
+     "ja": "キャラすべてをKOする。"
+    }
+   },
+   "keywords": [
+    "During Your Main"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-015.webp"
+  },
+  {
+   "id": "N-016",
+   "simId": "N-016",
+   "name": {
+    "en": "Shisui Uchiha",
+    "fr": "Shisui Uchiha",
+    "ja": "うちはシスイ"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": "R",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 5,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Illusion",
+    "Uchiha Clan",
+    "Hidden Leaf Village"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 1,
+    "name": {
+     "en": "Koto Amatsukami",
+     "fr": "Kotoamatsukami",
+     "ja": "別天神"
+    },
+    "timing": "Support Activated",
+    "timingKind": "response",
+    "text": {
+     "en": "Negate that card. Then, from this turn until the end of your next turn's End Phase, you cannot turn your CHAKRA face-up.",
+     "fr": "Annulez cette carte. Ensuite, de ce tour jusqu'à la fin de la Phase de Fin de votre prochain tour, vous ne pouvez pas retourner vos CHAKRA face visible.",
+     "ja": "そのカードを無効にする。その後、このターンから自分の次のターンのエンドフェイズ終了時まで、自分のチャクラを表向きにできない。"
+    }
+   },
+   "keywords": [
+    "Support Activated"
+   ],
+   "artist": "hoshino.",
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-016.webp"
+  },
+  {
+   "id": "N-017",
+   "simId": "N-orochimaru",
+   "name": {
+    "en": "Orochimaru",
+    "fr": "Orochimaru",
+    "ja": "大蛇丸"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": "SR",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 4,
+    "health": 7,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "The Legendary Sannin",
+    "Village Hidden in the Sound"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 2,
+    "name": {
+     "en": "Striking Shadow Snake",
+     "fr": "Sen'ei Jashu",
+     "ja": "潜影蛇手"
+    },
+    "timing": "During Your Opponent's Attack",
+    "timingKind": "counter",
+    "text": {
+     "en": "Choose up to 2 rested Characters: K.O. the chosen cards.",
+     "fr": "Choisissez jusqu'à 2 Personnages au repos : K.O. les cartes choisies.",
+     "ja": "レスト状態のキャラを2枚まで選ぶ：選んだカードをKOする。"
+    }
+   },
+   "keywords": [
+    "During Your Opponent's Attack"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-017.webp"
+  },
+  {
+   "id": "N-018",
+   "simId": "N-hinata",
+   "name": {
+    "en": "Hinata Hyuga",
+    "fr": "Hinata Hyuga",
+    "ja": "日向ヒナタ"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 5,
+    "health": 5,
+    "life": null
+   },
+   "traits": [
+    "Hyuga Clan",
+    "Hidden Leaf Village",
+    "Team 8"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 1,
+    "name": {
+     "en": "[8-TRIGRAM] Air Palm",
+     "fr": "Hakke Kûshô",
+     "ja": "八卦空掌"
+    },
+    "timing": "During Opponents Attack",
+    "timingKind": "counter",
+    "text": {
+     "en": "Choose 1 non-EX Character: K.O. the chosen card.",
+     "fr": "Choisissez 1 Personnage non-EX : K.O. la carte choisie.",
+     "ja": "EXキャラ以外のキャラ1枚を選ぶ：選んだカードをKOする。"
+    }
+   },
+   "keywords": [
+    "During Opponents Attack"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-018.webp"
+  },
+  {
+   "id": "N-019",
+   "simId": "N-019",
+   "name": {
+    "en": "Jugo",
+    "fr": "Jugo",
+    "ja": "重吾"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": "C",
+   "printedRarity": "C-1 (printed symbol/mark, reads \"C-1\")",
+   "stats": {
+    "damage": 2,
+    "power": 9,
+    "health": 7,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "The Taka"
+   ],
+   "skills": [
+    {
+     "labels": [
+      "When Attacking"
+     ],
+     "text": {
+      "en": "Reveal the top card of your deck, and if the revealed card is a [Sasuke Uchiha] or {The Taka} type card other than an EX Character, summon that card.",
+      "fr": "Révélez la carte du dessus de votre deck, et si la carte révélée est une carte [Sasuke Uchiha] ou de type {The Taka} autre qu'un Personnage EX, invoquez cette carte.",
+      "ja": "自分のデッキの上から1枚を公開し、公開したカードがEXキャラ以外の「うちはサスケ」か{鷹}タイプのカードなら、そのカードを登場させる。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "When Attacking"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-019.webp"
+  },
+  {
+   "id": "N-020",
+   "simId": "N-sakura",
+   "name": {
+    "en": "Sakura Haruno",
+    "fr": "Sakura Haruno",
+    "ja": "春野サクラ"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": "R",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 6,
+    "health": 4,
+    "life": null
+   },
+   "traits": [
+    "Taijutsu",
+    "Hidden Leaf Village",
+    "Team 7"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 1,
+    "name": {
+     "en": "Cha!",
+     "fr": "Cha !",
+     "ja": "しゃーんなろー！"
+    },
+    "timing": "During Your Opponent's Attack",
+    "timingKind": "counter",
+    "text": {
+     "en": "Choose 1 Character: Return the chosen card to the owner's hand.",
+     "fr": "Choisissez 1 Personnage : renvoyez la carte choisie dans la main de son propriétaire.",
+     "ja": "キャラ1枚を選ぶ：選んだカードを持ち主の手札に戻す。"
+    }
+   },
+   "keywords": [
+    "During Your Opponent's Attack"
+   ],
+   "artist": "Odomika",
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-020.webp"
+  },
+  {
+   "id": "N-021",
+   "simId": "N-021",
+   "name": {
+    "en": "Suigetsu Hozuki",
+    "fr": "Suigetsu Hozuki",
+    "ja": "水月"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": null,
+   "printedRarity": "curved icon (no letter)",
+   "stats": {
+    "damage": 1,
+    "power": 5,
+    "health": 5,
+    "life": null
+   },
+   "traits": [
+    "Water",
+    "The Taka"
+   ],
+   "skills": [],
+   "support": {
+    "cost": 1,
+    "name": {
+     "en": "Water Transformation Jutsu",
+     "fr": "Technique d'Hydrification",
+     "ja": "水化の術"
+    },
+    "timing": "Quick",
+    "timingKind": "quick",
+    "text": {
+     "en": "Choose 1 Character: Summon this card, and the chosen card will not be affected by your opponent's Support effects during this turn.",
+     "fr": "Choisissez 1 Personnage : invoquez cette carte, et la carte choisie n'est pas affectée par les effets de Soutien de votre adversaire pendant ce tour.",
+     "ja": "キャラ1枚を選ぶ：このカードを登場させ、選んだカードは、このターン中、相手のサポートの効果を受けない。"
+    }
+   },
+   "keywords": [
+    "Quick"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-021.webp"
+  },
+  {
+   "id": "SAMPLE-1",
+   "simId": "N-reveal-01",
+   "name": {
+    "en": "Orochimaru",
+    "fr": "Orochimaru",
+    "ja": "大蛇丸"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "The Legendary Sannin",
+    "Village Hidden in the Sound"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-1.webp"
+  },
+  {
+   "id": "SAMPLE-10",
+   "simId": "N-reveal-10",
+   "name": {
+    "en": "Tsunade",
+    "fr": "Tsunade",
+    "ja": "綱手"
+   },
+   "type": "character",
+   "color": "green",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Hidden Leaf Village"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-10.webp"
+  },
+  {
+   "id": "SAMPLE-11",
+   "simId": null,
+   "name": {
+    "en": "Sasuke Uchiha",
+    "fr": null,
+    "ja": null
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Lightning",
+    "Uchiha Clan"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-11.webp"
+  },
+  {
+   "id": "SAMPLE-12",
+   "simId": null,
+   "name": {
+    "en": "Naruto Uzumaki",
+    "fr": null,
+    "ja": null
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Jinchuriki",
+    "Hidden Leaf Village",
+    "Team 7"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-12.webp"
+  },
+  {
+   "id": "SAMPLE-2",
+   "simId": "N-reveal-02",
+   "name": {
+    "en": "Boruto Uzumaki",
+    "fr": "Boruto Uzumaki",
+    "ja": "うずまきボルト"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Lightning",
+    "Hidden Leaf Village"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-2.webp"
+  },
+  {
+   "id": "SAMPLE-3",
+   "simId": "N-reveal-03",
+   "name": {
+    "en": "Sasuke Uchiha",
+    "fr": "Sasuke Uchiha",
+    "ja": "うちはサスケ"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Hidden Leaf Village"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-3.webp"
+  },
+  {
+   "id": "SAMPLE-4",
+   "simId": "N-reveal-04",
+   "name": {
+    "en": "Naruto Uzumaki",
+    "fr": "Naruto Uzumaki",
+    "ja": "うずまきナルト"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Hidden Leaf Village"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-4.webp"
+  },
+  {
+   "id": "SAMPLE-5",
+   "simId": "N-reveal-05",
+   "name": {
+    "en": "Jiraiya",
+    "fr": "Jiraiya",
+    "ja": "自来也"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Hidden Leaf Village"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-5.webp"
+  },
+  {
+   "id": "SAMPLE-6",
+   "simId": "N-reveal-06",
+   "name": {
+    "en": "Itachi Uchiha",
+    "fr": "Itachi Uchiha",
+    "ja": "うちはイタチ"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Akatsuki Organization"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-6.webp"
+  },
+  {
+   "id": "SAMPLE-7",
+   "simId": "N-reveal-07",
+   "name": {
+    "en": "Sasuke Uchiha",
+    "fr": "Sasuke Uchiha",
+    "ja": "うちはサスケ"
+   },
+   "type": "character",
+   "color": "blue",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Lightning",
+    "The Taka"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-7.webp"
+  },
+  {
+   "id": "SAMPLE-8",
+   "simId": "N-reveal-08",
+   "name": {
+    "en": "Naruto Uzumaki",
+    "fr": "Naruto Uzumaki",
+    "ja": "うずまきナルト"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Wind",
+    "Hidden Leaf Village"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-8.webp"
+  },
+  {
+   "id": "SAMPLE-9",
+   "simId": "N-reveal-09",
+   "name": {
+    "en": "Sakura Haruno",
+    "fr": "Sakura Haruno",
+    "ja": "春野サクラ"
+   },
+   "type": "character",
+   "color": "red",
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 6,
+    "health": 6,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Hidden Leaf Village"
+   ],
+   "skills": [],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "sample",
+   "variantOf": null,
+   "setCode": "SAMPLE",
+   "art": "assets/cards/SAMPLE-9.webp"
+  },
+  {
+   "id": "N-003",
+   "simId": "N-naruto-ex",
+   "name": {
+    "en": "Naruto Uzumaki",
+    "fr": "Naruto Uzumaki",
+    "ja": "うずまきナルト"
+   },
+   "type": "ex_character",
+   "color": "red",
+   "rarity": "SR",
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 11,
+    "health": 10,
+    "life": null
+   },
+   "traits": [
+    "Wind",
+    "Jinchuriki",
+    "Hidden Leaf Village",
+    "Team 7"
+   ],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "Cannot be summoned normally.",
+      "fr": "Cette carte ne peut pas être invoquée normalement.",
+      "ja": "このカードは通常プレイできない。"
+     }
+    },
+    {
+     "labels": [
+      "Summon Requirements"
+     ],
+     "text": {
+      "en": "Place 1 of your Characters and 1 of your Characters with 10 or more power in your trash.",
+      "fr": "Placez 1 de vos Personnages et 1 de vos Personnages ayant 10 de puissance ou plus dans votre défausse.",
+      "ja": "自分のキャラ1枚と自分のパワー10以上のキャラ1枚をトラッシュに置く。"
+     }
+    },
+    {
+     "labels": [
+      "Rush"
+     ],
+     "text": {
+      "en": "(This card can attack on the turn in which it is played.)",
+      "fr": "(Cette carte peut attaquer lors du tour où elle est jouée.)",
+      "ja": "（このカードはプレイしたターンにアタックできる。）"
+     }
+    },
+    {
+     "labels": [
+      "On Summon"
+     ],
+     "text": {
+      "en": "Summon up to 1 [Naruto Uzumaki] from your deck or trash with its effects negated.",
+      "fr": "Invoquez jusqu'à 1 [Naruto Uzumaki] depuis votre deck ou votre défausse, ses effets annulés.",
+      "ja": "自分のデッキかトラッシュから「うずまきナルト」を1枚まで、効果を無効にして登場させる。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "On Summon",
+    "Rush",
+    "Summon Requirements"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-003.webp"
+  },
+  {
+   "id": "N-005",
+   "simId": "N-005",
+   "name": {
+    "en": "Gamabunta",
+    "fr": "Gamabunta",
+    "ja": "ガマ文太"
+   },
+   "type": "ex_character",
+   "color": "red",
+   "rarity": "C",
+   "printedRarity": null,
+   "stats": {
+    "damage": 2,
+    "power": 10,
+    "health": 8,
+    "life": null
+   },
+   "traits": [
+    "Water",
+    "Toad",
+    "Mount Myoboku"
+   ],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "Cannot be summoned normally.",
+      "fr": "Cette carte ne peut pas être invoquée normalement.",
+      "ja": "このカードは通常プレイできない。"
+     }
+    },
+    {
+     "labels": [
+      "Summon Requirements"
+     ],
+     "text": {
+      "en": "Place 1 of your Characters with 10 or more power in your trash.",
+      "fr": "Placez 1 de vos Personnages ayant 10 de puissance ou plus dans votre défausse.",
+      "ja": "自分のパワー10以上のキャラ1枚をトラッシュに置く。"
+     }
+    },
+    {
+     "labels": [
+      "On Summon"
+     ],
+     "text": {
+      "en": "Summon 1 non-EX [Naruto Uzumaki], [Jiraiya], or [Minato Namikaze] Character from your trash.",
+      "fr": "Invoquez depuis votre défausse 1 Personnage [Naruto Uzumaki], [Jiraiya] ou [Minato Namikaze] non-EX.",
+      "ja": "自分のトラッシュからEXキャラ以外の「うずまきナルト」か「自来也」か「波風ミナト」1枚を登場させる。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "On Summon",
+    "Summon Requirements"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD01",
+   "art": "assets/cards/N-005.webp"
+  },
+  {
+   "id": "N-014",
+   "simId": "N-014",
+   "name": {
+    "en": "Sasuke Uchiha",
+    "fr": "Sasuke Uchiha",
+    "ja": "うちはサスケ"
+   },
+   "type": "ex_character",
+   "color": "blue",
+   "rarity": "SR",
+   "printedRarity": null,
+   "stats": {
+    "damage": 3,
+    "power": 10,
+    "health": 11,
+    "life": null
+   },
+   "traits": [
+    "Fire",
+    "Lightning",
+    "Uchiha Clan",
+    "The Taka"
+   ],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "Cannot be summoned normally.",
+      "fr": "Cette carte ne peut pas être invoquée normalement.",
+      "ja": "このカードは通常プレイできない。"
+     }
+    },
+    {
+     "labels": [
+      "Summon Requirements"
+     ],
+     "text": {
+      "en": "Place 1 of your Characters and 1 of your {The Taka} type Characters in your trash.",
+      "fr": "Placez 1 de vos Personnages et 1 de vos Personnages de type {The Taka} dans votre défausse.",
+      "ja": "自分のキャラ1枚と自分の{鷹}タイプのキャラ1枚をトラッシュに置く。"
+     }
+    },
+    {
+     "labels": [
+      "Rush"
+     ],
+     "text": {
+      "en": "(This card can attack on the turn in which it is summoned.)",
+      "fr": "(Cette carte peut attaquer lors du tour où elle est invoquée.)",
+      "ja": "（このカードは登場したターンにアタックできる。）"
+     }
+    },
+    {
+     "labels": [
+      "On Summon"
+     ],
+     "text": {
+      "en": "Choose 1 Character: K.O. the chosen card.",
+      "fr": "Choisissez 1 Personnage : K.O. la carte choisie.",
+      "ja": "キャラ1枚を選ぶ：選んだカードをKOする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "On Summon",
+    "Rush",
+    "Summon Requirements"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-014.webp"
+  },
+  {
+   "id": "N-022",
+   "simId": "N-022",
+   "name": {
+    "en": "Manda",
+    "fr": "Manda",
+    "ja": "マンダ"
+   },
+   "type": "ex_character",
+   "color": "blue",
+   "rarity": "R",
+   "printedRarity": null,
+   "stats": {
+    "damage": 2,
+    "power": 8,
+    "health": 10,
+    "life": null
+   },
+   "traits": [
+    "Special",
+    "Snake"
+   ],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "Cannot be summoned normally.",
+      "fr": "Cette carte ne peut pas être invoquée normalement.",
+      "ja": "このカードは通常プレイできない。"
+     }
+    },
+    {
+     "labels": [
+      "Summon Requirements"
+     ],
+     "text": {
+      "en": "Place 1 of your Characters in your trash.",
+      "fr": "Placez 1 de vos Personnages dans votre défausse.",
+      "ja": "自分のキャラ1枚をトラッシュに置く。"
+     }
+    },
+    {
+     "labels": [
+      "On Summon"
+     ],
+     "text": {
+      "en": "Reveal the top card of your deck, and if the revealed card is a non-EX Character, summon that card.",
+      "fr": "Révélez la carte du dessus de votre deck, et si la carte révélée est un Personnage non-EX, invoquez cette carte.",
+      "ja": "自分のデッキの上から1枚を公開し、公開したカードがEXキャラ以外のキャラなら、そのカードを登場させる。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "On Summon",
+    "Summon Requirements"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "DD02",
+   "art": "assets/cards/N-022.webp"
+  },
+  {
+   "id": "PCC0-S-001",
+   "simId": "S-001-illustrated",
+   "name": {
+    "en": "Summon Card",
+    "fr": "Summon Card",
+    "ja": ""
+   },
+   "type": "summon",
+   "color": null,
+   "rarity": "P",
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "You may rest this card to summon a Character card.",
+      "fr": "Vous pouvez mettre cette carte au repos pour invoquer une carte Personnage.",
+      "ja": "このカードをレストにし、キャラカードを登場できる。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": "S-001",
+   "setCode": "PCC00",
+   "art": "assets/cards/PCC0-S-001.webp"
+  },
+  {
+   "id": "S-001",
+   "simId": "S-001",
+   "name": {
+    "en": "Summon Card",
+    "fr": "Summon Card",
+    "ja": ""
+   },
+   "type": "summon",
+   "color": null,
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "You may rest this card to summon a Character card.",
+      "fr": "Vous pouvez mettre cette carte au repos pour invoquer une carte Personnage.",
+      "ja": "このカードをレストにし、キャラカードを登場できる。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": null,
+   "setCode": "TBA",
+   "art": "assets/cards/S-001.webp"
+  },
+  {
+   "id": "SP-001",
+   "simId": null,
+   "name": {
+    "en": "Summon Card -Jump Festa 2027 Ver.-",
+    "fr": null,
+    "ja": null
+   },
+   "type": "summon",
+   "color": null,
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "You may rest this card to summon a Character card.",
+      "fr": null,
+      "ja": null
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": "S-001",
+   "setCode": "PROMO",
+   "art": "assets/cards/SP-001.webp"
+  },
+  {
+   "id": "C-001",
+   "simId": "C-001",
+   "name": {
+    "en": "Chakra Card",
+    "fr": "Chakra Card",
+    "ja": ""
+   },
+   "type": "chakra",
+   "color": null,
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "When using Chakra, turn this card face-down.",
+      "fr": "Lorsque vous utilisez du Chakra, retournez cette carte face cachée.",
+      "ja": "チャクラを使用する際、このカードを裏向きにする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": null,
+   "setCode": "TBA",
+   "art": "assets/cards/C-001.webp"
+  },
+  {
+   "id": "CP-001",
+   "simId": "CP-001",
+   "name": {
+    "en": "Chakra Card",
+    "fr": "Chakra Card",
+    "ja": ""
+   },
+   "type": "chakra",
+   "color": null,
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "When using Chakra, turn this card face-down.",
+      "fr": "Lorsque vous utilisez du Chakra, retournez cette carte face cachée.",
+      "ja": "チャクラを使用する際、このカードを裏向きにする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": null,
+   "setCode": "PROMO",
+   "art": "assets/cards/CP-001.webp"
+  },
+  {
+   "id": "CP-001-CON",
+   "simId": null,
+   "name": {
+    "en": "Chakra Card",
+    "fr": null,
+    "ja": null
+   },
+   "type": "chakra",
+   "color": null,
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "When using Chakra, turn this card face-down.",
+      "fr": null,
+      "ja": null
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": "CP-001",
+   "setCode": "PROMO",
+   "art": "assets/cards/CP-001-CON.webp"
+  },
+  {
+   "id": "CP-001-YANKEES",
+   "simId": "CP-001-yankees",
+   "name": {
+    "en": "Chakra Card",
+    "fr": "Chakra Card",
+    "ja": ""
+   },
+   "type": "chakra",
+   "color": null,
+   "rarity": null,
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "When using Chakra, turn this card face-down.",
+      "fr": "Lorsque vous utilisez du Chakra, retournez cette carte face cachée.",
+      "ja": "チャクラを使用する際、このカードを裏向きにする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": "CP-001",
+   "setCode": "PROMO",
+   "art": "assets/cards/CP-001-YANKEES.webp"
+  },
+  {
+   "id": "PCC0-C-001",
+   "simId": null,
+   "name": {
+    "en": "Chakra Card (Naruto Uzumaki)",
+    "fr": null,
+    "ja": null
+   },
+   "type": "chakra",
+   "color": null,
+   "rarity": "P",
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "When using Chakra, turn this card face-down.",
+      "fr": null,
+      "ja": null
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": "C-001",
+   "setCode": "PCC00",
+   "art": "assets/cards/PCC0-C-001.webp"
+  },
+  {
+   "id": "PCC0-C-002",
+   "simId": "C-002",
+   "name": {
+    "en": "Chakra Card",
+    "fr": "Chakra Card",
+    "ja": ""
+   },
+   "type": "chakra",
+   "color": null,
+   "rarity": "P",
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "When using Chakra, turn this card face-down.",
+      "fr": "Lorsque vous utilisez du Chakra, retournez cette carte face cachée.",
+      "ja": "チャクラを使用する際、このカードを裏向きにする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": "C-001",
+   "setCode": "PCC00",
+   "art": "assets/cards/PCC0-C-002.webp"
+  },
+  {
+   "id": "PCC0-C-003",
+   "simId": "C-003",
+   "name": {
+    "en": "Chakra Card",
+    "fr": "Chakra Card",
+    "ja": ""
+   },
+   "type": "chakra",
+   "color": null,
+   "rarity": "P",
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "When using Chakra, turn this card face-down.",
+      "fr": "Lorsque vous utilisez du Chakra, retournez cette carte face cachée.",
+      "ja": "チャクラを使用する際、このカードを裏向きにする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": "C-001",
+   "setCode": "PCC00",
+   "art": "assets/cards/PCC0-C-003.webp"
+  },
+  {
+   "id": "PCC0-C-004",
+   "simId": "C-004",
+   "name": {
+    "en": "Chakra Card",
+    "fr": "Chakra Card",
+    "ja": ""
+   },
+   "type": "chakra",
+   "color": null,
+   "rarity": "P",
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "When using Chakra, turn this card face-down.",
+      "fr": "Lorsque vous utilisez du Chakra, retournez cette carte face cachée.",
+      "ja": "チャクラを使用する際、このカードを裏向きにする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": "C-001",
+   "setCode": "PCC00",
+   "art": "assets/cards/PCC0-C-004.webp"
+  },
+  {
+   "id": "PCC0-C-005",
+   "simId": "C-005",
+   "name": {
+    "en": "Chakra Card",
+    "fr": "Chakra Card",
+    "ja": ""
+   },
+   "type": "chakra",
+   "color": null,
+   "rarity": "P",
+   "printedRarity": null,
+   "stats": {
+    "damage": null,
+    "power": null,
+    "health": null,
+    "life": null
+   },
+   "traits": [],
+   "skills": [
+    {
+     "labels": [],
+     "text": {
+      "en": "When using Chakra, turn this card face-down.",
+      "fr": "Lorsque vous utilisez du Chakra, retournez cette carte face cachée.",
+      "ja": "チャクラを使用する際、このカードを裏向きにする。"
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [],
+   "artist": null,
+   "category": "resource",
+   "variantOf": "C-001",
+   "setCode": "PCC00",
+   "art": "assets/cards/PCC0-C-005.webp"
+  }
+ ]
+}

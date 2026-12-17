@@ -1,0 +1,172 @@
+{
+ "decks": [
+  {
+   "key": "teamTen",
+   "name": "Team 10",
+   "format": "standard",
+   "leaderId": "N-001",
+   "summonCardId": "S-001",
+   "chakraIds": [
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001"
+   ],
+   "counts": {
+    "N-011": 4,
+    "N-008": 4,
+    "N-002": 4,
+    "N-004": 4,
+    "N-009": 4,
+    "N-018": 4,
+    "N-006": 4,
+    "N-007": 4,
+    "N-005": 3,
+    "N-003": 3,
+    "SAMPLE-9": 4,
+    "SAMPLE-4": 4,
+    "SAMPLE-2": 4
+   }
+  },
+  {
+   "key": "mountMyoboku",
+   "name": "Mount Myoboku",
+   "format": "standard",
+   "leaderId": "N-001",
+   "summonCardId": "S-001",
+   "chakraIds": [
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001"
+   ],
+   "counts": {
+    "N-005": 4,
+    "N-003": 4,
+    "N-004": 4,
+    "N-006": 4,
+    "N-007": 4,
+    "N-009": 4,
+    "N-008": 4,
+    "N-011": 4,
+    "N-002": 3,
+    "N-018": 3,
+    "SAMPLE-8": 4,
+    "SAMPLE-5": 4,
+    "SAMPLE-4": 4
+   }
+  },
+  {
+   "key": "theTaka",
+   "name": "The Taka",
+   "format": "standard",
+   "leaderId": "N-012",
+   "summonCardId": "S-001",
+   "chakraIds": [
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001"
+   ],
+   "counts": {
+    "N-010": 4,
+    "N-019": 4,
+    "N-021": 4,
+    "N-014": 4,
+    "N-015": 4,
+    "N-013": 4,
+    "N-016": 4,
+    "N-020": 4,
+    "N-017": 3,
+    "N-022": 3,
+    "SAMPLE-7": 4,
+    "SAMPLE-3": 4,
+    "SAMPLE-1": 4
+   }
+  },
+  {
+   "key": "uchihaIllusion",
+   "name": "Uchiha Illusion",
+   "format": "standard",
+   "leaderId": "N-012",
+   "summonCardId": "S-001",
+   "chakraIds": [
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001"
+   ],
+   "counts": {
+    "N-013": 4,
+    "N-016": 4,
+    "N-015": 4,
+    "N-014": 4,
+    "N-017": 4,
+    "N-020": 4,
+    "N-022": 4,
+    "N-010": 4,
+    "N-019": 3,
+    "N-021": 3,
+    "SAMPLE-6": 4,
+    "SAMPLE-3": 4,
+    "SAMPLE-1": 4
+   }
+  },
+  {
+   "key": "classic-red",
+   "name": "Classic Red",
+   "format": "classic",
+   "leaderId": "N-001",
+   "summonCardId": "S-001",
+   "chakraIds": [
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001"
+   ],
+   "counts": {
+    "N-002": 3,
+    "N-003": 3,
+    "N-004": 3,
+    "N-005": 3,
+    "N-006": 3,
+    "N-007": 3,
+    "N-008": 3,
+    "N-009": 3,
+    "N-011": 3,
+    "N-018": 3
+   }
+  },
+  {
+   "key": "classic-blue",
+   "name": "Classic Blue",
+   "format": "classic",
+   "leaderId": "N-012",
+   "summonCardId": "S-001",
+   "chakraIds": [
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001",
+    "C-001"
+   ],
+   "counts": {
+    "N-010": 3,
+    "N-013": 3,
+    "N-014": 3,
+    "N-015": 3,
+    "N-016": 3,
+    "N-017": 3,
+    "N-019": 3,
+    "N-020": 3,
+    "N-021": 3,
+    "N-022": 3
+   }
+  }
+ ]
+}

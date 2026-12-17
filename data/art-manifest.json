@@ -1,0 +1,929 @@
+{
+ "generated": "scripts/build_data.py",
+ "rule": "per card, keep the source with the larger pixel area (tie -> simulator)",
+ "cards": {
+  "N-001": {
+   "path": "assets/cards/N-001.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-001.webp",
+   "width": 744,
+   "height": 1039,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-001.webp",
+    "width": 744,
+    "height": 1039
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-001.webp?r1785504619",
+    "width": 600,
+    "height": 831
+   }
+  },
+  "N-004": {
+   "path": "assets/cards/N-004.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-004.webp",
+   "width": 744,
+   "height": 1039,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-004.webp",
+    "width": 744,
+    "height": 1039
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-004.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "N-005": {
+   "path": "assets/cards/N-005.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-005.webp",
+   "width": 880,
+   "height": 1233,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-005.webp",
+    "width": 880,
+    "height": 1233
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-005.webp?r1785504619",
+    "width": 600,
+    "height": 884
+   }
+  },
+  "N-006": {
+   "path": "assets/cards/N-006.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-006.webp",
+   "width": 874,
+   "height": 1248,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-006.webp",
+    "width": 874,
+    "height": 1248
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-006.webp?r1785504619",
+    "width": 600,
+    "height": 857
+   }
+  },
+  "N-007": {
+   "path": "assets/cards/N-007.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-007.webp",
+   "width": 874,
+   "height": 1221,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-007.webp",
+    "width": 874,
+    "height": 1221
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-007.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "N-008": {
+   "path": "assets/cards/N-008.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-008.webp",
+   "width": 744,
+   "height": 1039,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-008.webp",
+    "width": 744,
+    "height": 1039
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-008.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "N-010": {
+   "path": "assets/cards/N-010.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-010.webp",
+   "width": 865,
+   "height": 1230,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-010.webp",
+    "width": 865,
+    "height": 1230
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-010.webp?rfix1785510630",
+    "width": 600,
+    "height": 853
+   }
+  },
+  "N-011": {
+   "path": "assets/cards/N-011.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-011.webp",
+   "width": 744,
+   "height": 1039,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-011.webp",
+    "width": 744,
+    "height": 1039
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-011.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "N-012": {
+   "path": "assets/cards/N-012.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-012.webp",
+   "width": 744,
+   "height": 1039,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-012.webp",
+    "width": 744,
+    "height": 1039
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-012.webp?r1785504619",
+    "width": 600,
+    "height": 826
+   }
+  },
+  "N-013": {
+   "path": "assets/cards/N-013.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-013.webp",
+   "width": 744,
+   "height": 1039,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-013.webp",
+    "width": 744,
+    "height": 1039
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-013.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "N-014": {
+   "path": "assets/cards/N-014.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-014.webp",
+   "width": 874,
+   "height": 1217,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-014.webp",
+    "width": 874,
+    "height": 1217
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-014.webp?r1785504619",
+    "width": 600,
+    "height": 835
+   }
+  },
+  "N-015": {
+   "path": "assets/cards/N-015.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-015.webp",
+   "width": 744,
+   "height": 1039,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-015.webp",
+    "width": 744,
+    "height": 1039
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-015.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "N-016": {
+   "path": "assets/cards/N-016.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-016.webp",
+   "width": 874,
+   "height": 1211,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-016.webp",
+    "width": 874,
+    "height": 1211
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-016.webp?r1785504619",
+    "width": 600,
+    "height": 831
+   }
+  },
+  "N-019": {
+   "path": "assets/cards/N-019.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-019.webp",
+   "width": 865,
+   "height": 1225,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-019.webp",
+    "width": 865,
+    "height": 1225
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-019.webp?rfix1785510630",
+    "width": 600,
+    "height": 850
+   }
+  },
+  "N-021": {
+   "path": "assets/cards/N-021.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-021.webp",
+   "width": 876,
+   "height": 1214,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-021.webp",
+    "width": 876,
+    "height": 1214
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-021.webp?r1785504619",
+    "width": 600,
+    "height": 832
+   }
+  },
+  "N-022": {
+   "path": "assets/cards/N-022.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-022.webp",
+   "width": 876,
+   "height": 1212,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-022.webp",
+    "width": 876,
+    "height": 1212
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-022.webp?r1785504619",
+    "width": 600,
+    "height": 830
+   }
+  },
+  "N-009": {
+   "path": "assets/cards/N-009.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/K-039.webp",
+   "width": 878,
+   "height": 1214,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/K-039.webp",
+    "width": 878,
+    "height": 1214
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-009.webp?r1785504619",
+    "width": 600,
+    "height": 831
+   }
+  },
+  "N-003": {
+   "path": "assets/cards/N-003.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-naruto-ex.webp",
+   "width": 875,
+   "height": 1177,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-naruto-ex.webp",
+    "width": 875,
+    "height": 1177
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-003.webp?r1785504619",
+    "width": 600,
+    "height": 807
+   }
+  },
+  "N-002": {
+   "path": "assets/cards/N-002.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-choji.webp",
+   "width": 880,
+   "height": 1183,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-choji.webp",
+    "width": 880,
+    "height": 1183
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-002.webp?rfix1785510630",
+    "width": 600,
+    "height": 806
+   }
+  },
+  "N-018": {
+   "path": "assets/cards/N-018.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-hinata.webp",
+   "width": 872,
+   "height": 1217,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-hinata.webp",
+    "width": 872,
+    "height": 1217
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-018.webp?rfix1785510630",
+    "width": 600,
+    "height": 837
+   }
+  },
+  "N-017": {
+   "path": "assets/cards/N-017.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-orochimaru.webp",
+   "width": 873,
+   "height": 1214,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-orochimaru.webp",
+    "width": 873,
+    "height": 1214
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-017.webp?r1785504619",
+    "width": 600,
+    "height": 834
+   }
+  },
+  "N-020": {
+   "path": "assets/cards/N-020.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/N-sakura.webp",
+   "width": 620,
+   "height": 862,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/N-sakura.webp",
+    "width": 620,
+    "height": 862
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/N-020.webp?rfix1785510630",
+    "width": 600,
+    "height": 835
+   }
+  },
+  "SAMPLE-1": {
+   "path": "assets/cards/SAMPLE-1.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card01.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card01.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-1.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-2": {
+   "path": "assets/cards/SAMPLE-2.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card02.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card02.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-2.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-3": {
+   "path": "assets/cards/SAMPLE-3.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card03.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card03.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-3.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-4": {
+   "path": "assets/cards/SAMPLE-4.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card04.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card04.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-4.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-5": {
+   "path": "assets/cards/SAMPLE-5.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card05.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card05.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-5.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-6": {
+   "path": "assets/cards/SAMPLE-6.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card06.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card06.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-6.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-7": {
+   "path": "assets/cards/SAMPLE-7.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card07.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card07.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-7.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-8": {
+   "path": "assets/cards/SAMPLE-8.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card08.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card08.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-8.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-9": {
+   "path": "assets/cards/SAMPLE-9.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card09.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card09.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-9.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-10": {
+   "path": "assets/cards/SAMPLE-10.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/card10.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/card10.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-10.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "C-001": {
+   "path": "assets/cards/C-001.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/C-001.webp",
+   "width": 744,
+   "height": 1039,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/C-001.webp",
+    "width": 744,
+    "height": 1039
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/C-001.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "CP-001": {
+   "path": "assets/cards/CP-001.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/CP-001.webp",
+   "width": 864,
+   "height": 1200,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/CP-001.webp",
+    "width": 864,
+    "height": 1200
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/CP-001.webp?r1785504619",
+    "width": 600,
+    "height": 833
+   }
+  },
+  "S-001": {
+   "path": "assets/cards/S-001.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/S-001.webp",
+   "width": 744,
+   "height": 1039,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/S-001.webp",
+    "width": 744,
+    "height": 1039
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/S-001.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "PCC0-C-002": {
+   "path": "assets/cards/PCC0-C-002.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-002.webp?v=3e070284",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/C-002.webp",
+    "width": 550,
+    "height": 765
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-002.webp?v=3e070284",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "PCC0-C-003": {
+   "path": "assets/cards/PCC0-C-003.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-003.webp?v=40f0a56e",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/C-003.webp",
+    "width": 547,
+    "height": 766
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-003.webp?v=40f0a56e",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "PCC0-C-004": {
+   "path": "assets/cards/PCC0-C-004.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-004.webp?v=df39c4b1",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/C-004.webp",
+    "width": 546,
+    "height": 765
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-004.webp?v=df39c4b1",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "PCC0-C-005": {
+   "path": "assets/cards/PCC0-C-005.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-005.webp?v=99459632",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/C-005.webp",
+    "width": 549,
+    "height": 764
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-005.webp?v=99459632",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "CP-001-YANKEES": {
+   "path": "assets/cards/CP-001-YANKEES.webp",
+   "source": "narutocardgamesimulator.com",
+   "url": "https://narutocardgamesimulator.com/images/cards/en/CP-001-yankees.webp",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/CP-001-yankees.webp",
+    "width": 600,
+    "height": 838
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/CP-001-YANKEES.webp?v=0b2633fc",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "PCC0-S-001": {
+   "path": "assets/cards/PCC0-S-001.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-S-001.webp?v=f3d08cf2",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/S-001-illustrated.webp",
+    "width": 550,
+    "height": 770
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-S-001.webp?v=f3d08cf2",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-11": {
+   "path": "assets/cards/SAMPLE-11.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-11.webp?r1785504619",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-11.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SAMPLE-12": {
+   "path": "assets/cards/SAMPLE-12.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-12.webp?r1785504619",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-12.webp?r1785504619",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "PCC0-C-001": {
+   "path": "assets/cards/PCC0-C-001.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-001.webp?v=28cd80c3",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-C-001.webp?v=28cd80c3",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "CP-001-CON": {
+   "path": "assets/cards/CP-001-CON.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/CP-001-CON.webp?v=a8b1bd25",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/CP-001-CON.webp?v=a8b1bd25",
+    "width": 600,
+    "height": 838
+   }
+  },
+  "SP-001": {
+   "path": "assets/cards/SP-001.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SP-001.webp?v=53ad34d3",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SP-001.webp?v=53ad34d3",
+    "width": 600,
+    "height": 838
+   }
+  }
+ },
+ "summonAltArts": {
+  "SAMPLE-19": {
+   "path": "assets/summon-alt-arts/SAMPLE-19.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-19.webp?v=c46d2fbb",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-19.webp?v=c46d2fbb",
+    "width": 600,
+    "height": 838
+   },
+   "name": "Naruto Uzumaki",
+   "origin": "Starter Deck ST01 key art \u2014 NYCC 2026 reveal (SAMPLE)",
+   "appliesTo": "S-001",
+   "kind": "artwork-only promo"
+  },
+  "SAMPLE-20": {
+   "path": "assets/summon-alt-arts/SAMPLE-20.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-20.webp?v=8cb7d22c",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-20.webp?v=8cb7d22c",
+    "width": 600,
+    "height": 838
+   },
+   "name": "Sasuke Uchiha",
+   "origin": "Starter Deck ST02 key art \u2014 NYCC 2026 reveal (SAMPLE)",
+   "appliesTo": "S-001",
+   "kind": "artwork-only promo"
+  },
+  "SAMPLE-21": {
+   "path": "assets/summon-alt-arts/SAMPLE-21.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-21.webp?v=dbcb4bf8",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-21.webp?v=dbcb4bf8",
+    "width": 600,
+    "height": 838
+   },
+   "name": "Gaara",
+   "origin": "Starter Deck ST03 key art \u2014 NYCC 2026 reveal (SAMPLE)",
+   "appliesTo": "S-001",
+   "kind": "artwork-only promo"
+  },
+  "SAMPLE-22": {
+   "path": "assets/summon-alt-arts/SAMPLE-22.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-22.webp?v=9cc1729b",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-22.webp?v=9cc1729b",
+    "width": 600,
+    "height": 838
+   },
+   "name": "Naruto Uzumaki",
+   "origin": "Booster Pack 01 \"Enter: NARUTO UZUMAKI!\" illustration preview \u2014 NYCC 2026 (SAMPLE)",
+   "appliesTo": "S-001",
+   "kind": "artwork-only promo"
+  },
+  "SAMPLE-23": {
+   "path": "assets/summon-alt-arts/SAMPLE-23.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-23.webp?v=a3d2c733",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-23.webp?v=a3d2c733",
+    "width": 600,
+    "height": 838
+   },
+   "name": "Sasuke Uchiha",
+   "origin": "Booster Pack 01 \"Enter: NARUTO UZUMAKI!\" illustration preview \u2014 NYCC 2026 (SAMPLE)",
+   "appliesTo": "S-001",
+   "kind": "artwork-only promo"
+  },
+  "SAMPLE-24": {
+   "path": "assets/summon-alt-arts/SAMPLE-24.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-24.webp?v=b1764dfb",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-24.webp?v=b1764dfb",
+    "width": 600,
+    "height": 838
+   },
+   "name": "Shikamaru Nara",
+   "origin": "Booster Pack 01 \"Enter: NARUTO UZUMAKI!\" illustration preview \u2014 NYCC 2026 (SAMPLE)",
+   "appliesTo": "S-001",
+   "kind": "artwork-only promo"
+  },
+  "SAMPLE-25": {
+   "path": "assets/summon-alt-arts/SAMPLE-25.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-25.webp?v=22aa4c53",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SAMPLE-25.webp?v=22aa4c53",
+    "width": 600,
+    "height": 838
+   },
+   "name": "Deidara",
+   "origin": "Booster Pack 01 \"Enter: NARUTO UZUMAKI!\" illustration preview \u2014 NYCC 2026 (SAMPLE)",
+   "appliesTo": "S-001",
+   "kind": "artwork-only promo"
+  },
+  "PCC0-S-001": {
+   "path": "assets/summon-alt-arts/PCC0-S-001.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-S-001.webp?v=f3d08cf2",
+   "width": 600,
+   "height": 838,
+   "simulator": {
+    "url": "https://narutocardgamesimulator.com/images/cards/en/S-001-illustrated.webp",
+    "width": 550,
+    "height": 770
+   },
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/PCC0-S-001.webp?v=f3d08cf2",
+    "width": 600,
+    "height": 838
+   },
+   "appliesTo": "S-001",
+   "kind": "printed summon variant"
+  },
+  "SP-001": {
+   "path": "assets/summon-alt-arts/SP-001.webp",
+   "source": "exburst.dev",
+   "url": "https://cdn.exburst.dev/nrtb/cards/hd/SP-001.webp?v=53ad34d3",
+   "width": 600,
+   "height": 838,
+   "simulator": null,
+   "exburst": {
+    "url": "https://cdn.exburst.dev/nrtb/cards/hd/SP-001.webp?v=53ad34d3",
+    "width": 600,
+    "height": 838
+   },
+   "appliesTo": "S-001",
+   "kind": "printed summon variant"
+  }
+ },
+ "summary": {
+  "exburst": 10,
+  "simulator": 36,
+  "totalCardArt": 46,
+  "summonAltArts": 9
+ }
+}
