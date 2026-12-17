@@ -4,11 +4,13 @@ import {
   type Action, type CharacterState, type GameEvent, type GameEventType, type GameState, type PlayerId,
 } from '../../engine';
 import { getCard, requireCard, type CardData } from '../../data/cards';
-import { STARTER_DECKS, expandCounts } from '../../data/starter-decks';
-import { onCardActionVfx, type VfxKind } from './vfx/hooks';
+import { expandCounts, type StarterDeck } from '../../data/starter-decks';
+import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck } from './lib/decks';
+import { onCardActionVfx, battleCues, type VfxKind, type BattleCue } from './vfx/hooks';
+import { chaseFoil } from './RarityDemo';
 
 import { HomeMenu } from './HomeMenu';
-import { artOf, summonArt, sleeveArt, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
+import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const YOU: PlayerId = 'p1';
 const AI: PlayerId = 'p2';
@@ -20,13 +22,15 @@ interface Setup { you: string; ai: string; seed: number }
 
 const params = new URLSearchParams(location.search);
 const randomSeed = () => Math.floor(Math.random() * 0x7fffffff);
+let DECKS: StarterDeck[] = allDecks(loadCustomDecks().filter((d) => validateDeck(d).ok)); // starters + saved custom decks (refreshed by App)
+const findDeck = (key: string) => DECKS.find((x) => x.key === key);
 const deckList = (key: string) => {
-  const d = STARTER_DECKS.find((x) => x.key === key)!;
+  const d = findDeck(key) ?? DECKS[0];
   return { leaderId: d.leaderId, cardIds: expandCounts(d.counts), summonCardId: d.summonCardId, chakraIds: d.chakraIds };
 };
-const sameFormat = (key: string) => STARTER_DECKS.filter((d) => d.format === STARTER_DECKS.find((x) => x.key === key)!.format);
+const sameFormat = (key: string) => DECKS.filter((d) => d.format === (findDeck(key) ?? DECKS[0]).format);
 function newGame(o: Setup): GameState {
-  return createGame({ seed: o.seed, format: STARTER_DECKS.find((x) => x.key === o.you)!.format,
+  return createGame({ seed: o.seed, format: (findDeck(o.you) ?? DECKS[0]).format,
     decks: { p1: deckList(o.you), p2: deckList(o.ai) }, names: { p1: 'You', p2: 'AI' } });
 }
 
@@ -84,11 +88,11 @@ function eventText(e: GameEvent | undefined): string {
   return [who, verb, name].filter(Boolean).join(' ');
 }
 
-function Card({ id, className = '', onClick, style, back, src, children }:
-  { id: string; className?: string; onClick?: (e: { currentTarget: Element }) => void; style?: CSSProperties; back?: boolean; src?: string; children?: ReactNode }) {
+function Card({ id, className = '', onClick, style, back, src, skin, children }:
+  { id: string; className?: string; onClick?: (e: { currentTarget: Element }) => void; style?: CSSProperties; back?: boolean; src?: string; skin?: string; children?: ReactNode }) {
   const c = getCard(id);
   return (
-    <button type="button" className={'card ' + (c && !back && isFoil(c) ? 'foil ' : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
+    <button type="button" className={'card ' + (c && !back && isFoil(c) ? 'foil ' : '') + (skin && !back ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
       onClick={onClick} aria-label={back ? 'Face-down card' : c?.name.en ?? id}>
       {back ? <span className="back" /> : <img src={src ?? artOf(id)} alt="" draggable={false} />}
       {children}
@@ -98,7 +102,7 @@ function Card({ id, className = '', onClick, style, back, src, children }:
 
 export function App() {
   const [setup, setSetup] = useState<Setup>(() => {
-    const you = params.get('deck') ?? STARTER_DECKS[0].key;
+    const you = params.get('deck') ?? DECKS[0].key;
     return { you, ai: params.get('ai') ?? sameFormat(you).find((d) => d.key !== you)!.key, seed: Number(params.get('seed') ?? randomSeed()) };
   });
   const [s, setS] = useState(() => newGame(setup));
@@ -116,6 +120,12 @@ export function App() {
   const [screen, setScreen] = useState<'home' | 'duel'>(params.has('deck') ? 'duel' : 'home');
   const [started, setStarted] = useState(false); // a duel was started from the Home menu
   const [cosmetics, setCosmeticsState] = useState<Cosmetics>(loadCosmetics);
+  const [customDecks, setCustomDecksState] = useState(loadCustomDecks);
+  DECKS = allDecks(customDecks.filter((d) => validateDeck(d).ok)); // only legal custom decks are playable
+  const setCustomDecks = (d: typeof customDecks) => { setCustomDecksState(d); saveCustomDecks(d); };
+  const [cues, setCues] = useState<BattleCue[]>([]);
+  const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics) : id);
+  const skinProps = (id: string, owner: PlayerId) => owner === YOU && cosmetics.cardSkins?.[id] ? { src: cardArtFor(id, cosmetics), skin: cardDisplayId(id, cosmetics) } : {};
   const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
   useEffect(() => {
     document.documentElement.classList.toggle('duel-lock', screen === 'duel');
@@ -141,8 +151,13 @@ export function App() {
       const text = eventText(e);
       if (text) setTicker(text);
     }
+    // Skip effect life_change that duplicates a combat leader hit already reported as 'damage'.
+    const combatLeader = s.events.some((e) => e.type === 'damage' && e.detail === 'leader');
+    const next = s.events.filter((e) => !(combatLeader && e.type === 'life_change')).flatMap((e) => battleCues(e, skin));
+    if (next.length) setCues((cur) => [...cur, ...next].slice(-8));
   }, [s]);
-  useEffect(() => { if (!banner) return; const t = setTimeout(() => setBanner(null), 1300); return () => clearTimeout(t); }, [banner]);
+  useEffect(() => { if (!cues.length) return; const t = setTimeout(() => setCues([]), 900); return () => clearTimeout(t); }, [cues]);
+  useEffect(() => { if (!banner) return; const t = setTimeout(() => setBanner(null), 700); return () => clearTimeout(t); }, [banner]);
 
   const decider = deciderOf(s);
   const legal = decider === YOU ? getLegalActions(s, YOU) : [];
@@ -288,7 +303,7 @@ export function App() {
     const pl = s.players[p];
     const q: Sel = { owner: p, zone: 'leader', cardId: pl.leaderId };
     const hit = targetAction(p, 'leader');
-    return <span className={'leader-wrap ' + (swipeable(q) ? 'swipeable' : '')} data-atk-target={hit ? 'leader' : undefined} {...swipe(q)}><Card id={pl.leaderId} onClick={tap(q, hit)}
+    return <span className={'leader-wrap ' + (swipeable(q) ? 'swipeable' : '')} data-atk-target={hit ? 'leader' : undefined} {...swipe(q)}><Card id={pl.leaderId} {...skinProps(pl.leaderId, p)} onClick={tap(q, hit)}
       className={'leader ' + (hit ? 'tgt ' + (hoverKey === 'leader' ? 'hover ' : '') : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') + effectReady(q) +
         (atk?.attackerUid === 'leader:' + p ? 'lunging ' : '') + (atk?.targetKind === 'leader' && atk.attacker !== p ? 'targeted' : '')} /></span>;
   };
@@ -318,7 +333,7 @@ export function App() {
     const pl = s.players[p];
     const up = pl.chakra.filter((c) => c.faceUp).length;
     return (
-      <div className={'resources ' + p} aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
+      <div className={'resources ' + p + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')} aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
         <div className="chakra-strip">
           {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : undefined} back={!c.faceUp} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
         </div>
@@ -337,7 +352,7 @@ export function App() {
         const hp = characterHealth(c) - c.damage;
         return (
           <div key={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
-            <Card id={c.cardId} className={(c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={tap(q, targetAction(p, 'char', c.uid))} />
+            <Card id={c.cardId} {...skinProps(c.cardId, p)} className={(c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={tap(q, targetAction(p, 'char', c.uid))} />
             <span className="pw">{characterPower(c, s.turn)}</span>
             <span className="dm">{characterDamage(c)}</span>
             <span key={c.damage} className={'hp ' + (c.damage ? 'hurt' : '')}>{hp}</span>
@@ -353,7 +368,7 @@ export function App() {
         if (!x) return <div key={'e' + slot} className="sslot" />;
         const hidden = p === AI && !x.revealed;
         const q: Sel = { owner: p, zone: 'support', cardId: x.cardId, slot };
-        return <Card key={x.uid} id={x.cardId} back={hidden} className={'set ' + (p === YOU && !x.revealed && sleeveArt(cosmetics.sleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : tap(q)} />;
+        return <Card key={x.uid} id={x.cardId} back={hidden} {...(hidden ? {} : skinProps(x.cardId, p))} className={'set ' + (p === YOU && !x.revealed && sleeveArt(cosmetics.sleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : tap(q)} />;
       })}
     </div>
   );
@@ -389,12 +404,12 @@ export function App() {
     e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
   };
 
-  if (screen === 'home') return <HomeMenu setup={setup} canResume={started && !s.winner} cosmetics={cosmetics} onCosmetics={setCosmetics}
+  if (screen === 'home') return <HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !s.winner} cosmetics={cosmetics} onCosmetics={setCosmetics}
     onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => setScreen('duel')}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))} />;
 
   return (
-    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (targeting ? 'targeting' : '')}>
+    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'slash') ? 'hit-shake ' : '') + (targeting ? 'targeting' : '')}>
       <main className="frame" ref={frameRef}>
         <section className="side opp">{hud(AI)}{resources(AI)}{supportRow(AI)}{charRow(AI)}</section>
 
@@ -424,14 +439,14 @@ export function App() {
           <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
-              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting) setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); }}><Card id={h.cardId} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
+              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting) setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
                 style={{ left: i * step, rotate: off * 2.5 + 'deg', translate: '0 ' + off * off * 2.2 + 'px', zIndex: i } as CSSProperties}
                 onClick={() => { if (dragged.current) { dragged.current = false; return; } if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
             })}
           </div>
         </section>
 
-        {hd?.moved && <div className="hand-ghost" style={{ left: hd.x, top: hd.y }}><Card id={hd.cardId} /></div>}
+        {hd?.moved && <div className="hand-ghost" style={{ left: hd.x, top: hd.y }}><Card id={hd.cardId} {...skinProps(hd.cardId, YOU)} /></div>}
         {hd?.moved && hd.y - hd.y0 > 18 && legal.some((a) => a.type === 'ACTIVATE_SUPPORT_FROM_HAND' && a.handUid === hd.uid) &&
           <div className={'fx-drop' + (hd.y - hd.y0 > 38 ? ' armed' : '')} data-fx-drop>Activate Effect</div>}
 
@@ -445,7 +460,7 @@ export function App() {
             <>
               <div className="peek-dismiss" onPointerDown={() => setPeek(null)} />
               <div className="hand-peek" role="toolbar" aria-label={c.name.en ?? ''}>
-                <img src={artOf(c.id)} alt="" />
+                <img src={cardArtFor(c.id, cosmetics)} alt="" />
                 <div className="peek-info">
                   <b>{c.name.en}</b>
                   <small>{[c.stats.power != null && 'PWR ' + c.stats.power, c.stats.health != null && 'HP ' + c.stats.health, c.support && 'Support · ' + c.support.cost + ' Chakra'].filter(Boolean).join(' · ')}</small>
@@ -495,12 +510,19 @@ export function App() {
 
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
+        {cues.map((c) => c.kind === 'manga' || c.kind === 'alt' ? (
+          <div key={c.key} className={'bvfx bvfx-' + c.kind + ' el-' + c.color} aria-hidden="true">
+            <i className="bv-dim" />
+            {c.kind === 'manga' ? <><i className="rd-rays" /><i className="rd-ring" /><i className="rd-slash" /></> : <><i className="rd-pring" /><i className="bv-surge" /></>}
+          </div>
+        ) : c.kind === 'slash' ? <div key={c.key} className="bvfx bvfx-slash" aria-hidden="true"><i /></div>
+          : c.kind === 'hit' ? <b key={c.key} className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b> : null)}
 
         {sel && selCard && (
           <div className="scrim" onClick={() => setSel(null)}>
             <div className="inspector" role="dialog" aria-label={selCard.name.en ?? ''} onClick={(e) => e.stopPropagation()}>
-              <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '')} onPointerMove={tilt} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
-                <img src={artOf(selCard.id)} alt={selCard.name.en ?? ''} />
+              <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : selCard.id) + ' el-' + (selCard.color ?? 'red')} onPointerMove={tilt} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
+                <img src={sel.owner === YOU ? cardArtFor(selCard.id, cosmetics) : artOf(selCard.id)} alt={selCard.name.en ?? ''} />
               </div>
               <div className="insp-body">
                 <div className="insp-meta">{selCard.id} · {selCard.type.replace('_', ' ')}{selCard.rarity ? ' · ' + selCard.rarity : ''}{selCard.color ? ' · ' + selCard.color : ''}</div>
@@ -567,7 +589,7 @@ function MatchDrawer({ setup, reduced, onReduced, onStart, onClose }:
       <h3>Quick Match</h3>
       <label>Your deck</label>
       <div className="decks">
-        {STARTER_DECKS.map((d) => (
+        {DECKS.map((d) => (
           <button type="button" key={d.key} className={'deck ' + (o.you === d.key ? 'on' : '')} onClick={() => pickYou(d.key)}>
             <img src={artOf(d.leaderId)} alt="" /><span>{d.name}<small>{d.format === 'standard' ? 'Standard · 50' : 'Classic · 30'}</small></span>
           </button>
