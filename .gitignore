@@ -1,0 +1,6 @@
+node_modules/
+# Phase 0 audit artifacts stay on disk but outside version control (raw scrapes, large bundles)
+audit/
+.tmp/
+*.log
+coverage-report/
