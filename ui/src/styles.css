@@ -581,3 +581,30 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; po
 @keyframes altin { 0% { opacity: 0; transform: translateY(36px) scale(.9); filter: brightness(2) drop-shadow(0 0 20px var(--sig)); }
   55% { opacity: 1; transform: translateY(-6px) scale(1.04); filter: brightness(1.25) drop-shadow(0 0 18px var(--sig)); } 100% { transform: none; filter: drop-shadow(0 0 10px var(--sig)); } }
 
+
+/* Card sleeves: thin curved white sleeve border */
+.sleeved { border-radius: 8px; outline: 1.75px solid rgba(255,255,255,.92); outline-offset: -1.75px; }
+.sleeved::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 3px rgba(255,255,255,.22), inset 0 0 6px rgba(0,0,0,.45); }
+.hm-pick .card.sleeved { overflow: hidden; }
+.pile-deck { position: relative; }
+.deck-stack { position: relative; display: inline-block; width: 16px; height: 22px; margin-right: 4px; vertical-align: -6px; border-radius: 3px; background: center / cover no-repeat; }
+.deck-stack.sleeved { border-radius: 4px !important; box-shadow: 0 0 0 1.5px rgba(255,255,255,.92), inset 0 0 0 1.5px rgba(255,255,255,.25) !important; }
+
+/* Swipe-down Activate Effect bar in the bottom safe-area gap */
+.fx-drop { position: absolute; left: 10px; right: 10px; bottom: max(3px, env(safe-area-inset-bottom)); z-index: 55; height: 34px; display: grid; place-items: center; 
+  border-radius: 12px; border: 1.5px dashed rgba(95,242,255,.75); background: rgba(8,20,28,.82); color: #bff8ff;
+  font: 800 13px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .16em; text-transform: uppercase; box-shadow: 0 0 16px rgba(64,224,255,.45); }
+.fx-drop.armed { border-style: solid; border-color: #ffd86a; color: #fff4cf; background: rgba(40,30,8,.9); box-shadow: 0 0 22px rgba(255,216,106,.8), 0 0 34px rgba(64,224,255,.5); }
+
+/* Compact non-blocking hand tap strip */
+.peek-dismiss { position: absolute; inset: 0 0 calc(clamp(120px, 18.5dvh, 160px) + max(4px, env(safe-area-inset-bottom))) 0; z-index: 47; }
+.hand-peek { position: absolute; left: 8px; right: 8px; bottom: calc(clamp(120px, 18.5dvh, 160px) + max(4px, env(safe-area-inset-bottom)) + 4px); z-index: 48;
+  display: flex; gap: 10px; padding: 8px; border-radius: 14px; background: linear-gradient(180deg, rgba(36,25,16,.96), rgba(16,11,8,.96));
+  border: 1px solid rgba(255,216,106,.35); box-shadow: 0 10px 28px rgba(0,0,0,.7); animation: rise .2s ease-out both; }
+.hand-peek > img { flex: none; width: 54px; aspect-ratio: .716; object-fit: cover; border-radius: 6px; }
+.peek-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.peek-info b { font: 800 15px/1.1 'Fira Sans', sans-serif; }
+.peek-info small { font: 600 10px 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-primaryHighlight); }
+.peek-info p { margin: 0; font-size: 11.5px; color: var(--surface-textSecondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.peek-acts .btn { min-height: 36px; padding: 0 12px; font-size: 13px; }

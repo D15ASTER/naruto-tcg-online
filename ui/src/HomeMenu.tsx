@@ -2,7 +2,7 @@ import { useState, type PointerEvent } from 'react';
 import { CARDS, requireCard, type CardData } from '../../data/cards';
 import { STARTER_DECKS } from '../../data/starter-decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
-import { artOf, summonArt, deckCoverArt, SUMMON_ALTS, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
+import { artOf, summonArt, sleeveArt, deckCoverArt, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string }
 type View = 'main' | 'decks' | 'gallery' | 'cosmetics' | 'rules' | 'rarity';
@@ -102,6 +102,7 @@ export function HomeMenu({ setup, canResume, cosmetics, onCosmetics, onStart, on
             <h3>Settings</h3>
             <div className="hm-kv"><span>Summon art</span><b>{cosmetics.summon}</b></div>
             <div className="hm-kv"><span>Chakra art</span><b>{cosmetics.chakra}</b></div>
+            <div className="hm-kv"><span>Card sleeve</span><b>{!cosmetics.sleeve || cosmetics.sleeve === 'default' ? 'Default Back' : cosmetics.sleeve}</b></div>
             <button type="button" className="btn ghost" onClick={() => onCosmetics(DEFAULT_COSMETICS)}>Reset Cosmetics</button>
             <div className="hm-kv"><span>Version</span><b>0.1.0 · Home draft</b></div>
             <button type="button" className="btn" onClick={() => setModal(null)}>Close</button>
@@ -309,6 +310,20 @@ function CosmeticsPicker({ value, onChange }: { value: Cosmetics; onChange: (c: 
       <p className="hm-note">Your picks apply to your Chakra and Summon cards on the battlefield and are saved on this device.</p>
       {row('Summon Card Art', summons, 'summon', summonArt)}
       {row('Chakra Card Art', chakras, 'chakra', artOf)}
+      <section className="hm-cosm">
+        <h3>Card Sleeves</h3>
+        <div className="hm-gallery">
+          {['default', ...SLEEVE_ALTS].map((id) => {
+            const on = (value.sleeve ?? 'default') === id;
+            return (
+              <button type="button" key={id} className={'hm-pick ' + (on ? 'on' : '')} aria-pressed={on} onClick={() => onChange({ ...value, sleeve: id })}>
+                <span className="card sleeved">{id === 'default' ? <span className="back" /> : <img src={sleeveArt(id) ?? undefined} alt="" loading="lazy" />}</span>
+                <small>{id === 'default' ? 'Default Back' : id}{on ? ' · Equipped' : ''}</small>
+              </button>
+            );
+          })}
+        </div>
+      </section>
       <button type="button" className="btn ghost" onClick={() => onChange(DEFAULT_COSMETICS)}>Reset Cosmetics</button>
     </>
   );

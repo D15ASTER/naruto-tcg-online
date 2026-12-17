@@ -8,7 +8,7 @@ import { STARTER_DECKS, expandCounts } from '../../data/starter-decks';
 import { onCardActionVfx, type VfxKind } from './vfx/hooks';
 
 import { HomeMenu } from './HomeMenu';
-import { artOf, summonArt, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
+import { artOf, summonArt, sleeveArt, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const YOU: PlayerId = 'p1';
 const AI: PlayerId = 'p2';
@@ -123,6 +123,7 @@ export function App() {
     return () => { document.documentElement.classList.remove('duel-lock'); document.body.classList.remove('duel-lock'); };
   }, [screen]);
   const [hd, setHd] = useState<{ uid: string; cardId: string; x0: number; y0: number; x: number; y: number; moved: boolean; zone: string | null } | null>(null);
+  const [peek, setPeek] = useState<string | null>(null); // hand uid shown in the compact non-blocking strip
 
   // AI pacing: one action per natural beat so the player can watch it play.
   useEffect(() => {
@@ -145,7 +146,7 @@ export function App() {
 
   const decider = deciderOf(s);
   const legal = decider === YOU ? getLegalActions(s, YOU) : [];
-  const act = (a: Action) => { setSel(null); setTgt(null); setPop(null); setS((cur) => applyAction(cur, a)); };
+  const act = (a: Action) => { setSel(null); setTgt(null); setPop(null); setPeek(null); setS((cur) => applyAction(cur, a)); };
   const start = (o: Setup) => { setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const hasActs = (q: Sel) => actionsFor(s, legal, q).length > 0;
   const EFFECT: Partial<Record<Zone, string>> = { hand: 'ACTIVATE_SUPPORT_FROM_HAND', support: 'ACTIVATE_SUPPORT', char: 'ACTIVATE_CHARACTER', leader: 'LEADER_EFFECT' };
@@ -247,6 +248,15 @@ export function App() {
       if (e.type !== 'pointerup') return;
       const z = dropAt(e.clientX, e.clientY);
       const { zoneOk, legal, s } = dropRef.current;
+      const fx = legal.filter((a) => a.type === 'ACTIVATE_SUPPORT_FROM_HAND' && a.handUid === d.uid);
+      const dy = d.y - d.y0;
+      if (fx.length && dy > 18) { // swipe down toward the bottom Activate Effect bar
+        if (dy > 38 || document.elementsFromPoint(e.clientX, e.clientY).some((el) => el.closest('[data-fx-drop]'))) {
+          if (fx.length === 1) act(fx[0]);
+          else setSel({ owner: YOU, zone: 'hand', cardId: handCardId(s, d.uid) ?? d.cardId, uid: d.uid });
+        }
+        return;
+      }
       if (!zoneOk(d.uid, z)) return;
       const mine = legal.filter((a) => 'handUid' in a && a.handUid === d.uid);
       const direct = mine.find((a) => a.type === (z === 'char' ? 'SUMMON' : 'SET_SUPPORT'));
@@ -295,7 +305,7 @@ export function App() {
           </div>
         </div>
         <div className="piles">
-          <span><b>{pl.hand.length}</b>Hand</span><span><b>{pl.deck.length}</b>Deck</span><span><b>{pl.trash.length}</b>Trash</span>
+          <span><b>{pl.hand.length}</b>Hand</span><span className="pile-deck">{p === YOU && pl.deck.length > 0 && (sleeveArt(cosmetics.sleeve) ? <i className="deck-stack sleeved" style={{ backgroundImage: 'url(' + sleeveArt(cosmetics.sleeve) + ')' }} /> : <i className="deck-stack back" />)}<b>{pl.deck.length}</b>Deck</span><span><b>{pl.trash.length}</b>Trash</span>
         </div>
         {p === AI && <button type="button" className="home-btn" aria-label="Home menu" onClick={() => { setPop(null); setScreen('home'); }}>⌂ Home</button>}
         {p === AI && <button type="button" className="menu-btn" disabled={targeting} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button>}
@@ -343,7 +353,7 @@ export function App() {
         if (!x) return <div key={'e' + slot} className="sslot" />;
         const hidden = p === AI && !x.revealed;
         const q: Sel = { owner: p, zone: 'support', cardId: x.cardId, slot };
-        return <Card key={x.uid} id={x.cardId} back={hidden} className={'set ' + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : tap(q)} />;
+        return <Card key={x.uid} id={x.cardId} back={hidden} className={'set ' + (p === YOU && !x.revealed && sleeveArt(cosmetics.sleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : tap(q)} />;
       })}
     </div>
   );
@@ -416,12 +426,39 @@ export function App() {
               const off = i - (hand.length - 1) / 2;
               return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting) setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); }}><Card id={h.cardId} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
                 style={{ left: i * step, rotate: off * 2.5 + 'deg', translate: '0 ' + off * off * 2.2 + 'px', zIndex: i } as CSSProperties}
-                onClick={() => { if (dragged.current) { dragged.current = false; return; } if (!targeting) setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); }} /></span>
+                onClick={() => { if (dragged.current) { dragged.current = false; return; } if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
             })}
           </div>
         </section>
 
         {hd?.moved && <div className="hand-ghost" style={{ left: hd.x, top: hd.y }}><Card id={hd.cardId} /></div>}
+        {hd?.moved && hd.y - hd.y0 > 18 && legal.some((a) => a.type === 'ACTIVATE_SUPPORT_FROM_HAND' && a.handUid === hd.uid) &&
+          <div className={'fx-drop' + (hd.y - hd.y0 > 38 ? ' armed' : '')} data-fx-drop>Activate Effect</div>}
+
+        {peek && !hd?.moved && (() => {
+          const h = hand.find((x) => x.uid === peek);
+          if (!h) return null;
+          const c = requireCard(h.cardId);
+          const acts = actionsFor(s, legal, { owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid });
+          const snip = c.support?.text.en ?? c.skills[0]?.text.en ?? '';
+          return (
+            <>
+              <div className="peek-dismiss" onPointerDown={() => setPeek(null)} />
+              <div className="hand-peek" role="toolbar" aria-label={c.name.en ?? ''}>
+                <img src={artOf(c.id)} alt="" />
+                <div className="peek-info">
+                  <b>{c.name.en}</b>
+                  <small>{[c.stats.power != null && 'PWR ' + c.stats.power, c.stats.health != null && 'HP ' + c.stats.health, c.support && 'Support · ' + c.support.cost + ' Chakra'].filter(Boolean).join(' · ')}</small>
+                  {snip && <p>{snip}</p>}
+                  <div className="peek-acts">
+                    {acts.map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a)}</button>)}
+                    <button type="button" className="btn ghost" onClick={() => { setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); setPeek(null); }}>Inspect</button>
+                  </div>
+                </div>
+              </div>
+            </>
+          );
+        })()}
 
         {swiping && drag && (
           <svg className="swipe-line" aria-hidden="true">
