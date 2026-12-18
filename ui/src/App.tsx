@@ -157,6 +157,7 @@ export function App() {
   const [hd, setHd] = useState<{ uid: string; cardId: string; x0: number; y0: number; x: number; y: number; moved: boolean; zone: string | null } | null>(null);
   const [peek, setPeek] = useState<string | null>(null);
   const [sound, setSound] = useState(sfx.sfxOn);
+  const [autoPass, setAutoPass] = useState(sfx.loadAutoPass);
   const [log, setLog] = useState<string[]>([]);
   const [journal, setJournal] = useState(false);
   const [callout, setCallout] = useState<{ text: string; key: number } | null>(null); // non-blocking AI action pill // hand uid shown in the compact non-blocking strip
@@ -195,6 +196,16 @@ export function App() {
 
   const decider = deciderOf(s);
   const legal = decider === YOU ? getLegalActions(s, YOU) : [];
+  // Auto-Pass: only when the human's sole legal action is a pure pass/skip (never Mulligan, choices with options, or any real move).
+  const autoOnly = legal.length === 1 && !s.winner && !s.awaitingMulligan && (legal[0].type === 'END_TURN' || legal[0].type === 'PASS'
+    || (legal[0].type === 'RESOLVE_CHOICE' && legal[0].key === null)) ? legal[0] : null;
+  const autoFire = autoPass && screen === 'duel' && !!autoOnly && !drawer && !journal;
+  useEffect(() => {
+    if (!autoFire || !autoOnly) return;
+    setCallout({ text: 'No moves — Auto-Passing', key: Date.now() });
+    const t = setTimeout(() => setS((cur) => (cur === s ? applyAction(s, autoOnly) : cur)), 500);
+    return () => clearTimeout(t);
+  }, [autoFire, s]);
   const act = (a: Action) => { setSel(null); setTgt(null); setPop(null); setPeek(null); setS((cur) => applyAction(cur, a)); };
   const start = (o: Setup) => { setLog([]); setJournal(false); setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const hasActs = (q: Sel) => actionsFor(s, legal, q).length > 0;
@@ -475,6 +486,8 @@ export function App() {
               ? <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
               : <path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}</svg>
           </button>
+          <button type="button" className={'foot-btn auto' + (autoPass ? ' on' : '')} aria-pressed={autoPass} title="Auto-Pass when no legal moves remain"
+            onClick={() => { sfx.saveAutoPass(!autoPass); setAutoPass(!autoPass); }}>{autoPass ? 'Auto: On' : 'Auto'}</button>
           <button type="button" className="foot-btn" onClick={() => setJournal(true)}>Journal</button>
           <button type="button" className="foot-btn" onClick={() => { setPop(null); setScreen('home'); }}>Home</button>
         </nav>

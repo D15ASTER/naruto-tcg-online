@@ -48,3 +48,8 @@ export const playAttack = () => noise(0.14, 0.16, 6000, 800);
 export const playHit = () => { tone(90, 0.16, 'sine', 0.25, 40); noise(0.08, 0.12, 900, 200); };
 export const playChakra = () => { tone(740, 0.25, 'sine', 0.07); tone(1110, 0.3, 'sine', 0.05, undefined, 0.06); };
 export const playTurn = () => noise(0.22, 0.06, 400, 2600);
+
+// Auto-Pass (No Moves) preference: opt-in, default off.
+const AP_KEY = 'naruto-tcg:autopass:v1';
+export const loadAutoPass = (): boolean => { try { return localStorage.getItem(AP_KEY) === 'on'; } catch { return false; } };
+export const saveAutoPass = (v: boolean) => { try { localStorage.setItem(AP_KEY, v ? 'on' : 'off'); } catch { /* private mode */ } };

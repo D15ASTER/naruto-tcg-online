@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, requireCard, type CardData } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
-import { loadSfx, setSfx } from './lib/sfx';
+import { loadSfx, setSfx, loadAutoPass, saveAutoPass } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
@@ -114,6 +114,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <div className="hm-kv"><span>Chakra art</span><b>{cosmetics.chakra}</b></div>
             <div className="hm-kv"><span>Card sleeve</span><b>{!cosmetics.sleeve || cosmetics.sleeve === 'default' ? 'Default Back' : cosmetics.sleeve}</b></div>
             <SfxRow />
+            <AutoPassRow />
             <button type="button" className="btn ghost" onClick={() => onCosmetics(DEFAULT_COSMETICS)}>Reset Cosmetics</button>
             <div className="hm-kv"><span>Version</span><b>0.1.0 · Home draft</b></div>
             <button type="button" className="btn" onClick={() => setModal(null)}>Close</button>
@@ -131,6 +132,15 @@ function SfxRow() {
   return (
     <div className="hm-kv"><span>Sound Effects</span>
       <button type="button" role="switch" aria-checked={on} className={'hm-chip ' + (on ? 'on' : '')} onClick={() => { setSfx(!on); setOn(!on); }}>{on ? 'On' : 'Off'}</button>
+    </div>
+  );
+}
+
+function AutoPassRow() {
+  const [on, setOn] = useState(loadAutoPass);
+  return (
+    <div className="hm-kv"><span>Auto-Pass (No Moves)<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Automatically pass when no legal moves remain</small></span>
+      <button type="button" role="switch" aria-checked={on} className={'hm-chip ' + (on ? 'on' : '')} onClick={() => { saveAutoPass(!on); setOn(!on); }}>{on ? 'On' : 'Off'}</button>
     </div>
   );
 }
