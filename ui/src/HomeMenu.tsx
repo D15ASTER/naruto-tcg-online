@@ -427,10 +427,10 @@ function CosmeticsPicker({ value, onChange }: { value: Cosmetics; onChange: (c: 
           );
           return (
             <div key={base} className="cs-row">
-              <b>{requireCard(base).name.en} <small>{base}{requireCard(base).type === 'ex_character' ? ' · EX' : ''}</small></b>
+              <b>{requireCard(base).name.en} <small>{base} · {requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
               <div className="cs-opts">
                 {opt(base, 'Default')}
-                {skins.map((id) => opt(id, chaseTier(id) === 'manga' ? 'Manga · ' + id : 'Alt Art · ' + id))}
+                {skins.map((id) => opt(id, chaseTier(id) === 'manga' ? 'Manga Alt Art · ' + id : 'Alt Art · ' + id))}
               </div>
             </div>
           );

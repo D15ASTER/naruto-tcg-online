@@ -11,7 +11,12 @@ export interface Cosmetics { summon: string; chakra: string; sleeve?: string; de
 const KEY = 'naruto_tcg_cosmetics_v1';
 export const DEFAULT_COSMETICS: Cosmetics = { summon: 'S-001', chakra: 'C-001', sleeve: 'default', deckCovers: {}, cardSkins: {} };
 export function loadCosmetics(): Cosmetics {
-  try { return { ...DEFAULT_COSMETICS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return DEFAULT_COSMETICS; }
+  try {
+    const raw = { ...DEFAULT_COSMETICS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } as Cosmetics;
+    const cleanSkins: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw.cardSkins ?? {})) if (CARD_SKIN_OPTIONS[k]?.includes(v)) cleanSkins[k] = v;
+    return { ...raw, cardSkins: cleanSkins };
+  } catch { return DEFAULT_COSMETICS; }
 }
 export function saveCosmetics(c: Cosmetics) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* private mode */ } }
 /** Per-deck cover: a chosen Summon art or any card id, else the deck's Leader art. */
@@ -23,11 +28,10 @@ export const SLEEVE_ALTS = ['S-001', 'PCC0-S-001', 'SP-001', ...SUMMON_ALTS];
 /** Equipped sleeve art, or null for the standard dark shinobi back. */
 export const sleeveArt = (id?: string) => (id && id !== 'default' ? summonArt(id) ?? null : null);
 
-/** Manga (SAMPLE-3/4) and Alt Art chase variants equippable as live skins on matching playable cards. */
-const NARUTO_SKINS = ['SAMPLE-4', 'SAMPLE-8', 'SAMPLE-12'], SASUKE_SKINS = ['SAMPLE-3', 'SAMPLE-7', 'SAMPLE-11'];
+/** True same-card Character alt-art & Manga Alt Art variants only (never cross-mapped onto EX or Support cards). */
 export const CARD_SKIN_OPTIONS: Record<string, string[]> = {
-  'N-003': NARUTO_SKINS, 'N-004': NARUTO_SKINS, 'N-014': SASUKE_SKINS, 'N-015': SASUKE_SKINS,
-  'N-013': ['SAMPLE-6'], 'N-006': ['SAMPLE-5'], 'N-017': ['SAMPLE-1'], 'N-020': ['SAMPLE-9'],
+  'SAMPLE-12': ['SAMPLE-8', 'SAMPLE-4'],
+  'SAMPLE-11': ['SAMPLE-7', 'SAMPLE-3'],
 };
 export const cardDisplayId = (cardId: string, c: Cosmetics) => c.cardSkins?.[cardId] ?? cardId;
 export const cardArtFor = (cardId: string, c: Cosmetics) => artOf(cardDisplayId(cardId, c));
