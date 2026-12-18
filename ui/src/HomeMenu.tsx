@@ -5,23 +5,21 @@ import { loadSfx, setSfx, loadAutoPass, saveAutoPass } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
+import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, PlusIcon } from './components/Icons';
 import { artOf, summonArt, sleeveArt, deckCoverArt, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
 type View = 'main' | 'decks' | 'gallery' | 'cosmetics' | 'rules' | 'rarity';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const fmt = (f: string) => (f === 'standard' ? 'Standard · 50' : 'Classic · 30');
-const ICON = {
-  gear: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
-  duel: <><path d="M4 3l11 11M3 4l1-1 3 3-1 1zM15 14l3 3M14 17l4-4 3 3-4 4z" /><path d="M20 3L9 14M21 4l-1-1-3 3 1 1zM9 14l-3 3M10 17l-4-4-3 3 4 4z" /></>,
-  decks: <><rect x="4" y="3" width="13" height="18" rx="1.5" /><path d="M8 3v18M20 6v15" /><path d="M10.5 8h4M10.5 11h4" /></>,
-  gallery: <><rect x="3" y="3" width="7.5" height="8" rx="1" /><rect x="13.5" y="3" width="7.5" height="8" rx="1" /><rect x="3" y="13" width="7.5" height="8" rx="1" /><rect x="13.5" y="13" width="7.5" height="8" rx="1" /></>,
-  rules: <><path d="M6 4h12v16H6z" /><path d="M4 4h16M4 20h16" /><path d="M9 9h6M9 12h6M9 15h4" /></>,
-  emblem: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5.5" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M12 9.5c1.5 0 2.5 1 2.5 2.5s-1 2.5-2.5 2.5" /></>,
-} as const;
-const Icon = ({ n, className = 'hm-ico' }: { n: keyof typeof ICON; className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[n]}</svg>
-);
+const Icon = ({ n, className }: { n: 'emblem' | 'gear' | 'duel'; className?: string }) => {
+  const C = { emblem: EmblemIcon, gear: SettingsIcon, duel: SwordsIcon }[n];
+  return <C className={className ?? 'hm-ico'} />;
+};
+const TileIcon = ({ v }: { v: 'decks' | 'gallery' | 'rules' }) => {
+  const C = { decks: LayersIcon, gallery: GridIcon, rules: ScrollIcon }[v];
+  return <C />;
+};
 const tilt = (e: PointerEvent<HTMLElement>) => {
   const r = e.currentTarget.getBoundingClientRect();
   e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
@@ -62,26 +60,26 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <h2>{leader.name.en}</h2>
             <p>{deck.name} <em>{fmt(deck.format)}</em></p>
           </div>
-          <button type="button" className="hm-swap" aria-label="Swap active deck" onClick={() => setModal('swap')}>Swap <span aria-hidden="true">&#9656;</span></button>
+          <button type="button" className="hm-swap" aria-label="Swap active deck" onClick={() => setModal('swap')}>Swap <ChevronRightIcon /></button>
         </section>
         <div className="hm-cta">
           <button type="button" className="hm-solo" onClick={() => setModal('setup')}><Icon n="duel" /> Solo Duel</button>
-          {canResume && <button type="button" className="hm-resume" onClick={onResume}><span aria-hidden="true">&#9656;</span> Resume Duel · Turn in progress</button>}
+          {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
         <nav className="hm-grid" aria-label="Menu">
           {([['decks', 'Deck Builder', DECKS.length + ' decks'], ['gallery', 'Card Gallery', CARDS.length + ' cards'],
             ['cosmetics', 'Cosmetics', 'Summon & Chakra art'], ['rules', 'Rules & Guide', 'Cheat sheet']] as const).map(([v, t, d]) => (
             <button type="button" key={v} className={'hm-tile t-' + v} onClick={() => setView(v)}>
               {v === 'cosmetics'
-                ? <span className="hm-mini" aria-hidden="true"><img src={summonArt(cosmetics.summon)} alt="" /><img src={artOf(cosmetics.chakra)} alt="" /></span>
-                : <Icon n={v} className="hm-ico hm-tile-ico" />}
+                ? <span className="hm-mini hm-badge" aria-hidden="true"><img src={summonArt(cosmetics.summon)} alt="" /><img src={artOf(cosmetics.chakra)} alt="" /></span>
+                : <span className="hm-badge"><TileIcon v={v} /></span>}
               <b>{t}</b><small>{d}</small>
             </button>
           ))}
         </nav>
       </> : <>
         <header className="hm-head sub">
-          <button type="button" className="hm-back" onClick={() => (view === 'decks' && editing ? setEditing(null) : setView(view === 'rarity' ? 'gallery' : 'main'))}>{view === 'rarity' ? '‹ Gallery' : view === 'decks' && editing ? '‹ Decks' : '‹ Home'}</button>
+          <button type="button" className="hm-back" onClick={() => (view === 'decks' && editing ? setEditing(null) : setView(view === 'rarity' ? 'gallery' : 'main'))}><ChevronLeftIcon />{view === 'rarity' ? 'Gallery' : view === 'decks' && editing ? 'Decks' : 'Home'}</button>
           <h1>{view === 'decks' && editing ? 'Deck Editor' : { decks: 'Deck Builder', gallery: 'Card Gallery', cosmetics: 'Cosmetics', rules: 'Rules & Guide', rarity: 'Rarity FX Demo' }[view]}</h1>
         </header>
         {view === 'rarity' ? <RarityDemo /> : <div className="hm-scroll">
@@ -100,7 +98,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       {modal === 'swap' && (
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
           <div className="hm-sheet" role="dialog" aria-label="Swap active deck" onClick={(e) => e.stopPropagation()}>
-            <h3>Active Deck</h3>
+            <SheetHead title="Active Deck" onClose={() => setModal(null)} />
             <DeckPicker decks={PLAYABLE} label="Active deck" value={deck.key} cosmetics={cosmetics} onPick={(you) => { onSelectDeck(you); setModal(null); }} />
             <button type="button" className="btn ghost" onClick={() => setModal(null)}>Close</button>
           </div>
@@ -109,7 +107,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       {modal === 'settings' && (
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
           <div className="hm-sheet" role="dialog" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
-            <h3>Settings</h3>
+            <SheetHead title="Settings" onClose={() => setModal(null)} />
             <div className="hm-kv"><span>Summon art</span><b>{cosmetics.summon}</b></div>
             <div className="hm-kv"><span>Chakra art</span><b>{cosmetics.chakra}</b></div>
             <div className="hm-kv"><span>Card sleeve</span><b>{!cosmetics.sleeve || cosmetics.sleeve === 'default' ? 'Default Back' : cosmetics.sleeve}</b></div>
@@ -117,7 +115,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <AutoPassRow />
             <button type="button" className="btn ghost" onClick={() => onCosmetics(DEFAULT_COSMETICS)}>Reset Cosmetics</button>
             <div className="hm-kv"><span>App Update / Refresh Build<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Force-reload the latest deploy on iPhone Home Screen</small></span>
-              <button type="button" className="hm-chip" onClick={refreshBuild}>Refresh Build</button>
+              <button type="button" className="hm-chip hm-refresh" onClick={refreshBuild}><RefreshIcon />Refresh Build</button>
             </div>
             <div className="hm-kv"><span>Version</span><b>0.1.0 · Home draft</b></div>
             <button type="button" className="btn" onClick={() => setModal(null)}>Close</button>
@@ -176,7 +174,7 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
       <div className="hm-sheet tall" role="dialog" aria-label="Solo Duel setup" onClick={(e) => e.stopPropagation()}>
-        <h3>Solo Duel Setup</h3>
+        <SheetHead title="Solo Duel Setup" onClose={onClose} />
         <label>Your deck</label>
         <DeckPicker decks={STARTER_DECKS} label="Your deck" value={o.you} cosmetics={cosmetics} onPick={pickYou} />
         <label>Opponent deck (AI)</label>
@@ -203,17 +201,12 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
 }
 
 const SUMMON_COVERS = ['S-001', ...CARDS.filter((c) => c.type === 'summon' && c.id !== 'S-001').map((c) => c.id), ...SUMMON_ALTS];
-const Pencil = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" />
-  </svg>
-);
 function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDelete, onNew }:
   { decks: StarterDeck[]; cosmetics: Cosmetics; onEditCover: (k: string) => void; onEdit: (d: CustomDeck) => void; onDuplicate: (d: StarterDeck) => void; onDelete: (k: string) => void; onNew: () => void }) {
   const [open, setOpen] = useState<string | null>(decks[0]?.key ?? null);
   return (
     <>
-      <button type="button" className="btn db-new" onClick={onNew}>+ New Deck</button>
+      <button type="button" className="btn db-new" onClick={onNew}><PlusIcon />New Deck</button>
       {decks.map((d) => {
         const total = deckCount(d);
         const custom = isCustomKey(d.key);
@@ -222,13 +215,13 @@ function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDel
           <section key={d.key} className="hm-deck">
             <div className="hm-deck-row">
               <button type="button" className={'deck ' + (open === d.key ? 'on' : '')} aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
-                <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {requireCard(d.leaderId).name.en}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i>{open === d.key ? '▾' : '▸'}</i>
+                <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {requireCard(d.leaderId).name.en}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i className={open === d.key ? 'open' : ''}>{open === d.key ? <ChevronDownIcon /> : <ChevronRightIcon />}</i>
               </button>
-              <button type="button" className="hm-pencil" aria-label={'Edit cover for ' + d.name} onClick={() => onEditCover(d.key)}><Pencil /></button>
+              <button type="button" className="hm-pencil" aria-label={'Edit cover for ' + d.name} onClick={() => onEditCover(d.key)}><PencilIcon /></button>
             </div>
             {open === d.key && (
               <div className="db-acts">
-                <button type="button" className="hm-edit-cover" onClick={() => onEditCover(d.key)}><Pencil /> Edit Cover</button>
+                <button type="button" className="hm-edit-cover" onClick={() => onEditCover(d.key)}><PencilIcon /> Edit Cover</button>
                 <button type="button" className="hm-edit-cover" onClick={() => onDuplicate(d)}>Duplicate</button>
                 {custom && <button type="button" className="hm-edit-cover" onClick={() => onEdit(d as CustomDeck)}>Edit</button>}
                 {custom && <button type="button" className="hm-edit-cover danger" onClick={() => { if (confirm('Delete ' + d.name + '?')) onDelete(d.key); }}>Delete</button>}
@@ -318,7 +311,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
   return (
   <div className="scrim hm-scrim" onClick={onClose}>
     <div className="hm-sheet tall" role="dialog" aria-label={'Choose deck cover for ' + cd.name} onClick={(e) => e.stopPropagation()}>
-      <h3>Choose Deck Cover</h3>
+      <SheetHead title="Choose Deck Cover" onClose={onClose} />
       <p className="hm-note">{cd.name}</p>
       <section className="hm-cover">
         <h3>Cards in this Deck</h3>
@@ -352,7 +345,7 @@ function Gallery({ onInspect, onDemo }: { onInspect: (c: CardData) => void; onDe
       <button type="button" className="hm-fx-banner" onClick={onDemo}>
         <span className="hm-fx-gem" aria-hidden="true" />
         <span><b>Rarity FX Demo</b><small>Manga &amp; Alt Art foils · Summon cut-ins</small></span>
-        <i aria-hidden="true">&#9656;</i>
+        <i aria-hidden="true"><ChevronRightIcon /></i>
       </button>
       <div className="hm-chips">{TYPES.map(([k, t]) => <button type="button" key={k} className={'hm-chip ' + (type === k ? 'on' : '')} onClick={() => setType(k)}>{t}</button>)}</div>
       <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>

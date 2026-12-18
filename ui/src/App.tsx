@@ -12,6 +12,7 @@ import * as sfx from './lib/sfx';
 import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu } from './HomeMenu';
+import { SheetHead, CloseIcon, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
 import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
 const BADGE: Record<string, string> = { ex: 'EX', manga: 'Manga', alt: 'Alt Art', sr: 'SR', r: 'R', sb: 'SB' };
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
@@ -484,20 +485,18 @@ export function App() {
         <nav className="duel-foot" aria-label="Duel tools">
           <button type="button" className={'foot-btn snd' + (sound ? '' : ' off')} aria-label={sound ? 'Mute sound effects' : 'Unmute sound effects'} aria-pressed={!sound}
             onClick={() => { sfx.setSfx(!sound); setSound(!sound); }}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />{sound
-              ? <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-              : <path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}</svg>
+            {sound ? <VolumeOnIcon /> : <VolumeOffIcon />}<span>SFX</span>
           </button>
           <button type="button" className={'foot-btn auto' + (autoPass ? ' on' : '')} aria-pressed={autoPass} title="Auto-Pass when no legal moves remain"
-            onClick={() => { sfx.saveAutoPass(!autoPass); setAutoPass(!autoPass); }}>{autoPass ? 'Auto: On' : 'Auto'}</button>
-          <button type="button" className="foot-btn" onClick={() => setJournal(true)}>Journal</button>
-          <button type="button" className="foot-btn" onClick={() => { setPop(null); setScreen('home'); }}>Home</button>
+            onClick={() => { sfx.saveAutoPass(!autoPass); setAutoPass(!autoPass); }}><BoltIcon /><span>{autoPass ? 'Auto: On' : 'Auto'}</span></button>
+          <button type="button" className="foot-btn" onClick={() => setJournal(true)}><ScrollIcon /><span>Journal</span></button>
+          <button type="button" className="foot-btn" onClick={() => { setPop(null); setScreen('home'); }}><HomeIcon /><span>Home</span></button>
         </nav>
 
         {journal && (
           <div className="scrim" onClick={() => setJournal(false)}>
             <div className="sheet journal" role="dialog" aria-label="Battle journal" onClick={(e) => e.stopPropagation()}>
-              <h3>Journal</h3>
+              <SheetHead title="Journal" onClose={() => setJournal(false)} />
               <ol>{log.length ? log.map((t, i) => <li key={i}>{t}</li>) : <li>No actions yet.</li>}</ol>
               <button type="button" className="btn ghost" onClick={() => setJournal(false)}>Close</button>
             </div>
@@ -510,7 +509,7 @@ export function App() {
           return (
             <div className="scrim" onClick={() => setTrashView(null)}>
               <div className="sheet journal trash-view" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-                <h3>{title}</h3>
+                <SheetHead title={title} onClose={() => setTrashView(null)} />
                 {cards.length ? <div className="trash-grid">{cards.map((t) => {
                   const c = requireCard(t.cardId);
                   const meta = [c.support && c.support.cost + ' Chakra', c.stats.power != null && 'PWR ' + c.stats.power, c.type.replace('_', ' ')].filter(Boolean).join(' · ');
@@ -621,7 +620,7 @@ export function App() {
                   {selActs.filter((a) => a.type !== 'DECLARE_ATTACK').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a)}</button>)}
                 </div>}
               </div>
-              <button type="button" className="close" aria-label="Close" onClick={() => setSel(null)}>×</button>
+              <button type="button" className="close" aria-label="Close" onClick={() => setSel(null)}><CloseIcon /></button>
             </div>
           </div>
         )}
