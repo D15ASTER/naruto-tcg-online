@@ -8,7 +8,7 @@ export const chaseTier = (id: string): 'manga' | 'alt' | null =>
 export const chaseFoil = (id: string) => { const t = chaseTier(id); return t ? ' chase foil-' + t : ''; };
 const elem = (id: string) => ' el-' + (requireCard(id).color ?? 'red');
 const TIER = { manga: ['SAMPLE-4', 'SAMPLE-3'], alt: ['SAMPLE-8', 'SAMPLE-7', 'SAMPLE-12', 'SAMPLE-11', 'SAMPLE-1', 'SAMPLE-2', 'SAMPLE-5', 'SAMPLE-6', 'SAMPLE-9', 'SAMPLE-10'] };
-const LABEL = { manga: 'Manga Rare · Gold Brocade & Halftone Prism', alt: 'Alt Art · Prismatic Etch & Elemental Rim' };
+const LABEL = { manga: 'Manga Alt Art', alt: 'Alt Art' };
 
 export function RarityDemo() {
   const [id, setId] = useState('SAMPLE-4');
