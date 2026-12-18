@@ -4,8 +4,8 @@
   "start_url": "/naruto-tcg-sim/",
   "scope": "/naruto-tcg-sim/",
   "display": "standalone",
-  "background_color": "#120c08",
-  "theme_color": "#120c08",
+  "background_color": "#0a0f1c",
+  "theme_color": "#0a0f1c",
   "icons": [
     { "src": "/naruto-tcg-sim/apple-touch-icon.png?v=2", "sizes": "180x180", "type": "image/png", "purpose": "any" },
     { "src": "/naruto-tcg-sim/favicon.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
