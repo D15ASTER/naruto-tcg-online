@@ -2,12 +2,12 @@ import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { requireCard } from '../../data/cards';
 import { artOf } from './lib/art';
 
-/** Chase tiers for the SAMPLE reveal cards (SAMPLE-3/4 are the Manga variants, the rest are Alt Arts). */
+/** Chase tiers for the SAMPLE reveal cards (SAMPLE-3/4 are the Manga variants, SAMPLE-11/12 are base rarity, the rest are Alt Arts). */
 export const chaseTier = (id: string): 'manga' | 'alt' | null =>
-  id === 'SAMPLE-3' || id === 'SAMPLE-4' ? 'manga' : /^SAMPLE-(?:[1256789]|1[0-2])$/.test(id) ? 'alt' : null;
+  id === 'SAMPLE-3' || id === 'SAMPLE-4' ? 'manga' : /^SAMPLE-(?:[1256789]|10)$/.test(id) ? 'alt' : null;
 export const chaseFoil = (id: string) => { const t = chaseTier(id); return t ? ' chase foil-' + t : ''; };
 const elem = (id: string) => ' el-' + (requireCard(id).color ?? 'red');
-const TIER = { manga: ['SAMPLE-4', 'SAMPLE-3'], alt: ['SAMPLE-8', 'SAMPLE-7', 'SAMPLE-12', 'SAMPLE-11', 'SAMPLE-1', 'SAMPLE-2', 'SAMPLE-5', 'SAMPLE-6', 'SAMPLE-9', 'SAMPLE-10'] };
+const TIER = { manga: ['SAMPLE-4', 'SAMPLE-3'], alt: ['SAMPLE-8', 'SAMPLE-7', 'SAMPLE-1', 'SAMPLE-2', 'SAMPLE-5', 'SAMPLE-6', 'SAMPLE-9', 'SAMPLE-10'] };
 const LABEL = { manga: 'Manga Alt Art', alt: 'Alt Art' };
 
 export function RarityDemo() {
@@ -77,7 +77,7 @@ export function RarityDemo() {
           <div ref={tilt} className={'rd-tilt chase foil-' + tier + elem(id)} onPointerDown={move} onPointerMove={(e) => down.current && move(e)}
             onPointerUp={release} onPointerCancel={release} onPointerLeave={release}>
             <img src={artOf(id)} alt={card.name.en ?? id} draggable={false} />
-            <i className="rd-glint" aria-hidden="true" />
+            {tier !== 'manga' && <i className="rd-glint" aria-hidden="true" />}
           </div>
         </div>
       </div>

@@ -479,18 +479,9 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; wi
 
 .chase { --mx: 50%; --my: 40%; }
 .chase::before, .chase::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; }
-/* Tier 1 — MANGA: gold-leaf specular sweep + halftone dot-matrix prism masked by the highlight */
-.foil-manga::before {
-  background:
-    linear-gradient(120deg, transparent 34%, rgba(255,255,255,.32) 48%, rgba(255,255,255,.55) 50%, rgba(255,255,255,.22) 53%, transparent 66%);
-  background-size: 260% 260%; background-position: var(--mx) var(--my);
-  mix-blend-mode: soft-light; opacity: .35; }
-.foil-manga::after {
-  background: radial-gradient(circle, rgba(255,255,255,.7) .8px, transparent 1.2px) 0 0 / 5px 5px;
-  -webkit-mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0%, rgba(0,0,0,.45) 24%, transparent 52%);
-  mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0%, rgba(0,0,0,.45) 24%, transparent 52%);
-  mix-blend-mode: overlay; opacity: .25; }
-.foil-manga, .insp-art.foil-manga { box-shadow: 0 18px 40px rgba(0,0,0,.7); }
+/* Tier 1 — MANGA: clean art, no overlay; restrained warm outer glow only */
+.foil-manga::before, .foil-manga::after { content: none; }
+.foil-manga, .insp-art.foil-manga { box-shadow: 0 0 0 1.5px rgba(246,201,89,.75), 0 0 10px rgba(246,201,89,.32), 0 18px 40px rgba(0,0,0,.7); }
 /* Tier 2 — ALT ART: micro-etch lines + iridescent prismatic band tracking the pointer, elemental breathing rim */
 .foil-alt { --rim: #ff5a1f; --rim2: #ff9b38; }
 .foil-alt.el-blue { --rim: #22c7ff; --rim2: #3b82f6; }
