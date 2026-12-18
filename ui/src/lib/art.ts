@@ -7,15 +7,15 @@ export const artPath = (p: string) => ART['../../../data/' + p];
 export const SUMMON_ALTS = Object.keys(ART).filter((k) => k.includes('/summon-alt-arts/') && !getCard(k.split('/').pop()!.replace('.webp', '')))
   .map((k) => k.split('/').pop()!.replace('.webp', '')).sort();
 
-export interface Cosmetics { summon: string; chakra: string; sleeve?: string; deckCovers?: Record<string, string>; cardSkins?: Record<string, string> }
+export interface Cosmetics { summon: string; chakra: string; sleeve?: string; deckCovers?: Record<string, string>; cardSkins?: Record<string, string>; playmat?: string }
 const KEY = 'naruto_tcg_cosmetics_v1';
-export const DEFAULT_COSMETICS: Cosmetics = { summon: 'S-001', chakra: 'C-001', sleeve: 'default', deckCovers: {}, cardSkins: {} };
+export const DEFAULT_COSMETICS: Cosmetics = { summon: 'S-001', chakra: 'C-001', sleeve: 'default', deckCovers: {}, cardSkins: {}, playmat: 'leaf' };
 export function loadCosmetics(): Cosmetics {
   try {
     const raw = { ...DEFAULT_COSMETICS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } as Cosmetics;
     const cleanSkins: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw.cardSkins ?? {})) if (CARD_SKIN_OPTIONS[k]?.includes(v)) cleanSkins[k] = v;
-    return { ...raw, cardSkins: cleanSkins };
+    return { ...raw, cardSkins: cleanSkins, playmat: PLAYMATS.some((m) => m.id === raw.playmat) ? raw.playmat : 'leaf' };
   } catch { return DEFAULT_COSMETICS; }
 }
 export function saveCosmetics(c: Cosmetics) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* private mode */ } }
@@ -35,3 +35,12 @@ export const CARD_SKIN_OPTIONS: Record<string, string[]> = {
 };
 export const cardDisplayId = (cardId: string, c: Cosmetics) => c.cardSkins?.[cardId] ?? cardId;
 export const cardArtFor = (cardId: string, c: Cosmetics) => artOf(cardDisplayId(cardId, c));
+
+/** Battlefield playmats (pure CSS surfaces; styles live in styles.css under [data-playmat]). */
+export const PLAYMATS = [
+  { id: 'leaf', name: 'Hidden Leaf', sub: 'Default · Slate & Konoha gold' },
+  { id: 'valley', name: 'Final Valley', sub: 'Twilight indigo & waterfall mist' },
+  { id: 'uchiha', name: 'Uchiha Shrine', sub: 'Obsidian & crimson embers' },
+  { id: 'akatsuki', name: 'Akatsuki Dusk', sub: 'Midnight plum & scarlet clouds' },
+  { id: 'sand', name: 'Sand Arena', sub: 'Chunin Finals · Sandstone & amber' },
+];

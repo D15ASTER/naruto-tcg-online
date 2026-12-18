@@ -770,3 +770,57 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; wi
 .pk-sb { border-color: #c0c6cf !important; }
 .pk-r .peek-badge { background: linear-gradient(180deg, #e6c79a, #a8743a); }
 .pk-sb .peek-badge { color: #1a1d22; background: linear-gradient(180deg, #f1f3f6, #aab2bd); }
+
+/* ---------- NTB-13: Custom Playmats (Cosmetics) — theme vars + subtle pure-CSS surfaces ---------- */
+/* Hidden Leaf keeps the shipped NTB-12 board exactly; its accent only tints the new divider/slot rules below. */
+.app.duel .frame[data-playmat="leaf"] { --field-accent: rgba(226,184,92,.40); }
+.app.duel .frame[data-playmat="valley"] { --field-bg: #0c1130; --field-accent: rgba(96,214,232,.46); --pm-top: rgba(70,190,220,.10); --pm-glow: rgba(120,225,240,.16); }
+.app.duel .frame[data-playmat="uchiha"] { --field-bg: #0d0b0d; --field-accent: rgba(196,42,48,.50); --pm-top: rgba(120,20,26,.12); --pm-glow: rgba(190,40,40,.12); }
+.app.duel .frame[data-playmat="akatsuki"] { --field-bg: #120a18; --field-accent: rgba(214,58,70,.50); --pm-top: rgba(110,30,70,.14); --pm-glow: rgba(220,70,70,.12); }
+.app.duel .frame[data-playmat="sand"] { --field-bg: #1a140d; --field-accent: rgba(226,170,72,.50); --pm-top: rgba(190,140,60,.12); --pm-glow: rgba(230,180,80,.12); }
+/* Each texture is one faint inline-SVG tile repeated over the same frame gradient; edges stay #0a0f1c for the iOS chrome. */
+.app.duel .frame[data-playmat]:not([data-playmat="leaf"]) {
+  background:
+    var(--pm-tex) 0 0 / var(--pm-size, 120px 120px),
+    radial-gradient(90% 40% at 50% 0%, var(--pm-top), transparent 70%),
+    radial-gradient(70% 30% at 50% 46%, var(--pm-glow), transparent 75%),
+    linear-gradient(180deg, #0a0f1c, var(--field-bg) 50%, #0a0f1c);
+}
+.app.duel .frame[data-playmat="valley"] { --pm-size: 100% 14px;
+  --pm-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14'%3E%3Cpath d='M0 7h40' stroke='%238fe3f0' stroke-opacity='.045' stroke-width='1'/%3E%3C/svg%3E"); }
+.app.duel .frame[data-playmat="uchiha"] { --pm-size: 160px 160px;
+  --pm-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='%23d43a3a' stroke-opacity='.07'%3E%3Ccircle cx='80' cy='80' r='46'/%3E%3Ccircle cx='80' cy='80' r='30'/%3E%3Cpath d='M80 50c14 10 14 28 0 40-14-12-14-30 0-40z'/%3E%3C/g%3E%3C/svg%3E"); }
+.app.duel .frame[data-playmat="akatsuki"] { --pm-size: 150px 110px;
+  --pm-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='110'%3E%3Cpath d='M30 62c-10 0-14-12-4-16 2-10 16-12 22-4 8-8 24-4 24 6 10 0 12 14 2 16z' fill='%23e0303a' fill-opacity='.055' stroke='%23f0b45a' stroke-opacity='.06'/%3E%3C/svg%3E"); }
+.app.duel .frame[data-playmat="sand"] { --pm-size: 90px 90px;
+  --pm-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cg fill='none' stroke='%23e6b45a' stroke-opacity='.06'%3E%3Cpath d='M0 90L90 0M-45 45L45-45M45 135L135 45'/%3E%3Ccircle cx='45' cy='45' r='34'/%3E%3C/g%3E%3C/svg%3E"); }
+
+/* Divider, arenas and slots subtly pick up the equipped accent (Leaf included, kept faint). */
+.app.duel .frame[data-playmat] .center { border-top-color: var(--field-accent); border-bottom-color: var(--field-accent);
+  background: linear-gradient(90deg, transparent, var(--field-accent) 50%, transparent) , rgba(4,6,12,.9); background-blend-mode: soft-light, normal; }
+.app.duel .frame[data-playmat="valley"] .center { box-shadow: 0 -6px 18px rgba(120,225,240,.10), 0 6px 18px rgba(120,225,240,.10); }
+.app.duel .frame[data-playmat] .arena, .app.duel .frame[data-playmat] .slot { border-color: color-mix(in srgb, var(--field-accent) 45%, rgba(150,180,220,.09)); }
+
+/* Cosmetics preview swatches: portrait mini-board with twin arena bands and a center divider. */
+.pm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.pm-pick { text-align: left; }
+.pm-pick b { font: 700 13px 'Barlow Semi Condensed', sans-serif; letter-spacing: .04em; }
+.pm-pick small { white-space: normal; line-height: 1.2; }
+.pm-swatch { position: relative; display: block; width: 100%; aspect-ratio: 1.25; border-radius: 8px; overflow: hidden;
+  background: radial-gradient(90% 40% at 50% 0%, rgba(40,70,120,.16), transparent 70%), linear-gradient(180deg, #0a0f1c, #070b14 50%, #06080f);
+  box-shadow: inset 0 0 0 1.5px rgba(226,184,92,.55), inset 0 0 18px rgba(0,0,0,.45); }
+.pm-swatch::before, .pm-swatch::after { content: ''; position: absolute; left: 10%; right: 10%; height: 24%; border-radius: 5px; border: 1px solid rgba(226,184,92,.35); background: rgba(14,22,38,.5); }
+.pm-swatch::before { top: 12%; } .pm-swatch::after { bottom: 12%; }
+.pm-swatch i { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(226,184,92,.7); box-shadow: 0 0 8px rgba(226,184,92,.5); }
+.pm-swatch[data-playmat="valley"] { background: repeating-linear-gradient(180deg, rgba(143,227,240,.05) 0 1px, transparent 1px 14px), radial-gradient(70% 30% at 50% 50%, rgba(120,225,240,.18), transparent 75%), linear-gradient(180deg, #0a0f1c, #0c1130 50%, #0a0f1c); box-shadow: inset 0 0 0 1.5px rgba(96,214,232,.6), inset 0 0 18px rgba(0,0,0,.45); }
+.pm-swatch[data-playmat="uchiha"] { background: radial-gradient(circle at 50% 50%, transparent 0 22px, rgba(212,58,58,.16) 23px 24px, transparent 25px 34px, rgba(212,58,58,.10) 35px 36px, transparent 37px), radial-gradient(120% 90% at 50% 50%, transparent 45%, rgba(0,0,0,.6)), linear-gradient(180deg, #0a0f1c, #0d0b0d 50%, #0a0f1c); box-shadow: inset 0 0 0 1.5px rgba(196,42,48,.65), inset 0 0 18px rgba(0,0,0,.5); }
+.pm-swatch[data-playmat="akatsuki"] { background: radial-gradient(ellipse 22% 10% at 30% 22%, rgba(224,48,58,.28), transparent 70%), radial-gradient(ellipse 26% 11% at 72% 76%, rgba(224,48,58,.24), transparent 70%), linear-gradient(180deg, #0a0f1c, #120a18 50%, #0a0f1c); box-shadow: inset 0 0 0 1.5px rgba(214,58,70,.6), inset 0 0 0 3px rgba(240,180,90,.22), inset 0 0 18px rgba(0,0,0,.5); }
+.pm-swatch[data-playmat="sand"] { background: repeating-linear-gradient(45deg, rgba(230,180,90,.06) 0 1px, transparent 1px 12px), radial-gradient(circle at 50% 50%, transparent 0 30px, rgba(230,180,90,.16) 31px 32px, transparent 33px), linear-gradient(180deg, #0a0f1c, #1a140d 50%, #0a0f1c); box-shadow: inset 0 0 0 1.5px rgba(226,170,72,.65), inset 0 0 18px rgba(0,0,0,.45); }
+.pm-swatch[data-playmat="valley"]::before, .pm-swatch[data-playmat="valley"]::after { border-color: rgba(96,214,232,.4); }
+.pm-swatch[data-playmat="valley"] i { background: rgba(150,235,245,.85); box-shadow: 0 0 10px rgba(120,225,240,.7); }
+.pm-swatch[data-playmat="uchiha"]::before, .pm-swatch[data-playmat="uchiha"]::after { border-color: rgba(196,42,48,.45); }
+.pm-swatch[data-playmat="uchiha"] i { background: rgba(210,60,60,.8); box-shadow: 0 0 8px rgba(196,42,48,.5); }
+.pm-swatch[data-playmat="akatsuki"]::before, .pm-swatch[data-playmat="akatsuki"]::after { border-color: rgba(240,180,90,.4); }
+.pm-swatch[data-playmat="akatsuki"] i { background: rgba(230,80,80,.85); box-shadow: 0 0 8px rgba(240,180,90,.45); }
+.pm-swatch[data-playmat="sand"]::before, .pm-swatch[data-playmat="sand"]::after { border-color: rgba(226,170,72,.45); }
+.pm-swatch[data-playmat="sand"] i { background: rgba(236,190,100,.85); box-shadow: 0 0 8px rgba(226,170,72,.5); }

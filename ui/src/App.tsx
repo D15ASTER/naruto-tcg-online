@@ -431,7 +431,7 @@ export function App() {
 
   return (
     <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'slash') ? 'hit-shake ' : '') + (targeting ? 'targeting' : '')}>
-      <main className="frame" ref={frameRef}>
+      <main className="frame" ref={frameRef} data-playmat={cosmetics.playmat ?? 'leaf'}>
         <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')}>
           <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button></div>
           {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>

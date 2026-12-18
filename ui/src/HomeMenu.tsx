@@ -5,7 +5,7 @@ import { loadSfx, setSfx } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
-import { artOf, summonArt, sleeveArt, deckCoverArt, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, CARD_SKIN_OPTIONS, type Cosmetics } from './lib/art';
+import { artOf, summonArt, sleeveArt, deckCoverArt, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
 type View = 'main' | 'decks' | 'gallery' | 'cosmetics' | 'rules' | 'rarity';
@@ -408,6 +408,22 @@ function CosmeticsPicker({ value, onChange }: { value: Cosmetics; onChange: (c: 
               <button type="button" key={id} className={'hm-pick ' + (on ? 'on' : '')} aria-pressed={on} onClick={() => onChange({ ...value, sleeve: id })}>
                 <span className="card sleeved">{id === 'default' ? <span className="back" /> : <img src={sleeveArt(id) ?? undefined} alt="" loading="lazy" />}</span>
                 <small>{id === 'default' ? 'Default Back' : id}{on ? ' · Equipped' : ''}</small>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <section className="hm-cosm">
+        <h3>Battlefield / Playmat</h3>
+        <p className="hm-note">Choose the duel board surface. Cards and stats stay exactly as readable as before.</p>
+        <div className="pm-grid">
+          {PLAYMATS.map((m) => {
+            const on = (value.playmat ?? 'leaf') === m.id;
+            return (
+              <button type="button" key={m.id} className={'hm-pick pm-pick ' + (on ? 'on' : '')} aria-pressed={on} onClick={() => onChange({ ...value, playmat: m.id })}>
+                <span className="pm-swatch" data-playmat={m.id} aria-hidden="true"><i /></span>
+                <b>{m.name}</b>
+                <small>{m.sub}{on ? ' · Equipped' : ''}</small>
               </button>
             );
           })}
