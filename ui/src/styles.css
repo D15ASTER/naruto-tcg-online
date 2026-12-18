@@ -825,3 +825,13 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; wi
 .pm-swatch[data-playmat="akatsuki"] i { background: rgba(230,80,80,.85); box-shadow: 0 0 8px rgba(240,180,90,.45); }
 .pm-swatch[data-playmat="sand"]::before, .pm-swatch[data-playmat="sand"]::after { border-color: rgba(226,170,72,.45); }
 .pm-swatch[data-playmat="sand"] i { background: rgba(236,190,100,.85); box-shadow: 0 0 8px rgba(226,170,72,.5); }
+
+button.trash-pile { padding: 6px 3px; margin: -6px -3px; border: 0; background: none; cursor: pointer; }
+.trash-pile.has .trash-slot { border-style: solid; border-color: rgba(255,170,90,.55); }
+.trash-view { max-height: 88dvh; }
+.trash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; overflow-y: auto; }
+.trash-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: center; }
+.trash-tile .card { width: 100%; }
+.trash-tile b { font: 700 10px/1.15 'Barlow Semi Condensed', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-tile small { font: 600 8.5px/1.1 'Barlow Semi Condensed', sans-serif; text-transform: uppercase; color: var(--surface-textMuted); }
+.trash-empty { margin: 18px 0; text-align: center; color: var(--surface-textMuted); }

@@ -20,7 +20,7 @@ const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].in
 const YOU: PlayerId = 'p1';
 const AI: PlayerId = 'p2';
 
-type Zone = 'hand' | 'char' | 'support' | 'leader' | 'summon';
+type Zone = 'hand' | 'char' | 'support' | 'leader' | 'summon' | 'trash'; // 'trash': view-only inspect
 interface Sel { owner: PlayerId; zone: Zone; cardId: string; uid?: string; slot?: number }
 interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDifficulty }
 
@@ -160,6 +160,7 @@ export function App() {
   const [autoPass, setAutoPass] = useState(sfx.loadAutoPass);
   const [log, setLog] = useState<string[]>([]);
   const [journal, setJournal] = useState(false);
+  const [trashView, setTrashView] = useState<PlayerId | null>(null);
   const [callout, setCallout] = useState<{ text: string; key: number } | null>(null); // non-blocking AI action pill // hand uid shown in the compact non-blocking strip
 
   // AI pacing: one action per natural beat so the player can watch it play.
@@ -199,7 +200,7 @@ export function App() {
   // Auto-Pass: only when the human's sole legal action is a pure pass/skip (never Mulligan, choices with options, or any real move).
   const autoOnly = legal.length === 1 && !s.winner && !s.awaitingMulligan && (legal[0].type === 'END_TURN' || legal[0].type === 'PASS'
     || (legal[0].type === 'RESOLVE_CHOICE' && legal[0].key === null)) ? legal[0] : null;
-  const autoFire = autoPass && screen === 'duel' && !!autoOnly && !drawer && !journal;
+  const autoFire = autoPass && screen === 'duel' && !!autoOnly && !drawer && !journal && !trashView;
   useEffect(() => {
     if (!autoFire || !autoOnly) return;
     setCallout({ text: 'No moves — Auto-Passing', key: Date.now() });
@@ -207,7 +208,7 @@ export function App() {
     return () => clearTimeout(t);
   }, [autoFire, s]);
   const act = (a: Action) => { setSel(null); setTgt(null); setPop(null); setPeek(null); setS((cur) => applyAction(cur, a)); };
-  const start = (o: Setup) => { setLog([]); setJournal(false); setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
+  const start = (o: Setup) => { setLog([]); setJournal(false); setTrashView(null); setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const hasActs = (q: Sel) => actionsFor(s, legal, q).length > 0;
   const EFFECT: Partial<Record<Zone, string>> = { hand: 'ACTIVATE_SUPPORT_FROM_HAND', support: 'ACTIVATE_SUPPORT', char: 'ACTIVATE_CHARACTER', leader: 'LEADER_EFFECT' };
   const effectReady = (q: Sel) => q.owner === YOU && actionsFor(s, legal, q).some((a) => a.type === EFFECT[q.zone]) ? ' effect-ready' : '';
@@ -367,7 +368,8 @@ export function App() {
         <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : undefined} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
         <div className="piles">
           {pile(pl.deck.length, 'Deck', <i className={'deck-stack ' + (p === YOU && sleeveArt(cosmetics.sleeve) ? 'sleeved' : 'back')} style={p === YOU && sleeveArt(cosmetics.sleeve) ? { backgroundImage: 'url(' + sleeveArt(cosmetics.sleeve) + ')' } : undefined} />)}
-          {pile(pl.trash.length, 'Trash', <i className="trash-slot" />)}
+          <button type="button" className={'pile trash-pile' + (pl.trash.length ? ' has' : '')} aria-label={(p === YOU ? 'Your' : 'Opponent') + ' Trash, ' + pl.trash.length + ' cards'}
+            onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>Trash</small></button>
           {p === AI && pile(pl.hand.length, 'Hand', <i className="deck-stack back" />)}
         </div>
         <div className="res-leader">{leaderOf(p)}<b key={pl.life} className="life" aria-label={'Life ' + pl.life}>{pl.life}</b></div>
@@ -501,6 +503,29 @@ export function App() {
             </div>
           </div>
         )}
+
+        {trashView && (() => {
+          const cards = [...s.players[trashView].trash].reverse(); // newest on top
+          const title = (trashView === YOU ? 'Your Trash' : 'Opponent Trash') + ' (' + cards.length + ')';
+          return (
+            <div className="scrim" onClick={() => setTrashView(null)}>
+              <div className="sheet journal trash-view" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+                <h3>{title}</h3>
+                {cards.length ? <div className="trash-grid">{cards.map((t) => {
+                  const c = requireCard(t.cardId);
+                  const meta = [c.support && c.support.cost + ' Chakra', c.stats.power != null && 'PWR ' + c.stats.power, c.type.replace('_', ' ')].filter(Boolean).join(' · ');
+                  return (
+                    <div key={t.uid} className="trash-tile">
+                      <Card id={t.cardId} {...skinProps(t.cardId, trashView)} onClick={() => setSel({ owner: trashView, zone: 'trash', cardId: t.cardId })} />
+                      <b>{c.name.en}</b><small>{meta}</small>
+                    </div>
+                  );
+                })}</div> : <p className="trash-empty">No cards in Trash yet</p>}
+                <button type="button" className="btn ghost" onClick={() => setTrashView(null)}>Done</button>
+              </div>
+            </div>
+          );
+        })()}
 
         {hd?.moved && <div className="hand-ghost" style={{ left: hd.x, top: hd.y }}><Card id={hd.cardId} {...skinProps(hd.cardId, YOU)} /></div>}
         {hd?.moved && hd.y - hd.y0 > 18 && legal.some((a) => a.type === 'ACTIVATE_SUPPORT_FROM_HAND' && a.handUid === hd.uid) &&

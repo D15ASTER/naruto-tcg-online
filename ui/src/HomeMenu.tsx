@@ -116,6 +116,9 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <SfxRow />
             <AutoPassRow />
             <button type="button" className="btn ghost" onClick={() => onCosmetics(DEFAULT_COSMETICS)}>Reset Cosmetics</button>
+            <div className="hm-kv"><span>App Update / Refresh Build<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Force-reload the latest deploy on iPhone Home Screen</small></span>
+              <button type="button" className="hm-chip" onClick={refreshBuild}>Refresh Build</button>
+            </div>
             <div className="hm-kv"><span>Version</span><b>0.1.0 · Home draft</b></div>
             <button type="button" className="btn" onClick={() => setModal(null)}>Close</button>
           </div>
@@ -477,4 +480,9 @@ const RULES: [string, string[]][] = [
 ];
 function Rules() {
   return <>{RULES.map(([t, lines]) => <section key={t} className="hm-rule"><h3>{t}</h3><ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul></section>)}</>;
+}
+
+async function refreshBuild() {
+  try { if ('caches' in window) await Promise.all((await caches.keys()).map((k) => caches.delete(k))); } catch { /* best effort */ }
+  window.location.replace(window.location.origin + window.location.pathname + '?v=' + Date.now());
 }
