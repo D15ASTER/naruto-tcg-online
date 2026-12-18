@@ -13,10 +13,12 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu } from './HomeMenu';
 import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
+const BADGE: Record<string, string> = { ex: 'EX', manga: 'Manga', alt: 'Alt Art', sr: 'SR', r: 'R', sb: 'SB' };
+const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
+  : c.rarity === 'SR' ? 'sr' : c.rarity === 'R' ? 'r' : c.rarity === 'SB' ? 'sb' : 'base');
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const YOU: PlayerId = 'p1';
 const AI: PlayerId = 'p2';
-const PHASES = ['refresh', 'draw', 'main', 'end'] as const;
 
 type Zone = 'hand' | 'char' | 'support' | 'leader' | 'summon';
 interface Sel { owner: PlayerId; zone: Zone; cardId: string; uid?: string; slot?: number }
@@ -154,6 +156,9 @@ export function App() {
   }, [screen]);
   const [hd, setHd] = useState<{ uid: string; cardId: string; x0: number; y0: number; x: number; y: number; moved: boolean; zone: string | null } | null>(null);
   const [peek, setPeek] = useState<string | null>(null);
+  const [sound, setSound] = useState(sfx.sfxOn);
+  const [log, setLog] = useState<string[]>([]);
+  const [journal, setJournal] = useState(false);
   const [callout, setCallout] = useState<{ text: string; key: number } | null>(null); // non-blocking AI action pill // hand uid shown in the compact non-blocking strip
 
   // AI pacing: one action per natural beat so the player can watch it play.
@@ -177,7 +182,7 @@ export function App() {
       const call = e.player === AI ? aiCallout(e, s) : null;
       if (call) setCallout({ text: call, key: e.seq });
       const text = eventText(e);
-      if (text) setTicker(text);
+      if (text) { setTicker(text); setLog((l) => [...l, text].slice(-80)); }
     }
     // Skip effect life_change that duplicates a combat leader hit already reported as 'damage'.
     const combatLeader = s.events.some((e) => e.type === 'damage' && e.detail === 'leader');
@@ -191,7 +196,7 @@ export function App() {
   const decider = deciderOf(s);
   const legal = decider === YOU ? getLegalActions(s, YOU) : [];
   const act = (a: Action) => { setSel(null); setTgt(null); setPop(null); setPeek(null); setS((cur) => applyAction(cur, a)); };
-  const start = (o: Setup) => { setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
+  const start = (o: Setup) => { setLog([]); setJournal(false); setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const hasActs = (q: Sel) => actionsFor(s, legal, q).length > 0;
   const EFFECT: Partial<Record<Zone, string>> = { hand: 'ACTIVATE_SUPPORT_FROM_HAND', support: 'ACTIVATE_SUPPORT', char: 'ACTIVATE_CHARACTER', leader: 'LEADER_EFFECT' };
   const effectReady = (q: Sel) => q.owner === YOU && actionsFor(s, legal, q).some((a) => a.type === EFFECT[q.zone]) ? ' effect-ready' : '';
@@ -338,37 +343,23 @@ export function App() {
         (atk?.attackerUid === 'leader:' + p ? 'lunging ' : '') + (atk?.targetKind === 'leader' && atk.attacker !== p ? 'targeted' : '')} /></span>;
   };
 
-  const hud = (p: PlayerId) => {
-    const pl = s.players[p];
-    return (
-      <div className={'hud ' + (s.activePlayer === p ? 'active' : '')}>
-        {leaderOf(p)}
-        <div className="hud-info">
-          <div className="hud-name">{pl.name}<small>{requireCard(pl.leaderId).name.en}</small></div>
-          <div className="hud-stats">
-            <span key={pl.life} className="life" aria-label={'Life ' + pl.life}>{pl.life}</span>
-          </div>
-        </div>
-        <div className="piles">
-          <span><b>{pl.hand.length}</b>Hand</span><span className="pile-deck">{p === YOU && pl.deck.length > 0 && (sleeveArt(cosmetics.sleeve) ? <i className="deck-stack sleeved" style={{ backgroundImage: 'url(' + sleeveArt(cosmetics.sleeve) + ')' }} /> : <i className="deck-stack back" />)}<b>{pl.deck.length}</b>Deck</span><span><b>{pl.trash.length}</b>Trash</span>
-        </div>
-        {p === AI && <button type="button" className="home-btn" aria-label="Home menu" onClick={() => { setPop(null); setScreen('home'); }}>⌂ Home</button>}
-        {p === AI && <button type="button" className="menu-btn" disabled={targeting} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button>}
-      </div>
-    );
-  };
-
-  /** Real mini Chakra cards (face-up art / face-down card back when spent) + count badge + real Summon card (rested once used). */
-  const resources = (p: PlayerId) => {
+  /** One compact resource row per side: Chakra + Summon | Deck (+sleeve for you) + Trash (+ AI hand) | Leader + Life. */
+  const resbar = (p: PlayerId) => {
     const pl = s.players[p];
     const up = pl.chakra.filter((c) => c.faceUp).length;
+    const pile = (n: number, label: string, inner?: ReactNode) => <span className="pile">{inner}<b>{n}</b><small>{label}</small></span>;
     return (
-      <div className={'resources ' + p + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')} aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
-        <div className="chakra-strip">
+      <div className={'resbar ' + p + (s.activePlayer === p ? ' active' : '') + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')}>
+        <div className="chakra-strip" aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
           {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : undefined} back={!c.faceUp} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
         </div>
-        <b className="chakra-count">{up}<small>/{pl.chakra.length}</small></b>
         <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : undefined} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
+        <div className="piles">
+          {pile(pl.deck.length, 'Deck', <i className={'deck-stack ' + (p === YOU && sleeveArt(cosmetics.sleeve) ? 'sleeved' : 'back')} style={p === YOU && sleeveArt(cosmetics.sleeve) ? { backgroundImage: 'url(' + sleeveArt(cosmetics.sleeve) + ')' } : undefined} />)}
+          {pile(pl.trash.length, 'Trash', <i className="trash-slot" />)}
+          {p === AI && pile(pl.hand.length, 'Hand', <i className="deck-stack back" />)}
+        </div>
+        <div className="res-leader">{leaderOf(p)}<b key={pl.life} className="life" aria-label={'Life ' + pl.life}>{pl.life}</b></div>
       </div>
     );
   };
@@ -416,8 +407,8 @@ export function App() {
   else if (s.pendingChoice?.player === YOU) prompt = 'Choose a card for the effect';
   else if (s.awaitingMulligan === YOU) {
     prompt = 'Keep this opening hand?';
-    cta = <><button type="button" className="btn ghost" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: false })}>Redraw</button>
-      <button type="button" className="btn" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: true })}>Keep</button></>;
+    cta = <><button type="button" className="btn ghost" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: false })}>Mulligan</button>
+      <button type="button" className="btn" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: true })}>Keep This Hand</button></>;
   } else if (decider === YOU && s.step === 'counter') {
     prompt = 'Respond with a set Support, or pass';
     cta = <button type="button" className="btn" onClick={() => act({ type: 'PASS', player: YOU })}>Pass</button>;
@@ -441,29 +432,29 @@ export function App() {
   return (
     <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'slash') ? 'hit-shake ' : '') + (targeting ? 'targeting' : '')}>
       <main className="frame" ref={frameRef}>
-        <section className="side opp">{hud(AI)}{resources(AI)}{supportRow(AI)}{charRow(AI)}</section>
-
-        <section className={'center ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}>
-          <div className="phasebar">
-            <div className="turn"><b>{s.turn}</b><small>{s.activePlayer === YOU ? 'Your turn' : 'Opponent'}</small></div>
-            <ol className="phases">{PHASES.map((p) => <li key={p} className={p === s.phase ? 'on' : ''}>{p}</li>)}</ol>
-          </div>
-          <div className="actionbar">
-            <div className="status">
-              {!targeting && (atk || s.chain.length > 0) ? (
-                <div className="chain" aria-live="polite">
-                  {atk && <span className="atk">⚔ {nameOfUid(s, atk.attackerUid)} → {atk.targetKind === 'leader' ? 'Leader' : nameOfUid(s, atk.targetUid!)}</span>}
-                  {s.chain.map((l, i) => <img key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
-                  <span className="prio">{s.priority === YOU ? 'Your priority' : s.priority === AI ? 'AI priority' : 'Resolving'}</span>
-                </div>
-              ) : <span className="prompt">{prompt}</span>}
-              <span className="ticker">{ticker}</span>
-            </div>
-            <div className="cta">{cta}</div>
-          </div>
+        <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')}>
+          <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button></div>
+          {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>
         </section>
 
-        <section className="side you">{charRow(YOU)}{supportRow(YOU)}{hud(YOU)}{resources(YOU)}</section>
+        <section className={'center ' + (s.activePlayer === YOU ? 'mine' : 'theirs')} aria-live="polite">
+          {!targeting && (atk || s.chain.length > 0) ? (
+            <div className="chain">
+              {atk && <span className="atk">{nameOfUid(s, atk.attackerUid)} → {atk.targetKind === 'leader' ? 'Leader' : nameOfUid(s, atk.targetUid!)}</span>}
+              {s.chain.map((l, i) => <img key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
+              <span className="prio">{s.priority === YOU ? 'Your priority' : s.priority === AI ? 'AI priority' : 'Resolving'}</span>
+            </div>
+          ) : <span className="phase-line">{[
+            'Turn ' + s.turn,
+            targeting ? prompt : s.awaitingMulligan === YOU ? 'Keep this hand or draw a new one'
+              : decider === YOU && s.step === 'counter' ? 'Response'
+              : s.pendingChoice?.player === YOU ? 'Choose a card'
+              : s.activePlayer === YOU ? 'Your turn' : 'Opponent turn',
+            !targeting && s.phase,
+          ].filter(Boolean).join(' · ')}</span>}
+        </section>
+
+        <section className={'side you' + (s.activePlayer === YOU ? ' active' : '')}><div className="arena">{charRow(YOU)}</div>{supportRow(YOU)}{resbar(YOU)}</section>
 
         <section className="hand" aria-label="Your hand">
           <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>
@@ -476,6 +467,28 @@ export function App() {
           </div>
         </section>
 
+        <div className="cta-bar">{cta}</div>
+        <nav className="duel-foot" aria-label="Duel tools">
+          <button type="button" className={'foot-btn snd' + (sound ? '' : ' off')} aria-label={sound ? 'Mute sound effects' : 'Unmute sound effects'} aria-pressed={!sound}
+            onClick={() => { sfx.setSfx(!sound); setSound(!sound); }}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />{sound
+              ? <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              : <path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}</svg>
+          </button>
+          <button type="button" className="foot-btn" onClick={() => setJournal(true)}>Journal</button>
+          <button type="button" className="foot-btn" onClick={() => { setPop(null); setScreen('home'); }}>Home</button>
+        </nav>
+
+        {journal && (
+          <div className="scrim" onClick={() => setJournal(false)}>
+            <div className="sheet journal" role="dialog" aria-label="Battle journal" onClick={(e) => e.stopPropagation()}>
+              <h3>Journal</h3>
+              <ol>{log.length ? log.map((t, i) => <li key={i}>{t}</li>) : <li>No actions yet.</li>}</ol>
+              <button type="button" className="btn ghost" onClick={() => setJournal(false)}>Close</button>
+            </div>
+          </div>
+        )}
+
         {hd?.moved && <div className="hand-ghost" style={{ left: hd.x, top: hd.y }}><Card id={hd.cardId} {...skinProps(hd.cardId, YOU)} /></div>}
         {hd?.moved && hd.y - hd.y0 > 18 && legal.some((a) => a.type === 'ACTIVATE_SUPPORT_FROM_HAND' && a.handUid === hd.uid) &&
           <div className={'fx-drop' + (hd.y - hd.y0 > 38 ? ' armed' : '')} data-fx-drop>Activate Effect</div>}
@@ -485,20 +498,21 @@ export function App() {
           if (!h) return null;
           const c = requireCard(h.cardId);
           const acts = actionsFor(s, legal, { owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid });
+          const tier = peekTier(cardDisplayId(h.cardId, cosmetics), c);
           const snip = [c.support?.text.en, ...c.skills.map((sk) => sk.text.en)].filter(Boolean).join(' '); // full effect, not just the first skill line
           return (
             <>
               <div className="peek-dismiss" onPointerDown={() => setPeek(null)} />
-              <div className="hand-peek" role="toolbar" aria-label={c.name.en ?? ''}>
-                <img src={cardArtFor(c.id, cosmetics)} alt="" />
-                <div className="peek-info">
+              <div className={'hand-peek peek pk-' + tier} role="toolbar" aria-label={c.name.en ?? ''}>
+                <div className="peek-head">
+                  {BADGE[tier] && <i className="peek-badge">{BADGE[tier]}</i>}
                   <b>{c.name.en}</b>
                   <small>{[c.stats.power != null && 'PWR ' + c.stats.power, c.stats.health != null && 'HP ' + c.stats.health, c.support && 'Support · ' + c.support.cost + ' Chakra'].filter(Boolean).join(' · ')}</small>
-                  {snip && <p>{snip}</p>}
-                  <div className="peek-acts">
-                    {acts.map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a)}</button>)}
-                    <button type="button" className="btn ghost" onClick={() => { setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); setPeek(null); }}>Inspect</button>
-                  </div>
+                </div>
+                {snip && <p>{snip}</p>}
+                <div className="peek-acts">
+                  {acts.map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a)}</button>)}
+                  <button type="button" className="btn ghost" onClick={() => { setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); setPeek(null); }}>Inspect</button>
                 </div>
               </div>
             </>
