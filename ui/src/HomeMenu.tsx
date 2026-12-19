@@ -6,7 +6,7 @@ import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, PlusIcon, CloseIcon } from './components/Icons';
-import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, deckCoverArt, deckCosmetics, setDeckCosmetics, LEADER_ALT_BASE, SUMMON_ALTS, SLEEVE_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
+import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, LEADER_ALT_BASE, SUMMON_ALTS, SLEEVES, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
 type View = 'main' | 'decks' | 'gallery' | 'rules' | 'rarity';
@@ -110,12 +110,12 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
           <div className="hm-sheet" role="dialog" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
             <SheetHead title="Settings" onClose={() => setModal(null)} />
-            <div className="hm-kv"><span>Active deck cosmetics<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Summon {dc.summon} · Chakra {dc.chakra} · Sleeve {!dc.sleeve || dc.sleeve === 'default' ? 'Default Back' : dc.sleeve}</small></span>
+            <div className="hm-kv"><span>Active deck cosmetics<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Summon {dc.summon} · Chakra {dc.chakra} · Sleeve {sleeveName(dc.sleeve)}</small></span>
               <button type="button" className="hm-chip" onClick={() => { setModal(null); setCoverFor(deck.key); }}><PencilIcon />Customize</button>
             </div>
             <SfxRow />
             <AutoPassRow />
-            <button type="button" className="btn ghost" onClick={() => { const covers = { ...cosmetics.deckCovers }; delete covers[deck.key]; onCosmetics({ ...setDeckCosmetics(cosmetics, deck.key, { summon: 'S-001', chakra: 'C-001', sleeve: 'default', playmat: 'leaf', cardSkins: {} }), deckCovers: covers }); }}>Reset {deck.name} Cosmetics</button>
+            <button type="button" className="btn ghost" onClick={() => { const covers = { ...cosmetics.deckCovers }; delete covers[deck.key]; onCosmetics({ ...setDeckCosmetics(cosmetics, deck.key, { summon: 'S-001', chakra: 'C-001', sleeve: 'naruto', playmat: 'leaf', cardSkins: {} }), deckCovers: covers }); }}>Reset {deck.name} Cosmetics</button>
             <div className="hm-kv"><span>App Update / Refresh Build<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Force-reload the latest deploy on iPhone Home Screen</small></span>
               <button type="button" className="hm-chip hm-refresh" onClick={refreshBuild}><RefreshIcon />Refresh Build</button>
             </div>
@@ -364,7 +364,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
       {tab === 'sleeve' && <section className="hm-cosm">
         <h3>Card Sleeves</h3>
         <p className="hm-note">Back of this deck's deck pile and face-down Supports.</p>
-        {artGrid('Card sleeves', ['default', ...SLEEVE_ALTS], (id) => (dc.sleeve ?? 'default') === id, (id) => set({ sleeve: id }), (id) => sleeveArt(id) ?? undefined, (id) => (id === 'default' ? 'Default Back' : id))}
+        {artGrid('Card sleeves', SLEEVES.map((s) => s.id), (id) => sleeveArt(dc.sleeve) === sleeveArt(id), (id) => set({ sleeve: id }), sleeveArt, sleeveName)}
       </section>}
       {tab === 'playmat' && <section className="hm-cosm">
         <h3>Battlefield / Playmat</h3>
