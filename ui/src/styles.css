@@ -911,3 +911,6 @@ button:not(.card):not(:disabled):active { transform: scale(.97); }
 .popover { border-radius: var(--r-lg); }
 .pop-btn { border-radius: var(--r-md); }
 @media (prefers-reduced-motion: reduce) { .sheet, .hm-sheet, .inspector, .drawer { animation: fade .15s both; } }
+
+/* Home active-deck banner: Alt Art holo for an equipped Leader Alt Art skin */
+.hm-hero-holo { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; z-index: 1; }

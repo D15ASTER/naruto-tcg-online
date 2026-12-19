@@ -57,8 +57,8 @@ export function chooseAction(s: GameState, me: PlayerId, difficulty: AiDifficult
   if (legal.length === 1) return legal[0];
   if (s.awaitingMulligan === me) return legal.find((a) => a.type === 'MULLIGAN' && a.keep)!;
   const score = difficulty === 'jonin'
-    ? (a: Action) => evaluate(rollout(applyAction(s, a), me), me) + joninBonus(s, a, me)
-    : (a: Action) => evaluate(rollout(applyAction(s, a), me), me);
+    ? (a: Action) => evaluate(rollout(applyAction(s, a), me), me) + joninBonus(s, a, me) + gaaraWaste(s, a, me)
+    : (a: Action) => evaluate(rollout(applyAction(s, a), me), me) + gaaraWaste(s, a, me);
   if (difficulty === 'casual') {
     const pick = casualPick(s, me, legal);
     if (pick) return pick;
@@ -93,6 +93,13 @@ function casualPick(s: GameState, me: PlayerId, legal: Action[]): Action | null 
     return pool[Math.floor(roll(s, me, 2) * pool.length) % pool.length] ?? legal[0];
   }
   return null; // otherwise play like standard
+}
+
+/** Gaara (ST03-001): penalize a Leader effect that cannot ready the Summon card (applied on every difficulty). */
+function gaaraWaste(s: GameState, a: Action, me: PlayerId): number {
+  if (a.type !== 'LEADER_EFFECT' || s.players[me].leaderId !== 'ST03-001') return 0;
+  const pl = s.players[me];
+  return (!pl.summonRested && pl.summonsUsedThisTurn === 0) || pl.characters.filter(Boolean).length > 1 ? -5 : 0;
 }
 
 /** Jonin: reward lethal Leader hits, favorable K.O. trades, EX summons, and resting the Leader for Recovery only when Chakra is spent. */

@@ -133,7 +133,8 @@ export interface CreateGameOptions {
 function createPlayer(id: PlayerId, name: string, deck: DeckList, seed: number): { player: PlayerState; seed: number } {
   const sh = shuffle(deck.cardIds.map((cardId, i) => ({ uid: id + '-' + i + '-' + cardId, cardId })), seed);
   const chakraIds = deck.chakraIds ?? Array(RULES.chakraCount).fill('C-001');
-  const player: PlayerState = { id, name, leaderId: deck.leaderId, summonCardId: deck.summonCardId ?? 'S-001', life: RULES.leaderLife,
+  // Leaders use their printed Life (demo Leaders 15, Starter Deck Leaders like Gaara ST03-001 20).
+  const player: PlayerState = { id, name, leaderId: deck.leaderId, summonCardId: deck.summonCardId ?? 'S-001', life: getCard(deck.leaderId)?.stats.life ?? RULES.leaderLife,
     leaderRested: false, leaderAttacksUsed: 0, leaderCannotAttackUntilTurn: 0, leaderUsedThisTurn: false,
     deck: sh.items, hand: [], trash: [], characters: Array(RULES.characterSlotsShown).fill(null),
     supports: Array(RULES.supportSlots).fill(null),
@@ -681,6 +682,7 @@ export function leaderEffectBlock(s: GameState, p: PlayerId): BlockReason | null
     if (faceUpChakra(pl) === 0) return 'noChakra';
     if (boardOptions(s, PLAYERS).length === 0) return 'noTarget';
   }
+  if (fx.kind === 'readySummon' && faceUpChakra(pl) === 0) return 'noChakra'; // cost must be payable; the <=1 Character check is resolved on use
   return null;
 }
 function runLeaderEffect(s: GameState, p: PlayerId): boolean {
@@ -692,6 +694,15 @@ function runLeaderEffect(s: GameState, p: PlayerId): boolean {
     if (RULES.leaderEffectRestsLeader) pl.leaderRested = true;
     emit(s, 'leader_effect', p, { cardId: pl.leaderId, detail: 'chakraBoost' });
     queueChoice(s, choice('leaderBoost', pl.leaderId, p, boardOptions(s, PLAYERS), true));
+    return true;
+  }
+  if (fx.kind === 'readySummon') {
+    pl.chakra.find((x) => x.faceUp)!.faceUp = false; pl.leaderUsedThisTurn = true;
+    if (RULES.leaderEffectRestsLeader) pl.leaderRested = true;
+    emit(s, 'leader_effect', p, { cardId: pl.leaderId, detail: 'readySummon' });
+    if (pl.characters.filter(Boolean).length <= fx.maxCharacters) {
+      pl.summonRested = false; pl.summonsUsedThisTurn = 0; // Summon card active again: another normal summon this turn
+    }
     return true;
   }
   const top = pl.deck.shift();

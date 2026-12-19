@@ -1,7 +1,13 @@
 import { getCard } from '../../../data/cards';
 
 export const ART = import.meta.glob<string>('../../../data/assets/**/*.webp', { eager: true, query: '?url', import: 'default' });
-export const artOf = (id: string) => { const a = getCard(id)?.art; return a ? ART['../../../data/' + a] : undefined; };
+export const artOf = (id: string) => { const a = getCard(id)?.art; return a ? ART['../../../data/' + a] : LEADER_ALT_ART[id]; };
+/** Starter Deck Leader Alt Arts (ST01-001 Naruto, ST02-001 Sasuke): cosmetics only, not cards in cards.json. */
+const LEADER_ALT_ART: Record<string, string | undefined> = {
+  'ST01-001': ART['../../../data/assets/leader-alt-arts/ST01-001.webp'],
+  'ST02-001': ART['../../../data/assets/leader-alt-arts/ST02-001.webp'],
+};
+export const skinColor = (base: string) => getCard(base)?.color ?? 'red';
 export const artPath = (p: string) => ART['../../../data/' + p];
 /** Summon alt arts that live outside cards.json (SAMPLE-19..25); the card-backed alts are looked up via artOf. */
 export const SUMMON_ALTS = Object.keys(ART).filter((k) => k.includes('/summon-alt-arts/') && !getCard(k.split('/').pop()!.replace('.webp', '')))
@@ -21,7 +27,7 @@ export function loadCosmetics(): Cosmetics {
 export function saveCosmetics(c: Cosmetics) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* private mode */ } }
 /** Per-deck cover: a chosen Summon art or any card id, else the deck's Leader art. */
 export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) =>
-  (c.deckCovers?.[deckKey] && summonArt(c.deckCovers[deckKey])) || artOf(leaderId);
+  (c.deckCovers?.[deckKey] && summonArt(c.deckCovers[deckKey])) || cardArtFor(leaderId, c);
 export const summonArt = (id: string) => artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');
 /** Sleeve options: the extra promo Summon cards already offered as deck covers. */
 export const SLEEVE_ALTS = ['S-001', 'PCC0-S-001', 'SP-001', ...SUMMON_ALTS];
@@ -32,9 +38,13 @@ export const sleeveArt = (id?: string) => (id && id !== 'default' ? summonArt(id
 export const CARD_SKIN_OPTIONS: Record<string, string[]> = {
   'SAMPLE-12': ['SAMPLE-8', 'SAMPLE-4'],
   'SAMPLE-11': ['SAMPLE-7', 'SAMPLE-3'],
+  'N-001': ['ST01-001'],
+  'N-012': ['ST02-001'],
 };
 export const cardDisplayId = (cardId: string, c: Cosmetics) => c.cardSkins?.[cardId] ?? cardId;
-export const cardArtFor = (cardId: string, c: Cosmetics) => artOf(cardDisplayId(cardId, c));
+export const cardArtFor = (cardId: string, c: Cosmetics) => artOf(cardDisplayId(cardId, c)) ?? artOf(cardId);
+/** Equipped Leader Alt Art skin for a Leader id (null when Default or not a Leader with skins). */
+export const leaderSkin = (leaderId: string, c: Cosmetics) => (getCard(leaderId)?.type === 'leader' && c.cardSkins?.[leaderId]) || null;
 
 /** Battlefield playmats (pure CSS surfaces; styles live in styles.css under [data-playmat]). */
 export const PLAYMATS = [

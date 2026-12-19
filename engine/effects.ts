@@ -20,7 +20,8 @@ export interface WhenAttackingEffect { kind: 'revealSummon'; names: string[]; tr
 export interface ActivateMainEffect { kind: 'teamBoost'; requires: string[]; names: string[]; power: number; damage: number; oncePerTurn: boolean }
 export type LeaderEffect =
   | { kind: 'chakraBoost'; power: number; oncePerTurn: false }
-  | { kind: 'drawPutBack'; oncePerTurn: true };
+  | { kind: 'drawPutBack'; oncePerTurn: true }
+  | { kind: 'readySummon'; maxCharacters: number; oncePerTurn: true };
 
 export interface CardEffects {
   cannotNormalSummon?: boolean;
@@ -41,6 +42,7 @@ export const CARD_EFFECTS: Readonly<Record<string, CardEffects>> = {
   // Leaders
   'N-001': { leader: { kind: 'chakraBoost', power: 3, oncePerTurn: false }, recovery: true },
   'N-012': { leader: { kind: 'drawPutBack', oncePerTurn: true }, recovery: true },
+  'ST03-001': { leader: { kind: 'readySummon', maxCharacters: 1, oncePerTurn: true }, recovery: true },
   // Red
   'N-002': { support: { target: one(), ops: [{ op: 'doublePower' }, { op: 'summonSelf' }] } },
   'N-003': { cannotNormalSummon: true, summonRequirements: [{}, { minPower: 10 }], rush: true,

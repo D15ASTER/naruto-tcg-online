@@ -118,6 +118,65 @@
    "art": "assets/cards/N-012.webp"
   },
   {
+   "id": "ST03-001",
+   "simId": null,
+   "name": {
+    "en": "Gaara",
+    "fr": null,
+    "ja": "我愛羅"
+   },
+   "type": "leader",
+   "color": "green",
+   "rarity": "L",
+   "printedRarity": null,
+   "stats": {
+    "damage": 1,
+    "power": 3,
+    "health": null,
+    "life": 20
+   },
+   "traits": [
+    "Wind",
+    "Earth",
+    "Hidden Sand Village",
+    "The Five Kage"
+   ],
+   "skills": [
+    {
+     "labels": [
+      "Activate: Main",
+      "Once Per Turn"
+     ],
+     "text": {
+      "en": "Flip 1 of your CHAKRA cards face-down: If you have 1 or fewer Characters, set your Summon card as active.",
+      "fr": null,
+      "ja": null
+     }
+    },
+    {
+     "labels": [
+      "Recovery"
+     ],
+     "text": {
+      "en": "From your second turn or later, rest this card and flip all of your CHAKRA cards face-up.",
+      "fr": null,
+      "ja": null
+     }
+    }
+   ],
+   "support": null,
+   "keywords": [
+    "Activate: Main",
+    "Once Per Turn",
+    "Recovery"
+   ],
+   "artist": null,
+   "category": "playable",
+   "variantOf": null,
+   "setCode": "ST03",
+   "art": "assets/cards/ST03-001.webp"
+  },
+  {
    "id": "N-002",
    "simId": "N-choji",
    "name": {

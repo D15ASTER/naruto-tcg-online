@@ -4,12 +4,13 @@ import type { Action, CharacterState, GameState, PlayerId } from '../types';
 
 export const RED_FILLER = 'SAMPLE-2'; // Boruto Uzumaki, vanilla D3 P6 H6 (red)
 export const BLUE_FILLER = 'SAMPLE-1'; // Orochimaru, vanilla D3 P6 H6 (blue)
+export const GREEN_FILLER = 'SAMPLE-10'; // Tsunade, vanilla D3 P6 H6 (green)
 let n = 0;
 export const uid = (tag: string) => 't' + ++n + '-' + tag;
 
 export function newGame(o: { p1Leader?: string; p2Leader?: string; seed?: number; first?: PlayerId } = {}): GameState {
   const p1Leader = o.p1Leader ?? 'N-001', p2Leader = o.p2Leader ?? 'N-012';
-  const filler = (l: string) => (l === 'N-001' ? RED_FILLER : BLUE_FILLER);
+  const filler = (l: string) => (l === 'N-001' ? RED_FILLER : l === 'ST03-001' ? GREEN_FILLER : BLUE_FILLER);
   let s = createGame({ seed: o.seed ?? 7, first: o.first ?? 'p1', skipValidation: true, decks: {
     p1: { leaderId: p1Leader, cardIds: Array(50).fill(filler(p1Leader)) },
     p2: { leaderId: p2Leader, cardIds: Array(50).fill(filler(p2Leader)) } } });

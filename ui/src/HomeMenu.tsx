@@ -6,7 +6,7 @@ import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, PlusIcon } from './components/Icons';
-import { artOf, summonArt, sleeveArt, deckCoverArt, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
+import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, deckCoverArt, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
 type View = 'main' | 'decks' | 'gallery' | 'cosmetics' | 'rules' | 'rarity';
@@ -55,6 +55,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </header>
         <section className="hm-hero">
           <img className={'hm-hero-art' + (cosmetics.deckCovers?.[deck.key] ? ' cover' : '')} src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
+          {!cosmetics.deckCovers?.[deck.key] && leaderSkin(leader.id, cosmetics) && <span className={'hm-hero-holo chase foil-alt el-' + (leader.color ?? 'red')} aria-hidden="true" />}
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
             <h2>{leader.name.en}</h2>
@@ -88,7 +89,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             : <DeckBuilder decks={DECKS} cosmetics={cosmetics} onEditCover={setCoverFor} onEdit={setEditing}
                 onDuplicate={(d) => setEditing({ ...d, key: newDeckKey(), name: d.name + ' Copy', counts: { ...d.counts }, chakraIds: [...d.chakraIds] })} onNew={() => setEditing({ key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001', summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {} })}
                 onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }} />)}
-          {view === 'gallery' && <Gallery onInspect={setInspect} onDemo={() => setView('rarity')} />}
+          {view === 'gallery' && <Gallery onInspect={setInspect} onDemo={() => setView('rarity')} cosmetics={cosmetics} />}
           {view === 'cosmetics' && <CosmeticsPicker value={cosmetics} onChange={onCosmetics} />}
           {view === 'rules' && <Rules />}
         </div>}
@@ -123,7 +124,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </div>
       )}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} onClose={() => setCoverFor(null)} />}
-      {inspect && <CardInspector card={inspect} onClose={() => setInspect(null)} />}
+      {inspect && <CardInspector card={inspect} cosmetics={cosmetics} onClose={() => setInspect(null)} />}
     </main></div>
   );
 }
@@ -333,7 +334,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
 }
 
 const TYPES = [['all', 'All'], ['leader', 'Leader'], ['character', 'Character'], ['ex', 'EX'], ['sample', 'Sample'], ['resource', 'Resource']] as const;
-function Gallery({ onInspect, onDemo }: { onInspect: (c: CardData) => void; onDemo: () => void }) {
+function Gallery({ onInspect, onDemo, cosmetics }: { onInspect: (c: CardData) => void; onDemo: () => void; cosmetics: Cosmetics }) {
   const [type, setType] = useState<(typeof TYPES)[number][0]>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
   const list = CARDS.filter((c) =>
@@ -352,8 +353,8 @@ function Gallery({ onInspect, onDemo }: { onInspect: (c: CardData) => void; onDe
       <p className="hm-count">{list.length} cards</p>
       <div className="hm-gallery">
         {list.map((c) => (
-          <button type="button" key={c.id} className={'card ' + (isFoil(c) ? 'foil' : '')} onClick={() => onInspect(c)} aria-label={c.name.en ?? c.id}>
-            <img src={artOf(c.id)} alt="" loading="lazy" />
+          <button type="button" key={c.id} className={'card ' + (isFoil(c) ? 'foil' : '') + (leaderSkin(c.id, cosmetics) ? chaseFoil(leaderSkin(c.id, cosmetics)!) + ' el-' + (c.color ?? 'red') : '')} onClick={() => onInspect(c)} aria-label={c.name.en ?? c.id}>
+            <img src={leaderSkin(c.id, cosmetics) ? artOf(leaderSkin(c.id, cosmetics)!) : artOf(c.id)} alt="" loading="lazy" />
           </button>
         ))}
       </div>
@@ -362,15 +363,16 @@ function Gallery({ onInspect, onDemo }: { onInspect: (c: CardData) => void; onDe
   );
 }
 
-function CardInspector({ card, onClose }: { card: CardData; onClose: () => void }) {
+function CardInspector({ card, cosmetics, onClose }: { card: CardData; cosmetics: Cosmetics; onClose: () => void }) {
+  const shown = leaderSkin(card.id, cosmetics) ?? card.id;
   return (
     <div className="scrim hm-full" onClick={onClose}>
       <div className="inspector" role="dialog" aria-label={card.name.en ?? ''} onClick={(e) => e.stopPropagation()}>
-        <div className={'insp-art ' + (isFoil(card) ? 'foil' : '') + chaseFoil(card.id)} onPointerMove={tilt}>
-          <img src={artOf(card.id)} alt={card.name.en ?? ''} />
+        <div className={'insp-art ' + (isFoil(card) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')} onPointerMove={tilt}>
+          <img src={artOf(shown)} alt={card.name.en ?? ''} />
         </div>
         <div className="insp-body">
-          <div className="insp-meta">{card.id} · {card.type.replace('_', ' ')}{card.rarity ? ' · ' + card.rarity : ''}{chaseTier(card.id) ? ' · ' + (chaseTier(card.id) === 'manga' ? 'Manga Rare' : 'Alt Art') : ''}{card.color ? ' · ' + card.color : ''}</div>
+          <div className="insp-meta">{card.id} · {card.type.replace('_', ' ')}{card.rarity ? ' · ' + card.rarity : ''}{chaseTier(shown) ? ' · ' + (chaseTier(shown) === 'manga' ? 'Manga Rare' : 'Alt Art') : ''}{card.color ? ' · ' + card.color : ''}</div>
           <h2>{card.name.en}</h2>
           <div className="insp-stats">
             {(['power', 'damage', 'health', 'life'] as const).map((k) => card.stats[k] != null && <span key={k} className={k}><small>{k}</small>{card.stats[k]}</span>)}
@@ -436,20 +438,20 @@ function CosmeticsPicker({ value, onChange }: { value: Cosmetics; onChange: (c: 
         </div>
       </section>
       <section className="hm-cosm">
-        <h3>Character Rarity Skins</h3>
+        <h3>Card &amp; Leader Rarity Skins</h3>
         <p className="hm-note">Equip a Manga or Alt Art variant as the live look of your cards in Solo Duels. Visual only; rules are unchanged.</p>
         {Object.entries(CARD_SKIN_OPTIONS).map(([base, skins]) => {
           const cur = value.cardSkins?.[base] ?? base;
           const pick = (id: string) => onChange({ ...value, cardSkins: { ...value.cardSkins, [base]: id } });
           const opt = (id: string, label: string) => (
             <button type="button" key={id} className={'hm-pick ' + (cur === id ? 'on' : '')} aria-pressed={cur === id} onClick={() => pick(id)}>
-              <span className={'card' + chaseFoil(id) + ' el-' + (requireCard(id).color ?? 'red')}><img src={artOf(id)} alt="" loading="lazy" /></span>
+              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><img src={artOf(id)} alt="" loading="lazy" /></span>
               <small>{label}{cur === id ? ' · Equipped' : ''}</small>
             </button>
           );
           return (
             <div key={base} className="cs-row">
-              <b>{requireCard(base).name.en} <small>{base} · {requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
+              <b>{requireCard(base).name.en} <small>{base} · {requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
               <div className="cs-opts">
                 {opt(base, 'Default')}
                 {skins.map((id) => opt(id, chaseTier(id) === 'manga' ? 'Manga Alt Art · ' + id : 'Alt Art · ' + id))}
