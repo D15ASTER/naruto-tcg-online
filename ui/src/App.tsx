@@ -148,7 +148,7 @@ export function App() {
   const setCustomDecks = (d: typeof customDecks) => { setCustomDecksState(d); saveCustomDecks(d); };
   const [cues, setCues] = useState<BattleCue[]>([]);
   const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics) : id);
-  const skinProps = (id: string, owner: PlayerId) => owner === YOU && cosmetics.cardSkins?.[id] ? { src: cardArtFor(id, cosmetics), skin: cardDisplayId(id, cosmetics) } : {};
+  const skinProps = (id: string, owner: PlayerId) => owner === YOU && cosmetics.cardSkins?.[id] ? { src: cardArtFor(id, cosmetics), skin: cardDisplayId(id, cosmetics) } : id === 'ST03-001' ? { skin: id } : {};
   const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
   useEffect(() => {
     document.documentElement.classList.toggle('duel-lock', screen === 'duel');

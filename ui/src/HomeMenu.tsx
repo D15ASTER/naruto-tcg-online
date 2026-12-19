@@ -30,7 +30,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void }) {
   const [view, setView] = useState<View>('main');
   const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | null>(null);
-  const [inspect, setInspect] = useState<CardData | null>(null);
+  const [inspect, setInspect] = useState<{ card: CardData; art: string } | null>(null);
   const [coverFor, setCoverFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<CustomDeck | null>(null);
   const DECKS = allDecks(customDecks);
@@ -55,7 +55,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </header>
         <section className="hm-hero">
           <img className={'hm-hero-art' + (cosmetics.deckCovers?.[deck.key] ? ' cover' : '')} src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
-          {!cosmetics.deckCovers?.[deck.key] && leaderSkin(leader.id, cosmetics) && <span className={'hm-hero-holo chase foil-alt el-' + (leader.color ?? 'red')} aria-hidden="true" />}
+          {!cosmetics.deckCovers?.[deck.key] && (leaderSkin(leader.id, cosmetics) || leader.id === 'ST03-001') && <span className={'hm-hero-holo chase foil-alt el-' + (leader.color ?? 'red')} aria-hidden="true" />}
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
             <h2>{leader.name.en}</h2>
@@ -89,7 +89,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             : <DeckBuilder decks={DECKS} cosmetics={cosmetics} onEditCover={setCoverFor} onEdit={setEditing}
                 onDuplicate={(d) => setEditing({ ...d, key: newDeckKey(), name: d.name + ' Copy', counts: { ...d.counts }, chakraIds: [...d.chakraIds] })} onNew={() => setEditing({ key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001', summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {} })}
                 onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }} />)}
-          {view === 'gallery' && <Gallery onInspect={setInspect} onDemo={() => setView('rarity')} cosmetics={cosmetics} />}
+          {view === 'gallery' && <Gallery onInspect={(card, art) => setInspect({ card, art })} onDemo={() => setView('rarity')} />}
           {view === 'cosmetics' && <CosmeticsPicker value={cosmetics} onChange={onCosmetics} />}
           {view === 'rules' && <Rules />}
         </div>}
@@ -124,7 +124,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </div>
       )}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} onClose={() => setCoverFor(null)} />}
-      {inspect && <CardInspector card={inspect} cosmetics={cosmetics} onClose={() => setInspect(null)} />}
+      {inspect && <CardInspector card={inspect.card} shown={inspect.art} onClose={() => setInspect(null)} />}
     </main></div>
   );
 }
@@ -271,7 +271,7 @@ function DeckEditor({ deck, onSave, onCancel }: { deck: CustomDeck; onSave: (d: 
       <div className="db-leaders" role="radiogroup" aria-label="Leader">
         {LEADERS.map((l) => (
           <button type="button" role="radio" aria-checked={d.leaderId === l.id} key={l.id} className={'db-leader ' + (d.leaderId === l.id ? 'on' : '')} onClick={() => setD({ ...d, leaderId: l.id })}>
-            <img src={artOf(l.id)} alt="" /><span>{l.name.en}<small>{l.color} Leader</small></span>
+            <span className={'db-leader-art' + (l.id === 'ST03-001' ? ' chase foil-alt el-green' : '')}><img src={artOf(l.id)} alt="" /></span><span>{l.name.en}<small>{l.color} Leader</small></span>
           </button>
         ))}
       </div>
@@ -334,10 +334,16 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
 }
 
 const TYPES = [['all', 'All'], ['leader', 'Leader'], ['character', 'Character'], ['ex', 'EX'], ['sample', 'Sample'], ['resource', 'Resource']] as const;
-function Gallery({ onInspect, onDemo, cosmetics }: { onInspect: (c: CardData) => void; onDemo: () => void; cosmetics: Cosmetics }) {
+const ALT_OF = Object.fromEntries(Object.entries(CARD_SKIN_OPTIONS).flatMap(([base, alts]) => alts.map((a) => [a, base])));
+/** Gallery entries: each card followed immediately by its Alt Art / Manga Alt Art variants (moved, never duplicated). */
+const GALLERY: { key: string; card: CardData; base: CardData; art: string }[] = CARDS.filter((c) => !ALT_OF[c.id]).flatMap((c) => [
+  { key: c.id, card: c, base: c, art: c.id },
+  ...(CARD_SKIN_OPTIONS[c.id] ?? []).map((v) => ({ key: v, card: CARDS.find((x) => x.id === v) ?? c, base: c, art: v })),
+]);
+function Gallery({ onInspect, onDemo }: { onInspect: (c: CardData, art: string) => void; onDemo: () => void }) {
   const [type, setType] = useState<(typeof TYPES)[number][0]>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
-  const list = CARDS.filter((c) =>
+  const list = GALLERY.filter(({ base: c }) =>
     (color === 'all' || c.color === color) &&
     (type === 'all' || (type === 'ex' ? c.type === 'ex_character' : type === 'sample' ? c.category === 'sample' : type === 'resource' ? c.category === 'resource'
       : type === 'character' ? c.type === 'character' && c.category !== 'sample' : c.type === type)));
@@ -352,27 +358,31 @@ function Gallery({ onInspect, onDemo, cosmetics }: { onInspect: (c: CardData) =>
       <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
       <p className="hm-count">{list.length} cards</p>
       <div className="hm-gallery">
-        {list.map((c) => (
-          <button type="button" key={c.id} className={'card ' + (isFoil(c) ? 'foil' : '') + (leaderSkin(c.id, cosmetics) ? chaseFoil(leaderSkin(c.id, cosmetics)!) + ' el-' + (c.color ?? 'red') : '')} onClick={() => onInspect(c)} aria-label={c.name.en ?? c.id}>
-            <img src={leaderSkin(c.id, cosmetics) ? artOf(leaderSkin(c.id, cosmetics)!) : artOf(c.id)} alt="" loading="lazy" />
-          </button>
-        ))}
+        {list.map(({ key, card, base, art }) => {
+          const tier = art !== base.id ? chaseTier(art) : null;
+          const holo = tier ?? (art === 'ST03-001' ? 'alt' : null);
+          return (
+            <button type="button" key={key} className={'card ' + (isFoil(card) ? 'foil' : '') + (holo ? chaseFoil(art) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(card, art)} aria-label={(card.name.en ?? key) + (tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
+              <img src={artOf(art)} alt="" loading="lazy" />
+              {tier && <small className={'hm-alt-tag ' + tier}>{tier === 'manga' ? 'Manga Alt Art' : 'Alt Art'}</small>}
+            </button>
+          );
+        })}
       </div>
       {list.length === 0 && <p className="hm-note">No cards match these filters.</p>}
     </>
   );
 }
 
-function CardInspector({ card, cosmetics, onClose }: { card: CardData; cosmetics: Cosmetics; onClose: () => void }) {
-  const shown = leaderSkin(card.id, cosmetics) ?? card.id;
+function CardInspector({ card, shown, onClose }: { card: CardData; shown: string; onClose: () => void }) {
   return (
     <div className="scrim hm-full" onClick={onClose}>
       <div className="inspector" role="dialog" aria-label={card.name.en ?? ''} onClick={(e) => e.stopPropagation()}>
-        <div className={'insp-art ' + (isFoil(card) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')} onPointerMove={tilt}>
+        <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')} onPointerMove={tilt}>
           <img src={artOf(shown)} alt={card.name.en ?? ''} />
         </div>
         <div className="insp-body">
-          <div className="insp-meta">{card.id} · {card.type.replace('_', ' ')}{card.rarity ? ' · ' + card.rarity : ''}{chaseTier(shown) ? ' · ' + (chaseTier(shown) === 'manga' ? 'Manga Rare' : 'Alt Art') : ''}{card.color ? ' · ' + card.color : ''}</div>
+          <div className="insp-meta">{card.id} · {card.type.replace('_', ' ')}{card.rarity ? ' · ' + card.rarity : ''}{ALT_OF[shown] ? ' · ' + (chaseTier(shown) === 'manga' ? 'Manga Alt Art' : 'Alt Art') : ''}{card.color ? ' · ' + card.color : ''}</div>
           <h2>{card.name.en}</h2>
           <div className="insp-stats">
             {(['power', 'damage', 'health', 'life'] as const).map((k) => card.stats[k] != null && <span key={k} className={k}><small>{k}</small>{card.stats[k]}</span>)}

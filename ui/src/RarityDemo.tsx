@@ -4,7 +4,7 @@ import { artOf } from './lib/art';
 
 /** Chase tiers for the SAMPLE reveal cards (SAMPLE-3/4 are the Manga variants, SAMPLE-11/12 are base rarity, the rest are Alt Arts). */
 export const chaseTier = (id: string): 'manga' | 'alt' | null =>
-  id === 'SAMPLE-3' || id === 'SAMPLE-4' ? 'manga' : /^SAMPLE-(?:[1256789]|10)$/.test(id) || id === 'ST01-001' || id === 'ST02-001' ? 'alt' : null;
+  id === 'SAMPLE-3' || id === 'SAMPLE-4' ? 'manga' : /^SAMPLE-(?:[1256789]|10)$/.test(id) || id === 'ST01-001' || id === 'ST02-001' || id === 'ST03-001' ? 'alt' : null;
 export const chaseFoil = (id: string) => { const t = chaseTier(id); return t ? ' chase foil-' + t : ''; };
 const elem = (id: string) => ' el-' + (requireCard(id).color ?? 'red');
 const TIER = { manga: ['SAMPLE-4', 'SAMPLE-3'], alt: ['SAMPLE-8', 'SAMPLE-7', 'SAMPLE-1', 'SAMPLE-2', 'SAMPLE-5', 'SAMPLE-6', 'SAMPLE-9', 'SAMPLE-10'] };
