@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d13" />
+  <meta name="robots" content="index, follow" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=3" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
+  <title>Privacy Policy · Naruto TCG Online</title>
+  <style>
+    :root { --bg: #0b0d13; --surface: #11151f; --border: rgba(255,255,255,.08); --accent: #f97316; --text: #eef1f6; --muted: #a3abbb; --faint: rgba(255,255,255,.42); }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 400 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    main { max-width: 680px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); }
+    .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); text-decoration: none; font: 700 13px/1 inherit; letter-spacing: .06em; text-transform: uppercase; }
+    .back:active { transform: scale(.97); }
+    .back svg { width: 18px; height: 18px; }
+    header.doc { margin: 22px 0 8px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    .eyebrow { margin: 0 0 6px; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -.01em; }
+    .date { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    h2 { margin: 30px 0 8px; font-size: 18px; line-height: 1.3; }
+    h2 .n { color: var(--accent); margin-right: 8px; font-variant-numeric: tabular-nums; }
+    p, li { color: #cfd5e0; }
+    ul { padding-left: 20px; margin: 8px 0; }
+    li { margin: 6px 0; }
+    li b, p b { color: var(--text); }
+    a { color: #ff9a4d; text-decoration: underline; text-underline-offset: 2px; }
+    .card { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    .card p { margin: 0; }
+    footer { margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--border); }
+    footer p { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--faint); }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="https://narutotcgonline.com/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back to Game</a>
+
+    <header class="doc">
+      <p class="eyebrow">NarutoTCGOnline</p>
+      <h1>Privacy Policy</h1>
+      <p class="date">Effective Date: December 19, 2026</p>
+    </header>
+
+    <h2><span class="n">1</span>Overview &amp; Unofficial Status</h2>
+    <p><b>NarutoTCGOnline</b> (<a href="https://narutotcgonline.com/">narutotcgonline.com</a>) is a free, non-commercial, unofficial fan-made trading card game simulator. This policy explains what information the site handles, why, and how you can ask for it to be deleted.</p>
+
+    <h2><span class="n">2</span>What We Collect</h2>
+    <ul>
+      <li><b>Guest Play (Solo Mode):</b> No account is required. Your custom decks, deck cosmetics, online display name, and game settings are stored locally in your browser's <code>localStorage</code> on your device and are not sent to our servers.</li>
+      <li><b>Player Accounts (Online PvP):</b> When you create an account, we store your chosen username, your email address, and a salted cryptographic password hash (PBKDF2-SHA256). We never store or see your plaintext password. To keep you signed in, your browser stores a session token (valid for up to 30 days) and our server stores only a hash of that token. We also store account details such as your role, ban status and reason (if banned), account creation and last-seen times, and your Online PvP record: wins, losses, and ELO rating.</li>
+      <li><b>Match History:</b> When an Online PvP match finishes, we record the room code, format, both players' usernames and account IDs, the winner, how the match ended, and the time. Your username, wins, losses, and ELO rating appear on the public leaderboard.</li>
+      <li><b>Technical / Infrastructure Logs:</b> The site is served through GitHub Pages and Cloudflare Workers/D1. These providers may process IP addresses and request headers transiently for delivery, security, and DDoS protection. The site also loads fonts from Google Fonts, which receives your IP address and browser details when the fonts are requested.</li>
+    </ul>
+
+    <h2><span class="n">3</span>How We Use Your Information</h2>
+    <p>We use this information solely to run the simulator, authenticate your account and keep you signed in, operate Online PvP matchmaking, match history, ELO ratings, and leaderboards, prevent abuse and enforce bans, and maintain site reliability and security.</p>
+
+    <h2><span class="n">4</span>No Selling, No Ads, No Third-Party Trackers</h2>
+    <p>We do not sell or rent user data, run third-party advertising networks, or use cross-site tracking cookies. We do not use analytics tools. Your browser only stores the local data described above.</p>
+
+    <h2><span class="n">5</span>Data Retention &amp; Deletion</h2>
+    <p>Account data and match history are kept while your account exists or until you ask us to delete them. You can clear locally stored data at any time through your browser settings; <b>Reset Settings</b> in the in-game Settings menu restores game settings to their defaults. To request deletion of your account or match history, message <a href="https://x.com/NarutoTCGOnline" target="_blank" rel="noopener noreferrer">@NarutoTCGOnline on X</a> or open a request on <a href="https://github.com/D15ASTER/naruto-tcg-sim/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>.</p>
+
+    <h2><span class="n">6</span>Children's Privacy</h2>
+    <p>This site is not directed to children under 13, and we do not knowingly collect personal information from them. Accounts found to belong to users under 13 will be removed upon notice.</p>
+
+    <h2><span class="n">7</span>Changes to This Policy</h2>
+    <p>If this policy changes, the updated version will be posted on this page with a new effective date.</p>
+
+    <h2><span class="n">8</span>Contact</h2>
+    <div class="card"><p>Questions or privacy requests: <a href="https://x.com/NarutoTCGOnline" target="_blank" rel="noopener noreferrer">@NarutoTCGOnline on X</a> or <a href="https://github.com/D15ASTER/naruto-tcg-sim/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>.</p></div>
+
+    <footer>
+      <p>Unofficial, non-commercial fan-made simulator. Not affiliated with, endorsed, or sponsored by Bandai Co., Ltd., Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All Naruto characters, card artwork, names, and trademarks belong to their respective owners.</p>
+      <p><a href="https://narutotcgonline.com/">narutotcgonline.com</a></p>
+    </footer>
+  </main>
+</body>
+</html>

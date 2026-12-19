@@ -116,6 +116,7 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
             <button type="submit" className="btn" disabled={busy}>
               {busy ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Free Account'}
             </button>
+            {mode === 'register' && <p className="auth-foot-note">By creating an account, you agree to our <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>}
             <p className="auth-foot-note">Solo Duel is always open to guests. Accounts unlock Online PvP, ELO tracking, and leaderboards.</p>
           </form>
         )}

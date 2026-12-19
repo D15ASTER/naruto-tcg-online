@@ -120,6 +120,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <a href={siteData.config.x_url || 'https://x.com/NarutoTCGOnline'} target="_blank" rel="noopener noreferrer" aria-label="Naruto TCG Online on X"><XLogoIcon />@NarutoTCGOnline</a>
             <a href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-sim'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub"><GitHubIcon />GitHub</a>
           </div>
+          <a className="hm-privacy" href="/privacy">Privacy Policy</a>
           <p className="hm-legal">Unofficial, non-commercial fan-made simulator. Not affiliated with, endorsed, or sponsored by Bandai Co., Ltd., Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All Naruto characters, card artwork, names, and trademarks belong to their respective owners.</p>
         </footer>
       </> : <>
@@ -239,6 +240,10 @@ function SettingsSheet({ authUser, onOpenAuth, onOpenAdmin, onClose }: { authUse
                 onClick={() => { if (!confirmReset) { setConfirmReset(true); return; } resetGameSettings(); setConfirmReset(false); refresh(); }}>
                 {confirmReset ? 'Tap again to confirm' : 'Reset Settings'}</button>
             </div>
+            <a className="set-row set-link" href="/privacy" target="_blank" rel="noopener noreferrer">
+              <span className="set-label">Privacy Policy<small>How your data is handled</small></span>
+              <ChevronRightIcon />
+            </a>
             <div className="set-row"><span className="set-label">Version</span><b className="set-ver">v1.0.0 · Online PvP</b></div>
           </div></section>
         </div>

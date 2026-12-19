@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://narutotcgonline.com"><strong>Play Live</strong></a> &nbsp;·&nbsp;
   <a href="https://x.com/NarutoTCGOnline">X: @NarutoTCGOnline</a> &nbsp;·&nbsp;
+  <a href="https://narutotcgonline.com/privacy">Privacy Policy</a> &nbsp;·&nbsp;
   Unofficial Fan-Made Simulator
 </p>
 
