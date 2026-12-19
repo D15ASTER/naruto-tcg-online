@@ -11,8 +11,8 @@ import { chaseFoil, chaseTier } from './RarityDemo';
 import * as sfx from './lib/sfx';
 import type { AiDifficulty } from '../../engine';
 
-import { HomeMenu } from './HomeMenu';
-import { SheetHead, CloseIcon, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
+import { HomeMenu, InspectorInfo } from './HomeMenu';
+import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
 import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
 const BADGE: Record<string, string> = { ex: 'EX', manga: 'Manga', alt: 'Alt Art', sr: 'SR', r: 'R', sb: 'SB' };
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
@@ -606,21 +606,12 @@ export function App() {
               <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : selCard.id) + ' el-' + (selCard.color ?? 'red')} onPointerMove={tilt} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
                 <img src={sel.owner === YOU ? cardArtFor(selCard.id, cosmetics) : artOf(selCard.id)} alt={selCard.name.en ?? ''} />
               </div>
-              <div className="insp-body">
-                <div className="insp-meta">{selCard.id} · {selCard.type.replace('_', ' ')}{selCard.rarity ? ' · ' + selCard.rarity : ''}{selCard.color ? ' · ' + selCard.color : ''}</div>
-                <h2>{selCard.name.en}</h2>
-                <div className="insp-stats">
-                  {(['power', 'damage', 'health', 'life'] as const).map((k) => selCard.stats[k] != null && <span key={k} className={k}><small>{k}</small>{selCard.stats[k]}</span>)}
-                </div>
-                {selCard.traits.length > 0 && <div className="traits">{selCard.traits.join(' · ')}</div>}
-                {selCard.skills.map((sk, i) => <p key={i}>{sk.labels.length > 0 && <b>{sk.labels.join(' · ')} </b>}{sk.text.en}</p>)}
-                {selCard.support && <p className="support"><b>Support · {selCard.support.cost} Chakra · {selCard.support.timing} </b>{selCard.support.text.en}</p>}
+              <InspectorInfo card={selCard} onClose={() => setSel(null)}>
                 {selActs.length > 0 && <div className="actions">
                   {selActs.some((a) => a.type === 'DECLARE_ATTACK') && <button type="button" className="btn" onClick={() => { setTgt(sel); setSel(null); }}>Attack</button>}
                   {selActs.filter((a) => a.type !== 'DECLARE_ATTACK').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a)}</button>)}
                 </div>}
-              </div>
-              <button type="button" className="close" aria-label="Close" onClick={() => setSel(null)}><CloseIcon /></button>
+              </InspectorInfo>
             </div>
           </div>
         )}

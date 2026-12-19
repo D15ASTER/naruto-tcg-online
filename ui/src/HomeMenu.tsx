@@ -1,12 +1,12 @@
-import { useState, type CSSProperties, type PointerEvent } from 'react';
+import { useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, requireCard, type CardData } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
 import { loadSfx, setSfx, loadAutoPass, saveAutoPass } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
-import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, PlusIcon } from './components/Icons';
-import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, deckCoverArt, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
+import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, PlusIcon, CloseIcon } from './components/Icons';
+import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, deckCoverArt, LEADER_ALT_BASE, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
 type View = 'main' | 'decks' | 'gallery' | 'cosmetics' | 'rules' | 'rarity';
@@ -37,6 +37,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   const PLAYABLE = allDecks(customDecks.filter((d) => validateDeck(d).ok));
   const deck = DECKS.find((d) => d.key === setup.you) ?? DECKS[0];
   const leader = requireCard(deck.leaderId);
+  const heroAlt = LEADER_ALT_BASE[cosmetics.deckCovers?.[deck.key] ?? ''];
 
   return (
     <div className="app"><main className={'frame home lc-' + (leader.color ?? 'red')}>
@@ -55,7 +56,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </header>
         <section className="hm-hero">
           <img className={'hm-hero-art' + (cosmetics.deckCovers?.[deck.key] ? ' cover' : '')} src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
-          {!cosmetics.deckCovers?.[deck.key] && (leaderSkin(leader.id, cosmetics) || leader.id === 'ST03-001') && <span className={'hm-hero-holo chase foil-alt el-' + (leader.color ?? 'red')} aria-hidden="true" />}
+          {(heroAlt || (!cosmetics.deckCovers?.[deck.key] && (leaderSkin(leader.id, cosmetics) || leader.id === 'ST03-001'))) && <span className={'hm-hero-holo chase foil-alt el-' + ((heroAlt ? skinColor(heroAlt) : leader.color) ?? 'red')} aria-hidden="true" />}
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
             <h2>{leader.name.en}</h2>
@@ -304,9 +305,9 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
   const cd = decks.find((d) => d.key === deckKey)!;
   const cur = cosmetics.deckCovers?.[cd.key] ?? '';
   const pick = (id: string) => { onCosmetics({ ...cosmetics, deckCovers: { ...cosmetics.deckCovers, [cd.key]: id } }); onClose(); };
-  const tile = (id: string, src: string | undefined, label: string, on: boolean) => (
+  const tile = (id: string, src: string | undefined, label: string, on: boolean, holo?: string) => (
     <button type="button" role="radio" aria-checked={on} key={id || 'leader'} className={'hm-cover-opt ' + (on ? 'on' : '')} onClick={() => pick(id)}>
-      <img src={src} alt="" loading="lazy" /><small>{label}</small>
+      <span className={'hm-cover-img' + (holo ? ' chase foil-alt el-' + holo : '')}><img src={src} alt="" loading="lazy" /></span><small>{label}</small>
     </button>
   );
   return (
@@ -318,6 +319,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
         <h3>Cards in this Deck</h3>
         <div className="hm-covers" role="radiogroup" aria-label="Cards in this deck">
           {tile('', artOf(cd.leaderId), 'Leader (Default)', !cur || cur === cd.leaderId)}
+          {(CARD_SKIN_OPTIONS[cd.leaderId] ?? []).map((id) => tile(id, artOf(id), 'Leader Alt Art', cur === id, skinColor(cd.leaderId)))}
           {Object.keys(cd.counts).filter((id) => id !== cd.leaderId).map((id) => tile(id, artOf(id), requireCard(id).name.en ?? id, cur === id))}
         </div>
       </section>
@@ -381,17 +383,7 @@ function CardInspector({ card, shown, onClose }: { card: CardData; shown: string
         <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')} onPointerMove={tilt}>
           <img src={artOf(shown)} alt={card.name.en ?? ''} />
         </div>
-        <div className="insp-body">
-          <div className="insp-meta">{card.id} · {card.type.replace('_', ' ')}{card.rarity ? ' · ' + card.rarity : ''}{ALT_OF[shown] ? ' · ' + (chaseTier(shown) === 'manga' ? 'Manga Alt Art' : 'Alt Art') : ''}{card.color ? ' · ' + card.color : ''}</div>
-          <h2>{card.name.en}</h2>
-          <div className="insp-stats">
-            {(['power', 'damage', 'health', 'life'] as const).map((k) => card.stats[k] != null && <span key={k} className={k}><small>{k}</small>{card.stats[k]}</span>)}
-          </div>
-          {card.traits.length > 0 && <div className="traits">{card.traits.join(' · ')}</div>}
-          {card.skills.map((sk, i) => <p key={i}>{sk.labels.length > 0 && <b>{sk.labels.join(' · ')} </b>}{sk.text.en}</p>)}
-          {card.support && <p className="support"><b>Support · {card.support.cost} Chakra · {card.support.timing} </b>{card.support.text.en}</p>}
-          <button type="button" className="btn ghost" onClick={onClose}>Close</button>
-        </div>
+        <InspectorInfo card={card} tag={ALT_OF[shown] ? (chaseTier(shown) === 'manga' ? 'Manga Alt Art' : 'Alt Art') : undefined} onClose={onClose} />
       </div>
     </div>
   );
@@ -490,4 +482,32 @@ function Rules() {
 async function refreshBuild() {
   try { if ('caches' in window) await Promise.all((await caches.keys()).map((k) => caches.delete(k))); } catch { /* best effort */ }
   window.location.replace(window.location.origin + window.location.pathname + '?v=' + Date.now());
+}
+
+const STAT_CHIP = { power: 'POW', damage: 'DMG', health: 'HP', life: 'LIFE' } as const;
+/** Shared Card Inspector detail panel (Gallery + Duel): name + close, compact chips, traits, keyword-tagged effects. */
+export function InspectorInfo({ card, tag, onClose, children }: { card: CardData; tag?: string; onClose: () => void; children?: ReactNode }) {
+  return (
+    <div className="insp-body">
+      <div className="insp-head">
+        <h2>{card.name.en}</h2>
+        <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
+      </div>
+      <div className="insp-chips">
+        <span className="insp-chip code">{card.id}</span>
+        <span className="insp-chip">{card.type.replace('_', ' ')}</span>
+        {card.rarity && <span className="insp-chip">{card.rarity}</span>}
+        {tag && <span className="insp-chip alt">{tag}</span>}
+        {card.color && <span className="insp-chip"><i className="insp-dot" style={{ background: 'var(--' + card.color + ')' }} />{card.color}</span>}
+        {(['power', 'damage', 'health', 'life'] as const).map((k) => card.stats[k] != null && <span key={k} className="insp-chip stat"><small>{STAT_CHIP[k]}</small>{card.stats[k]}</span>)}
+        {card.support && <span className="insp-chip stat"><small>COST</small>{card.support.cost}</span>}
+      </div>
+      {card.traits.length > 0 && <div className="traits">{card.traits.join(' · ')}</div>}
+      {(card.skills.length > 0 || card.support) && <div className="insp-fx">
+        {card.skills.map((sk, i) => <p key={i}>{sk.labels.map((l) => <span key={l} className="insp-kw">{l}</span>)}{sk.text.en}</p>)}
+        {card.support && <p><span className="insp-kw">Support</span><span className="insp-kw">{card.support.timing}</span>{card.support.text.en}</p>}
+      </div>}
+      {children}
+    </div>
+  );
 }

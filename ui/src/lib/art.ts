@@ -28,6 +28,8 @@ export function saveCosmetics(c: Cosmetics) { try { localStorage.setItem(KEY, JS
 /** Per-deck cover: a chosen Summon art or any card id, else the deck's Leader art. */
 export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) =>
   (c.deckCovers?.[deckKey] && summonArt(c.deckCovers[deckKey])) || cardArtFor(leaderId, c);
+/** Base Leader id for a Leader Alt Art cover (ST01-001 -> N-001), used for holo color. */
+export const LEADER_ALT_BASE: Record<string, string> = { 'ST01-001': 'N-001', 'ST02-001': 'N-012' };
 export const summonArt = (id: string) => artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');
 /** Sleeve options: the extra promo Summon cards already offered as deck covers. */
 export const SLEEVE_ALTS = ['S-001', 'PCC0-S-001', 'SP-001', ...SUMMON_ALTS];
