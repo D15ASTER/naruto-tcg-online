@@ -47,9 +47,9 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <path d="M100 14l74 43v86l-74 43-74-43V57z" /><path d="M100 38l54 31v62l-54 31-54-31V69z" strokeDasharray="6 4" />
         </svg>
         <header className="hm-head">
-          <h1><Icon n="emblem" className="hm-emblem" />NARUTO TCG <small>SIMULATOR</small></h1>
+          <span aria-hidden="true" />
+          <img className="hm-logo" src={import.meta.env.BASE_URL + 'naruto-logo.png'} alt="NARUTO CARD GAME" />
           <div className="hm-hud-right">
-            <span className="hm-fmt">{deck.format === 'standard' ? 'STD 50' : 'CLS 30'}</span>
             <button type="button" className="hm-gear" aria-label="Settings" onClick={() => setModal('settings')}><Icon n="gear" /></button>
           </div>
         </header>
