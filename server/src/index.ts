@@ -1,4 +1,6 @@
-// Cloudflare Worker entrypoint for Naruto TCG Simulator Online PvP.
+// Cloudflare Worker entrypoint for Naruto TCG Simulator Online PvP, Accounts & Admin Portal.
+import { handleAdminRequest, handleGetAsset, handlePublicConfig, isMaintenanceMode } from './admin';
+import { authenticateRequest, handleLeaderboard, handleLogin, handleLogout, handleMe, handleRegister } from './auth';
 import type { Env } from './cf-types';
 import { MatchmakerDO, generateRoomCode, normalizeRoomCode } from './matchmaker';
 import { RoomDO } from './room';
@@ -15,53 +17,115 @@ function corsOrigin(request: Request): string {
   const origin = request.headers.get('Origin') ?? '';
   if (ALLOWED_ORIGINS.has(origin)) return origin;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return origin;
-  return 'https://d15aster.github.io';
+  return 'https://narutotcgonline.com';
 }
 
 function corsHeaders(request: Request): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': corsOrigin(request),
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Vary': 'Origin',
   };
 }
 
-function json(request: Request, data: unknown, status = 200): Response {
+function json(request: Request, data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', ...corsHeaders(request) },
+    headers: { 'Content-Type': 'application/json', ...corsHeaders(request), ...(extraHeaders ?? {}) },
   });
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const { pathname } = url;
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
-    if (request.method === 'GET' && url.pathname === '/health') {
+    if (request.method === 'GET' && pathname === '/health') {
       return json(request, { ok: true });
     }
 
-    if (request.method === 'POST' && url.pathname === '/api/rooms') {
+    // ---- Auth Endpoints ----
+    if (request.method === 'POST' && pathname === '/api/auth/register') {
+      const res = await handleRegister(request, env);
+      return json(request, res.body, res.status);
+    }
+    if (request.method === 'POST' && pathname === '/api/auth/login') {
+      const res = await handleLogin(request, env);
+      return json(request, res.body, res.status);
+    }
+    if (request.method === 'POST' && pathname === '/api/auth/logout') {
+      const res = await handleLogout(request, env);
+      return json(request, res.body, res.status);
+    }
+    if (request.method === 'GET' && pathname === '/api/auth/me') {
+      const res = await handleMe(request, env);
+      return json(request, res.body, res.status);
+    }
+
+    // ---- Public Config, Assets & Leaderboard ----
+    if (request.method === 'GET' && pathname === '/api/public/config') {
+      const res = await handlePublicConfig(request, env);
+      return json(request, res.body, res.status, { 'Cache-Control': 'public, max-age=15' });
+    }
+
+    const assetMatch = pathname.match(/^\/api\/assets\/([^/]+)$/);
+    if (request.method === 'GET' && assetMatch) {
+      return handleGetAsset(env, decodeURIComponent(assetMatch[1]), corsHeaders(request));
+    }
+
+    if (request.method === 'GET' && pathname === '/api/leaderboard') {
+      const res = await handleLeaderboard(env);
+      return json(request, res.body, res.status, { 'Cache-Control': 'public, max-age=15' });
+    }
+
+    // ---- Admin Portal API ----
+    if (pathname.startsWith('/api/admin/')) {
+      const res = await handleAdminRequest(request, env, pathname);
+      if (res) return json(request, res.body, res.status);
+    }
+
+    // ---- Online PvP (Auth-gated + Maintenance Mode) ----
+    if (request.method === 'POST' && pathname === '/api/rooms') {
+      const auth = await authenticateRequest(env, request, { touchLastSeen: true });
+      if (!auth.ok) return json(request, { error: auth.error }, auth.status);
+      if (auth.user.role !== 'admin' && (await isMaintenanceMode(env.DB))) {
+        return json(request, { error: 'Online PvP is currently paused for maintenance' }, 503);
+      }
       return json(request, { code: generateRoomCode() });
     }
 
-    if (request.method === 'GET' && url.pathname === '/ws/queue') {
+    if (request.method === 'GET' && pathname === '/ws/queue') {
+      const auth = await authenticateRequest(env, request, { touchLastSeen: true, allowQueryToken: true });
+      if (!auth.ok) return json(request, { error: auth.error }, auth.status);
+      if (auth.user.role !== 'admin' && (await isMaintenanceMode(env.DB))) {
+        return json(request, { error: 'Online PvP is currently paused for maintenance' }, 503);
+      }
       const stub = env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global'));
-      return stub.fetch(request);
+      const headers = new Headers(request.headers);
+      headers.set('X-User-Id', auth.user.id);
+      headers.set('X-User-Name', auth.user.username);
+      return stub.fetch(new Request(request.url, { method: request.method, headers }));
     }
 
-    const roomMatch = url.pathname.match(/^\/ws\/room\/([^/]+)$/);
+    const roomMatch = pathname.match(/^\/ws\/room\/([^/]+)$/);
     if (request.method === 'GET' && roomMatch) {
+      const auth = await authenticateRequest(env, request, { touchLastSeen: true, allowQueryToken: true });
+      if (!auth.ok) return json(request, { error: auth.error }, auth.status);
+      if (auth.user.role !== 'admin' && (await isMaintenanceMode(env.DB))) {
+        return json(request, { error: 'Online PvP is currently paused for maintenance' }, 503);
+      }
       const code = normalizeRoomCode(decodeURIComponent(roomMatch[1]));
       if (!code) return json(request, { error: 'Invalid room code (must be 4 letters/digits)' }, 400);
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
       const headers = new Headers(request.headers);
       headers.set('X-Room-Code', code);
+      headers.set('X-User-Id', auth.user.id);
+      headers.set('X-User-Name', auth.user.username);
       return stub.fetch(new Request(request.url, { method: request.method, headers }));
     }
 

@@ -4,6 +4,7 @@ import type { StarterDeck } from '../../../data/starter-decks';
 import type { ClientMessage, DeckPayload, PlayerCosmetics, Seat, ServerMessage } from '../../../server/src/protocol';
 import { REDACTED_CARD_ID, seatToPlayer } from '../../../server/src/protocol';
 import type { Cosmetics } from './art';
+import { getSessionToken } from './auth';
 
 export { REDACTED_CARD_ID, seatToPlayer, type Seat, type PlayerCosmetics, type ServerMessage };
 
@@ -93,9 +94,14 @@ function toWsBase(httpBase: string): string {
 export async function createPrivateRoom(): Promise<string> {
   const base = getPvpServerUrl();
   if (!base) throw new Error('Online PvP server is not configured yet');
-  const res = await fetch(base + '/api/rooms', { method: 'POST' });
-  if (!res.ok) throw new Error('Could not create room (' + res.status + ')');
-  const data = (await res.json()) as { code?: string };
+  const token = getSessionToken();
+  if (!token) throw new Error('Sign in to create a Private Room');
+  const res = await fetch(base + '/api/rooms', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  const data = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
+  if (!res.ok) throw new Error(data.error || 'Could not create room (' + res.status + ')');
   if (!data.code) throw new Error('Invalid room response');
   return data.code;
 }
@@ -156,7 +162,9 @@ export class PvpClient {
     this.lastRoom = null;
     this.emit({ status: 'queuing', roomCode: null, waiting: 1, stateMsg: null, error: null });
 
-    const ws = new WebSocket(toWsBase(base) + '/ws/queue');
+    const token = getSessionToken();
+    if (!token) { this.emit({ status: 'idle', error: 'Sign in required for Online PvP' }); return; }
+    const ws = new WebSocket(toWsBase(base) + '/ws/queue?token=' + encodeURIComponent(token));
     this.ws = ws;
     ws.onopen = () => {
       this.startHeartbeat();
@@ -196,7 +204,9 @@ export class PvpClient {
     this.lastRoom = { code, opts };
     this.emit({ status: 'connecting', roomCode: code, error: null });
 
-    const ws = new WebSocket(toWsBase(base) + '/ws/room/' + encodeURIComponent(code));
+    const token = getSessionToken();
+    if (!token) { this.emit({ status: 'idle', error: 'Sign in required for Online PvP' }); return; }
+    const ws = new WebSocket(toWsBase(base) + '/ws/room/' + encodeURIComponent(code) + '?token=' + encodeURIComponent(token));
     this.ws = ws;
     ws.onopen = () => {
       this.reconnectAttempts = 0;

@@ -75,6 +75,10 @@ export class MatchmakerQueue {
     return false;
   }
 
+  getWaitingCount(): number {
+    return this.queues.standard.length + this.queues.classic.length;
+  }
+
   private broadcastWaiting(format: Format): void {
     const q = this.queues[format];
     for (const e of q) e.send({ type: 'queued', waiting: q.length });
@@ -89,6 +93,13 @@ export class MatchmakerDO {
   constructor(_state: CfDurableObjectState, _env: Env) {}
 
   async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/internal/stats') {
+      return new Response(JSON.stringify({ queueWaiting: this.queue.getWaitingCount() }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 });
     }

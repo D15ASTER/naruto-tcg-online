@@ -1,7 +1,35 @@
 import { getCard } from '../../../data/cards';
 
+export interface CustomAssetItem {
+  id: string;
+  kind: 'sleeve' | 'summon' | 'chakra';
+  name: string;
+  url: string;
+  createdAt?: number;
+}
+
+let customAssets: CustomAssetItem[] = [];
+const customById = new Map<string, CustomAssetItem>();
+
+export function setCustomAssets(list: CustomAssetItem[]): void {
+  customAssets = list;
+  customById.clear();
+  for (const item of list) customById.set(item.id, item);
+}
+
+export const getCustomAssets = (kind?: CustomAssetItem['kind']): CustomAssetItem[] =>
+  kind ? customAssets.filter((a) => a.kind === kind) : customAssets;
+
+export const customAssetUrl = (id?: string): string | undefined => (id ? customById.get(id)?.url : undefined);
+export const assetDisplayName = (id: string): string => customById.get(id)?.name ?? id;
+
 export const ART = import.meta.glob<string>('../../../data/assets/**/*.webp', { eager: true, query: '?url', import: 'default' });
-export const artOf = (id: string) => { const a = getCard(id)?.art; return a ? ART['../../../data/' + a] : LEADER_ALT_ART[id]; };
+export const artOf = (id: string) => {
+  const custom = customById.get(id)?.url;
+  if (custom) return custom;
+  const a = getCard(id)?.art;
+  return a ? ART['../../../data/' + a] : LEADER_ALT_ART[id];
+};
 /** Starter Deck Leader Alt Arts (ST01-001 Naruto, ST02-001 Sasuke): cosmetics only, not cards in cards.json. */
 const LEADER_ALT_ART: Record<string, string | undefined> = {
   'ST01-001': ART['../../../data/assets/leader-alt-arts/ST01-001.webp'],
@@ -18,12 +46,13 @@ export interface Cosmetics { summon: string; chakra: string; sleeve?: string; de
 export interface DeckCosmetics { summon?: string; chakra?: string; sleeve?: string; playmat?: string; cardSkins?: Record<string, string> }
 const KEY = 'naruto_tcg_cosmetics_v1';
 export const DEFAULT_COSMETICS: Cosmetics = { summon: 'S-001', chakra: 'C-001', sleeve: 'naruto', deckCovers: {}, cardSkins: {}, playmat: 'leaf' };
+const isValidSleeveId = (id?: string) => !!id && (SLEEVES.some((s) => s.id === id) || id.startsWith('asset_'));
 export function loadCosmetics(): Cosmetics {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Cosmetics;
     // Sleeves from earlier builds (or unset) become the Naruto sleeve; per-deck picks fall back to the global value.
-    if (saved.byDeck) saved.byDeck = Object.fromEntries(Object.entries(saved.byDeck).map(([k, d]) => [k, d.sleeve !== undefined && !SLEEVES.some((s) => s.id === d.sleeve) ? { ...d, sleeve: undefined } : d]));
-    const raw = { ...DEFAULT_COSMETICS, ...saved, sleeve: SLEEVES.some((s) => s.id === saved.sleeve) ? saved.sleeve : 'naruto' } as Cosmetics;
+    if (saved.byDeck) saved.byDeck = Object.fromEntries(Object.entries(saved.byDeck).map(([k, d]) => [k, d.sleeve !== undefined && !isValidSleeveId(d.sleeve) ? { ...d, sleeve: undefined } : d]));
+    const raw = { ...DEFAULT_COSMETICS, ...saved, sleeve: isValidSleeveId(saved.sleeve) ? saved.sleeve : 'naruto' } as Cosmetics;
     const cleanSkins: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw.cardSkins ?? {})) if (CARD_SKIN_OPTIONS[k]?.includes(v)) cleanSkins[k] = v;
     return { ...raw, cardSkins: cleanSkins, playmat: PLAYMATS.some((m) => m.id === raw.playmat) ? raw.playmat : 'leaf' };
@@ -45,12 +74,16 @@ export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) =>
   (c.deckCovers?.[deckKey] && summonArt(c.deckCovers[deckKey])) || cardArtFor(leaderId, deckCosmetics(deckKey, c));
 /** Base Leader id for a Leader Alt Art cover (ST01-001 -> N-001), used for holo color. */
 export const LEADER_ALT_BASE: Record<string, string> = { 'ST01-001': 'N-001', 'ST02-001': 'N-012' };
-export const summonArt = (id: string) => artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');
+export const summonArt = (id: string) => customAssetUrl(id) ?? artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');
 /** Official card sleeve designs (ui/public/sleeves). */
 export const SLEEVES = ['naruto', 'jiraiya', 'sakura', 'shikamaru', 'deidara', 'orochimaru'].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1), src: import.meta.env.BASE_URL + 'sleeves/' + id + '.webp' }));
+export const getAllSleeves = () => [
+  ...SLEEVES,
+  ...customAssets.filter((a) => a.kind === 'sleeve').map((a) => ({ id: a.id, name: a.name, src: a.url })),
+];
 /** Equipped sleeve art; anything unknown (e.g. an old promo id) shows the Naruto sleeve. */
-export const sleeveArt = (id?: string) => (SLEEVES.find((s) => s.id === id) ?? SLEEVES[0]).src;
-export const sleeveName = (id?: string) => (SLEEVES.find((s) => s.id === id) ?? SLEEVES[0]).name;
+export const sleeveArt = (id?: string) => (getAllSleeves().find((s) => s.id === id) ?? SLEEVES[0]).src;
+export const sleeveName = (id?: string) => (getAllSleeves().find((s) => s.id === id) ?? SLEEVES[0]).name;
 
 /** True same-card Character alt-art & Manga Alt Art variants only (never cross-mapped onto EX or Support cards). */
 export const CARD_SKIN_OPTIONS: Record<string, string[]> = {

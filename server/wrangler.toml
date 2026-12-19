@@ -11,3 +11,8 @@ bindings = [
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RoomDO", "MatchmakerDO"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "naruto-tcg-db"
+database_id = "76530951-180b-4981-b298-976c402e52ae"

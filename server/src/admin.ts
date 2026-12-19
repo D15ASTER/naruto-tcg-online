@@ -1,0 +1,602 @@
+// Public site config/assets hydration, match persistence, and Admin Portal API (/api/admin/*).
+import { authenticateRequest, computeEloDelta, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
+import type { CfD1Database, Env } from './cf-types';
+import type { Format } from '../../engine/types';
+import type { Seat } from './protocol';
+
+export type AnnouncementType = 'info' | 'warning' | 'maintenance';
+export type CustomAssetKind = 'sleeve' | 'summon' | 'chakra';
+
+export interface SiteConfig {
+  announcement_text: string;
+  announcement_type: AnnouncementType;
+  announcement_enabled: boolean;
+  maintenance_mode: boolean;
+  site_tagline: string;
+  x_url: string;
+  github_url: string;
+}
+
+export const DEFAULT_SITE_CONFIG: SiteConfig = {
+  announcement_text: '',
+  announcement_type: 'info',
+  announcement_enabled: false,
+  maintenance_mode: false,
+  site_tagline: '',
+  x_url: 'https://x.com/NarutoTCGOnline',
+  github_url: 'https://github.com/D15ASTER/naruto-tcg-sim',
+};
+
+export interface CompletedMatchInput {
+  roomCode: string;
+  format: Format;
+  p1UserId?: string | null;
+  p1Name: string;
+  p2UserId?: string | null;
+  p2Name: string;
+  winnerSeat: Seat;
+  reason?: string;
+}
+
+const MAX_UPLOAD_BYTES = 450 * 1024;
+const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const ALLOWED_ASSET_KINDS = new Set<CustomAssetKind>(['sleeve', 'summon', 'chakra']);
+const ALLOWED_ROLES = new Set<UserRole>(['player', 'mod', 'admin']);
+
+export function parseDataUrlImage(
+  dataUrl: string,
+): { ok: true; mimeType: string; dataB64: string; bytes: number } | { ok: false; error: string } {
+  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return { ok: false, error: 'Invalid image data URL' };
+  const mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+    return { ok: false, error: 'Unsupported image format (use PNG, JPEG, WebP, or GIF)' };
+  }
+  const dataB64 = match[2];
+  const padding = dataB64.endsWith('==') ? 2 : dataB64.endsWith('=') ? 1 : 0;
+  const approxBytes = Math.floor((dataB64.length * 3) / 4) - padding;
+  if (approxBytes <= 0 || approxBytes > MAX_UPLOAD_BYTES) {
+    return { ok: false, error: 'Image must be 450KB or smaller' };
+  }
+  return { ok: true, mimeType, dataB64, bytes: approxBytes };
+}
+
+export async function getSiteConfig(db: CfD1Database): Promise<SiteConfig> {
+  const res = await db.prepare('SELECT key, value FROM site_config').all<{ key: string; value: string }>();
+  const cfg: SiteConfig = { ...DEFAULT_SITE_CONFIG };
+  for (const row of res.results ?? []) {
+    switch (row.key) {
+      case 'announcement_text':
+        cfg.announcement_text = row.value;
+        break;
+      case 'announcement_type':
+        if (row.value === 'info' || row.value === 'warning' || row.value === 'maintenance') {
+          cfg.announcement_type = row.value;
+        }
+        break;
+      case 'announcement_enabled':
+        cfg.announcement_enabled = row.value === 'true' || row.value === '1';
+        break;
+      case 'maintenance_mode':
+        cfg.maintenance_mode = row.value === 'true' || row.value === '1';
+        break;
+      case 'site_tagline':
+        cfg.site_tagline = row.value;
+        break;
+      case 'x_url':
+        if (row.value) cfg.x_url = row.value;
+        break;
+      case 'github_url':
+        if (row.value) cfg.github_url = row.value;
+        break;
+    }
+  }
+  return cfg;
+}
+
+export async function isMaintenanceMode(db: CfD1Database): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT value FROM site_config WHERE key = 'maintenance_mode'")
+    .first<{ value: string }>();
+  return row?.value === 'true' || row?.value === '1';
+}
+
+export async function handlePublicConfig(
+  request: Request,
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const origin = new URL(request.url).origin;
+  const [config, assetsRes, overridesRes] = await Promise.all([
+    getSiteConfig(env.DB),
+    env.DB.prepare(
+      'SELECT id, kind, name, image_url, created_at FROM custom_assets ORDER BY created_at DESC',
+    ).all<{ id: string; kind: CustomAssetKind; name: string; image_url: string | null; created_at: number }>(),
+    env.DB.prepare(
+      'SELECT card_id, display_name, subtitle, notes, updated_at FROM card_overrides',
+    ).all<{ card_id: string; display_name: string; subtitle: string | null; notes: string | null; updated_at: number }>(),
+  ]);
+
+  const assets = (assetsRes.results ?? []).map((a) => ({
+    id: a.id,
+    kind: a.kind,
+    name: a.name,
+    url: a.image_url ? a.image_url : `${origin}/api/assets/${encodeURIComponent(a.id)}`,
+    createdAt: a.created_at,
+  }));
+
+  const cardOverrides: Record<string, { displayName: string; subtitle?: string; notes?: string }> = {};
+  for (const ov of overridesRes.results ?? []) {
+    cardOverrides[ov.card_id] = {
+      displayName: ov.display_name,
+      ...(ov.subtitle ? { subtitle: ov.subtitle } : {}),
+      ...(ov.notes ? { notes: ov.notes } : {}),
+    };
+  }
+
+  return { status: 200, body: { config, assets, cardOverrides } };
+}
+
+export async function handleGetAsset(
+  env: Env,
+  assetId: string,
+  corsHeaders: Record<string, string>,
+): Promise<Response> {
+  const row = await env.DB.prepare(
+    'SELECT mime_type, data_b64, image_url FROM custom_assets WHERE id = ? LIMIT 1',
+  )
+    .bind(assetId)
+    .first<{ mime_type: string; data_b64: string; image_url: string | null }>();
+
+  if (!row) {
+    return new Response(JSON.stringify({ error: 'Asset not found' }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json', ...corsHeaders },
+    });
+  }
+
+  if (row.image_url) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: row.image_url, ...corsHeaders },
+    });
+  }
+
+  const bin = atob(row.data_b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      'Content-Type': row.mime_type || 'application/octet-stream',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      ...corsHeaders,
+    },
+  });
+}
+
+export async function recordCompletedMatch(db: CfD1Database, input: CompletedMatchInput): Promise<void> {
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const winnerUserId = input.winnerSeat === 0 ? (input.p1UserId ?? null) : (input.p2UserId ?? null);
+  const loserUserId = input.winnerSeat === 0 ? (input.p2UserId ?? null) : (input.p1UserId ?? null);
+
+  await db
+    .prepare(
+      `INSERT INTO matches
+        (id, room_code, format, p1_user_id, p1_name, p2_user_id, p2_name, winner_seat, winner_user_id, reason, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      id,
+      input.roomCode,
+      input.format,
+      input.p1UserId ?? null,
+      input.p1Name,
+      input.p2UserId ?? null,
+      input.p2Name,
+      input.winnerSeat,
+      winnerUserId,
+      input.reason ?? 'win',
+      now,
+    )
+    .run();
+
+  if (winnerUserId && loserUserId && winnerUserId !== loserUserId) {
+    const [wRow, lRow] = await Promise.all([
+      db.prepare('SELECT elo FROM users WHERE id = ?').bind(winnerUserId).first<{ elo: number }>(),
+      db.prepare('SELECT elo FROM users WHERE id = ?').bind(loserUserId).first<{ elo: number }>(),
+    ]);
+    if (wRow && lRow) {
+      const { winnerNew, loserNew } = computeEloDelta(wRow.elo, lRow.elo);
+      await db.batch([
+        db.prepare('UPDATE users SET wins = wins + 1, elo = ?, last_seen_at = ? WHERE id = ?').bind(winnerNew, now, winnerUserId),
+        db.prepare('UPDATE users SET losses = losses + 1, elo = ?, last_seen_at = ? WHERE id = ?').bind(loserNew, now, loserUserId),
+      ]);
+    }
+  }
+}
+
+async function requireAdmin(
+  request: Request,
+  env: Env,
+): Promise<{ ok: true; admin: PublicUser } | { ok: false; status: number; body: Record<string, unknown> }> {
+  const auth = await authenticateRequest(env, request, { touchLastSeen: true });
+  if (!auth.ok) return { ok: false, status: auth.status, body: { error: auth.error } };
+  if (auth.user.role !== 'admin') {
+    return { ok: false, status: 403, body: { error: 'Admin access required' } };
+  }
+  return { ok: true, admin: auth.user };
+}
+
+export async function handleAdminRequest(
+  request: Request,
+  env: Env,
+  pathname: string,
+): Promise<{ status: number; body: Record<string, unknown> } | null> {
+  if (!pathname.startsWith('/api/admin/')) return null;
+
+  const guard = await requireAdmin(request, env);
+  if (!guard.ok) return { status: guard.status, body: guard.body };
+  const admin = guard.admin;
+
+  const url = new URL(request.url);
+  const method = request.method;
+
+  // GET /api/admin/stats
+  if (method === 'GET' && pathname === '/api/admin/stats') {
+    const now = Date.now();
+    const fiveMinAgo = now - 5 * 60 * 1000;
+    const dayAgo = now - 24 * 60 * 60 * 1000;
+
+    const [
+      totalUsers,
+      activeUsers5m,
+      bannedUsers,
+      totalMatches,
+      matches24h,
+      customAssetsCount,
+      cardOverridesCount,
+      queueStats,
+    ] = await Promise.all([
+      env.DB.prepare('SELECT COUNT(*) AS c FROM users').first<{ c: number }>(),
+      env.DB.prepare('SELECT COUNT(*) AS c FROM users WHERE last_seen_at >= ?').bind(fiveMinAgo).first<{ c: number }>(),
+      env.DB.prepare('SELECT COUNT(*) AS c FROM users WHERE banned = 1').first<{ c: number }>(),
+      env.DB.prepare('SELECT COUNT(*) AS c FROM matches').first<{ c: number }>(),
+      env.DB.prepare('SELECT COUNT(*) AS c FROM matches WHERE created_at >= ?').bind(dayAgo).first<{ c: number }>(),
+      env.DB.prepare('SELECT COUNT(*) AS c FROM custom_assets').first<{ c: number }>(),
+      env.DB.prepare('SELECT COUNT(*) AS c FROM card_overrides').first<{ c: number }>(),
+      env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global'))
+        .fetch('https://internal/internal/stats')
+        .then((r) => r.json() as Promise<{ queueWaiting?: number }>)
+        .catch(() => ({ queueWaiting: 0 })),
+    ]);
+
+    return {
+      status: 200,
+      body: {
+        totalUsers: Number(totalUsers?.c ?? 0),
+        activeUsers5m: Number(activeUsers5m?.c ?? 0),
+        bannedUsers: Number(bannedUsers?.c ?? 0),
+        totalMatches: Number(totalMatches?.c ?? 0),
+        matches24h: Number(matches24h?.c ?? 0),
+        queueWaiting: Number(queueStats?.queueWaiting ?? 0),
+        customAssetsCount: Number(customAssetsCount?.c ?? 0),
+        cardOverridesCount: Number(cardOverridesCount?.c ?? 0),
+      },
+    };
+  }
+
+  // GET /api/admin/users?q=&limit=50
+  if (method === 'GET' && pathname === '/api/admin/users') {
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+    const limitRaw = Number.parseInt(url.searchParams.get('limit') ?? '50', 10);
+    const limit = Math.min(100, Math.max(1, Number.isFinite(limitRaw) ? limitRaw : 50));
+
+    let res;
+    if (q) {
+      const like = `%${q}%`;
+      res = await env.DB.prepare(
+        `SELECT id, username, username_lower, email, email_lower, password_hash,
+                role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at
+         FROM users
+         WHERE username_lower LIKE ? OR email_lower LIKE ?
+         ORDER BY created_at DESC
+         LIMIT ?`,
+      )
+        .bind(like, like, limit)
+        .all<UserRow>();
+    } else {
+      res = await env.DB.prepare(
+        `SELECT id, username, username_lower, email, email_lower, password_hash,
+                role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at
+         FROM users
+         ORDER BY created_at DESC
+         LIMIT ?`,
+      )
+        .bind(limit)
+        .all<UserRow>();
+    }
+
+    return {
+      status: 200,
+      body: { users: (res.results ?? []).map(toPublicUser) },
+    };
+  }
+
+  // POST /api/admin/users/:id/role
+  const roleMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/role$/);
+  if (method === 'POST' && roleMatch) {
+    const userId = decodeURIComponent(roleMatch[1]);
+    if (userId === admin.id) {
+      return { status: 400, body: { error: 'Cannot change your own role' } };
+    }
+    let payload: { role?: string };
+    try { payload = (await request.json()) as { role?: string }; }
+    catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+    if (!payload.role || !ALLOWED_ROLES.has(payload.role as UserRole)) {
+      return { status: 400, body: { error: 'Role must be player, mod, or admin' } };
+    }
+    await env.DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(payload.role, userId).run();
+    return { status: 200, body: { ok: true, id: userId, role: payload.role } };
+  }
+
+  // POST /api/admin/users/:id/ban
+  const banMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/ban$/);
+  if (method === 'POST' && banMatch) {
+    const userId = decodeURIComponent(banMatch[1]);
+    if (userId === admin.id) {
+      return { status: 400, body: { error: 'Cannot ban your own account' } };
+    }
+    let payload: { banned?: boolean; reason?: string };
+    try { payload = (await request.json()) as { banned?: boolean; reason?: string }; }
+    catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+    const banned = payload.banned === true;
+    const reason = banned && typeof payload.reason === 'string' ? payload.reason.trim().slice(0, 200) || null : null;
+
+    if (banned) {
+      await env.DB.batch([
+        env.DB.prepare('UPDATE users SET banned = 1, ban_reason = ? WHERE id = ?').bind(reason, userId),
+        env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+      ]);
+    } else {
+      await env.DB.prepare('UPDATE users SET banned = 0, ban_reason = NULL WHERE id = ?').bind(userId).run();
+    }
+    return { status: 200, body: { ok: true, id: userId, banned, reason } };
+  }
+
+  // GET /api/admin/matches?limit=50
+  if (method === 'GET' && pathname === '/api/admin/matches') {
+    const limitRaw = Number.parseInt(url.searchParams.get('limit') ?? '50', 10);
+    const limit = Math.min(100, Math.max(1, Number.isFinite(limitRaw) ? limitRaw : 50));
+    const res = await env.DB.prepare(
+      `SELECT id, room_code, format, p1_user_id, p1_name, p2_user_id, p2_name,
+              winner_seat, winner_user_id, reason, created_at
+       FROM matches
+       ORDER BY created_at DESC
+       LIMIT ?`,
+    )
+      .bind(limit)
+      .all<{
+        id: string;
+        room_code: string;
+        format: string;
+        p1_user_id: string | null;
+        p1_name: string;
+        p2_user_id: string | null;
+        p2_name: string;
+        winner_seat: number | null;
+        winner_user_id: string | null;
+        reason: string | null;
+        created_at: number;
+      }>();
+
+    return {
+      status: 200,
+      body: {
+        matches: (res.results ?? []).map((m) => ({
+          id: m.id,
+          roomCode: m.room_code,
+          format: m.format,
+          p1UserId: m.p1_user_id,
+          p1Name: m.p1_name,
+          p2UserId: m.p2_user_id,
+          p2Name: m.p2_name,
+          winnerSeat: m.winner_seat,
+          winnerUserId: m.winner_user_id,
+          reason: m.reason,
+          createdAt: m.created_at,
+        })),
+      },
+    };
+  }
+
+  // DELETE /api/admin/matches/:id
+  const matchDel = pathname.match(/^\/api\/admin\/matches\/([^/]+)$/);
+  if (method === 'DELETE' && matchDel) {
+    const matchId = decodeURIComponent(matchDel[1]);
+    const existing = await env.DB.prepare(
+      'SELECT p1_user_id, p2_user_id, winner_seat, winner_user_id FROM matches WHERE id = ? LIMIT 1',
+    )
+      .bind(matchId)
+      .first<{ p1_user_id: string | null; p2_user_id: string | null; winner_seat: number | null; winner_user_id: string | null }>();
+
+    if (!existing) return { status: 404, body: { error: 'Match not found' } };
+
+    const stmts = [env.DB.prepare('DELETE FROM matches WHERE id = ?').bind(matchId)];
+    const loserUserId = existing.winner_seat === 0 ? existing.p2_user_id : existing.winner_seat === 1 ? existing.p1_user_id : null;
+    if (existing.winner_user_id) {
+      stmts.push(env.DB.prepare('UPDATE users SET wins = MAX(0, wins - 1) WHERE id = ?').bind(existing.winner_user_id));
+    }
+    if (loserUserId) {
+      stmts.push(env.DB.prepare('UPDATE users SET losses = MAX(0, losses - 1) WHERE id = ?').bind(loserUserId));
+    }
+    await env.DB.batch(stmts);
+    return { status: 200, body: { ok: true, id: matchId } };
+  }
+
+  // PUT /api/admin/config
+  if (method === 'PUT' && pathname === '/api/admin/config') {
+    let payload: Record<string, unknown>;
+    try { payload = (await request.json()) as Record<string, unknown>; }
+    catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+
+    const now = Date.now();
+    const updates: Array<[string, string]> = [];
+
+    if (typeof payload.announcement_text === 'string') {
+      updates.push(['announcement_text', payload.announcement_text.trim().slice(0, 300)]);
+    }
+    if (payload.announcement_type === 'info' || payload.announcement_type === 'warning' || payload.announcement_type === 'maintenance') {
+      updates.push(['announcement_type', payload.announcement_type]);
+    }
+    if (typeof payload.announcement_enabled === 'boolean') {
+      updates.push(['announcement_enabled', payload.announcement_enabled ? 'true' : 'false']);
+    }
+    if (typeof payload.maintenance_mode === 'boolean') {
+      updates.push(['maintenance_mode', payload.maintenance_mode ? 'true' : 'false']);
+    }
+    if (typeof payload.site_tagline === 'string') {
+      updates.push(['site_tagline', payload.site_tagline.trim().slice(0, 140)]);
+    }
+    if (typeof payload.x_url === 'string') {
+      const v = payload.x_url.trim();
+      if (!v || /^https:\/\//i.test(v)) updates.push(['x_url', v.slice(0, 200)]);
+    }
+    if (typeof payload.github_url === 'string') {
+      const v = payload.github_url.trim();
+      if (!v || /^https:\/\//i.test(v)) updates.push(['github_url', v.slice(0, 200)]);
+    }
+
+    if (updates.length > 0) {
+      await env.DB.batch(
+        updates.map(([key, value]) =>
+          env.DB.prepare(
+            `INSERT INTO site_config (key, value, updated_at) VALUES (?, ?, ?)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+          ).bind(key, value, now),
+        ),
+      );
+    }
+
+    const config = await getSiteConfig(env.DB);
+    return { status: 200, body: { ok: true, config } };
+  }
+
+  // POST /api/admin/assets
+  if (method === 'POST' && pathname === '/api/admin/assets') {
+    let payload: Record<string, unknown>;
+    try { payload = (await request.json()) as Record<string, unknown>; }
+    catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+
+    const kind = typeof payload.kind === 'string' ? payload.kind.trim().toLowerCase() : '';
+    if (!ALLOWED_ASSET_KINDS.has(kind as CustomAssetKind)) {
+      return { status: 400, body: { error: 'Kind must be sleeve, summon, or chakra' } };
+    }
+    const name = typeof payload.name === 'string' ? payload.name.trim().slice(0, 48) : '';
+    if (!name) return { status: 400, body: { error: 'Asset name is required' } };
+
+    const dataUrl = typeof payload.dataUrl === 'string' ? payload.dataUrl.trim() : '';
+    const imageUrl = typeof payload.imageUrl === 'string' ? payload.imageUrl.trim() : '';
+
+    let mimeType = 'text/url';
+    let dataB64 = '';
+    let storedImageUrl: string | null = null;
+
+    if (dataUrl) {
+      const parsed = parseDataUrlImage(dataUrl);
+      if (!parsed.ok) return { status: 400, body: { error: parsed.error } };
+      mimeType = parsed.mimeType;
+      dataB64 = parsed.dataB64;
+    } else if (imageUrl) {
+      if (!/^https:\/\//i.test(imageUrl) || imageUrl.length > 500) {
+        return { status: 400, body: { error: 'Image URL must be a valid https:// link' } };
+      }
+      storedImageUrl = imageUrl;
+    } else {
+      return { status: 400, body: { error: 'Provide either an uploaded image (dataUrl) or an https imageUrl' } };
+    }
+
+    const id = `asset_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const now = Date.now();
+    await env.DB.prepare(
+      `INSERT INTO custom_assets (id, kind, name, mime_type, data_b64, image_url, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(id, kind, name, mimeType, dataB64, storedImageUrl, now, admin.id)
+      .run();
+
+    const origin = url.origin;
+    return {
+      status: 201,
+      body: {
+        asset: {
+          id,
+          kind,
+          name,
+          url: storedImageUrl ?? `${origin}/api/assets/${encodeURIComponent(id)}`,
+          createdAt: now,
+        },
+      },
+    };
+  }
+
+  // DELETE /api/admin/assets/:id
+  const assetDel = pathname.match(/^\/api\/admin\/assets\/([^/]+)$/);
+  if (method === 'DELETE' && assetDel) {
+    const assetId = decodeURIComponent(assetDel[1]);
+    await env.DB.prepare('DELETE FROM custom_assets WHERE id = ?').bind(assetId).run();
+    return { status: 200, body: { ok: true, id: assetId } };
+  }
+
+  // PUT /api/admin/card-overrides/:cardId
+  const ovMatch = pathname.match(/^\/api\/admin\/card-overrides\/([^/]+)$/);
+  if (ovMatch && method === 'PUT') {
+    const cardId = decodeURIComponent(ovMatch[1]).trim().slice(0, 40);
+    if (!cardId) return { status: 400, body: { error: 'Invalid card ID' } };
+    let payload: Record<string, unknown>;
+    try { payload = (await request.json()) as Record<string, unknown>; }
+    catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+
+    const displayName = typeof payload.displayName === 'string' ? payload.displayName.trim().slice(0, 80) : '';
+    if (!displayName) return { status: 400, body: { error: 'displayName is required' } };
+    const subtitle = typeof payload.subtitle === 'string' ? payload.subtitle.trim().slice(0, 120) || null : null;
+    const notes = typeof payload.notes === 'string' ? payload.notes.trim().slice(0, 300) || null : null;
+    const now = Date.now();
+
+    await env.DB.prepare(
+      `INSERT INTO card_overrides (card_id, display_name, subtitle, notes, updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(card_id) DO UPDATE SET
+         display_name = excluded.display_name,
+         subtitle = excluded.subtitle,
+         notes = excluded.notes,
+         updated_at = excluded.updated_at,
+         updated_by = excluded.updated_by`,
+    )
+      .bind(cardId, displayName, subtitle, notes, now, admin.id)
+      .run();
+
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        cardId,
+        override: {
+          displayName,
+          ...(subtitle ? { subtitle } : {}),
+          ...(notes ? { notes } : {}),
+        },
+      },
+    };
+  }
+
+  // DELETE /api/admin/card-overrides/:cardId
+  if (ovMatch && method === 'DELETE') {
+    const cardId = decodeURIComponent(ovMatch[1]).trim();
+    await env.DB.prepare('DELETE FROM card_overrides WHERE card_id = ?').bind(cardId).run();
+    return { status: 200, body: { ok: true, cardId } };
+  }
+
+  return { status: 404, body: { error: 'Admin endpoint not found' } };
+}

@@ -1,0 +1,425 @@
+// Player authentication, password hashing (Web Crypto PBKDF2-SHA256), and session management.
+import type { CfD1Database, Env } from './cf-types';
+
+export type UserRole = 'player' | 'mod' | 'admin';
+
+export interface UserRow {
+  id: string;
+  username: string;
+  username_lower: string;
+  email: string;
+  email_lower: string;
+  password_hash: string;
+  role: UserRole;
+  banned: number;
+  ban_reason: string | null;
+  wins: number;
+  losses: number;
+  elo: number;
+  created_at: number;
+  last_seen_at: number;
+}
+
+export interface PublicUser {
+  id: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  banned: boolean;
+  banReason: string | null;
+  wins: number;
+  losses: number;
+  elo: number;
+  createdAt: number;
+  lastSeenAt: number;
+}
+
+export const DEFAULT_ADMIN_EMAIL = 'collinsellsinternet@gmail.com';
+export const PBKDF2_ITERATIONS = 100_000;
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+const USERNAME_RE = /^[a-zA-Z0-9_-]{3,18}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits'],
+  );
+  const derived = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    keyMaterial,
+    256,
+  );
+  return `pbkdf2_sha256$${PBKDF2_ITERATIONS}$${bytesToBase64(salt)}$${bytesToBase64(new Uint8Array(derived))}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const parts = stored.split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2_sha256') return false;
+  const iterations = Number.parseInt(parts[1], 10);
+  if (!Number.isFinite(iterations) || iterations < 10_000 || iterations > 1_000_000) return false;
+  let salt: Uint8Array<ArrayBuffer>;
+  let expected: Uint8Array<ArrayBuffer>;
+  try {
+    salt = base64ToBytes(parts[2]);
+    expected = base64ToBytes(parts[3]);
+  } catch {
+    return false;
+  }
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits'],
+  );
+  const derived = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+    keyMaterial,
+    expected.length * 8,
+  );
+  return timingSafeEqual(new Uint8Array(derived), expected);
+}
+
+export function generateSessionToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return bytesToBase64Url(bytes);
+}
+
+export async function hashToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return bytesToHex(new Uint8Array(digest));
+}
+
+export function validateUsername(raw: unknown): { ok: true; value: string } | { ok: false; error: string } {
+  if (typeof raw !== 'string') return { ok: false, error: 'Username is required' };
+  const trimmed = raw.trim();
+  if (!USERNAME_RE.test(trimmed)) {
+    return { ok: false, error: 'Username must be 3-18 characters (letters, numbers, _ or -)' };
+  }
+  return { ok: true, value: trimmed };
+}
+
+export function validateEmail(raw: unknown): { ok: true; value: string } | { ok: false; error: string } {
+  if (typeof raw !== 'string') return { ok: false, error: 'Email is required' };
+  const trimmed = raw.trim();
+  if (trimmed.length > 120 || !EMAIL_RE.test(trimmed)) {
+    return { ok: false, error: 'Please enter a valid email address' };
+  }
+  return { ok: true, value: trimmed };
+}
+
+export function validatePassword(raw: unknown): { ok: true; value: string } | { ok: false; error: string } {
+  if (typeof raw !== 'string') return { ok: false, error: 'Password is required' };
+  if (raw.length < 6) return { ok: false, error: 'Password must be at least 6 characters' };
+  if (raw.length > 128) return { ok: false, error: 'Password is too long' };
+  return { ok: true, value: raw };
+}
+
+export function computeEloDelta(winnerElo: number, loserElo: number, k = 24): { winnerNew: number; loserNew: number } {
+  const expectedWinner = 1 / (1 + Math.pow(10, (loserElo - winnerElo) / 400));
+  const delta = Math.max(1, Math.round(k * (1 - expectedWinner)));
+  return {
+    winnerNew: winnerElo + delta,
+    loserNew: Math.max(100, loserElo - delta),
+  };
+}
+
+export function toPublicUser(row: UserRow): PublicUser {
+  return {
+    id: row.id,
+    username: row.username,
+    email: row.email,
+    role: row.role,
+    banned: row.banned === 1,
+    banReason: row.ban_reason ?? null,
+    wins: row.wins,
+    losses: row.losses,
+    elo: row.elo,
+    createdAt: row.created_at,
+    lastSeenAt: row.last_seen_at,
+  };
+}
+
+export function extractBearerToken(request: Request, allowQueryToken = false): string | null {
+  const auth = request.headers.get('Authorization');
+  if (auth && auth.toLowerCase().startsWith('bearer ')) {
+    const token = auth.slice(7).trim();
+    if (token.length >= 16) return token;
+  }
+  if (allowQueryToken) {
+    const url = new URL(request.url);
+    const qToken = url.searchParams.get('token')?.trim() ?? '';
+    if (qToken.length >= 16) return qToken;
+  }
+  return null;
+}
+
+export type AuthResult =
+  | { ok: true; user: PublicUser; tokenHash: string }
+  | { ok: false; status: 401 | 403; error: string };
+
+export async function authenticateRequest(
+  env: Env,
+  request: Request,
+  opts: { touchLastSeen?: boolean; allowQueryToken?: boolean } = {},
+): Promise<AuthResult> {
+  const token = extractBearerToken(request, opts.allowQueryToken === true);
+  if (!token) return { ok: false, status: 401, error: 'Authentication required' };
+
+  const tokenHash = await hashToken(token);
+  const now = Date.now();
+
+  const row = await env.DB.prepare(
+    `SELECT u.id, u.username, u.username_lower, u.email, u.email_lower, u.password_hash,
+            u.role, u.banned, u.ban_reason, u.wins, u.losses, u.elo, u.created_at, u.last_seen_at,
+            s.expires_at
+     FROM sessions s
+     JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ?`,
+  )
+    .bind(tokenHash)
+    .first<UserRow & { expires_at: number }>();
+
+  if (!row || row.expires_at <= now) {
+    if (row) {
+      await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+    }
+    return { ok: false, status: 401, error: 'Session expired or invalid' };
+  }
+
+  if (row.banned === 1) {
+    const reason = row.ban_reason ? `: ${row.ban_reason}` : '';
+    return { ok: false, status: 403, error: `Account banned${reason}` };
+  }
+
+  if (opts.touchLastSeen !== false && now - row.last_seen_at > 30_000) {
+    await env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').bind(now, row.id).run();
+    row.last_seen_at = now;
+  }
+
+  return { ok: true, user: toPublicUser(row), tokenHash };
+}
+
+async function createSession(db: CfD1Database, userId: string, now: number): Promise<string> {
+  const token = generateSessionToken();
+  const tokenHash = await hashToken(token);
+  await db
+    .prepare('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
+    .bind(tokenHash, userId, now + SESSION_TTL_MS, now)
+    .run();
+  return token;
+}
+
+export async function handleRegister(
+  request: Request,
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  let payload: Record<string, unknown>;
+  try {
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return { status: 400, body: { error: 'Invalid JSON body' } };
+  }
+
+  const uCheck = validateUsername(payload.username);
+  if (!uCheck.ok) return { status: 400, body: { error: uCheck.error } };
+  const eCheck = validateEmail(payload.email);
+  if (!eCheck.ok) return { status: 400, body: { error: eCheck.error } };
+  const pCheck = validatePassword(payload.password);
+  if (!pCheck.ok) return { status: 400, body: { error: pCheck.error } };
+
+  const username = uCheck.value;
+  const usernameLower = username.toLowerCase();
+  const email = eCheck.value;
+  const emailLower = email.toLowerCase();
+
+  const existing = await env.DB.prepare(
+    'SELECT username_lower, email_lower FROM users WHERE username_lower = ? OR email_lower = ? LIMIT 1',
+  )
+    .bind(usernameLower, emailLower)
+    .first<{ username_lower: string; email_lower: string }>();
+
+  if (existing) {
+    if (existing.username_lower === usernameLower) {
+      return { status: 409, body: { error: 'That username is already taken' } };
+    }
+    return { status: 409, body: { error: 'An account with that email already exists' } };
+  }
+
+  const adminEmail = (env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
+  const role: UserRole = emailLower === adminEmail ? 'admin' : 'player';
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const passwordHash = await hashPassword(pCheck.value);
+
+  await env.DB.prepare(
+    `INSERT INTO users
+      (id, username, username_lower, email, email_lower, password_hash, role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 0, 0, 1000, ?, ?)`,
+  )
+    .bind(id, username, usernameLower, email, emailLower, passwordHash, role, now, now)
+    .run();
+
+  const token = await createSession(env.DB, id, now);
+  const user: PublicUser = {
+    id,
+    username,
+    email,
+    role,
+    banned: false,
+    banReason: null,
+    wins: 0,
+    losses: 0,
+    elo: 1000,
+    createdAt: now,
+    lastSeenAt: now,
+  };
+
+  return { status: 201, body: { token, user } };
+}
+
+export async function handleLogin(
+  request: Request,
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  let payload: Record<string, unknown>;
+  try {
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return { status: 400, body: { error: 'Invalid JSON body' } };
+  }
+
+  const rawIdentifier = typeof payload.identifier === 'string' ? payload.identifier.trim() : '';
+  const rawPassword = typeof payload.password === 'string' ? payload.password : '';
+  if (!rawIdentifier || !rawPassword) {
+    return { status: 400, body: { error: 'Username/email and password are required' } };
+  }
+
+  const identLower = rawIdentifier.toLowerCase();
+  const row = await env.DB.prepare(
+    `SELECT id, username, username_lower, email, email_lower, password_hash,
+            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at
+     FROM users
+     WHERE username_lower = ? OR email_lower = ?
+     LIMIT 1`,
+  )
+    .bind(identLower, identLower)
+    .first<UserRow>();
+
+  if (!row) {
+    return { status: 401, body: { error: 'Invalid username/email or password' } };
+  }
+
+  const valid = await verifyPassword(rawPassword, row.password_hash);
+  if (!valid) {
+    return { status: 401, body: { error: 'Invalid username/email or password' } };
+  }
+
+  if (row.banned === 1) {
+    const reason = row.ban_reason ? `: ${row.ban_reason}` : '';
+    return { status: 403, body: { error: `Account banned${reason}` } };
+  }
+
+  const now = Date.now();
+  await env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').bind(now, row.id).run();
+  row.last_seen_at = now;
+
+  const token = await createSession(env.DB, row.id, now);
+  return { status: 200, body: { token, user: toPublicUser(row) } };
+}
+
+export async function handleLogout(
+  request: Request,
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const token = extractBearerToken(request);
+  if (token) {
+    const tokenHash = await hashToken(token);
+    await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+  }
+  return { status: 200, body: { ok: true } };
+}
+
+export async function handleMe(
+  request: Request,
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const auth = await authenticateRequest(env, request, { touchLastSeen: true });
+  if (!auth.ok) return { status: auth.status, body: { error: auth.error } };
+  return { status: 200, body: { user: auth.user } };
+}
+
+export async function handleLeaderboard(
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const res = await env.DB.prepare(
+    `SELECT id, username, role, wins, losses, elo, last_seen_at
+     FROM users
+     WHERE banned = 0
+     ORDER BY elo DESC, wins DESC, created_at ASC
+     LIMIT 50`,
+  ).all<{
+    id: string;
+    username: string;
+    role: UserRole;
+    wins: number;
+    losses: number;
+    elo: number;
+    last_seen_at: number;
+  }>();
+
+  return {
+    status: 200,
+    body: {
+      leaderboard: (res.results ?? []).map((r) => ({
+        id: r.id,
+        username: r.username,
+        role: r.role,
+        wins: r.wins,
+        losses: r.losses,
+        elo: r.elo,
+        lastSeenAt: r.last_seen_at,
+      })),
+    },
+  };
+}

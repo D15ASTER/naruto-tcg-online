@@ -5,9 +5,13 @@ import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, l
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { chaseTier, chaseFoil } from './RarityDemo';
-import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon } from './components/Icons';
+import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon } from './components/Icons';
+import { AuthSheet } from './components/AuthSheet';
+import { AdminPortal } from './components/AdminPortal';
+import type { AuthUser } from './lib/auth';
+import { getCardDisplayName, getCardOverride, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, LEADER_ALT_BASE, SUMMON_ALTS, SLEEVES, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
+import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, LEADER_ALT_BASE, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
 type View = 'main' | 'decks' | 'gallery' | 'rules';
@@ -27,11 +31,24 @@ const tilt = (e: PointerEvent<HTMLElement>) => {
   e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
 };
 
-export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel }:
+export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel, authUser, onAuthUser, siteData }:
   { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void;
-    pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string) => void; onPvpJoinRoom: (code: string, name: string) => void; onPvpCancel: () => void }) {
+    pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string) => void; onPvpJoinRoom: (code: string, name: string) => void; onPvpCancel: () => void;
+    authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | null>(initialRoomCode ? 'pvp' : null);
+  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | 'auth' | null>(initialRoomCode ? (authUser ? 'pvp' : 'auth') : null);
+  const [authPrompt, setAuthPrompt] = useState<string | null>(initialRoomCode && !authUser ? 'Sign in or create a free account to join room ' + initialRoomCode + ' — Solo Duel is always open for guests.' : null);
+  const [pendingPvp, setPendingPvp] = useState<boolean>(Boolean(initialRoomCode && !authUser));
+  const [showAdmin, setShowAdmin] = useState(false);
+  const openPvp = () => {
+    if (!authUser) {
+      setAuthPrompt('Sign in or create a free account to play Online PvP — Solo Duel is always open for guests.');
+      setPendingPvp(true);
+      setModal('auth');
+      return;
+    }
+    setModal('pvp');
+  };
   const [inspect, setInspect] = useState<{ card: CardData; art: string } | null>(null);
   const [coverFor, setCoverFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<CustomDeck | null>(null);
@@ -52,18 +69,30 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <path d="M100 14l74 43v86l-74 43-74-43V57z" /><path d="M100 38l54 31v62l-54 31-54-31V69z" strokeDasharray="6 4" />
         </svg>
         <header className="hm-head">
-          <span aria-hidden="true" />
+          <button type="button" className={'hm-acct' + (authUser ? ' on' : '')} onClick={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} aria-label={authUser ? 'Account ' + authUser.username : 'Sign In'}>
+            <UserIcon />
+            <span>{authUser ? '@' + authUser.username : 'Sign In'}</span>
+          </button>
           <img className="hm-logo" src={import.meta.env.BASE_URL + 'naruto-logo.png'} alt="NARUTO CARD GAME" />
           <div className="hm-hud-right">
+            {authUser?.role === 'admin' && (
+              <button type="button" className="hm-admin-btn" aria-label="Admin Portal" onClick={() => setShowAdmin(true)}><ShieldIcon /><span>Admin</span></button>
+            )}
             <button type="button" className="hm-gear" aria-label="Settings" onClick={() => setModal('settings')}><Icon n="gear" /></button>
           </div>
         </header>
+        {siteData.config.announcement_enabled && siteData.config.announcement_text && (
+          <div className={'hm-banner t-' + siteData.config.announcement_type} role="status">
+            <AlertIcon />
+            <span>{siteData.config.announcement_text}</span>
+          </div>
+        )}
         <section className="hm-hero">
           <img className={'hm-hero-art' + (heroCover && heroCover !== leader.id ? ' cover' : '')} src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
           {(heroAlt || ((!heroCover || heroCover === leader.id) && (leaderSkin(leader.id, dc) || leader.id === 'ST03-001'))) && <span className={'hm-hero-holo chase foil-alt el-' + ((heroAlt ? skinColor(heroAlt) : leader.color) ?? 'red')} aria-hidden="true" />}
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
-            <h2>{leader.name.en}</h2>
+            <h2>{getCardDisplayName(leader)}</h2>
             <p>{deck.name} <em>{fmt(deck.format)}</em></p>
           </div>
           <button type="button" className="hm-swap hm-hero-edit" aria-label={'Customize deck ' + deck.name} onClick={() => setCoverFor(deck.key)}><PencilIcon />Customize</button>
@@ -72,7 +101,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <div className="hm-cta">
           <div className="hm-cta-row">
             <button type="button" className="hm-solo" onClick={() => setModal('setup')}><Icon n="duel" /> Solo Duel</button>
-            <button type="button" className="hm-pvp" onClick={() => setModal('pvp')}><GlobeIcon className="hm-ico" /> Online PvP</button>
+            <button type="button" className="hm-pvp" onClick={openPvp}><GlobeIcon className="hm-ico" /> Online PvP</button>
           </div>
           {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
@@ -86,9 +115,10 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           ))}
         </nav>
         <footer className="hm-foot">
+          {siteData.config.site_tagline && <p className="hm-tagline">{siteData.config.site_tagline}</p>}
           <div className="hm-socials">
-            <a href="https://x.com/NarutoTCGOnline" target="_blank" rel="noopener noreferrer" aria-label="Naruto TCG Online on X"><XLogoIcon />@NarutoTCGOnline</a>
-            <a href="https://github.com/D15ASTER/naruto-tcg-sim" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub"><GitHubIcon />GitHub</a>
+            <a href={siteData.config.x_url || 'https://x.com/NarutoTCGOnline'} target="_blank" rel="noopener noreferrer" aria-label="Naruto TCG Online on X"><XLogoIcon />@NarutoTCGOnline</a>
+            <a href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-sim'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub"><GitHubIcon />GitHub</a>
           </div>
           <p className="hm-legal">Unofficial, non-commercial fan-made simulator. Not affiliated with, endorsed, or sponsored by Bandai Co., Ltd., Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All Naruto characters, card artwork, names, and trademarks belong to their respective owners.</p>
         </footer>
@@ -109,7 +139,26 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       </>}
 
       {modal === 'setup' && <SetupSheet decks={PLAYABLE} setup={setup} cosmetics={cosmetics} onStart={onStart} onClose={() => setModal(null)} />}
-      {modal === 'pvp' && <PvpSheet deck={deck} pvp={pvp} initialCode={initialRoomCode} onQuickMatch={onPvpQuickMatch} onJoinRoom={onPvpJoinRoom} onCancel={onPvpCancel} onClose={() => { if (pvp.status !== 'idle') onPvpCancel(); setModal(null); }} />}
+      {modal === 'pvp' && <PvpSheet deck={deck} pvp={pvp} authUser={authUser} initialCode={initialRoomCode} onQuickMatch={onPvpQuickMatch} onJoinRoom={onPvpJoinRoom} onCancel={onPvpCancel} onClose={() => { if (pvp.status !== 'idle') onPvpCancel(); setModal(null); }} />}
+      {modal === 'auth' && (
+        <AuthSheet
+          user={authUser}
+          prompt={authPrompt}
+          onAuth={(u) => {
+            onAuthUser(u);
+            if (u && pendingPvp) {
+              setPendingPvp(false);
+              setAuthPrompt(null);
+              setModal('pvp');
+            } else if (u) {
+              setModal(null);
+            }
+          }}
+          onOpenAdmin={authUser?.role === 'admin' ? () => setShowAdmin(true) : undefined}
+          onClose={() => { setPendingPvp(false); setAuthPrompt(null); setModal(null); }}
+        />
+      )}
+      {showAdmin && authUser?.role === 'admin' && <AdminPortal currentUser={authUser} onClose={() => setShowAdmin(false)} />}
       {modal === 'swap' && (
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
           <div className="hm-sheet" role="dialog" aria-label="Swap active deck" onClick={(e) => e.stopPropagation()}>
@@ -119,14 +168,14 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </div>
         </div>
       )}
-      {modal === 'settings' && <SettingsSheet onClose={() => setModal(null)} />}
+      {modal === 'settings' && <SettingsSheet authUser={authUser} onOpenAuth={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} onOpenAdmin={() => { setModal(null); setShowAdmin(true); }} onClose={() => setModal(null)} />}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} onClose={() => setCoverFor(null)} />}
       {inspect && <CardInspector card={inspect.card} shown={inspect.art} onClose={() => setInspect(null)} />}
     </main></div>
   );
 }
 
-function SettingsSheet({ onClose }: { onClose: () => void }) {
+function SettingsSheet({ authUser, onOpenAuth, onOpenAdmin, onClose }: { authUser: AuthUser | null; onOpenAuth: () => void; onOpenAdmin: () => void; onClose: () => void }) {
   const [, bump] = useState(0);
   const refresh = () => bump((n) => n + 1);
   const [name, setName] = useState(loadPlayerName);
@@ -160,11 +209,23 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
 
           <section className="set-sec"><h4>Online Profile</h4><div className="set-group">
             <div className="set-row">
-              <label htmlFor="set-name">Display Name</label>
-              <input id="set-name" className="pvp-input set-name" type="text" maxLength={18} value={name} autoComplete="off" spellCheck={false} enterKeyHint="done"
-                onChange={(e) => { setName(e.target.value); savePlayerName(e.target.value); }}
-                onBlur={() => setName(loadPlayerName())} />
+              <span className="set-label">{authUser ? '@' + authUser.username : 'Guest Mode'}<small>{authUser ? `ELO ${authUser.elo} · ${authUser.wins}W-${authUser.losses}L` : 'Sign in to play Online PvP & track ELO'}</small></span>
+              <button type="button" className="hm-chip on" onClick={onOpenAuth}>{authUser ? 'Account' : 'Sign In'}</button>
             </div>
+            {authUser?.role === 'admin' && (
+              <div className="set-row">
+                <span className="set-label">Admin Portal<small>Manage users, matches, custom art, card names &amp; site</small></span>
+                <button type="button" className="hm-chip on" onClick={onOpenAdmin}><ShieldIcon />Open</button>
+              </div>
+            )}
+            {!authUser && (
+              <div className="set-row">
+                <label htmlFor="set-name">Solo Display Name</label>
+                <input id="set-name" className="pvp-input set-name" type="text" maxLength={18} value={name} autoComplete="off" spellCheck={false} enterKeyHint="done"
+                  onChange={(e) => { setName(e.target.value); savePlayerName(e.target.value); }}
+                  onBlur={() => setName(loadPlayerName())} />
+              </div>
+            )}
           </div></section>
 
           <section className="set-sec"><h4>App &amp; Data</h4><div className="set-group">
@@ -211,7 +272,7 @@ function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: S
     <div className="decks" role="radiogroup" aria-label={label}>
       {decks.filter((d) => !only || d.format === only).map((d) => (
         <button type="button" role="radio" aria-checked={value === d.key} key={d.key} className={'deck ' + (value === d.key ? 'on' : '')} onClick={() => onPick(d.key)}>
-          <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · {requireCard(d.leaderId).name.en}</small></span>
+          <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · {getCardDisplayName(requireCard(d.leaderId))}</small></span>
         </button>
       ))}
     </div>
@@ -275,7 +336,7 @@ function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDel
           <section key={d.key} className="hm-deck">
             <div className="hm-deck-row">
               <button type="button" className={'deck ' + (open === d.key ? 'on' : '')} aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
-                <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {requireCard(d.leaderId).name.en}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i className={open === d.key ? 'open' : ''}>{open === d.key ? <ChevronDownIcon /> : <ChevronRightIcon />}</i>
+                <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {getCardDisplayName(requireCard(d.leaderId))}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i className={open === d.key ? 'open' : ''}>{open === d.key ? <ChevronDownIcon /> : <ChevronRightIcon />}</i>
               </button>
               <button type="button" className="hm-pencil" aria-label={'Customize deck ' + d.name} onClick={() => onEditCover(d.key)}><PencilIcon /></button>
             </div>
@@ -290,10 +351,10 @@ function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDel
             {open === d.key && custom && !v.ok && <p className="hm-note">Not legal for Solo Duel: {v.errors.join('; ')}</p>}
             {open === d.key && (
               <ul className="hm-list">
-                <li className="lead"><img src={artOf(d.leaderId)} alt="" /><span>{requireCard(d.leaderId).name.en} <small>Leader</small></span><b>×1</b></li>
+                <li className="lead"><img src={artOf(d.leaderId)} alt="" /><span>{getCardDisplayName(requireCard(d.leaderId))} <small>Leader</small></span><b>×1</b></li>
                 {Object.entries(d.counts).map(([id, n]) => {
                   const c = requireCard(id);
-                  return <li key={id}><img src={artOf(id)} alt="" /><span>{c.name.en} <small>{id} · {c.type.replace('_', ' ')}</small></span><b>×{n}</b></li>;
+                  return <li key={id}><img src={artOf(id)} alt="" /><span>{getCardDisplayName(c)} <small>{id} · {c.type.replace('_', ' ')}</small></span><b>×{n}</b></li>;
                 })}
                 <li className="tot"><span>Main deck</span><b>{total} cards</b></li>
               </ul>
@@ -330,24 +391,24 @@ function DeckEditor({ deck, onSave, onCancel }: { deck: CustomDeck; onSave: (d: 
       <div className="db-leaders" role="radiogroup" aria-label="Leader">
         {LEADERS.map((l) => (
           <button type="button" role="radio" aria-checked={d.leaderId === l.id} key={l.id} className={'db-leader ' + (d.leaderId === l.id ? 'on' : '')} onClick={() => setD({ ...d, leaderId: l.id })}>
-            <span className={'db-leader-art' + (l.id === 'ST03-001' ? ' chase foil-alt el-green' : '')}><img src={artOf(l.id)} alt="" /></span><span>{l.name.en}<small>{l.color} Leader</small></span>
+            <span className={'db-leader-art' + (l.id === 'ST03-001' ? ' chase foil-alt el-green' : '')}><img src={artOf(l.id)} alt="" /></span><span>{getCardDisplayName(l)}<small>{l.color} Leader</small></span>
           </button>
         ))}
       </div>
       <div className={'db-pill ' + (v.ok ? 'ok' : 'bad')} role="status">{total}/{size} · {v.ok ? 'Legal' : 'Not legal'} <small>max {max} copies</small></div>
       {!v.ok && <p className="hm-note">{v.errors.join(' · ')}</p>}
-      {inDeck.length > 0 && <p className="hm-note">Off-color cards in deck: {inDeck.map((id) => requireCard(id).name.en + ' ×' + d.counts[id]).join(', ')}. Remove them below or switch Leader.</p>}
+      {inDeck.length > 0 && <p className="hm-note">Off-color cards in deck: {inDeck.map((id) => getCardDisplayName(requireCard(id)) + ' ×' + d.counts[id]).join(', ')}. Remove them below or switch Leader.</p>}
       <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
       <ul className="hm-list db-pool">
         {[...inDeck.map(requireCard), ...pool].map((c) => {
           const n = d.counts[c.id] ?? 0;
           return (
             <li key={c.id} className={n ? 'has' : ''}>
-              <img src={artOf(c.id)} alt="" loading="lazy" /><span>{c.name.en} <small>{c.id} · {c.type.replace('_', ' ')}</small></span>
+              <img src={artOf(c.id)} alt="" loading="lazy" /><span>{getCardDisplayName(c)} <small>{c.id} · {c.type.replace('_', ' ')}</small></span>
               <span className="db-step">
-                <button type="button" aria-label={'Remove ' + c.name.en} disabled={!n} onClick={() => setCount(c.id, -1)}>−</button>
+                <button type="button" aria-label={'Remove ' + getCardDisplayName(c)} disabled={!n} onClick={() => setCount(c.id, -1)}>−</button>
                 <b>{n}</b>
-                <button type="button" aria-label={'Add ' + c.name.en} disabled={n >= max} onClick={() => setCount(c.id, 1)}>+</button>
+                <button type="button" aria-label={'Add ' + getCardDisplayName(c)} disabled={n >= max} onClick={() => setCount(c.id, 1)}>+</button>
               </span>
             </li>
           );
@@ -393,36 +454,36 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
       <div className="hm-chips dc-tabs" role="tablist" aria-label="Cosmetic type">
         {TABS.map(([k, t]) => <button type="button" role="tab" aria-selected={tab === k} key={k} className={'hm-chip ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)}>{t}</button>)}
       </div>
-      {tab === 'cover' && <>
+      {tab === 'cover' && (() => { const allSummonIds = [...SUMMON_COVERS, ...getCustomAssets('summon').map((a) => a.id)]; return <>
         <section className="hm-cover">
           <h3>Cards in this Deck</h3>
           <div className="hm-covers" role="radiogroup" aria-label="Cards in this deck">
             {tile('', artOf(cd.leaderId), 'Leader (Default)', !cur || cur === cd.leaderId, () => pickCover(''))}
             {(CARD_SKIN_OPTIONS[cd.leaderId] ?? []).map((id) => tile(id, artOf(id), 'Leader Alt Art', cur === id, () => pickCover(id), skinColor(cd.leaderId)))}
-            {Object.keys(cd.counts).filter((id) => id !== cd.leaderId).map((id) => tile(id, artOf(id), requireCard(id).name.en ?? id, cur === id, () => pickCover(id)))}
+            {Object.keys(cd.counts).filter((id) => id !== cd.leaderId).map((id) => tile(id, artOf(id), getCardDisplayName(requireCard(id)) ?? id, cur === id, () => pickCover(id)))}
           </div>
         </section>
         <section className="hm-cover">
           <h3>Extra Summon Cards</h3>
           <div className="hm-covers" role="radiogroup" aria-label="Extra Summon cards">
-            {SUMMON_COVERS.map((id) => tile(id, summonArt(id), id, cur === id, () => pickCover(id)))}
+            {allSummonIds.map((id) => tile(id, summonArt(id), assetDisplayName(id), cur === id, () => pickCover(id)))}
           </div>
         </section>
-      </>}
+      </>; })()}
       {tab === 'summon' && <section className="hm-cosm">
         <h3>Summon Card</h3>
         <p className="hm-note">Shown on this deck's Summon slot in Solo Duels.</p>
-        {artGrid('Summon card art', SUMMON_COVERS, (id) => dc.summon === id, (id) => set({ summon: id }), summonArt)}
+        {artGrid('Summon card art', [...SUMMON_COVERS, ...getCustomAssets('summon').map((a) => a.id)], (id) => dc.summon === id, (id) => set({ summon: id }), summonArt, assetDisplayName)}
       </section>}
       {tab === 'chakra' && <section className="hm-cosm">
         <h3>Chakra Card</h3>
         <p className="hm-note">Shown on this deck's face-up Chakra in Solo Duels. Spent Chakra flips to the standard back.</p>
-        {artGrid('Chakra card art', CARDS.filter((c) => c.type === 'chakra').map((c) => c.id), (id) => dc.chakra === id, (id) => set({ chakra: id }), artOf)}
+        {artGrid('Chakra card art', [...CARDS.filter((c) => c.type === 'chakra').map((c) => c.id), ...getCustomAssets('chakra').map((a) => a.id)], (id) => dc.chakra === id, (id) => set({ chakra: id }), artOf, assetDisplayName)}
       </section>}
       {tab === 'sleeve' && <section className="hm-cosm">
         <h3>Card Sleeves</h3>
         <p className="hm-note">Back of this deck's deck pile and face-down Supports.</p>
-        {artGrid('Card sleeves', SLEEVES.map((s) => s.id), (id) => sleeveArt(dc.sleeve) === sleeveArt(id), (id) => set({ sleeve: id }), sleeveArt, sleeveName)}
+        {artGrid('Card sleeves', getAllSleeves().map((s) => s.id), (id) => sleeveArt(dc.sleeve) === sleeveArt(id), (id) => set({ sleeve: id }), sleeveArt, sleeveName)}
       </section>}
       {tab === 'playmat' && <section className="hm-cosm">
         <h3>Battlefield / Playmat</h3>
@@ -453,7 +514,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
           );
           return (
             <div key={base} className="cs-row">
-              <b>{requireCard(base).name.en} <small>{base} · {requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
+              <b>{getCardDisplayName(requireCard(base))} <small>{base} · {requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
               <div className="cs-opts">
                 {opt(base, 'Default')}
                 {CARD_SKIN_OPTIONS[base].map((id) => opt(id, chaseTier(id) === 'manga' ? 'Manga Alt Art · ' + id : 'Alt Art · ' + id))}
@@ -492,7 +553,7 @@ function Gallery({ onInspect }: { onInspect: (c: CardData, art: string) => void 
           const tier = art !== base.id ? chaseTier(art) : null;
           const holo = tier ?? (art === 'ST03-001' ? 'alt' : null);
           return (
-            <button type="button" key={key} className={'card ' + (isFoil(card) ? 'foil' : '') + (holo ? chaseFoil(art) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(card, art)} aria-label={(card.name.en ?? key) + (tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
+            <button type="button" key={key} className={'card ' + (isFoil(card) ? 'foil' : '') + (holo ? chaseFoil(art) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(card, art)} aria-label={(getCardDisplayName(card) ?? key) + (tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
               <img src={artOf(art)} alt="" loading="lazy" />
               {tier && <small className={'hm-alt-tag ' + tier}>{tier === 'manga' ? 'Manga Alt Art' : 'Alt Art'}</small>}
             </button>
@@ -507,9 +568,9 @@ function Gallery({ onInspect }: { onInspect: (c: CardData, art: string) => void 
 function CardInspector({ card, shown, onClose }: { card: CardData; shown: string; onClose: () => void }) {
   return (
     <div className="scrim hm-full" onClick={onClose}>
-      <div className="inspector" role="dialog" aria-label={card.name.en ?? ''} onClick={(e) => e.stopPropagation()}>
+      <div className="inspector" role="dialog" aria-label={getCardDisplayName(card) ?? ''} onClick={(e) => e.stopPropagation()}>
         <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')} onPointerMove={tilt}>
-          <img src={artOf(shown)} alt={card.name.en ?? ''} />
+          <img src={artOf(shown)} alt={getCardDisplayName(card) ?? ''} />
         </div>
         <InspectorInfo card={card} tag={ALT_OF[shown] ? (chaseTier(shown) === 'manga' ? 'Manga Alt Art' : 'Alt Art') : undefined} onClose={onClose} />
       </div>
@@ -541,7 +602,10 @@ export function InspectorInfo({ card, tag, onClose, children }: { card: CardData
   return (
     <div className="insp-body">
       <div className="insp-head">
-        <h2>{card.name.en}</h2>
+        <div>
+          <h2>{getCardDisplayName(card)}</h2>
+          {getCardOverride(card.id)?.subtitle && <p className="insp-sub">{getCardOverride(card.id)!.subtitle}</p>}
+        </div>
         <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
       </div>
       <div className="insp-chips">
@@ -563,9 +627,9 @@ export function InspectorInfo({ card, tag, onClose, children }: { card: CardData
   );
 }
 
-function PvpSheet({ deck, pvp, initialCode, onQuickMatch, onJoinRoom, onCancel, onClose }:
-  { deck: StarterDeck; pvp: PvpSession; initialCode?: string | null; onQuickMatch: (name: string) => void; onJoinRoom: (code: string, name: string) => void; onCancel: () => void; onClose: () => void }) {
-  const [name, setName] = useState(loadPlayerName);
+function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, onCancel, onClose }:
+  { deck: StarterDeck; pvp: PvpSession; authUser: AuthUser | null; initialCode?: string | null; onQuickMatch: (name: string) => void; onJoinRoom: (code: string, name: string) => void; onCancel: () => void; onClose: () => void }) {
+  const name = authUser?.username ?? loadPlayerName();
   const [code, setCode] = useState(() => initialCode ?? '');
   const [creating, setCreating] = useState(false);
   const [localErr, setLocalErr] = useState<string | null>(null);
@@ -574,7 +638,7 @@ function PvpSheet({ deck, pvp, initialCode, onQuickMatch, onJoinRoom, onCancel, 
   const busy = pvp.status === 'queuing' || pvp.status === 'waiting_room' || pvp.status === 'connecting' || creating;
   const err = localErr ?? pvp.error;
 
-  const commitName = (v: string) => { setName(v); savePlayerName(v); };
+
   const copyText = (text: string, kind: 'link' | 'code') => {
     void navigator.clipboard?.writeText(text).then(() => { setCopied(kind); setTimeout(() => setCopied((c) => (c === kind ? null : c)), 1800); }).catch(() => {});
   };
@@ -605,9 +669,9 @@ function PvpSheet({ deck, pvp, initialCode, onQuickMatch, onJoinRoom, onCancel, 
           <span>Active Deck</span>
           <b>{deck.name} · {fmt(deck.format)}</b>
         </div>
-        <div className="pvp-name-row">
-          <label htmlFor="pvp-name">Display Name</label>
-          <input id="pvp-name" className="pvp-input" type="text" maxLength={24} value={name} onChange={(e) => commitName(e.target.value)} placeholder="Shinobi" disabled={busy} />
+        <div className="hm-kv">
+          <span>Account</span>
+          <b>@{name}{authUser ? ` · ELO ${authUser.elo}` : ''}</b>
         </div>
 
         {!configured && (

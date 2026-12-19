@@ -1,0 +1,81 @@
+// Live public site config, custom art assets, and card name overrides hydrated from Cloudflare D1.
+import { getApiBaseUrl } from './auth';
+import { setCustomAssets, type CustomAssetItem } from './art';
+
+export interface SiteConfig {
+  announcement_text: string;
+  announcement_type: 'info' | 'warning' | 'maintenance';
+  announcement_enabled: boolean;
+  maintenance_mode: boolean;
+  site_tagline: string;
+  x_url: string;
+  github_url: string;
+}
+
+export interface CardOverride {
+  displayName: string;
+  subtitle?: string;
+  notes?: string;
+}
+
+export interface PublicSiteData {
+  config: SiteConfig;
+  assets: CustomAssetItem[];
+  cardOverrides: Record<string, CardOverride>;
+}
+
+export const DEFAULT_SITE_DATA: PublicSiteData = {
+  config: {
+    announcement_text: '',
+    announcement_type: 'info',
+    announcement_enabled: false,
+    maintenance_mode: false,
+    site_tagline: '',
+    x_url: 'https://x.com/NarutoTCGOnline',
+    github_url: 'https://github.com/D15ASTER/naruto-tcg-sim',
+  },
+  assets: [],
+  cardOverrides: {},
+};
+
+let currentData: PublicSiteData = DEFAULT_SITE_DATA;
+const listeners = new Set<(d: PublicSiteData) => void>();
+
+export function getSiteData(): PublicSiteData {
+  return currentData;
+}
+
+export function subscribeSiteData(fn: (d: PublicSiteData) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function applySiteData(next: PublicSiteData): void {
+  currentData = {
+    config: { ...DEFAULT_SITE_DATA.config, ...(next.config ?? {}) },
+    assets: Array.isArray(next.assets) ? next.assets : [],
+    cardOverrides: next.cardOverrides ?? {},
+  };
+  setCustomAssets(currentData.assets);
+  for (const fn of listeners) fn(currentData);
+}
+
+export async function refreshSiteData(bustCache = false): Promise<PublicSiteData> {
+  try {
+    const url = getApiBaseUrl() + '/api/public/config' + (bustCache ? '?t=' + Date.now() : '');
+    const res = await fetch(url, bustCache ? { cache: 'no-store' } : undefined);
+    if (!res.ok) return currentData;
+    const data = (await res.json()) as PublicSiteData;
+    applySiteData(data);
+  } catch { /* offline / fallback to defaults */ }
+  return currentData;
+}
+
+/** Display name for a card, applying any live Admin override without mutating data/. */
+export function getCardDisplayName(card: { id: string; name: { en: string | null } }): string {
+  return currentData.cardOverrides[card.id]?.displayName || card.name.en || card.id;
+}
+
+export function getCardOverride(cardId: string): CardOverride | undefined {
+  return currentData.cardOverrides[cardId];
+}

@@ -15,6 +15,8 @@ import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
 import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession } from './lib/pvp';
+import { fetchCurrentUser, type AuthUser } from './lib/auth';
+import { getSiteData, refreshSiteData, subscribeSiteData, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
 const BADGE: Record<string, string> = { ex: 'EX', manga: 'Manga', alt: 'Alt Art', sr: 'SR', r: 'R', sb: 'SB' };
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
   : c.rarity === 'SR' ? 'sr' : c.rarity === 'R' ? 'r' : c.rarity === 'SB' ? 'sb' : 'base');
@@ -133,6 +135,14 @@ export function App() {
   const [soloS, setSoloS] = useState(() => newGame(setup));
   const [mode, setMode] = useState<'solo' | 'pvp'>('solo');
   const [pvp, setPvp] = useState<PvpSession>(INITIAL_PVP_SESSION);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [siteData, setSiteData] = useState<PublicSiteData>(getSiteData);
+  useEffect(() => {
+    const unsub = subscribeSiteData(setSiteData);
+    void refreshSiteData();
+    void fetchCurrentUser().then((u) => { if (u) setAuthUser(u); });
+    return unsub;
+  }, []);
   const pvpRef = useRef<PvpClient | null>(null);
   const [initialRoomCode] = useState<string | null>(initialRoomParam);
   useEffect(() => {
@@ -487,6 +497,7 @@ export function App() {
     return { name, deck: deckToPayload(active), cosmetics: cosmeticsToPayload(deckCosmetics(active.key, cosmeticsAll)) };
   };
   if (screen === 'home') return <HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
+    authUser={authUser} onAuthUser={setAuthUser} siteData={siteData}
     onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))}
     pvp={pvp} initialRoomCode={initialRoomCode}
@@ -654,9 +665,9 @@ export function App() {
 
         {sel && selCard && (
           <div className="scrim" onClick={() => setSel(null)}>
-            <div className="inspector" role="dialog" aria-label={selCard.name.en ?? ''} onClick={(e) => e.stopPropagation()}>
+            <div className="inspector" role="dialog" aria-label={getCardDisplayName(selCard)} onClick={(e) => e.stopPropagation()}>
               <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : selCard.id) + ' el-' + (selCard.color ?? 'red')} onPointerMove={tilt} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
-                <img src={sel.owner === YOU ? (sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)) : oppCosmetics ? (sel.zone === 'summon' ? summonArt(oppCosmetics.summon) : cardArtFor(selCard.id, oppCosmetics)) : artOf(selCard.id)} alt={selCard.name.en ?? ''} />
+                <img src={sel.owner === YOU ? (sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)) : oppCosmetics ? (sel.zone === 'summon' ? summonArt(oppCosmetics.summon) : cardArtFor(selCard.id, oppCosmetics)) : artOf(selCard.id)} alt={getCardDisplayName(selCard)} />
               </div>
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>
                 {selActs.length > 0 && <div className="actions">

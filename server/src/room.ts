@@ -1,6 +1,7 @@
 // Authoritative PvP Room engine (pure, testable) + thin Cloudflare Durable Object wrapper.
 import { applyAction, createGame, deciderOf, getLegalActions, opponentOf } from '../../engine/engine';
 import type { Action, DeckList, Format, GameState, PlayerId } from '../../engine/types';
+import { recordCompletedMatch, type CompletedMatchInput } from './admin';
 import { createWebSocketPair, webSocketResponse, type CfDurableObjectState, type CfWebSocket, type Env } from './cf-types';
 import { resolveAndValidateDeck, sanitizeCosmetics, sanitizeName } from './deck';
 import { playerToSeat, seatToPlayer, type ClientMessage, type DeckPayload, type PlayerCosmetics, type Seat, type ServerMessage } from './protocol';
@@ -11,6 +12,7 @@ export const RECONNECT_GRACE_MS = 60_000;
 export interface SeatRecord {
   seat: Seat;
   clientId: string;
+  userId?: string;
   name: string;
   deck: DeckList;
   format: Format;
@@ -22,6 +24,7 @@ export interface SeatRecord {
 
 export interface JoinInput {
   clientId: string;
+  userId?: string;
   name?: string;
   deck: DeckPayload;
   cosmetics?: PlayerCosmetics;
@@ -31,6 +34,7 @@ export interface JoinInput {
 export interface RoomEngineOptions {
   seedFn?: () => number;
   firstFn?: () => PlayerId;
+  onMatchEnd?: (result: CompletedMatchInput) => void;
 }
 
 function randomSeed(): number {
@@ -90,14 +94,17 @@ export class RoomEngine {
   readonly roomCode: string;
   private seats: [SeatRecord | null, SeatRecord | null] = [null, null];
   private state: GameState | null = null;
+  private matchRecorded = false;
   private rematchVotes = new Set<Seat>();
   private readonly seedFn: () => number;
   private readonly firstFn: () => PlayerId;
+  private readonly onMatchEnd?: (result: CompletedMatchInput) => void;
 
   constructor(roomCode: string, opts: RoomEngineOptions = {}) {
     this.roomCode = roomCode;
     this.seedFn = opts.seedFn ?? randomSeed;
     this.firstFn = opts.firstFn ?? randomFirst;
+    this.onMatchEnd = opts.onMatchEnd;
   }
 
   getState(): GameState | null {
@@ -115,10 +122,10 @@ export class RoomEngine {
       return { ok: false, error: 'Missing clientId' };
     }
 
-    // Reconnect to an existing seat if clientId matches.
+    // Reconnect to an existing seat if clientId or authenticated userId matches.
     for (const seat of [0, 1] as const) {
       const existing = this.seats[seat];
-      if (existing && existing.clientId === clientId) {
+      if (existing && (existing.clientId === clientId || (input.userId && existing.userId === input.userId))) {
         existing.send = input.send;
         existing.connected = true;
         existing.disconnectedAt = null;
@@ -142,6 +149,7 @@ export class RoomEngine {
       this.seats[0] = {
         seat: 0,
         clientId,
+        userId: input.userId,
         name: sanitizeName(input.name, 'Shinobi 1'),
         deck: validated.deck,
         format: validated.format,
@@ -164,6 +172,7 @@ export class RoomEngine {
       this.seats[1] = {
         seat: 1,
         clientId,
+        userId: input.userId,
         name: sanitizeName(input.name, 'Shinobi 2'),
         deck: validated.deck,
         format: validated.format,
@@ -185,6 +194,7 @@ export class RoomEngine {
     const s1 = this.seats[1];
     if (!s0 || !s1) return;
     this.rematchVotes.clear();
+    this.matchRecorded = false;
     this.state = createGame({
       seed: this.seedFn(),
       format: s0.format,
@@ -194,6 +204,24 @@ export class RoomEngine {
       skipValidation: true, // Already validated via resolveAndValidateDeck on join.
     });
     this.broadcastState();
+  }
+
+  private notifyMatchEnd(reason?: string): void {
+    if (this.matchRecorded || !this.state?.winner || !this.onMatchEnd) return;
+    const s0 = this.seats[0];
+    const s1 = this.seats[1];
+    if (!s0 || !s1) return;
+    this.matchRecorded = true;
+    this.onMatchEnd({
+      roomCode: this.roomCode,
+      format: s0.format,
+      p1UserId: s0.userId ?? null,
+      p1Name: s0.name,
+      p2UserId: s1.userId ?? null,
+      p2Name: s1.name,
+      winnerSeat: playerToSeat(this.state.winner),
+      reason: reason ?? this.state.winReason ?? 'win',
+    });
   }
 
   handleAction(seat: Seat, action: Action): { ok: true } | { ok: false; error: string } {
@@ -224,6 +252,7 @@ export class RoomEngine {
     }
     this.state = applyAction(this.state, matched);
     this.broadcastState();
+    if (this.state.winner) this.notifyMatchEnd(this.state.winReason ?? 'win');
     return { ok: true };
   }
 
@@ -240,6 +269,7 @@ export class RoomEngine {
       events: [{ seq: nextSeq, turn: this.state.turn, type: 'win', player: winner, detail: 'resign' }],
     };
     this.broadcastState();
+    this.notifyMatchEnd('resign');
     return { ok: true };
   }
 
@@ -284,6 +314,7 @@ export class RoomEngine {
           events: [{ seq: nextSeq, turn: this.state.turn, type: 'win', player: winner, detail: 'disconnect' }],
         };
         this.broadcastState();
+        this.notifyMatchEnd('disconnect');
         return true;
       }
     }
@@ -318,11 +349,13 @@ export class RoomEngine {
 /** Thin Cloudflare Durable Object wrapper around RoomEngine. */
 export class RoomDO {
   private readonly doState: CfDurableObjectState;
+  private readonly env: Env;
   private engine: RoomEngine | null = null;
   private socketSeat = new Map<CfWebSocket, Seat>();
 
-  constructor(state: CfDurableObjectState, _env: Env) {
+  constructor(state: CfDurableObjectState, env: Env) {
     this.doState = state;
+    this.env = env;
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -331,7 +364,18 @@ export class RoomDO {
     }
     const url = new URL(request.url);
     const code = (request.headers.get('X-Room-Code') ?? url.pathname.split('/').pop() ?? 'ROOM').toUpperCase();
-    if (!this.engine) this.engine = new RoomEngine(code);
+    const authUserId = request.headers.get('X-User-Id') || undefined;
+    const authUserName = request.headers.get('X-User-Name') || undefined;
+
+    if (!this.engine) {
+      this.engine = new RoomEngine(code, {
+        onMatchEnd: (result) => {
+          if (this.env?.DB) {
+            void recordCompletedMatch(this.env.DB, result).catch(() => { /* non-fatal */ });
+          }
+        },
+      });
+    }
 
     const [client, server] = createWebSocketPair();
     server.accept();
@@ -350,7 +394,8 @@ export class RoomDO {
       if (msg.type === 'join_room') {
         const res = this.engine!.join({
           clientId: msg.clientId,
-          name: msg.name,
+          userId: authUserId,
+          name: authUserName ?? msg.name,
           deck: msg.deck,
           cosmetics: msg.cosmetics,
           send,
