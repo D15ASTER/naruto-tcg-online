@@ -25,7 +25,8 @@
     "data/**/*.ts",
     "engine/**/*.ts",
     "ui/**/*.ts",
-    "ui/**/*.tsx"
+    "ui/**/*.tsx",
+    "server/**/*.ts"
   ],
   "exclude": [
     "ui/dist"

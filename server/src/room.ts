@@ -1,0 +1,391 @@
+// Authoritative PvP Room engine (pure, testable) + thin Cloudflare Durable Object wrapper.
+import { applyAction, createGame, deciderOf, getLegalActions, opponentOf } from '../../engine/engine';
+import type { Action, DeckList, Format, GameState, PlayerId } from '../../engine/types';
+import { createWebSocketPair, webSocketResponse, type CfDurableObjectState, type CfWebSocket, type Env } from './cf-types';
+import { resolveAndValidateDeck, sanitizeCosmetics, sanitizeName } from './deck';
+import { playerToSeat, seatToPlayer, type ClientMessage, type DeckPayload, type PlayerCosmetics, type Seat, type ServerMessage } from './protocol';
+import { redactStateForSeat } from './sanitize';
+
+export const RECONNECT_GRACE_MS = 60_000;
+
+export interface SeatRecord {
+  seat: Seat;
+  clientId: string;
+  name: string;
+  deck: DeckList;
+  format: Format;
+  cosmetics: PlayerCosmetics;
+  connected: boolean;
+  disconnectedAt: number | null;
+  send: (msg: ServerMessage) => void;
+}
+
+export interface JoinInput {
+  clientId: string;
+  name?: string;
+  deck: DeckPayload;
+  cosmetics?: PlayerCosmetics;
+  send: (msg: ServerMessage) => void;
+}
+
+export interface RoomEngineOptions {
+  seedFn?: () => number;
+  firstFn?: () => PlayerId;
+}
+
+function randomSeed(): number {
+  const buf = new Uint32Array(1);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(buf);
+    return (buf[0] & 0x7fffffff) || 1;
+  }
+  return Math.floor(Math.random() * 0x7ffffffe) + 1;
+}
+
+function randomFirst(): PlayerId {
+  const buf = new Uint32Array(1);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(buf);
+    return (buf[0] & 1) === 0 ? 'p1' : 'p2';
+  }
+  return Math.random() < 0.5 ? 'p1' : 'p2';
+}
+
+function arrEq(a?: readonly string[], b?: readonly string[], unordered = false): boolean {
+  const x = a ?? [];
+  const y = b ?? [];
+  if (x.length !== y.length) return false;
+  if (!unordered) return x.every((v, i) => v === y[i]);
+  const sx = [...x].sort();
+  const sy = [...y].sort();
+  return sx.every((v, i) => v === sy[i]);
+}
+
+export function actionsEqual(a: Action, b: Action): boolean {
+  if (a.type !== b.type || a.player !== b.player) return false;
+  switch (a.type) {
+    case 'MULLIGAN': return b.type === 'MULLIGAN' && a.keep === b.keep;
+    case 'SUMMON': return b.type === 'SUMMON' && a.handUid === b.handUid;
+    case 'SUMMON_EX': return b.type === 'SUMMON_EX' && a.handUid === b.handUid && arrEq(a.payment, b.payment, true);
+    case 'SET_SUPPORT': return b.type === 'SET_SUPPORT' && a.handUid === b.handUid;
+    case 'ACTIVATE_SUPPORT': return b.type === 'ACTIVATE_SUPPORT' && a.slot === b.slot && arrEq(a.targets, b.targets);
+    case 'ACTIVATE_SUPPORT_FROM_HAND': return b.type === 'ACTIVATE_SUPPORT_FROM_HAND' && a.handUid === b.handUid && arrEq(a.targets, b.targets);
+    case 'ACTIVATE_CHARACTER': return b.type === 'ACTIVATE_CHARACTER' && a.uid === b.uid;
+    case 'DECLARE_ATTACK':
+      return b.type === 'DECLARE_ATTACK'
+        && a.attackerKind === b.attackerKind
+        && a.attackerUid === b.attackerUid
+        && a.targetKind === b.targetKind
+        && a.targetUid === b.targetUid;
+    case 'RESOLVE_CHOICE': return b.type === 'RESOLVE_CHOICE' && a.key === b.key;
+    case 'LEADER_EFFECT':
+    case 'RECOVERY':
+    case 'PASS':
+    case 'END_TURN':
+      return true;
+  }
+}
+
+export class RoomEngine {
+  readonly roomCode: string;
+  private seats: [SeatRecord | null, SeatRecord | null] = [null, null];
+  private state: GameState | null = null;
+  private rematchVotes = new Set<Seat>();
+  private readonly seedFn: () => number;
+  private readonly firstFn: () => PlayerId;
+
+  constructor(roomCode: string, opts: RoomEngineOptions = {}) {
+    this.roomCode = roomCode;
+    this.seedFn = opts.seedFn ?? randomSeed;
+    this.firstFn = opts.firstFn ?? randomFirst;
+  }
+
+  getState(): GameState | null {
+    return this.state;
+  }
+
+  getSeat(seat: Seat): SeatRecord | null {
+    return this.seats[seat];
+  }
+
+  join(input: JoinInput): { ok: true; seat: Seat } | { ok: false; error: string } {
+    const clientId = typeof input.clientId === 'string' ? input.clientId.trim().slice(0, 64) : '';
+    if (!clientId) {
+      input.send({ type: 'error', message: 'Missing clientId' });
+      return { ok: false, error: 'Missing clientId' };
+    }
+
+    // Reconnect to an existing seat if clientId matches.
+    for (const seat of [0, 1] as const) {
+      const existing = this.seats[seat];
+      if (existing && existing.clientId === clientId) {
+        existing.send = input.send;
+        existing.connected = true;
+        existing.disconnectedAt = null;
+        if (this.state) {
+          this.broadcastState();
+        } else {
+          existing.send({ type: 'room_waiting', roomCode: this.roomCode });
+        }
+        return { ok: true, seat };
+      }
+    }
+
+    const validated = resolveAndValidateDeck(input.deck);
+    if (!validated.ok) {
+      const msg = 'Invalid deck: ' + validated.errors[0];
+      input.send({ type: 'error', message: msg });
+      return { ok: false, error: msg };
+    }
+
+    if (!this.seats[0]) {
+      this.seats[0] = {
+        seat: 0,
+        clientId,
+        name: sanitizeName(input.name, 'Shinobi 1'),
+        deck: validated.deck,
+        format: validated.format,
+        cosmetics: sanitizeCosmetics(input.cosmetics),
+        connected: true,
+        disconnectedAt: null,
+        send: input.send,
+      };
+      this.seats[0].send({ type: 'room_waiting', roomCode: this.roomCode });
+      return { ok: true, seat: 0 };
+    }
+
+    if (!this.seats[1]) {
+      if (validated.format !== this.seats[0].format) {
+        const expected = this.seats[0].format === 'standard' ? 'Standard (50 cards)' : 'Classic (30 cards)';
+        const msg = 'Deck format mismatch — this room is ' + expected;
+        input.send({ type: 'error', message: msg });
+        return { ok: false, error: msg };
+      }
+      this.seats[1] = {
+        seat: 1,
+        clientId,
+        name: sanitizeName(input.name, 'Shinobi 2'),
+        deck: validated.deck,
+        format: validated.format,
+        cosmetics: sanitizeCosmetics(input.cosmetics),
+        connected: true,
+        disconnectedAt: null,
+        send: input.send,
+      };
+      this.startMatch();
+      return { ok: true, seat: 1 };
+    }
+
+    input.send({ type: 'error', message: 'Room is full' });
+    return { ok: false, error: 'Room is full' };
+  }
+
+  private startMatch(): void {
+    const s0 = this.seats[0];
+    const s1 = this.seats[1];
+    if (!s0 || !s1) return;
+    this.rematchVotes.clear();
+    this.state = createGame({
+      seed: this.seedFn(),
+      format: s0.format,
+      first: this.firstFn(),
+      decks: { p1: s0.deck, p2: s1.deck },
+      names: { p1: s0.name, p2: s1.name },
+      skipValidation: true, // Already validated via resolveAndValidateDeck on join.
+    });
+    this.broadcastState();
+  }
+
+  handleAction(seat: Seat, action: Action): { ok: true } | { ok: false; error: string } {
+    const rec = this.seats[seat];
+    if (!rec) return { ok: false, error: 'Unknown seat' };
+    if (!this.state) {
+      rec.send({ type: 'error', message: 'Match has not started yet' });
+      return { ok: false, error: 'Match has not started yet' };
+    }
+    if (this.state.winner) {
+      rec.send({ type: 'error', message: 'Match is already over' });
+      return { ok: false, error: 'Match is already over' };
+    }
+    const player = seatToPlayer(seat);
+    if (!action || typeof action !== 'object' || action.player !== player) {
+      rec.send({ type: 'error', message: 'Action does not belong to your seat' });
+      return { ok: false, error: 'Action does not belong to your seat' };
+    }
+    if (deciderOf(this.state) !== player) {
+      rec.send({ type: 'error', message: 'Not your turn to act' });
+      return { ok: false, error: 'Not your turn to act' };
+    }
+    const legal = getLegalActions(this.state, player);
+    const matched = legal.find((l) => actionsEqual(l, action));
+    if (!matched) {
+      rec.send({ type: 'error', message: 'Illegal action' });
+      return { ok: false, error: 'Illegal action' };
+    }
+    this.state = applyAction(this.state, matched);
+    this.broadcastState();
+    return { ok: true };
+  }
+
+  handleResign(seat: Seat): { ok: true } | { ok: false; error: string } {
+    if (!this.state || this.state.winner) return { ok: false, error: 'No active match' };
+    const loser = seatToPlayer(seat);
+    const winner = opponentOf(loser);
+    const nextSeq = this.state.eventSeq + 1;
+    this.state = {
+      ...this.state,
+      winner,
+      winReason: 'life',
+      eventSeq: nextSeq,
+      events: [{ seq: nextSeq, turn: this.state.turn, type: 'win', player: winner, detail: 'resign' }],
+    };
+    this.broadcastState();
+    return { ok: true };
+  }
+
+  handleRematch(seat: Seat): { ok: true; restarted: boolean } | { ok: false; error: string } {
+    if (!this.state || !this.state.winner) return { ok: false, error: 'Match is not finished' };
+    if (!this.seats[0] || !this.seats[1]) return { ok: false, error: 'Opponent is not in the room' };
+    this.rematchVotes.add(seat);
+    if (this.rematchVotes.size >= 2) {
+      this.startMatch();
+      return { ok: true, restarted: true };
+    }
+    this.broadcastState();
+    return { ok: true, restarted: false };
+  }
+
+  handleDisconnect(seat: Seat, now = Date.now()): void {
+    const rec = this.seats[seat];
+    if (!rec) return;
+    // If the host leaves before anyone joins, free the room cleanly.
+    if (!this.state && seat === 0 && !this.seats[1]) {
+      this.seats[0] = null;
+      return;
+    }
+    rec.connected = false;
+    rec.disconnectedAt = now;
+    if (this.state) this.broadcastState();
+  }
+
+  checkDisconnectTimeout(now = Date.now()): boolean {
+    if (!this.state || this.state.winner) return false;
+    for (const seat of [0, 1] as const) {
+      const rec = this.seats[seat];
+      const opp = this.seats[seat === 0 ? 1 : 0];
+      if (rec && !rec.connected && rec.disconnectedAt !== null && opp?.connected && now - rec.disconnectedAt >= RECONNECT_GRACE_MS) {
+        const winner = seatToPlayer(opp.seat);
+        const nextSeq = this.state.eventSeq + 1;
+        this.state = {
+          ...this.state,
+          winner,
+          winReason: 'life',
+          eventSeq: nextSeq,
+          events: [{ seq: nextSeq, turn: this.state.turn, type: 'win', player: winner, detail: 'disconnect' }],
+        };
+        this.broadcastState();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private broadcastState(): void {
+    if (!this.state) return;
+    const decider = deciderOf(this.state);
+    for (const seat of [0, 1] as const) {
+      const rec = this.seats[seat];
+      const opp = this.seats[seat === 0 ? 1 : 0];
+      if (!rec || !rec.connected) continue;
+      const player = seatToPlayer(seat);
+      const legal = !this.state.winner && decider === player ? getLegalActions(this.state, player) : [];
+      rec.send({
+        type: 'state',
+        roomCode: this.roomCode,
+        seat,
+        state: redactStateForSeat(this.state, seat),
+        legal,
+        opponentName: opp?.name ?? 'Opponent',
+        opponentCosmetics: opp?.cosmetics ?? {},
+        opponentConnected: opp?.connected ?? false,
+        rematchVotes: this.rematchVotes.size,
+        yourRematchVote: this.rematchVotes.has(seat),
+      });
+    }
+  }
+}
+
+/** Thin Cloudflare Durable Object wrapper around RoomEngine. */
+export class RoomDO {
+  private readonly doState: CfDurableObjectState;
+  private engine: RoomEngine | null = null;
+  private socketSeat = new Map<CfWebSocket, Seat>();
+
+  constructor(state: CfDurableObjectState, _env: Env) {
+    this.doState = state;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+      return new Response('Expected WebSocket upgrade', { status: 426 });
+    }
+    const url = new URL(request.url);
+    const code = (request.headers.get('X-Room-Code') ?? url.pathname.split('/').pop() ?? 'ROOM').toUpperCase();
+    if (!this.engine) this.engine = new RoomEngine(code);
+
+    const [client, server] = createWebSocketPair();
+    server.accept();
+    const send = (msg: ServerMessage) => {
+      try { server.send(JSON.stringify(msg)); } catch { /* socket closed */ }
+    };
+
+    server.addEventListener('message', (ev) => {
+      if (typeof ev.data !== 'string') return;
+      let msg: ClientMessage;
+      try { msg = JSON.parse(ev.data) as ClientMessage; }
+      catch { send({ type: 'error', message: 'Invalid JSON' }); return; }
+
+      if (msg.type === 'ping') { send({ type: 'pong' }); return; }
+
+      if (msg.type === 'join_room') {
+        const res = this.engine!.join({
+          clientId: msg.clientId,
+          name: msg.name,
+          deck: msg.deck,
+          cosmetics: msg.cosmetics,
+          send,
+        });
+        if (res.ok) this.socketSeat.set(server, res.seat);
+        return;
+      }
+
+      const seat = this.socketSeat.get(server);
+      if (seat === undefined) {
+        send({ type: 'error', message: 'Join a room first' });
+        return;
+      }
+      if (msg.type === 'action') this.engine!.handleAction(seat, msg.action);
+      else if (msg.type === 'resign') this.engine!.handleResign(seat);
+      else if (msg.type === 'rematch') this.engine!.handleRematch(seat);
+    });
+
+    const onClose = () => {
+      const seat = this.socketSeat.get(server);
+      this.socketSeat.delete(server);
+      if (seat !== undefined && this.engine) {
+        this.engine.handleDisconnect(seat);
+        void this.doState.storage?.setAlarm?.(Date.now() + RECONNECT_GRACE_MS + 1000);
+      }
+    };
+    server.addEventListener('close', onClose);
+    server.addEventListener('error', onClose);
+
+    return webSocketResponse(client);
+  }
+
+  async alarm(): Promise<void> {
+    this.engine?.checkDisconnectTimeout(Date.now());
+  }
+}
+
+export { playerToSeat, seatToPlayer };

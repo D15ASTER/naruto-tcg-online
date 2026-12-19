@@ -958,3 +958,33 @@ button:not(.card):not(:disabled):active { transform: scale(.97); }
 .dc-sheet { height: 88dvh; }
 .dc-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: none; }
 .dc-tabs .hm-chip { flex: none; min-height: 34px; padding: 0 11px; }
+
+/* ---------- Online PvP CTA, Sheet & Status Pill ---------- */
+.hm-cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hm-cta-row .hm-solo { font-size: 18px; min-height: 58px; gap: 7px; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+.hm-cta-row .hm-solo .hm-ico { width: 20px; height: 20px; }
+.hm-pvp { position: relative; min-height: 58px; border: 1px solid var(--border-accent); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px;
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  font: 800 18px/1 'Fira Sans', sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--surface-textPrimary);
+  background: linear-gradient(180deg, var(--surface-3), var(--surface-2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 8px 20px rgba(0,0,0,.35); transition: transform .15s; }
+.hm-pvp .hm-ico { width: 20px; height: 20px; color: var(--brand-primaryHighlight); }
+.hm-pvp:active { transform: scale(.97); }
+.pvp-sheet .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.pvp-name-row { display: flex; flex-direction: column; gap: 4px; }
+.pvp-input { min-height: 44px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--surface-textPrimary); font: 600 15px 'Fira Sans', sans-serif; }
+.pvp-input:focus { outline: none; border-color: var(--brand-primary); }
+.pvp-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--border-subtle); }
+.pvp-card.pvp-active { align-items: center; text-align: center; border-color: var(--border-accent); }
+.pvp-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pvp-card-head b { font: 800 15px 'Fira Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em; }
+.pvp-card-head small, .pvp-card small { font-size: 12px; color: var(--surface-textMuted); }
+.pvp-join-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.pvp-code-in { text-align: center; letter-spacing: .28em; font-weight: 800; font-size: 18px; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.pvp-code-big { width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: var(--r-md); border: 1px solid var(--border-accent);
+  background: var(--surface-3); color: var(--brand-primaryHighlight); cursor: pointer; font: 800 32px/1 'Fira Sans', sans-serif; letter-spacing: .22em; font-variant-numeric: tabular-nums; }
+.pvp-code-big span { display: inline-flex; align-items: center; gap: 4px; font: 700 12px 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--surface-textSecondary); }
+.pvp-notice { margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: rgba(255,216,106,.08); border: 1px solid rgba(255,216,106,.28); font-size: 12px; color: var(--surface-textSecondary); line-height: 1.45; }
+.pvp-err { margin: 0; padding: 9px 12px; border-radius: var(--r-md); background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.4); font-size: 12px; color: #fecaca; }
+.pvp-pill { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none;
+  padding: 5px 12px; border-radius: 99px; background: rgba(10,15,28,.9); border: 1px solid var(--border-accent); color: var(--brand-gold);
+  font: 700 11px 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; }

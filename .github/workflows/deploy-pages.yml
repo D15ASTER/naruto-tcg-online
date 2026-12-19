@@ -29,6 +29,8 @@ jobs:
         run: npm ci
       - name: Build UI
         run: npm run build
+        env:
+          VITE_PVP_SERVER_URL: https://naruto-tcg-pvp.narutotcgonline.workers.dev
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

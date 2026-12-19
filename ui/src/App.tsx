@@ -13,13 +13,14 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
-import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
+import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
+import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession } from './lib/pvp';
 const BADGE: Record<string, string> = { ex: 'EX', manga: 'Manga', alt: 'Alt Art', sr: 'SR', r: 'R', sb: 'SB' };
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
   : c.rarity === 'SR' ? 'sr' : c.rarity === 'R' ? 'r' : c.rarity === 'SB' ? 'sb' : 'base');
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
-const YOU: PlayerId = 'p1';
-const AI: PlayerId = 'p2';
+const SOLO_YOU: PlayerId = 'p1';
+const SOLO_AI: PlayerId = 'p2';
 
 type Zone = 'hand' | 'char' | 'support' | 'leader' | 'summon' | 'trash'; // 'trash': view-only inspect
 interface Sel { owner: PlayerId; zone: Zone; cardId: string; uid?: string; slot?: number }
@@ -40,19 +41,19 @@ function newGame(o: Setup): GameState {
 }
 
 function nameOfUid(s: GameState, uid: string): string {
-  if (uid.startsWith('leader:')) return requireCard(s.players[uid.slice(7) as PlayerId].leaderId).name.en + ' (Leader)';
+  if (uid.startsWith('leader:')) return (getCard(s.players[uid.slice(7) as PlayerId].leaderId)?.name.en ?? 'Leader') + ' (Leader)';
   for (const p of [s.players.p1, s.players.p2])
-    for (const c of [...p.characters, ...p.hand, ...p.trash]) if (c?.uid === uid) return requireCard(c.cardId).name.en ?? uid;
+    for (const c of [...p.characters, ...p.hand, ...p.trash]) if (c?.uid === uid) return getCard(c.cardId)?.name.en ?? uid;
   return uid;
 }
-const handCardId = (s: GameState, uid: string) => s.players[YOU].hand.find((h) => h.uid === uid)?.cardId;
+const handCardId = (s: GameState, uid: string, you: PlayerId) => s.players[you].hand.find((h) => h.uid === uid)?.cardId;
 
-function actionsFor(s: GameState, legal: Action[], sel: Sel): Action[] {
-  if (sel.owner !== YOU) return [];
+function actionsFor(s: GameState, legal: Action[], sel: Sel, you: PlayerId): Action[] {
+  if (sel.owner !== you) return [];
   return legal.filter((a) => {
     switch (a.type) {
       case 'SUMMON': case 'SUMMON_EX': case 'SET_SUPPORT': case 'ACTIVATE_SUPPORT_FROM_HAND':
-        return sel.zone === 'hand' && handCardId(s, a.handUid) === sel.cardId;
+        return sel.zone === 'hand' && handCardId(s, a.handUid, you) === sel.cardId;
       case 'ACTIVATE_SUPPORT': return sel.zone === 'support' && a.slot === sel.slot;
       case 'ACTIVATE_CHARACTER': return sel.zone === 'char' && a.uid === sel.uid;
       case 'DECLARE_ATTACK': return a.attackerKind === 'leader' ? sel.zone === 'leader' : sel.zone === 'char' && a.attackerUid === sel.uid;
@@ -62,14 +63,14 @@ function actionsFor(s: GameState, legal: Action[], sel: Sel): Action[] {
   });
 }
 
-function label(s: GameState, a: Action): string {
+function label(s: GameState, a: Action, you: PlayerId): string {
   const targets = 'targets' in a && a.targets?.length ? ' → ' + a.targets.map((t) => nameOfUid(s, t)).join(', ') : '';
   switch (a.type) {
     case 'SUMMON': return 'Summon';
     case 'SUMMON_EX': return 'EX Summon · trash ' + a.payment.map((u) => nameOfUid(s, u)).join(' + ');
     case 'SET_SUPPORT': return 'Set Support';
     case 'ACTIVATE_SUPPORT_FROM_HAND': case 'ACTIVATE_SUPPORT': {
-      const id = a.type === 'ACTIVATE_SUPPORT' ? s.players[YOU].supports[a.slot]!.cardId : handCardId(s, a.handUid)!;
+      const id = a.type === 'ACTIVATE_SUPPORT' ? s.players[you].supports[a.slot]!.cardId : handCardId(s, a.handUid, you)!;
       return 'Play Support (' + (requireCard(id).support?.cost ?? 0) + ' Chakra)' + targets;
     }
     case 'ACTIVATE_CHARACTER': return 'Activate Skill';
@@ -85,39 +86,40 @@ const VERB: Partial<Record<GameEventType, string>> = {
   attack_declared: 'attacked with', ko: 'lost', leader_effect: 'used', character_ability: 'activated', recovery: 'used Recovery',
   mulligan: 'redrew the hand', keep_hand: 'kept the hand', win: 'won the match',
 };
-function aiCallout(e: GameEvent, s: GameState): string | null {
+function aiCallout(e: GameEvent, s: GameState, you: PlayerId, oppName: string): string | null {
   const name = e.characterName ?? (e.cardId ? getCard(e.cardId)?.name.en : undefined) ?? '';
   switch (e.type) {
-    case 'summon': return 'AI summoned ' + name;
-    case 'ex_summon': return 'AI EX summoned ' + name;
-    case 'set_support': return 'AI set a Support';
-    case 'support_activated': return 'AI activated Support' + (name ? ': ' + name : '');
-    case 'leader_effect': return 'AI used Leader effect';
-    case 'character_ability': return 'AI activated ' + (name || 'a Character');
-    case 'recovery': return 'AI recovered Chakra';
+    case 'summon': return oppName + ' summoned ' + name;
+    case 'ex_summon': return oppName + ' EX summoned ' + name;
+    case 'set_support': return oppName + ' set a Support';
+    case 'support_activated': return oppName + ' activated Support' + (name ? ': ' + name : '');
+    case 'leader_effect': return oppName + ' used Leader effect';
+    case 'character_ability': return oppName + ' activated ' + (name || 'a Character');
+    case 'recovery': return oppName + ' recovered Chakra';
     case 'attack_declared': {
       const tgt = e.targetCardId ? getCard(e.targetCardId)?.name.en : undefined;
-      return 'AI attacked ' + (tgt ?? (e.detail === 'leader' ? requireCard(s.players[YOU].leaderId).name.en : 'your Character'));
+      return oppName + ' attacked ' + (tgt ?? (e.detail === 'leader' ? (getCard(s.players[you].leaderId)?.name.en ?? 'Leader') : 'your Character'));
     }
     default: return null;
   }
 }
 
-function eventText(e: GameEvent | undefined): string {
+function eventText(e: GameEvent | undefined, you: PlayerId, oppName: string): string {
   const verb = e && VERB[e.type];
   if (!e || !verb) return '';
-  const who = e.player === YOU ? 'You' : e.player === AI ? 'AI' : '';
+  const who = e.player === you ? 'You' : e.player !== 'system' ? oppName : '';
   const name = e.type === 'set_support' ? '' : e.characterName ?? ''; // set Supports stay hidden
   return [who, verb, name].filter(Boolean).join(' ');
 }
 
-function Card({ id, className = '', onClick, style, back, src, skin, children }:
-  { id: string; className?: string; onClick?: (e: { currentTarget: Element }) => void; style?: CSSProperties; back?: boolean; src?: string; skin?: string; children?: ReactNode }) {
-  const c = getCard(id);
+function Card({ id, className = '', onClick, style, back, backSrc, src, skin, children }:
+  { id: string; className?: string; onClick?: (e: { currentTarget: Element }) => void; style?: CSSProperties; back?: boolean; backSrc?: string; src?: string; skin?: string; children?: ReactNode }) {
+  const isHidden = back || id === REDACTED_CARD_ID;
+  const c = isHidden ? undefined : getCard(id);
   return (
-    <button type="button" className={'card ' + (c && !back && isFoil(c) ? 'foil ' : '') + (skin && !back ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
-      onClick={onClick} aria-label={back ? 'Face-down card' : c?.name.en ?? id}>
-      {back ? <span className="back" /> : <img src={src ?? artOf(id)} alt="" draggable={false} />}
+    <button type="button" className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
+      onClick={onClick} aria-label={isHidden ? 'Face-down card' : c?.name.en ?? id}>
+      {isHidden ? <span className="back" style={backSrc ? { backgroundImage: 'url(' + backSrc + ')', backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} /> : <img src={src ?? artOf(id)} alt="" draggable={false} />}
       {children}
     </button>
   );
@@ -128,7 +130,21 @@ export function App() {
     const you = params.get('deck') ?? DECKS[0].key;
     return { you, ai: params.get('ai') ?? sameFormat(you).find((d) => d.key !== you)!.key, seed: Number(params.get('seed') ?? randomSeed()) };
   });
-  const [s, setS] = useState(() => newGame(setup));
+  const [soloS, setSoloS] = useState(() => newGame(setup));
+  const [mode, setMode] = useState<'solo' | 'pvp'>('solo');
+  const [pvp, setPvp] = useState<PvpSession>(INITIAL_PVP_SESSION);
+  const pvpRef = useRef<PvpClient | null>(null);
+  const [initialRoomCode] = useState<string | null>(initialRoomParam);
+  useEffect(() => {
+    const client = new PvpClient((next) => setPvp(next));
+    pvpRef.current = client;
+    return () => { client.disconnect(false); pvpRef.current = null; };
+  }, []);
+  const isPvp = mode === 'pvp' && !!pvp.stateMsg;
+  const YOU: PlayerId = isPvp ? seatToPlayer(pvp.stateMsg!.seat) : SOLO_YOU;
+  const AI: PlayerId = YOU === 'p1' ? 'p2' : 'p1';
+  const oppName = isPvp ? pvp.stateMsg!.opponentName : 'AI';
+  const s = isPvp ? pvp.stateMsg!.state : soloS;
   const [sel, setSel] = useState<Sel | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [tgt, setTgt] = useState<Sel | null>(null); // attacker in Attack Targeting Mode
@@ -148,8 +164,20 @@ export function App() {
   DECKS = allDecks(customDecks.filter((d) => validateDeck(d).ok)); // only legal custom decks are playable
   const setCustomDecks = (d: typeof customDecks) => { setCustomDecksState(d); saveCustomDecks(d); };
   const [cues, setCues] = useState<BattleCue[]>([]);
-  const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics) : id);
-  const skinProps = (id: string, owner: PlayerId) => owner === YOU && cosmetics.cardSkins?.[id] ? { src: cardArtFor(id, cosmetics), skin: cardDisplayId(id, cosmetics) } : id === 'ST03-001' ? { skin: id } : {};
+  useEffect(() => {
+    if (pvp.status === 'playing' && pvp.stateMsg) {
+      if (mode !== 'pvp') { setLog([]); setJournal(false); setTrashView(null); setSel(null); setTgt(null); setPop(null); setPeek(null); setTicker(''); }
+      setMode('pvp');
+      setScreen('duel');
+    }
+  }, [pvp.status, pvp.stateMsg, mode]);
+  const oppCosmetics: Cosmetics | null = isPvp && pvp.stateMsg ? { ...DEFAULT_COSMETICS, ...pvp.stateMsg.opponentCosmetics, cardSkins: pvp.stateMsg.opponentCosmetics.cardSkins ?? {} } : null;
+  const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics) : oppCosmetics && owner === AI ? cardDisplayId(id, oppCosmetics) : id);
+  const skinProps = (id: string, owner: PlayerId) => {
+    const c = owner === YOU ? cosmetics : owner === AI ? oppCosmetics : null;
+    if (c?.cardSkins?.[id]) return { src: cardArtFor(id, c), skin: cardDisplayId(id, c) };
+    return id === 'ST03-001' ? { skin: id } : {};
+  };
   const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
   useEffect(() => {
     document.documentElement.classList.toggle('duel-lock', screen === 'duel');
@@ -165,12 +193,12 @@ export function App() {
   const [trashView, setTrashView] = useState<PlayerId | null>(null);
   const [callout, setCallout] = useState<{ text: string; key: number } | null>(null); // non-blocking AI action pill // hand uid shown in the compact non-blocking strip
 
-  // AI pacing: one action per natural beat so the player can watch it play.
+  // AI pacing: one action per natural beat so the player can watch it play (solo only).
   useEffect(() => {
-    if (deciderOf(s) !== AI) return;
-    const t = setTimeout(() => setS((cur) => (cur === s ? applyAction(s, chooseAction(s, AI, setup.aiDifficulty ?? 'standard')) : cur)), 450 + Math.random() * 200);
+    if (isPvp || soloS.winner || deciderOf(soloS) !== SOLO_AI) return;
+    const t = setTimeout(() => setSoloS((cur) => (cur === soloS ? applyAction(soloS, chooseAction(soloS, SOLO_AI, setup.aiDifficulty ?? 'standard')) : cur)), 450 + Math.random() * 200);
     return () => clearTimeout(t);
-  }, [s, setup.aiDifficulty]);
+  }, [isPvp, soloS, setup.aiDifficulty]);
 
   // Engine event stream -> VFX hooks, default flashes, turn banner, ticker.
   useEffect(() => {
@@ -183,9 +211,9 @@ export function App() {
       else if (e.type === 'attack_declared') sfx.playAttack();
       else if (e.type === 'damage' && e.amount) sfx.playHit();
       else if (e.type === 'recovery') sfx.playChakra();
-      const call = e.player === AI ? aiCallout(e, s) : null;
+      const call = e.player === AI ? aiCallout(e, s, YOU, oppName) : null;
       if (call) setCallout({ text: call, key: e.seq });
-      const text = eventText(e);
+      const text = eventText(e, YOU, oppName);
       if (text) { setTicker(text); setLog((l) => [...l, text].slice(-80)); }
     }
     // Skip effect life_change that duplicates a combat leader hit already reported as 'damage'.
@@ -198,7 +226,12 @@ export function App() {
   useEffect(() => { if (!callout) return; const t = setTimeout(() => setCallout(null), 1100); return () => clearTimeout(t); }, [callout]);
 
   const decider = deciderOf(s);
-  const legal = decider === YOU ? getLegalActions(s, YOU) : [];
+  const legal = isPvp ? pvp.stateMsg!.legal : (decider === YOU ? getLegalActions(s, YOU) : []);
+  const act = (a: Action) => {
+    setSel(null); setTgt(null); setPop(null); setPeek(null);
+    if (isPvp) pvpRef.current?.sendAction(a);
+    else setSoloS((cur) => applyAction(cur, a));
+  };
   // Auto-Pass: only when the human's sole legal action is a pure pass/skip (never Mulligan, choices with options, or any real move).
   const autoOnly = legal.length === 1 && !s.winner && !s.awaitingMulligan && (legal[0].type === 'END_TURN' || legal[0].type === 'PASS'
     || (legal[0].type === 'RESOLVE_CHOICE' && legal[0].key === null)) ? legal[0] : null;
@@ -206,18 +239,23 @@ export function App() {
   useEffect(() => {
     if (!autoFire || !autoOnly) return;
     setCallout({ text: 'No moves — Auto-Passing', key: Date.now() });
-    const t = setTimeout(() => setS((cur) => (cur === s ? applyAction(s, autoOnly) : cur)), 500);
+    const t = setTimeout(() => act(autoOnly), 500);
     return () => clearTimeout(t);
   }, [autoFire, s]);
-  const act = (a: Action) => { setSel(null); setTgt(null); setPop(null); setPeek(null); setS((cur) => applyAction(cur, a)); };
-  const start = (o: Setup) => { setLog([]); setJournal(false); setTrashView(null); setSetup(o); setS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
-  const hasActs = (q: Sel) => actionsFor(s, legal, q).length > 0;
+  const start = (o: Setup) => { setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setSel(null); setTgt(null); setPop(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
+  const leavePvp = () => {
+    if (isPvp && !s.winner) pvpRef.current?.sendResign();
+    pvpRef.current?.disconnect();
+    setMode('solo');
+    setScreen('home');
+  };
+  const hasActs = (q: Sel) => actionsFor(s, legal, q, YOU).length > 0;
   const EFFECT: Partial<Record<Zone, string>> = { hand: 'ACTIVATE_SUPPORT_FROM_HAND', support: 'ACTIVATE_SUPPORT', char: 'ACTIVATE_CHARACTER', leader: 'LEADER_EFFECT' };
-  const effectReady = (q: Sel) => q.owner === YOU && actionsFor(s, legal, q).some((a) => a.type === EFFECT[q.zone]) ? ' effect-ready' : '';
+  const effectReady = (q: Sel) => q.owner === YOU && actionsFor(s, legal, q, YOU).some((a) => a.type === EFFECT[q.zone]) ? ' effect-ready' : '';
   const atk = s.pendingAttack;
   const swiping = !!drag?.moved;
   const atkSel = swiping ? drag!.sel : tgt; // attacker: live swipe, or tap-to-target mode from a menu
-  const attacks = atkSel ? actionsFor(s, legal, atkSel).filter((a): a is Extract<Action, { type: 'DECLARE_ATTACK' }> => a.type === 'DECLARE_ATTACK') : [];
+  const attacks = atkSel ? actionsFor(s, legal, atkSel, YOU).filter((a): a is Extract<Action, { type: 'DECLARE_ATTACK' }> => a.type === 'DECLARE_ATTACK') : [];
   const targeting = attacks.length > 0; // auto-exits if the attacker loses its legal attacks
   useEffect(() => {
     if (!targeting) return;
@@ -235,7 +273,7 @@ export function App() {
     if (dragged.current) { dragged.current = false; return; }
     if (hit) return act(hit);
     if (targeting) return;
-    const acts = q.owner === YOU ? actionsFor(s, legal, q) : [];
+    const acts = q.owner === YOU ? actionsFor(s, legal, q, YOU) : [];
     if (q.owner === YOU && (q.zone === 'leader' || ((q.zone === 'char' || q.zone === 'support') && acts.some((a) => a.type !== 'DECLARE_ATTACK')))) {
       const f = frameRef.current!.getBoundingClientRect(), r = e.currentTarget.getBoundingClientRect();
       const below = r.top - f.top < 230;
@@ -245,7 +283,7 @@ export function App() {
 
   // Swipe-to-attack: press your standing Character/Leader, drag past 10px, release on a highlighted enemy.
   const swipeable = (q: Sel) => q.owner === YOU && (q.zone === 'char' || q.zone === 'leader') && !targeting &&
-    actionsFor(s, legal, q).some((a) => a.type === 'DECLARE_ATTACK');
+    actionsFor(s, legal, q, YOU).some((a) => a.type === 'DECLARE_ATTACK');
   const hoverAt = (x: number, y: number) =>
     document.elementsFromPoint(x, y).map((el) => el.closest('[data-atk-target]')?.getAttribute('data-atk-target')).find(Boolean) ?? null;
   const swipe = (q: Sel) => !swipeable(q) ? {} : {
@@ -316,7 +354,7 @@ export function App() {
       if (fx.length && dy > 18) { // swipe down toward the bottom Activate Effect bar
         if (dy > 38 || document.elementsFromPoint(e.clientX, e.clientY).some((el) => el.closest('[data-fx-drop]'))) {
           if (fx.length === 1) act(fx[0]);
-          else setSel({ owner: YOU, zone: 'hand', cardId: handCardId(s, d.uid) ?? d.cardId, uid: d.uid });
+          else setSel({ owner: YOU, zone: 'hand', cardId: handCardId(s, d.uid, YOU) ?? d.cardId, uid: d.uid });
         }
         return;
       }
@@ -325,7 +363,7 @@ export function App() {
       const direct = mine.find((a) => a.type === (z === 'char' ? 'SUMMON' : 'SET_SUPPORT'));
       const opts = direct ? [direct] : mine.filter((a) => a.type === (z === 'char' ? 'SUMMON_EX' : 'ACTIVATE_SUPPORT_FROM_HAND'));
       if (opts.length === 1) act(opts[0]); // several EX payments / targets: let the player choose in the inspector
-      else setSel({ owner: YOU, zone: 'hand', cardId: handCardId(s, d.uid) ?? d.cardId, uid: d.uid });
+      else setSel({ owner: YOU, zone: 'hand', cardId: handCardId(s, d.uid, YOU) ?? d.cardId, uid: d.uid });
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -365,11 +403,14 @@ export function App() {
     return (
       <div className={'resbar ' + p + (s.activePlayer === p ? ' active' : '') + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')}>
         <div className="chakra-strip" aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
-          {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : undefined} back={!c.faceUp} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
+          {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : oppCosmetics?.chakra ? artOf(oppCosmetics.chakra) : undefined} back={!c.faceUp} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
         </div>
-        <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : undefined} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
+        <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : oppCosmetics?.summon ? summonArt(oppCosmetics.summon) : undefined} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
         <div className="piles">
-          {pile(pl.deck.length, 'Deck', <i className={'deck-stack ' + (p === YOU && sleeveArt(cosmetics.sleeve) ? 'sleeved' : 'back')} style={p === YOU && sleeveArt(cosmetics.sleeve) ? { backgroundImage: 'url(' + sleeveArt(cosmetics.sleeve) + ')' } : undefined} />)}
+          {(() => {
+            const sl = p === YOU ? sleeveArt(cosmetics.sleeve) : oppCosmetics?.sleeve ? sleeveArt(oppCosmetics.sleeve) : null;
+            return pile(pl.deck.length, 'Deck', <i className={'deck-stack ' + (sl ? 'sleeved' : 'back')} style={sl ? { backgroundImage: 'url(' + sl + ')' } : undefined} />);
+          })()}
           <button type="button" className={'pile trash-pile' + (pl.trash.length ? ' has' : '')} aria-label={(p === YOU ? 'Your' : 'Opponent') + ' Trash, ' + pl.trash.length + ' cards'}
             onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>Trash</small></button>
           {p === AI && pile(pl.hand.length, 'Hand', <i className="deck-stack back" />)}
@@ -404,16 +445,17 @@ export function App() {
         if (!x) return <div key={'e' + slot} className="sslot" />;
         const hidden = p === AI && !x.revealed;
         const q: Sel = { owner: p, zone: 'support', cardId: x.cardId, slot };
-        return <Card key={x.uid} id={x.cardId} back={hidden} {...(hidden ? {} : skinProps(x.cardId, p))} className={'set ' + (p === YOU && !x.revealed && sleeveArt(cosmetics.sleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : tap(q)} />;
+        const oppSleeve = hidden && oppCosmetics?.sleeve ? sleeveArt(oppCosmetics.sleeve) : undefined;
+        return <Card key={x.uid} id={x.cardId} back={hidden} backSrc={oppSleeve} {...(hidden ? {} : skinProps(x.cardId, p))} className={'set ' + (((p === YOU && !x.revealed && sleeveArt(cosmetics.sleeve)) || oppSleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : tap(q)} />;
       })}
     </div>
   );
 
   const hand = s.players[YOU].hand;
   const step = hand.length > 1 ? Math.max(44, Math.min(76, (374 - 100) / (hand.length - 1))) : 0; // >=44px visible per card; tray scrolls beyond that
-  const legalHand = new Set(legal.flatMap((a) => ('handUid' in a ? [handCardId(s, a.handUid)] : [])));
+  const legalHand = new Set(legal.flatMap((a) => ('handUid' in a ? [handCardId(s, a.handUid, YOU)] : [])));
 
-  let prompt = 'AI is thinking…';
+  let prompt = isPvp ? 'Waiting for ' + oppName + '…' : 'AI is thinking…';
   let cta: ReactNode = null;
   if (targeting) {
     prompt = (swiping ? 'Release on a target for ' : 'Tap a target for ') + (requireCard(atkSel!.cardId).name.en ?? '');
@@ -433,16 +475,24 @@ export function App() {
   }
 
   const selCard = sel && requireCard(sel.cardId);
-  const selActs = sel ? actionsFor(s, legal, sel) : [];
+  const selActs = sel ? actionsFor(s, legal, sel, YOU) : [];
   const tilt = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
     e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
   };
 
-  if (screen === 'home') return <HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !s.winner} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
-    onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => setScreen('duel')}
-    onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))} />;
+  const pvpDeckOpts = (name: string) => {
+    const active = findDeck(setup.you) ?? DECKS[0];
+    return { name, deck: deckToPayload(active), cosmetics: cosmeticsToPayload(deckCosmetics(active.key, cosmeticsAll)) };
+  };
+  if (screen === 'home') return <HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
+    onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
+    onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))}
+    pvp={pvp} initialRoomCode={initialRoomCode}
+    onPvpQuickMatch={(name) => pvpRef.current?.joinQueue(pvpDeckOpts(name))}
+    onPvpJoinRoom={(code, name) => pvpRef.current?.joinRoom(code, pvpDeckOpts(name))}
+    onPvpCancel={() => pvpRef.current?.disconnect()} />;
 
   return (
     <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'slash') ? 'hit-shake ' : '') + (targeting ? 'targeting' : '')}>
@@ -464,7 +514,7 @@ export function App() {
             targeting ? prompt : s.awaitingMulligan === YOU ? 'Keep this hand or draw a new one'
               : decider === YOU && s.step === 'counter' ? 'Response'
               : s.pendingChoice?.player === YOU ? 'Choose a card'
-              : s.activePlayer === YOU ? 'Your turn' : 'Opponent turn',
+              : s.activePlayer === YOU ? 'Your turn' : oppName + "'s turn",
             !targeting && s.phase,
           ].filter(Boolean).join(' · ')}</span>}
         </section>
@@ -535,7 +585,7 @@ export function App() {
           const h = hand.find((x) => x.uid === peek);
           if (!h) return null;
           const c = requireCard(h.cardId);
-          const acts = actionsFor(s, legal, { owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid });
+          const acts = actionsFor(s, legal, { owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }, YOU);
           const tier = peekTier(cardDisplayId(h.cardId, cosmetics), c);
           const snip = [c.support?.text.en, ...c.skills.map((sk) => sk.text.en)].filter(Boolean).join(' '); // full effect, not just the first skill line
           return (
@@ -549,7 +599,7 @@ export function App() {
                 </div>
                 {snip && <p>{snip}</p>}
                 <div className="peek-acts">
-                  {acts.map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a)}</button>)}
+                  {acts.map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
                   <button type="button" className="btn ghost" onClick={() => { setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); setPeek(null); }}>Inspect</button>
                 </div>
               </div>
@@ -566,7 +616,7 @@ export function App() {
 
         {pop && (() => {
           const q = pop.sel;
-          const acts = actionsFor(s, legal, q);
+          const acts = actionsFor(s, legal, q, YOU);
           const attack = acts.find((a) => a.type === 'DECLARE_ATTACK');
           const others = acts.filter((a) => a.type !== 'DECLARE_ATTACK' && a.type !== 'LEADER_EFFECT' && a.type !== 'RECOVERY');
           const why = s.turn <= 2 ? 'From turn 3' : 'Unavailable now';
@@ -591,6 +641,7 @@ export function App() {
         })()}
 
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
+        {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppName} reconnecting…</div>}
         {callout && <div key={callout.key} className="ai-callout" role="status">{callout.text}</div>}
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'manga' || c.kind === 'alt' ? (
@@ -605,12 +656,12 @@ export function App() {
           <div className="scrim" onClick={() => setSel(null)}>
             <div className="inspector" role="dialog" aria-label={selCard.name.en ?? ''} onClick={(e) => e.stopPropagation()}>
               <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : selCard.id) + ' el-' + (selCard.color ?? 'red')} onPointerMove={tilt} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
-                <img src={sel.owner !== YOU ? artOf(selCard.id) : sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)} alt={selCard.name.en ?? ''} />
+                <img src={sel.owner === YOU ? (sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)) : oppCosmetics ? (sel.zone === 'summon' ? summonArt(oppCosmetics.summon) : cardArtFor(selCard.id, oppCosmetics)) : artOf(selCard.id)} alt={selCard.name.en ?? ''} />
               </div>
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>
                 {selActs.length > 0 && <div className="actions">
                   {selActs.some((a) => a.type === 'DECLARE_ATTACK') && <button type="button" className="btn" onClick={() => { setTgt(sel); setSel(null); }}>Attack</button>}
-                  {selActs.filter((a) => a.type !== 'DECLARE_ATTACK').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a)}</button>)}
+                  {selActs.filter((a) => a.type !== 'DECLARE_ATTACK').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
                 </div>}
               </InspectorInfo>
             </div>
@@ -624,7 +675,7 @@ export function App() {
               <div className="choices">
                 {s.pendingChoice.options.map((o) => (
                   <button type="button" key={o.key} className="choice" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: o.key })}>
-                    <img src={artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : 'AI'} {o.zone}</small></span>
+                    <img src={artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppName} {o.zone}</small></span>
                   </button>
                 ))}
               </div>
@@ -633,16 +684,30 @@ export function App() {
           </div>
         )}
 
-        {s.winner && (
-          <div className="scrim">
-            <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')}>
-              <h2>{s.winner === YOU ? 'Victory' : 'Defeat'}</h2>
-              <p>{s.winReason === 'deck_out' ? 'Deck out' : s.winReason === 'self_damage' ? 'Self damage' : 'Leader Life reached 0'} · Turn {s.turn}</p>
-              <button type="button" className="btn" onClick={() => start({ ...setup, seed: randomSeed() })}>Rematch</button>
-              <button type="button" className="btn ghost" onClick={() => setDrawer(true)}>Change decks</button>
+        {s.winner && (() => {
+          const winEv = s.events.find((e) => e.type === 'win');
+          const reason = winEv?.detail === 'resign' ? (s.winner === YOU ? oppName + ' resigned' : 'You resigned')
+            : winEv?.detail === 'disconnect' ? oppName + ' disconnected'
+            : s.winReason === 'deck_out' ? 'Deck out' : s.winReason === 'self_damage' ? 'Self damage' : 'Leader Life reached 0';
+          return (
+            <div className="scrim">
+              <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')}>
+                <h2>{s.winner === YOU ? 'Victory' : 'Defeat'}</h2>
+                <p>{reason} · Turn {s.turn}</p>
+                {isPvp ? <>
+                  <button type="button" className="btn" disabled={!!pvp.stateMsg!.yourRematchVote} onClick={() => pvpRef.current?.sendRematch()}>
+                    {pvp.stateMsg!.yourRematchVote ? 'Waiting for ' + oppName + ' (' + pvp.stateMsg!.rematchVotes + '/2)'
+                      : pvp.stateMsg!.rematchVotes > 0 ? 'Accept Rematch (' + pvp.stateMsg!.rematchVotes + '/2)' : 'Rematch'}
+                  </button>
+                  <button type="button" className="btn ghost" onClick={leavePvp}>Leave Room</button>
+                </> : <>
+                  <button type="button" className="btn" onClick={() => start({ ...setup, seed: randomSeed() })}>Rematch</button>
+                  <button type="button" className="btn ghost" onClick={() => setDrawer(true)}>Change decks</button>
+                </>}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {drawer && (
           <div className="scrim" onClick={() => setDrawer(false)}>

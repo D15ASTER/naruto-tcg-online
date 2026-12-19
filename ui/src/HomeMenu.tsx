@@ -5,7 +5,8 @@ import { loadSfx, setSfx, loadAutoPass, saveAutoPass } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
-import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, PlusIcon, CloseIcon } from './components/Icons';
+import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon } from './components/Icons';
+import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
 import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, LEADER_ALT_BASE, SUMMON_ALTS, SLEEVES, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
@@ -26,10 +27,11 @@ const tilt = (e: PointerEvent<HTMLElement>) => {
   e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
 };
 
-export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmetics, onCosmetics, onStart, onResume, onSelectDeck }:
-  { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void }) {
+export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel }:
+  { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void;
+    pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string) => void; onPvpJoinRoom: (code: string, name: string) => void; onPvpCancel: () => void }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | null>(null);
+  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | null>(initialRoomCode ? 'pvp' : null);
   const [inspect, setInspect] = useState<{ card: CardData; art: string } | null>(null);
   const [coverFor, setCoverFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<CustomDeck | null>(null);
@@ -68,7 +70,10 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <button type="button" className="hm-swap" aria-label="Swap active deck" onClick={() => setModal('swap')}>Swap <ChevronRightIcon /></button>
         </section>
         <div className="hm-cta">
-          <button type="button" className="hm-solo" onClick={() => setModal('setup')}><Icon n="duel" /> Solo Duel</button>
+          <div className="hm-cta-row">
+            <button type="button" className="hm-solo" onClick={() => setModal('setup')}><Icon n="duel" /> Solo Duel</button>
+            <button type="button" className="hm-pvp" onClick={() => setModal('pvp')}><GlobeIcon className="hm-ico" /> Online PvP</button>
+          </div>
           {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
         <nav className="hm-grid" aria-label="Menu">
@@ -97,6 +102,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       </>}
 
       {modal === 'setup' && <SetupSheet decks={PLAYABLE} setup={setup} cosmetics={cosmetics} onStart={onStart} onClose={() => setModal(null)} />}
+      {modal === 'pvp' && <PvpSheet deck={deck} pvp={pvp} initialCode={initialRoomCode} onQuickMatch={onPvpQuickMatch} onJoinRoom={onPvpJoinRoom} onCancel={onPvpCancel} onClose={() => { if (pvp.status !== 'idle') onPvpCancel(); setModal(null); }} />}
       {modal === 'swap' && (
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
           <div className="hm-sheet" role="dialog" aria-label="Swap active deck" onClick={(e) => e.stopPropagation()}>
@@ -506,6 +512,104 @@ export function InspectorInfo({ card, tag, onClose, children }: { card: CardData
         {card.support && <p><span className="insp-kw">Support</span><span className="insp-kw">{card.support.timing}</span>{card.support.text.en}</p>}
       </div>}
       {children}
+    </div>
+  );
+}
+
+function PvpSheet({ deck, pvp, initialCode, onQuickMatch, onJoinRoom, onCancel, onClose }:
+  { deck: StarterDeck; pvp: PvpSession; initialCode?: string | null; onQuickMatch: (name: string) => void; onJoinRoom: (code: string, name: string) => void; onCancel: () => void; onClose: () => void }) {
+  const [name, setName] = useState(loadPlayerName);
+  const [code, setCode] = useState(() => initialCode ?? '');
+  const [creating, setCreating] = useState(false);
+  const [localErr, setLocalErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState<'link' | 'code' | null>(null);
+  const configured = isPvpConfigured();
+  const busy = pvp.status === 'queuing' || pvp.status === 'waiting_room' || pvp.status === 'connecting' || creating;
+  const err = localErr ?? pvp.error;
+
+  const commitName = (v: string) => { setName(v); savePlayerName(v); };
+  const copyText = (text: string, kind: 'link' | 'code') => {
+    void navigator.clipboard?.writeText(text).then(() => { setCopied(kind); setTimeout(() => setCopied((c) => (c === kind ? null : c)), 1800); }).catch(() => {});
+  };
+  const handleCreate = async () => {
+    setLocalErr(null);
+    setCreating(true);
+    try {
+      const roomCode = await createPrivateRoom();
+      onJoinRoom(roomCode, name);
+    } catch (e) {
+      setLocalErr(e instanceof Error ? e.message : 'Could not create room');
+    } finally {
+      setCreating(false);
+    }
+  };
+  const handleJoin = () => {
+    setLocalErr(null);
+    const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean.length !== 4) { setLocalErr('Enter a 4-character room code'); return; }
+    onJoinRoom(clean, name);
+  };
+
+  return (
+    <div className="scrim hm-scrim" onClick={onClose}>
+      <div className="hm-sheet pvp-sheet" role="dialog" aria-label="Online PvP" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title="Online PvP" onClose={onClose} />
+        <div className="hm-kv">
+          <span>Active Deck</span>
+          <b>{deck.name} · {fmt(deck.format)}</b>
+        </div>
+        <div className="pvp-name-row">
+          <label htmlFor="pvp-name">Display Name</label>
+          <input id="pvp-name" className="pvp-input" type="text" maxLength={24} value={name} onChange={(e) => commitName(e.target.value)} placeholder="Shinobi" disabled={busy} />
+        </div>
+
+        {!configured && (
+          <p className="pvp-notice" role="status">Online PvP server is not connected yet. Deploy the Cloudflare Worker and set <code>VITE_PVP_SERVER_URL</code> to enable live battles.</p>
+        )}
+        {err && <p className="pvp-err" role="alert">{err}</p>}
+
+        {pvp.status === 'queuing' ? (
+          <div className="pvp-card pvp-active">
+            <b>Searching for opponent…</b>
+            <small>{fmt(deck.format)} · {pvp.waiting} in queue</small>
+            <button type="button" className="btn ghost" onClick={onCancel}>Cancel Search</button>
+          </div>
+        ) : pvp.status === 'waiting_room' && pvp.roomCode ? (
+          <div className="pvp-card pvp-active">
+            <small>Private Room Code (tap to copy)</small>
+            <button type="button" className="pvp-code-big" onClick={() => copyText(pvp.roomCode!, 'code')} aria-label={'Copy room code ' + pvp.roomCode}>
+              {pvp.roomCode}
+              <span>{copied === 'code' ? <><CheckIcon /> Copied</> : <><CopyIcon /> Copy</>}</span>
+            </button>
+            <button type="button" className="btn" onClick={() => copyText(inviteUrl(pvp.roomCode!), 'link')}>
+              {copied === 'link' ? <><CheckIcon /> Invite Link Copied</> : <><CopyIcon /> Copy Invite Link</>}
+            </button>
+            <small>Waiting for opponent to join…</small>
+            <button type="button" className="btn ghost" onClick={onCancel}>Cancel Room</button>
+          </div>
+        ) : (
+          <>
+            <div className="pvp-card">
+              <div className="pvp-card-head"><b>Random Battle</b><small>Quick Match · {fmt(deck.format)}</small></div>
+              <button type="button" className="btn" disabled={!configured || busy} onClick={() => { setLocalErr(null); onQuickMatch(name); }}>
+                <GlobeIcon /> {pvp.status === 'connecting' ? 'Connecting…' : 'Find Match'}
+              </button>
+            </div>
+
+            <div className="pvp-card">
+              <div className="pvp-card-head"><b>Private Room</b><small>Play a friend with a 4-letter code</small></div>
+              <button type="button" className="btn ghost" disabled={!configured || busy} onClick={handleCreate}>
+                {creating ? 'Creating Room…' : 'Create Private Room'}
+              </button>
+              <div className="pvp-join-row">
+                <input className="pvp-input pvp-code-in" type="text" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
+                  placeholder="CODE" aria-label="4-letter room code" disabled={!configured || busy} onKeyDown={(e) => { if (e.key === 'Enter') handleJoin(); }} />
+                <button type="button" className="btn" disabled={!configured || busy || code.length !== 4} onClick={handleJoin}>Join</button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

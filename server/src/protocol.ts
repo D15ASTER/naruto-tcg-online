@@ -1,0 +1,53 @@
+// Shared wire protocol between the Cloudflare Workers PvP server and ui/.
+import type { Action, Format, GameState, PlayerId } from '../../engine/types';
+
+export type Seat = 0 | 1;
+export const REDACTED_CARD_ID = 'HIDDEN';
+
+export const seatToPlayer = (seat: Seat): PlayerId => (seat === 0 ? 'p1' : 'p2');
+export const playerToSeat = (player: PlayerId): Seat => (player === 'p1' ? 0 : 1);
+
+export interface DeckPayload {
+  format?: Format;
+  starterKey?: string;
+  leaderId?: string;
+  cardIds?: string[];
+  counts?: Record<string, number>;
+  summonCardId?: string;
+  chakraIds?: string[];
+}
+
+export interface PlayerCosmetics {
+  summon?: string;
+  chakra?: string;
+  sleeve?: string;
+  cardSkins?: Record<string, string>;
+}
+
+export type ClientMessage =
+  | { type: 'join_queue'; name?: string; deck: DeckPayload; cosmetics?: PlayerCosmetics; clientId: string }
+  | { type: 'leave_queue' }
+  | { type: 'join_room'; code: string; name?: string; deck: DeckPayload; cosmetics?: PlayerCosmetics; clientId: string }
+  | { type: 'action'; action: Action }
+  | { type: 'rematch' }
+  | { type: 'resign' }
+  | { type: 'ping' };
+
+export type ServerMessage =
+  | { type: 'queued'; waiting: number }
+  | { type: 'matched'; roomCode: string }
+  | { type: 'room_waiting'; roomCode: string }
+  | {
+      type: 'state';
+      roomCode: string;
+      seat: Seat;
+      state: GameState;
+      legal: Action[];
+      opponentName: string;
+      opponentCosmetics: PlayerCosmetics;
+      opponentConnected: boolean;
+      rematchVotes: number;
+      yourRematchVote?: boolean;
+    }
+  | { type: 'error'; message: string }
+  | { type: 'pong' };

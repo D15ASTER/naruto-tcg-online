@@ -7,7 +7,7 @@
     "dev": "vite ui",
     "build": "vite build ui",
     "preview": "vite preview ui",
-    "test": "vitest run engine",
+    "test": "vitest run engine server",
     "typecheck": "tsc --noEmit",
     "data:build": "python3 scripts/build_data.py"
   },
