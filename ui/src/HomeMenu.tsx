@@ -1,11 +1,11 @@
 import { useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, requireCard, type CardData } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
-import { loadSfx, setSfx, loadAutoPass, saveAutoPass } from './lib/sfx';
+import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
-import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon } from './components/Icons';
+import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon } from './components/Icons';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
 import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, LEADER_ALT_BASE, SUMMON_ALTS, SLEEVES, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
@@ -44,7 +44,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   const heroCover = cosmetics.deckCovers?.[deck.key];
 
   return (
-    <div className="app"><main className={'frame home lc-' + (leader.color ?? 'red')}>
+    <div className="app"><main className={'frame home' + (view === 'main' ? ' lobby' : '') + ' lc-' + (leader.color ?? 'red')}>
       {view === 'main' ? <>
         <svg className="hm-seal" viewBox="0 0 200 200" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true">
           <circle cx="100" cy="100" r="96" /><circle cx="100" cy="100" r="86" strokeDasharray="3 5" /><circle cx="100" cy="100" r="62" />
@@ -85,6 +85,13 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             </button>
           ))}
         </nav>
+        <footer className="hm-foot">
+          <div className="hm-socials">
+            <a href="https://x.com/NarutoTCGOnline" target="_blank" rel="noopener noreferrer" aria-label="Naruto TCG Online on X"><XLogoIcon />@NarutoTCGOnline</a>
+            <a href="https://github.com/D15ASTER/naruto-tcg-sim" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub"><GitHubIcon />GitHub</a>
+          </div>
+          <p className="hm-legal">Unofficial, non-commercial fan-made simulator. Not affiliated with, endorsed, or sponsored by Bandai Co., Ltd., Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All Naruto characters, card artwork, names, and trademarks belong to their respective owners.</p>
+        </footer>
       </> : <>
         <header className="hm-head sub">
           <button type="button" className="hm-back" onClick={() => (view === 'decks' && editing ? setEditing(null) : setView(view === 'rarity' ? 'gallery' : 'main'))}><ChevronLeftIcon />{view === 'rarity' ? 'Gallery' : view === 'decks' && editing ? 'Decks' : 'Home'}</button>
@@ -112,44 +119,89 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </div>
         </div>
       )}
-      {modal === 'settings' && (
-        <div className="scrim hm-scrim" onClick={() => setModal(null)}>
-          <div className="hm-sheet" role="dialog" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
-            <SheetHead title="Settings" onClose={() => setModal(null)} />
-            <div className="hm-kv"><span>Active deck cosmetics<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Summon {dc.summon} · Chakra {dc.chakra} · Sleeve {sleeveName(dc.sleeve)}</small></span>
-              <button type="button" className="hm-chip" onClick={() => { setModal(null); setCoverFor(deck.key); }}><PencilIcon />Customize</button>
-            </div>
-            <SfxRow />
-            <AutoPassRow />
-            <button type="button" className="btn ghost" onClick={() => { const covers = { ...cosmetics.deckCovers }; delete covers[deck.key]; onCosmetics({ ...setDeckCosmetics(cosmetics, deck.key, { summon: 'S-001', chakra: 'C-001', sleeve: 'naruto', playmat: 'leaf', cardSkins: {} }), deckCovers: covers }); }}>Reset {deck.name} Cosmetics</button>
-            <div className="hm-kv"><span>App Update / Refresh Build<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Force-reload the latest deploy on iPhone Home Screen</small></span>
-              <button type="button" className="hm-chip hm-refresh" onClick={refreshBuild}><RefreshIcon />Refresh Build</button>
-            </div>
-            <div className="hm-kv"><span>Version</span><b>0.1.0 · Home draft</b></div>
-            <button type="button" className="btn" onClick={() => setModal(null)}>Close</button>
-          </div>
-        </div>
-      )}
+      {modal === 'settings' && <SettingsSheet onClose={() => setModal(null)} />}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} onClose={() => setCoverFor(null)} />}
       {inspect && <CardInspector card={inspect.card} shown={inspect.art} onClose={() => setInspect(null)} />}
     </main></div>
   );
 }
 
-function SfxRow() {
-  const [on, setOn] = useState(loadSfx);
+function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const [, bump] = useState(0);
+  const refresh = () => bump((n) => n + 1);
+  const [name, setName] = useState(loadPlayerName);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const sound = loadSfx(), vol = Math.round(sfxVolume() * 100), autoPass = loadAutoPass(), callouts = loadCallouts(), diff = loadAiDiff(), fast = fastDuel(), fx = loadFx();
   return (
-    <div className="hm-kv"><span>Sound Effects</span>
-      <button type="button" role="switch" aria-checked={on} className={'hm-chip ' + (on ? 'on' : '')} onClick={() => { setSfx(!on); setOn(!on); }}>{on ? 'On' : 'Off'}</button>
+    <div className="scrim hm-scrim" onClick={onClose}>
+      <div className="hm-sheet set-sheet" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title="Settings" onClose={onClose} />
+        <div className="set-body">
+          <section className="set-sec"><h4>Audio</h4><div className="set-group">
+            <Switch label="Sound Effects" on={sound} onChange={(v) => { setSfx(v); refresh(); }} />
+            <div className={'set-row set-vol' + (sound ? '' : ' off')}>
+              <label htmlFor="set-vol">SFX Volume</label>
+              <input id="set-vol" type="range" min={0} max={100} step={5} value={vol} disabled={!sound} style={{ '--p': vol + '%' } as CSSProperties}
+                onChange={(e) => { setSfxVolume(Number(e.target.value) / 100); refresh(); }} />
+              <output htmlFor="set-vol">{vol}%</output>
+            </div>
+          </div></section>
+
+          <section className="set-sec"><h4>Gameplay</h4><div className="set-group">
+            <Switch label="Auto-Pass (No Moves)" hint="Automatically pass when no legal moves remain" on={autoPass} onChange={(v) => { saveAutoPass(v); refresh(); }} />
+            <Switch label="Play Callouts" hint="Show opponent action banners during duels" on={callouts} onChange={(v) => { saveCallouts(v); refresh(); }} />
+            <Segment label="AI Difficulty" value={diff} options={[['casual', 'Casual'], ['standard', 'Standard'], ['jonin', 'Jonin']]} onChange={(v) => { saveAiDiff(v); refresh(); }} />
+            <Segment label="Duel Speed" value={fast ? 'fast' : 'normal'} options={[['normal', 'Normal'], ['fast', 'Fast']]} onChange={(v) => { saveFastDuel(v === 'fast'); refresh(); }} />
+          </div></section>
+
+          <section className="set-sec"><h4>Visuals</h4><div className="set-group">
+            <Switch label="Foil & Glow Effects" hint="Animated foil shimmer and glow pulses" on={fx} onChange={(v) => { setFx(v); refresh(); }} />
+          </div></section>
+
+          <section className="set-sec"><h4>Online Profile</h4><div className="set-group">
+            <div className="set-row">
+              <label htmlFor="set-name">Display Name</label>
+              <input id="set-name" className="pvp-input set-name" type="text" maxLength={18} value={name} autoComplete="off" spellCheck={false} enterKeyHint="done"
+                onChange={(e) => { setName(e.target.value); savePlayerName(e.target.value); }}
+                onBlur={() => setName(loadPlayerName())} />
+            </div>
+          </div></section>
+
+          <section className="set-sec"><h4>App &amp; Data</h4><div className="set-group">
+            <div className="set-row">
+              <span className="set-label">Refresh Build<small>Force-reload the latest deploy on iPhone Home Screen</small></span>
+              <button type="button" className="hm-chip hm-refresh" onClick={refreshBuild}><RefreshIcon />Refresh Build</button>
+            </div>
+            <div className="set-row">
+              <span className="set-label">Reset Settings<small>Restores Audio, Gameplay and Visuals defaults</small></span>
+              <button type="button" className={'hm-chip set-reset' + (confirmReset ? ' confirm' : '')}
+                onClick={() => { if (!confirmReset) { setConfirmReset(true); return; } resetGameSettings(); setConfirmReset(false); refresh(); }}>
+                {confirmReset ? 'Tap again to confirm' : 'Reset Settings'}</button>
+            </div>
+            <div className="set-row"><span className="set-label">Version</span><b className="set-ver">v1.0.0 · Online PvP</b></div>
+          </div></section>
+        </div>
+      </div>
     </div>
   );
 }
 
-function AutoPassRow() {
-  const [on, setOn] = useState(loadAutoPass);
+function Switch({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="hm-kv"><span>Auto-Pass (No Moves)<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Automatically pass when no legal moves remain</small></span>
-      <button type="button" role="switch" aria-checked={on} className={'hm-chip ' + (on ? 'on' : '')} onClick={() => { saveAutoPass(!on); setOn(!on); }}>{on ? 'On' : 'Off'}</button>
+    <div className="set-row">
+      <span className="set-label">{label}{hint && <small>{hint}</small>}</span>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} className={'set-switch' + (on ? ' on' : '')} onClick={() => onChange(!on)}><i /></button>
+    </div>
+  );
+}
+
+function Segment<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  return (
+    <div className="set-row set-seg-row">
+      <span className="set-label">{label}</span>
+      <div className="set-seg" role="radiogroup" aria-label={label}>
+        {options.map(([k, t]) => <button type="button" role="radio" aria-checked={value === k} key={k} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>{t}</button>)}
+      </div>
     </div>
   );
 }
@@ -167,7 +219,7 @@ function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: S
 }
 
 function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }: { decks: StarterDeck[]; setup: DuelSetup; cosmetics: Cosmetics; onStart: (o: DuelSetup) => void; onClose: () => void }) {
-  const [o, setO] = useState(setup);
+  const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff() }));
   const [mode, setMode] = useState<'auto' | 'standard' | 'classic'>('auto');
   const fmtOf = (k: string) => STARTER_DECKS.find((d) => d.key === k)!.format;
   const youFmt = fmtOf(o.you);
@@ -197,7 +249,7 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
         <label>AI Difficulty</label>
         <div className="hm-chips" role="radiogroup" aria-label="AI Difficulty">
           {(['casual', 'standard', 'jonin'] as const).map((d) => (
-            <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => setO({ ...o, aiDifficulty: d })}>{d[0].toUpperCase() + d.slice(1)}</button>
+            <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => { saveAiDiff(d); setO({ ...o, aiDifficulty: d }); }}>{d[0].toUpperCase() + d.slice(1)}</button>
           ))}
         </div>
         {youFmt !== fmtOf(o.ai) && <p className="hm-note">Cross-format match: The duel runs under your deck's {youFmt} rules.</p>}

@@ -23,7 +23,7 @@ function tone(freq: number, dur: number, type: OscillatorType, gain: number, sli
     const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * vol || 0.0001, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
   } catch { /* ignore audio errors */ }
 }
@@ -34,7 +34,7 @@ function noise(dur: number, gain: number, from: number, to: number) {
     for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
     const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     src.buffer = buf; f.type = 'bandpass'; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
-    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.setValueAtTime(gain * vol || 0.0001, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f).connect(g).connect(c.destination); src.start(t);
   } catch { /* ignore audio errors */ }
 }
@@ -53,3 +53,28 @@ export const playTurn = () => noise(0.22, 0.06, 400, 2600);
 const AP_KEY = 'naruto-tcg:autopass:v1';
 export const loadAutoPass = (): boolean => { try { return localStorage.getItem(AP_KEY) === 'on'; } catch { return false; } };
 export const saveAutoPass = (v: boolean) => { try { localStorage.setItem(AP_KEY, v ? 'on' : 'off'); } catch { /* private mode */ } };
+
+// General game preferences (Settings sheet). Each is read where it takes effect, so no cross-component sync is needed.
+const rd = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const wr = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+const VOL_KEY = 'naruto-tcg:sfxvol:v1';
+const savedVol = rd(VOL_KEY);
+let vol = savedVol === null || !Number.isFinite(Number(savedVol)) ? 1 : Math.min(1, Math.max(0, Number(savedVol)));
+export const sfxVolume = () => vol;
+export const setSfxVolume = (v: number) => { vol = Math.min(1, Math.max(0, v)); wr(VOL_KEY, String(vol)); };
+const CALLOUT_KEY = 'naruto-tcg:callouts:v1';
+export const loadCallouts = () => rd(CALLOUT_KEY) !== 'off';
+export const saveCallouts = (v: boolean) => wr(CALLOUT_KEY, v ? 'on' : 'off');
+const DIFF_KEY = 'naruto-tcg:aidiff:v1';
+export type AiDiff = 'casual' | 'standard' | 'jonin';
+export const loadAiDiff = (): AiDiff => { const v = rd(DIFF_KEY); return v === 'casual' || v === 'jonin' ? v : 'standard'; };
+export const saveAiDiff = (v: AiDiff) => wr(DIFF_KEY, v);
+const SPEED_KEY = 'naruto-tcg:speed:v1';
+export const fastDuel = () => rd(SPEED_KEY) === 'fast';
+export const saveFastDuel = (v: boolean) => wr(SPEED_KEY, v ? 'fast' : 'normal');
+const FX_KEY = 'naruto-tcg:fx:v1';
+export const loadFx = () => rd(FX_KEY) !== 'off';
+export const setFx = (v: boolean) => { wr(FX_KEY, v ? 'on' : 'off'); document.documentElement.classList.toggle('reduced-fx', !v); };
+export function resetGameSettings() {
+  setSfx(true); setSfxVolume(1); saveAutoPass(false); saveCallouts(true); saveAiDiff('standard'); saveFastDuel(false); setFx(true);
+}

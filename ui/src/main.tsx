@@ -2,6 +2,9 @@ import { createRoot } from 'react-dom/client';
 import tokens from '../../data/design-tokens.json';
 import { App } from './App';
 import './styles.css';
+import { loadFx } from './lib/sfx';
+
+if (!loadFx()) document.documentElement.classList.add('reduced-fx');
 
 // Design tokens -> CSS custom properties (--brand-primary, --surface-bg, --state-life, --red ...).
 const root = document.documentElement.style;

@@ -196,9 +196,9 @@ export function App() {
   // AI pacing: one action per natural beat so the player can watch it play (solo only).
   useEffect(() => {
     if (isPvp || soloS.winner || deciderOf(soloS) !== SOLO_AI) return;
-    const t = setTimeout(() => setSoloS((cur) => (cur === soloS ? applyAction(soloS, chooseAction(soloS, SOLO_AI, setup.aiDifficulty ?? 'standard')) : cur)), 450 + Math.random() * 200);
+    const t = setTimeout(() => setSoloS((cur) => (cur === soloS ? applyAction(soloS, chooseAction(soloS, SOLO_AI, sfx.loadAiDiff())) : cur)), (sfx.fastDuel() ? 160 : 450) + Math.random() * (sfx.fastDuel() ? 80 : 200));
     return () => clearTimeout(t);
-  }, [isPvp, soloS, setup.aiDifficulty]);
+  }, [isPvp, soloS]);
 
   // Engine event stream -> VFX hooks, default flashes, turn banner, ticker.
   useEffect(() => {
@@ -642,7 +642,7 @@ export function App() {
 
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
         {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppName} reconnecting…</div>}
-        {callout && <div key={callout.key} className="ai-callout" role="status">{callout.text}</div>}
+        {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{callout.text}</div>}
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'manga' || c.kind === 'alt' ? (
           <div key={c.key} className={'bvfx bvfx-' + c.kind + ' el-' + c.color} aria-hidden="true">
