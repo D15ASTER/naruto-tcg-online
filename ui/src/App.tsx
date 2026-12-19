@@ -13,7 +13,7 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
-import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
+import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, saveCosmetics, type Cosmetics } from './lib/art';
 const BADGE: Record<string, string> = { ex: 'EX', manga: 'Manga', alt: 'Alt Art', sr: 'SR', r: 'R', sb: 'SB' };
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
   : c.rarity === 'SR' ? 'sr' : c.rarity === 'R' ? 'r' : c.rarity === 'SB' ? 'sb' : 'base');
@@ -142,7 +142,8 @@ export function App() {
   const frameRef = useRef<HTMLElement>(null);
   const [screen, setScreen] = useState<'home' | 'duel'>(params.has('deck') ? 'duel' : 'home');
   const [started, setStarted] = useState(false); // a duel was started from the Home menu
-  const [cosmetics, setCosmeticsState] = useState<Cosmetics>(loadCosmetics);
+  const [cosmeticsAll, setCosmeticsState] = useState<Cosmetics>(loadCosmetics);
+  const cosmetics = deckCosmetics(setup.you, cosmeticsAll); // the active deck's cosmetics
   const [customDecks, setCustomDecksState] = useState(loadCustomDecks);
   DECKS = allDecks(customDecks.filter((d) => validateDeck(d).ok)); // only legal custom decks are playable
   const setCustomDecks = (d: typeof customDecks) => { setCustomDecksState(d); saveCustomDecks(d); };
@@ -439,7 +440,7 @@ export function App() {
     e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
   };
 
-  if (screen === 'home') return <HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !s.winner} cosmetics={cosmetics} onCosmetics={setCosmetics}
+  if (screen === 'home') return <HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !s.winner} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
     onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => setScreen('duel')}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))} />;
 
@@ -604,7 +605,7 @@ export function App() {
           <div className="scrim" onClick={() => setSel(null)}>
             <div className="inspector" role="dialog" aria-label={selCard.name.en ?? ''} onClick={(e) => e.stopPropagation()}>
               <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : selCard.id) + ' el-' + (selCard.color ?? 'red')} onPointerMove={tilt} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
-                <img src={sel.owner === YOU ? cardArtFor(selCard.id, cosmetics) : artOf(selCard.id)} alt={selCard.name.en ?? ''} />
+                <img src={sel.owner !== YOU ? artOf(selCard.id) : sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)} alt={selCard.name.en ?? ''} />
               </div>
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>
                 {selActs.length > 0 && <div className="actions">

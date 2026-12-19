@@ -6,10 +6,10 @@ import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, PlusIcon, CloseIcon } from './components/Icons';
-import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, deckCoverArt, LEADER_ALT_BASE, SUMMON_ALTS, SLEEVE_ALTS, DEFAULT_COSMETICS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
+import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, deckCoverArt, deckCosmetics, setDeckCosmetics, LEADER_ALT_BASE, SUMMON_ALTS, SLEEVE_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
-type View = 'main' | 'decks' | 'gallery' | 'cosmetics' | 'rules' | 'rarity';
+type View = 'main' | 'decks' | 'gallery' | 'rules' | 'rarity';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const fmt = (f: string) => (f === 'standard' ? 'Standard · 50' : 'Classic · 30');
 const Icon = ({ n, className }: { n: 'emblem' | 'gear' | 'duel'; className?: string }) => {
@@ -38,6 +38,8 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   const deck = DECKS.find((d) => d.key === setup.you) ?? DECKS[0];
   const leader = requireCard(deck.leaderId);
   const heroAlt = LEADER_ALT_BASE[cosmetics.deckCovers?.[deck.key] ?? ''];
+  const dc = deckCosmetics(deck.key, cosmetics); // active deck's cosmetics
+  const heroCover = cosmetics.deckCovers?.[deck.key];
 
   return (
     <div className="app"><main className={'frame home lc-' + (leader.color ?? 'red')}>
@@ -55,13 +57,14 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </div>
         </header>
         <section className="hm-hero">
-          <img className={'hm-hero-art' + (cosmetics.deckCovers?.[deck.key] ? ' cover' : '')} src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
-          {(heroAlt || (!cosmetics.deckCovers?.[deck.key] && (leaderSkin(leader.id, cosmetics) || leader.id === 'ST03-001'))) && <span className={'hm-hero-holo chase foil-alt el-' + ((heroAlt ? skinColor(heroAlt) : leader.color) ?? 'red')} aria-hidden="true" />}
+          <img className={'hm-hero-art' + (heroCover && heroCover !== leader.id ? ' cover' : '')} src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
+          {(heroAlt || ((!heroCover || heroCover === leader.id) && (leaderSkin(leader.id, dc) || leader.id === 'ST03-001'))) && <span className={'hm-hero-holo chase foil-alt el-' + ((heroAlt ? skinColor(heroAlt) : leader.color) ?? 'red')} aria-hidden="true" />}
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
             <h2>{leader.name.en}</h2>
             <p>{deck.name} <em>{fmt(deck.format)}</em></p>
           </div>
+          <button type="button" className="hm-swap hm-hero-edit" aria-label={'Customize deck ' + deck.name} onClick={() => setCoverFor(deck.key)}><PencilIcon />Customize</button>
           <button type="button" className="hm-swap" aria-label="Swap active deck" onClick={() => setModal('swap')}>Swap <ChevronRightIcon /></button>
         </section>
         <div className="hm-cta">
@@ -70,11 +73,9 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </div>
         <nav className="hm-grid" aria-label="Menu">
           {([['decks', 'Deck Builder', DECKS.length + ' decks'], ['gallery', 'Card Gallery', CARDS.length + ' cards'],
-            ['cosmetics', 'Cosmetics', 'Summon & Chakra art'], ['rules', 'Rules & Guide', 'Cheat sheet']] as const).map(([v, t, d]) => (
+            ['rules', 'Rules & Guide', 'Cheat sheet']] as const).map(([v, t, d]) => (
             <button type="button" key={v} className={'hm-tile t-' + v} onClick={() => setView(v)}>
-              {v === 'cosmetics'
-                ? <span className="hm-mini hm-badge" aria-hidden="true"><img src={summonArt(cosmetics.summon)} alt="" /><img src={artOf(cosmetics.chakra)} alt="" /></span>
-                : <span className="hm-badge"><TileIcon v={v} /></span>}
+              <span className="hm-badge"><TileIcon v={v} /></span>
               <b>{t}</b><small>{d}</small>
             </button>
           ))}
@@ -82,7 +83,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       </> : <>
         <header className="hm-head sub">
           <button type="button" className="hm-back" onClick={() => (view === 'decks' && editing ? setEditing(null) : setView(view === 'rarity' ? 'gallery' : 'main'))}><ChevronLeftIcon />{view === 'rarity' ? 'Gallery' : view === 'decks' && editing ? 'Decks' : 'Home'}</button>
-          <h1>{view === 'decks' && editing ? 'Deck Editor' : { decks: 'Deck Builder', gallery: 'Card Gallery', cosmetics: 'Cosmetics', rules: 'Rules & Guide', rarity: 'Rarity FX Demo' }[view]}</h1>
+          <h1>{view === 'decks' && editing ? 'Deck Editor' : { decks: 'Deck Builder', gallery: 'Card Gallery', rules: 'Rules & Guide', rarity: 'Rarity FX Demo' }[view]}</h1>
         </header>
         {view === 'rarity' ? <RarityDemo /> : <div className="hm-scroll">
           {view === 'decks' && (editing
@@ -91,7 +92,6 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
                 onDuplicate={(d) => setEditing({ ...d, key: newDeckKey(), name: d.name + ' Copy', counts: { ...d.counts }, chakraIds: [...d.chakraIds] })} onNew={() => setEditing({ key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001', summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {} })}
                 onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }} />)}
           {view === 'gallery' && <Gallery onInspect={(card, art) => setInspect({ card, art })} onDemo={() => setView('rarity')} />}
-          {view === 'cosmetics' && <CosmeticsPicker value={cosmetics} onChange={onCosmetics} />}
           {view === 'rules' && <Rules />}
         </div>}
       </>}
@@ -110,12 +110,12 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
           <div className="hm-sheet" role="dialog" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
             <SheetHead title="Settings" onClose={() => setModal(null)} />
-            <div className="hm-kv"><span>Summon art</span><b>{cosmetics.summon}</b></div>
-            <div className="hm-kv"><span>Chakra art</span><b>{cosmetics.chakra}</b></div>
-            <div className="hm-kv"><span>Card sleeve</span><b>{!cosmetics.sleeve || cosmetics.sleeve === 'default' ? 'Default Back' : cosmetics.sleeve}</b></div>
+            <div className="hm-kv"><span>Active deck cosmetics<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Summon {dc.summon} · Chakra {dc.chakra} · Sleeve {!dc.sleeve || dc.sleeve === 'default' ? 'Default Back' : dc.sleeve}</small></span>
+              <button type="button" className="hm-chip" onClick={() => { setModal(null); setCoverFor(deck.key); }}><PencilIcon />Customize</button>
+            </div>
             <SfxRow />
             <AutoPassRow />
-            <button type="button" className="btn ghost" onClick={() => onCosmetics(DEFAULT_COSMETICS)}>Reset Cosmetics</button>
+            <button type="button" className="btn ghost" onClick={() => { const covers = { ...cosmetics.deckCovers }; delete covers[deck.key]; onCosmetics({ ...setDeckCosmetics(cosmetics, deck.key, { summon: 'S-001', chakra: 'C-001', sleeve: 'default', playmat: 'leaf', cardSkins: {} }), deckCovers: covers }); }}>Reset {deck.name} Cosmetics</button>
             <div className="hm-kv"><span>App Update / Refresh Build<small style={{ display: 'block', fontSize: 11, opacity: .7 }}>Force-reload the latest deploy on iPhone Home Screen</small></span>
               <button type="button" className="hm-chip hm-refresh" onClick={refreshBuild}><RefreshIcon />Refresh Build</button>
             </div>
@@ -219,11 +219,11 @@ function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDel
               <button type="button" className={'deck ' + (open === d.key ? 'on' : '')} aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
                 <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {requireCard(d.leaderId).name.en}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i className={open === d.key ? 'open' : ''}>{open === d.key ? <ChevronDownIcon /> : <ChevronRightIcon />}</i>
               </button>
-              <button type="button" className="hm-pencil" aria-label={'Edit cover for ' + d.name} onClick={() => onEditCover(d.key)}><PencilIcon /></button>
+              <button type="button" className="hm-pencil" aria-label={'Customize deck ' + d.name} onClick={() => onEditCover(d.key)}><PencilIcon /></button>
             </div>
             {open === d.key && (
               <div className="db-acts">
-                <button type="button" className="hm-edit-cover" onClick={() => onEditCover(d.key)}><PencilIcon /> Edit Cover</button>
+                <button type="button" className="hm-edit-cover" onClick={() => onEditCover(d.key)}><PencilIcon /> Customize Deck</button>
                 <button type="button" className="hm-edit-cover" onClick={() => onDuplicate(d)}>Duplicate</button>
                 {custom && <button type="button" className="hm-edit-cover" onClick={() => onEdit(d as CustomDeck)}>Edit</button>}
                 {custom && <button type="button" className="hm-edit-cover danger" onClick={() => { if (confirm('Delete ' + d.name + '?')) onDelete(d.key); }}>Delete</button>}
@@ -301,35 +301,110 @@ function DeckEditor({ deck, onSave, onCancel }: { deck: CustomDeck; onSave: (d: 
   );
 }
 
+const TABS = [['cover', 'Cover'], ['summon', 'Summon'], ['chakra', 'Chakra'], ['sleeve', 'Sleeves'], ['playmat', 'Playmat'], ['skins', 'Skins']] as const;
+/** Per-deck cosmetics sheet: cover, Summon card art, Chakra card art, sleeves, playmat, rarity skins. Visual only. */
 function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckKey: string; decks: StarterDeck[]; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onClose: () => void }) {
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('cover');
   const cd = decks.find((d) => d.key === deckKey)!;
+  const dc = deckCosmetics(cd.key, cosmetics);
+  const set = (patch: Parameters<typeof setDeckCosmetics>[2]) => onCosmetics(setDeckCosmetics(cosmetics, cd.key, patch));
   const cur = cosmetics.deckCovers?.[cd.key] ?? '';
-  const pick = (id: string) => { onCosmetics({ ...cosmetics, deckCovers: { ...cosmetics.deckCovers, [cd.key]: id } }); onClose(); };
-  const tile = (id: string, src: string | undefined, label: string, on: boolean, holo?: string) => (
-    <button type="button" role="radio" aria-checked={on} key={id || 'leader'} className={'hm-cover-opt ' + (on ? 'on' : '')} onClick={() => pick(id)}>
+  const pickCover = (id: string) => onCosmetics({ ...cosmetics, deckCovers: { ...cosmetics.deckCovers, [cd.key]: id } });
+  const tile = (id: string, src: string | undefined, label: string, on: boolean, onPick: () => void, holo?: string) => (
+    <button type="button" role="radio" aria-checked={on} key={id || 'leader'} className={'hm-cover-opt ' + (on ? 'on' : '')} onClick={onPick}>
       <span className={'hm-cover-img' + (holo ? ' chase foil-alt el-' + holo : '')}><img src={src} alt="" loading="lazy" /></span><small>{label}</small>
     </button>
   );
+  // Full-card picker (portrait art) shared by Summon, Chakra and Sleeve tabs.
+  const artGrid = (label: string, ids: string[], isOn: (id: string) => boolean, onPick: (id: string) => void, src: (id: string) => string | undefined, name: (id: string) => string = (id) => id) => (
+    <div className="hm-gallery" role="radiogroup" aria-label={label}>
+      {ids.map((id) => (
+        <button type="button" role="radio" aria-checked={isOn(id)} key={id} className={'hm-pick ' + (isOn(id) ? 'on' : '')} onClick={() => onPick(id)}>
+          <span className={'card' + (label === 'Card sleeves' ? ' sleeved' : '')}>{id === 'default' ? <span className="back" /> : <img src={src(id)} alt="" loading="lazy" />}</span>
+          <small>{name(id)}{isOn(id) ? ' · Equipped' : ''}</small>
+        </button>
+      ))}
+    </div>
+  );
+  const skinBases = Object.keys(CARD_SKIN_OPTIONS).filter((b) => b === cd.leaderId || cd.counts[b]);
   return (
   <div className="scrim hm-scrim" onClick={onClose}>
-    <div className="hm-sheet tall" role="dialog" aria-label={'Choose deck cover for ' + cd.name} onClick={(e) => e.stopPropagation()}>
-      <SheetHead title="Choose Deck Cover" onClose={onClose} />
-      <p className="hm-note">{cd.name}</p>
-      <section className="hm-cover">
-        <h3>Cards in this Deck</h3>
-        <div className="hm-covers" role="radiogroup" aria-label="Cards in this deck">
-          {tile('', artOf(cd.leaderId), 'Leader (Default)', !cur || cur === cd.leaderId)}
-          {(CARD_SKIN_OPTIONS[cd.leaderId] ?? []).map((id) => tile(id, artOf(id), 'Leader Alt Art', cur === id, skinColor(cd.leaderId)))}
-          {Object.keys(cd.counts).filter((id) => id !== cd.leaderId).map((id) => tile(id, artOf(id), requireCard(id).name.en ?? id, cur === id))}
+    <div className="hm-sheet tall dc-sheet" role="dialog" aria-label={'Deck cosmetics for ' + cd.name} onClick={(e) => e.stopPropagation()}>
+      <SheetHead title="Deck Cosmetics" onClose={onClose} />
+      <p className="hm-note">{cd.name} · saved for this deck only</p>
+      <div className="hm-chips dc-tabs" role="tablist" aria-label="Cosmetic type">
+        {TABS.map(([k, t]) => <button type="button" role="tab" aria-selected={tab === k} key={k} className={'hm-chip ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)}>{t}</button>)}
+      </div>
+      {tab === 'cover' && <>
+        <section className="hm-cover">
+          <h3>Cards in this Deck</h3>
+          <div className="hm-covers" role="radiogroup" aria-label="Cards in this deck">
+            {tile('', artOf(cd.leaderId), 'Leader (Default)', !cur || cur === cd.leaderId, () => pickCover(''))}
+            {(CARD_SKIN_OPTIONS[cd.leaderId] ?? []).map((id) => tile(id, artOf(id), 'Leader Alt Art', cur === id, () => pickCover(id), skinColor(cd.leaderId)))}
+            {Object.keys(cd.counts).filter((id) => id !== cd.leaderId).map((id) => tile(id, artOf(id), requireCard(id).name.en ?? id, cur === id, () => pickCover(id)))}
+          </div>
+        </section>
+        <section className="hm-cover">
+          <h3>Extra Summon Cards</h3>
+          <div className="hm-covers" role="radiogroup" aria-label="Extra Summon cards">
+            {SUMMON_COVERS.map((id) => tile(id, summonArt(id), id, cur === id, () => pickCover(id)))}
+          </div>
+        </section>
+      </>}
+      {tab === 'summon' && <section className="hm-cosm">
+        <h3>Summon Card</h3>
+        <p className="hm-note">Shown on this deck's Summon slot in Solo Duels.</p>
+        {artGrid('Summon card art', SUMMON_COVERS, (id) => dc.summon === id, (id) => set({ summon: id }), summonArt)}
+      </section>}
+      {tab === 'chakra' && <section className="hm-cosm">
+        <h3>Chakra Card</h3>
+        <p className="hm-note">Shown on this deck's face-up Chakra in Solo Duels. Spent Chakra flips to the standard back.</p>
+        {artGrid('Chakra card art', CARDS.filter((c) => c.type === 'chakra').map((c) => c.id), (id) => dc.chakra === id, (id) => set({ chakra: id }), artOf)}
+      </section>}
+      {tab === 'sleeve' && <section className="hm-cosm">
+        <h3>Card Sleeves</h3>
+        <p className="hm-note">Back of this deck's deck pile and face-down Supports.</p>
+        {artGrid('Card sleeves', ['default', ...SLEEVE_ALTS], (id) => (dc.sleeve ?? 'default') === id, (id) => set({ sleeve: id }), (id) => sleeveArt(id) ?? undefined, (id) => (id === 'default' ? 'Default Back' : id))}
+      </section>}
+      {tab === 'playmat' && <section className="hm-cosm">
+        <h3>Battlefield / Playmat</h3>
+        <div className="pm-grid">
+          {PLAYMATS.map((m) => {
+            const on = (dc.playmat ?? 'leaf') === m.id;
+            return (
+              <button type="button" key={m.id} className={'hm-pick pm-pick ' + (on ? 'on' : '')} aria-pressed={on} onClick={() => set({ playmat: m.id })}>
+                <span className="pm-swatch" data-playmat={m.id} aria-hidden="true"><i /></span>
+                <b>{m.name}</b>
+                <small>{m.sub}{on ? ' · Equipped' : ''}</small>
+              </button>
+            );
+          })}
         </div>
-      </section>
-      <section className="hm-cover">
-        <h3>Extra Summon Cards</h3>
-        <div className="hm-covers" role="radiogroup" aria-label="Extra Summon cards">
-          {SUMMON_COVERS.map((id) => tile(id, summonArt(id), id, cur === id))}
-        </div>
-      </section>
-      <button type="button" className="btn ghost" onClick={onClose}>Close</button>
+      </section>}
+      {tab === 'skins' && <section className="hm-cosm">
+        <h3>Card &amp; Leader Rarity Skins</h3>
+        <p className="hm-note">Equip a Manga or Alt Art variant for this deck in Solo Duels. Visual only; rules are unchanged.</p>
+        {skinBases.length === 0 && <p className="hm-note">No cards in this deck have Alt Art variants yet.</p>}
+        {skinBases.map((base) => {
+          const sel = dc.cardSkins?.[base] ?? base;
+          const opt = (id: string, label: string) => (
+            <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '')} aria-pressed={sel === id} onClick={() => set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } })}>
+              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><img src={artOf(id)} alt="" loading="lazy" /></span>
+              <small>{label}{sel === id ? ' · Equipped' : ''}</small>
+            </button>
+          );
+          return (
+            <div key={base} className="cs-row">
+              <b>{requireCard(base).name.en} <small>{base} · {requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
+              <div className="cs-opts">
+                {opt(base, 'Default')}
+                {CARD_SKIN_OPTIONS[base].map((id) => opt(id, chaseTier(id) === 'manga' ? 'Manga Alt Art · ' + id : 'Alt Art · ' + id))}
+              </div>
+            </div>
+          );
+        })}
+      </section>}
+      <button type="button" className="btn" onClick={onClose}>Done</button>
     </div>
   </div>
   );
@@ -389,83 +464,6 @@ function CardInspector({ card, shown, onClose }: { card: CardData; shown: string
   );
 }
 
-function CosmeticsPicker({ value, onChange }: { value: Cosmetics; onChange: (c: Cosmetics) => void }) {
-  const summons = ['S-001', ...CARDS.filter((c) => c.type === 'summon' && c.id !== 'S-001').map((c) => c.id), ...SUMMON_ALTS];
-  const chakras = CARDS.filter((c) => c.type === 'chakra').map((c) => c.id);
-  const row = (title: string, ids: string[], key: keyof Cosmetics, src: (id: string) => string | undefined) => (
-    <section className="hm-cosm">
-      <h3>{title}</h3>
-      <div className="hm-gallery">
-        {ids.map((id) => (
-          <button type="button" key={id} className={'hm-pick ' + (value[key] === id ? 'on' : '')} aria-pressed={value[key] === id} onClick={() => onChange({ ...value, [key]: id })}>
-            <span className="card"><img src={src(id)} alt="" loading="lazy" /></span><small>{id}{value[key] === id ? ' · Equipped' : ''}</small>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-  return (
-    <>
-      <p className="hm-note">Your picks apply to your Chakra and Summon cards on the battlefield and are saved on this device.</p>
-      {row('Summon Card Art', summons, 'summon', summonArt)}
-      {row('Chakra Card Art', chakras, 'chakra', artOf)}
-      <section className="hm-cosm">
-        <h3>Card Sleeves</h3>
-        <div className="hm-gallery">
-          {['default', ...SLEEVE_ALTS].map((id) => {
-            const on = (value.sleeve ?? 'default') === id;
-            return (
-              <button type="button" key={id} className={'hm-pick ' + (on ? 'on' : '')} aria-pressed={on} onClick={() => onChange({ ...value, sleeve: id })}>
-                <span className="card sleeved">{id === 'default' ? <span className="back" /> : <img src={sleeveArt(id) ?? undefined} alt="" loading="lazy" />}</span>
-                <small>{id === 'default' ? 'Default Back' : id}{on ? ' · Equipped' : ''}</small>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      <section className="hm-cosm">
-        <h3>Battlefield / Playmat</h3>
-        <p className="hm-note">Choose the duel board surface. Cards and stats stay exactly as readable as before.</p>
-        <div className="pm-grid">
-          {PLAYMATS.map((m) => {
-            const on = (value.playmat ?? 'leaf') === m.id;
-            return (
-              <button type="button" key={m.id} className={'hm-pick pm-pick ' + (on ? 'on' : '')} aria-pressed={on} onClick={() => onChange({ ...value, playmat: m.id })}>
-                <span className="pm-swatch" data-playmat={m.id} aria-hidden="true"><i /></span>
-                <b>{m.name}</b>
-                <small>{m.sub}{on ? ' · Equipped' : ''}</small>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      <section className="hm-cosm">
-        <h3>Card &amp; Leader Rarity Skins</h3>
-        <p className="hm-note">Equip a Manga or Alt Art variant as the live look of your cards in Solo Duels. Visual only; rules are unchanged.</p>
-        {Object.entries(CARD_SKIN_OPTIONS).map(([base, skins]) => {
-          const cur = value.cardSkins?.[base] ?? base;
-          const pick = (id: string) => onChange({ ...value, cardSkins: { ...value.cardSkins, [base]: id } });
-          const opt = (id: string, label: string) => (
-            <button type="button" key={id} className={'hm-pick ' + (cur === id ? 'on' : '')} aria-pressed={cur === id} onClick={() => pick(id)}>
-              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><img src={artOf(id)} alt="" loading="lazy" /></span>
-              <small>{label}{cur === id ? ' · Equipped' : ''}</small>
-            </button>
-          );
-          return (
-            <div key={base} className="cs-row">
-              <b>{requireCard(base).name.en} <small>{base} · {requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
-              <div className="cs-opts">
-                {opt(base, 'Default')}
-                {skins.map((id) => opt(id, chaseTier(id) === 'manga' ? 'Manga Alt Art · ' + id : 'Alt Art · ' + id))}
-              </div>
-            </div>
-          );
-        })}
-      </section>
-      <button type="button" className="btn ghost" onClick={() => onChange(DEFAULT_COSMETICS)}>Reset Cosmetics</button>
-    </>
-  );
-}
 
 const RULES: [string, string[]][] = [
   ['Setup & Mulligan', ['Each player: 1 Leader (15 Life), 5 Chakra face-up, 1 Summon card, shuffled deck, draw 5.', 'Only the second player may mulligan once: shuffle the hand back and redraw 5.']],

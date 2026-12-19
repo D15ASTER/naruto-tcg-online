@@ -13,7 +13,9 @@ export const artPath = (p: string) => ART['../../../data/' + p];
 export const SUMMON_ALTS = Object.keys(ART).filter((k) => k.includes('/summon-alt-arts/') && !getCard(k.split('/').pop()!.replace('.webp', '')))
   .map((k) => k.split('/').pop()!.replace('.webp', '')).sort();
 
-export interface Cosmetics { summon: string; chakra: string; sleeve?: string; deckCovers?: Record<string, string>; cardSkins?: Record<string, string>; playmat?: string }
+export interface Cosmetics { summon: string; chakra: string; sleeve?: string; deckCovers?: Record<string, string>; cardSkins?: Record<string, string>; playmat?: string; byDeck?: Record<string, DeckCosmetics> }
+/** Per-deck cosmetic overrides; a missing field falls back to the legacy global value, then the default. */
+export interface DeckCosmetics { summon?: string; chakra?: string; sleeve?: string; playmat?: string; cardSkins?: Record<string, string> }
 const KEY = 'naruto_tcg_cosmetics_v1';
 export const DEFAULT_COSMETICS: Cosmetics = { summon: 'S-001', chakra: 'C-001', sleeve: 'default', deckCovers: {}, cardSkins: {}, playmat: 'leaf' };
 export function loadCosmetics(): Cosmetics {
@@ -25,9 +27,19 @@ export function loadCosmetics(): Cosmetics {
   } catch { return DEFAULT_COSMETICS; }
 }
 export function saveCosmetics(c: Cosmetics) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* private mode */ } }
+/** Cosmetics resolved for one deck (flat Cosmetics shape so existing render helpers keep working). */
+export function deckCosmetics(deckKey: string, c: Cosmetics): Cosmetics {
+  const d = c.byDeck?.[deckKey];
+  if (!d) return c;
+  const own = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined));
+  return { ...c, ...own };
+}
+export const setDeckCosmetics = (c: Cosmetics, deckKey: string, patch: DeckCosmetics): Cosmetics =>
+  ({ ...c, byDeck: { ...c.byDeck, [deckKey]: { ...c.byDeck?.[deckKey], ...patch } } });
+
 /** Per-deck cover: a chosen Summon art or any card id, else the deck's Leader art. */
 export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) =>
-  (c.deckCovers?.[deckKey] && summonArt(c.deckCovers[deckKey])) || cardArtFor(leaderId, c);
+  (c.deckCovers?.[deckKey] && summonArt(c.deckCovers[deckKey])) || cardArtFor(leaderId, deckCosmetics(deckKey, c));
 /** Base Leader id for a Leader Alt Art cover (ST01-001 -> N-001), used for holo color. */
 export const LEADER_ALT_BASE: Record<string, string> = { 'ST01-001': 'N-001', 'ST02-001': 'N-012' };
 export const summonArt = (id: string) => artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');
