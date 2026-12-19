@@ -7,6 +7,8 @@ export { MatchmakerDO, RoomDO };
 
 const ALLOWED_ORIGINS = new Set([
   'https://d15aster.github.io',
+  'https://narutotcgonline.com',
+  'https://www.narutotcgonline.com',
 ]);
 
 function corsOrigin(request: Request): string {
