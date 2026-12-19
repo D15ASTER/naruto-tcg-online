@@ -4,13 +4,13 @@ import { FORMATS, type AiDifficulty } from '../../engine';
 import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
-import { RarityDemo, chaseTier, chaseFoil } from './RarityDemo';
+import { chaseTier, chaseFoil } from './RarityDemo';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon } from './components/Icons';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
 import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, LEADER_ALT_BASE, SUMMON_ALTS, SLEEVES, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
-type View = 'main' | 'decks' | 'gallery' | 'rules' | 'rarity';
+type View = 'main' | 'decks' | 'gallery' | 'rules';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const fmt = (f: string) => (f === 'standard' ? 'Standard · 50' : 'Classic · 30');
 const Icon = ({ n, className }: { n: 'emblem' | 'gear' | 'duel'; className?: string }) => {
@@ -94,18 +94,18 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </footer>
       </> : <>
         <header className="hm-head sub">
-          <button type="button" className="hm-back" onClick={() => (view === 'decks' && editing ? setEditing(null) : setView(view === 'rarity' ? 'gallery' : 'main'))}><ChevronLeftIcon />{view === 'rarity' ? 'Gallery' : view === 'decks' && editing ? 'Decks' : 'Home'}</button>
-          <h1>{view === 'decks' && editing ? 'Deck Editor' : { decks: 'Deck Builder', gallery: 'Card Gallery', rules: 'Rules & Guide', rarity: 'Rarity FX Demo' }[view]}</h1>
+          <button type="button" className="hm-back" onClick={() => (view === 'decks' && editing ? setEditing(null) : setView('main'))}><ChevronLeftIcon />{view === 'decks' && editing ? 'Decks' : 'Home'}</button>
+          <h1>{view === 'decks' && editing ? 'Deck Editor' : { decks: 'Deck Builder', gallery: 'Card Gallery', rules: 'Rules & Guide' }[view]}</h1>
         </header>
-        {view === 'rarity' ? <RarityDemo /> : <div className="hm-scroll">
+        <div className="hm-scroll">
           {view === 'decks' && (editing
             ? <DeckEditor deck={editing} onCancel={() => setEditing(null)} onSave={(d) => { onCustomDecks(customDecks.some((x) => x.key === d.key) ? customDecks.map((x) => (x.key === d.key ? d : x)) : [...customDecks, d]); setEditing(null); }} />
             : <DeckBuilder decks={DECKS} cosmetics={cosmetics} onEditCover={setCoverFor} onEdit={setEditing}
                 onDuplicate={(d) => setEditing({ ...d, key: newDeckKey(), name: d.name + ' Copy', counts: { ...d.counts }, chakraIds: [...d.chakraIds] })} onNew={() => setEditing({ key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001', summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {} })}
                 onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }} />)}
-          {view === 'gallery' && <Gallery onInspect={(card, art) => setInspect({ card, art })} onDemo={() => setView('rarity')} />}
+          {view === 'gallery' && <Gallery onInspect={(card, art) => setInspect({ card, art })} />}
           {view === 'rules' && <Rules />}
-        </div>}
+        </div>
       </>}
 
       {modal === 'setup' && <SetupSheet decks={PLAYABLE} setup={setup} cosmetics={cosmetics} onStart={onStart} onClose={() => setModal(null)} />}
@@ -475,7 +475,7 @@ const GALLERY: { key: string; card: CardData; base: CardData; art: string }[] = 
   { key: c.id, card: c, base: c, art: c.id },
   ...(CARD_SKIN_OPTIONS[c.id] ?? []).map((v) => ({ key: v, card: CARDS.find((x) => x.id === v) ?? c, base: c, art: v })),
 ]);
-function Gallery({ onInspect, onDemo }: { onInspect: (c: CardData, art: string) => void; onDemo: () => void }) {
+function Gallery({ onInspect }: { onInspect: (c: CardData, art: string) => void }) {
   const [type, setType] = useState<(typeof TYPES)[number][0]>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
   const list = GALLERY.filter(({ base: c }) =>
@@ -484,11 +484,6 @@ function Gallery({ onInspect, onDemo }: { onInspect: (c: CardData, art: string) 
       : type === 'character' ? c.type === 'character' && c.category !== 'sample' : c.type === type)));
   return (
     <>
-      <button type="button" className="hm-fx-banner" onClick={onDemo}>
-        <span className="hm-fx-gem" aria-hidden="true" />
-        <span><b>Rarity FX Demo</b><small>Manga &amp; Alt Art foils · Summon cut-ins</small></span>
-        <i aria-hidden="true"><ChevronRightIcon /></i>
-      </button>
       <div className="hm-chips">{TYPES.map(([k, t]) => <button type="button" key={k} className={'hm-chip ' + (type === k ? 'on' : '')} onClick={() => setType(k)}>{t}</button>)}</div>
       <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
       <p className="hm-count">{list.length} cards</p>
