@@ -481,9 +481,12 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; wi
 .chase::before, .chase::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; }
 /* Tier 1 — MANGA: clean art, no overlay; restrained warm outer glow only */
 .foil-manga::before, .foil-manga::after { content: none; }
-.foil-manga, .insp-art.foil-manga { box-shadow: 0 0 0 1.5px rgba(246,201,89,.75), 0 0 10px rgba(246,201,89,.32), 0 18px 40px rgba(0,0,0,.7); }
+.foil-manga { --mg: 239, 68, 68; }
+.foil-manga.el-blue { --mg: 56, 189, 248; }
+.foil-manga.el-green { --mg: 34, 197, 94; }
+.foil-manga, .insp-art.foil-manga { box-shadow: 0 0 0 1.5px rgba(var(--mg), .75), 0 0 10px rgba(var(--mg), .32), 0 18px 40px rgba(0,0,0,.7); }
 /* Tier 2 — ALT ART: micro-etch lines + iridescent prismatic band tracking the pointer, elemental breathing rim */
-.foil-alt { --rim: #ff5a1f; --rim2: #ff9b38; }
+.foil-alt { --rim: #ef4444; --rim2: #f87171; }
 .foil-alt.el-blue { --rim: #22c7ff; --rim2: #3b82f6; }
 .foil-alt.el-green { --rim: #22c55e; --rim2: #6ee7b7; }
 .foil-alt::before {
@@ -499,9 +502,9 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; wi
   50% { box-shadow: 0 0 0 2px var(--rim2), 0 0 28px var(--rim), 0 0 52px color-mix(in srgb, var(--rim2) 70%, transparent), 0 18px 40px rgba(0,0,0,.7); }
 }
 
-.rd { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; --sig: #eb6101; }
+.rd { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; --sig: #ef4444; }
 .rd.el-blue { --sig: #38bdf8; }
-.rd.alt.el-red { --sig: #ff5a1f; } .rd.alt.el-blue { --sig: #22c7ff; } .rd.el-green { --sig: #22c55e; }
+.rd.alt.el-red { --sig: #ef4444; } .rd.alt.el-blue { --sig: #22c7ff; } .rd.el-green { --sig: #22c55e; }
 .rd-tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
 .rd-tier { min-height: 44px; border: 1px solid rgba(255,214,170,.18); cursor: pointer; font: 800 15px 'Fira Sans', sans-serif; letter-spacing: .14em; text-transform: uppercase;
   color: var(--surface-textSecondary); background: rgba(255,255,255,.04); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
@@ -569,7 +572,7 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; wi
 .rd.manga .rd-slam.go { animation-name: slam; }
 .rd.alt .rd-slam.go { animation-name: altin; }
 @keyframes slam { 0% { opacity: 0; transform: scale(1.22); filter: brightness(3); } 30% { opacity: 1; transform: scale(1.22); filter: brightness(1.8); }
-  62% { transform: scale(.97); filter: brightness(1); } 80% { transform: scale(1); } 100% { transform: none; filter: drop-shadow(0 0 14px #f6c959); } }
+  62% { transform: scale(.97); filter: brightness(1); } 80% { transform: scale(1); } 100% { transform: none; filter: drop-shadow(0 0 14px var(--sig)); } }
 @keyframes altin { 0% { opacity: 0; transform: translateY(36px) scale(.9); filter: brightness(2) drop-shadow(0 0 20px var(--sig)); }
   55% { opacity: 1; transform: translateY(-6px) scale(1.04); filter: brightness(1.25) drop-shadow(0 0 18px var(--sig)); } 100% { transform: none; filter: drop-shadow(0 0 10px var(--sig)); } }
 
@@ -605,11 +608,11 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; wi
 .bvfx { position: absolute; inset: 0; z-index: 28; pointer-events: none; overflow: hidden; --sig: #ffd86a; }
 .bvfx i { position: absolute; display: block; }
 .bv-dim { inset: 0; background: radial-gradient(circle, rgba(0,0,0,.35), rgba(0,0,0,.7)); animation: fxdim .7s ease-out both; }
-.bvfx-manga .rd-ring { --sig: #ff7a1a; }
+.bvfx-manga .rd-ring { --sig: #ef4444; }
 .bvfx-manga.el-blue .rd-ring { --sig: #2f8cff; }
 .bvfx-alt.el-blue, .bvfx-alt.el-blue .rd-pring { --sig: #22c7ff; }
 .bvfx-alt.el-green, .bvfx-alt.el-green .rd-pring { --sig: #22c55e; }
-.bvfx-alt .rd-pring { --sig: #ff5a1f; }
+.bvfx-alt .rd-pring { --sig: #ef4444; }
 .bv-surge { left: 50%; top: 55%; width: 90%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
   background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--sig) 70%, transparent) 0 2deg, transparent 2deg 14deg);
   -webkit-mask-image: radial-gradient(circle, transparent 30%, #000 55%, transparent 72%); mask-image: radial-gradient(circle, transparent 30%, #000 55%, transparent 72%);
