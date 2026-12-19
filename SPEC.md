@@ -15,7 +15,7 @@ Card IDs = official exburst.dev numbers. Audit artifacts: `audit/` (git-ignored,
 
 ## 2. Rules summary (simulator PROVISIONAL_RULES)
 - **Deck**: Standard ("Vanilla") 50 cards + 1 Leader, max 4 copies. Classic 30 + Leader, max 3. Deck = Character/EX Character cards whose color = Leader color (colorless allowed). Chakra (5) and Summon card (1) are separate resources.
-- **Setup**: Leader Life 15 · 5 Chakra face-up · 1 Summon card · shuffle (seeded) · draw 5 · first player random (seeded) or preset · **only the second player** may mulligan once (hand → deck, shuffle, redraw 5) before turn 1 starts.
+- **Setup**: Leader Life 20 (all Leaders; official reveal Dec 19 2026) · 5 Chakra face-up · 1 Summon card · shuffle (seeded) · draw 5 · first player random (seeded) or preset · **only the second player** may mulligan once (hand → deck, shuffle, redraw 5) before turn 1 starts.
 - **Turn counter is global** (turn 1 = first player's first turn, turn 2 = second player's first turn).
 - **Phases**: Refresh (un-rest active player's Characters/Leader/Summon card, reset attack/summon/ability counters; Chakra is **not** refreshed) → Draw (1 on global turn 1, else 2) → Main → End (all Characters on both sides lose damage and temporary power/damage bonuses; pass turn).
 - **Chakra**: Support costs flip face-up Chakra face-down. **Recovery** (Leader skill, global turn ≥ 2, Leader standing, not Chakra-locked): rest Leader, flip all Chakra face-up.
@@ -71,7 +71,7 @@ Effects are **not** data-driven text: `engine/effects.ts` is a registry keyed by
 13. **No attacks on global turns 1–2** (neither player attacks on their first turn); only global turn 1 draws 1.
 14. **Itachi freeze** = "cannot attack through global turn+1" (exactly the opponent's next turn when summoned on your turn).
 15. **Suigetsu immunity** applies only to the opponent's Support effects while a chain resolves; it doesn't protect Suigetsu itself.
-16. **Double power** = 2 × printed power + bonuses (`doublePowerUsesPrintedPower`). Life can exceed 15 (Karin).
+16. **Double power** = 2 × printed power + bonuses (`doublePowerUsesPrintedPower`). Life can exceed 20 (Karin).
 17. **SAMPLE-10 Tsunade is green** — there is no green Leader yet, so it can't be in a legal deck (works in sandbox/skipValidation).
 18. **EX payment** is chosen in one action (`SUMMON_EX{payment}`) instead of the simulator's step-by-step prompt; legality (exact match, current power) is identical.
 19. **Solo AI** is a greedy 1-ply evaluator with chain/choice rollout: it rarely uses N-001/N-012 Leader effects or Ino's team boost (no lookahead). Fine for V1; upgrade later.

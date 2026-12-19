@@ -12,7 +12,7 @@ describe('ST03-001 Gaara Leader', () => {
     const c = requireCard('ST03-001');
     expect(c.type).toBe('leader'); expect(c.color).toBe('green'); expect(c.stats.life).toBe(20);
     const s = gaara();
-    expect(s.players.p1.life).toBe(20); expect(s.players.p2.life).toBe(15);
+    expect(s.players.p1.life).toBe(20); expect(s.players.p2.life).toBe(20);
   });
 
   it('flips 1 Chakra face-down and readies a rested Summon card when you have 0 or 1 Characters', () => {

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, getLegalActions, validateDeck, replay, characterPower, recoveryBlock, characterAttackBlock, leaderAttackBlock, handSupportBlock, slotSupportBlock } from '../engine';
 import { random, shuffle } from '../rng';
 import { STARTER_DECKS, expandCounts } from '../../data/starter-decks';
+import { LEADERS } from '../../data/cards';
+import { RULES } from '../rules';
 import { act, chars, field, give, illegal, legal, newGame, passAll, setSupport, toTurn, RED_FILLER, BLUE_FILLER } from './helpers';
 
 const deck = (key: string) => { const d = STARTER_DECKS.find((x) => x.key === key)!; return { leaderId: d.leaderId, cardIds: expandCounts(d.counts), summonCardId: d.summonCardId, chakraIds: d.chakraIds }; };
@@ -30,15 +32,29 @@ describe('deck validation', () => {
 
 describe('setup & mulligan', () => {
   const g = () => createGame({ seed: 42, decks: { p1: deck('teamTen'), p2: deck('theTaka') } });
-  it('15 life, 5 face-up chakra, summon card, 5-card hand, 45-card deck', () => {
+  it('20 life, 5 face-up chakra, summon card, 5-card hand, 45-card deck', () => {
     const s = g();
     for (const p of ['p1', 'p2'] as const) {
       const pl = s.players[p];
-      expect(pl.life).toBe(15); expect(pl.chakra.filter((c) => c.faceUp)).toHaveLength(5);
+      expect(pl.life).toBe(20); expect(pl.chakra.filter((c) => c.faceUp)).toHaveLength(5);
       expect(pl.summonCardId).toBe('S-001'); expect(pl.hand).toHaveLength(5); expect(pl.deck).toHaveLength(45);
       expect(pl.supports).toHaveLength(5);
     }
     expect(s.turn).toBe(1); expect(s.phase).toBe('refresh');
+  });
+  it('all Leaders have 20 Life and every Leader starts the game at 20 Life (Standard and Classic)', () => {
+    expect(RULES.leaderLife).toBe(20);
+    expect(LEADERS.length).toBeGreaterThanOrEqual(3);
+    for (const leader of LEADERS) {
+      expect(leader.stats.life, leader.id).toBe(20);
+      for (const format of ['standard', 'classic'] as const) {
+        const s = createGame({ seed: 3, format, skipValidation: true, decks: {
+          p1: { leaderId: leader.id, cardIds: Array(30).fill(RED_FILLER) },
+          p2: { leaderId: leader.id, cardIds: Array(30).fill(RED_FILLER) } } });
+        expect(s.format).toBe(format);
+        expect(s.players.p1.life, leader.id).toBe(20); expect(s.players.p2.life, leader.id).toBe(20);
+      }
+    }
   });
   it('only the second player may mulligan, once, before turn 1 starts', () => {
     const s = g();
@@ -166,7 +182,7 @@ describe('Support timing, chain & priority', () => {
     expect(s.priority).toBe('p2');
     s = act(s, { type: 'PASS', player: 'p2' });
     expect(chars(s, 'p1')).toHaveLength(0);
-    expect(s.players.p2.life).toBe(15);
+    expect(s.players.p2.life).toBe(20);
     expect(s.players.p2.trash.map((t) => t.cardId)).toContain('N-006');
     expect(s.step).toBe('normal'); expect(s.pendingAttack).toBeNull();
   });
@@ -184,8 +200,8 @@ describe('Support timing, chain & priority', () => {
     s = act(s, { type: 'PASS', player: 'p1' });
     expect(s.events.some((e) => e.type === 'negate' && e.targetCardId === 'N-006')).toBe(true);
     expect(chars(s, 'p1')).toHaveLength(1);
-    expect(s.players.p1.life).toBe(13);
-    expect(s.players.p2.life).toBe(12); // Boruto SAMPLE-2 Damage 3
+    expect(s.players.p1.life).toBe(18);
+    expect(s.players.p2.life).toBe(17); // Boruto SAMPLE-2 Damage 3
   });
   it('Shisui negates and locks the controller from Recovery until the end of their next turn', () => {
     let s = toTurn(newGame({ p1Leader: 'N-012', p2Leader: 'N-012' }), 3);
@@ -246,7 +262,7 @@ describe('combat', () => {
     expect(l.players.p2.characters.find((c) => c?.uid === rested)!.damage).toBe(3); // leader power 3, survives
     l = act(l, { type: 'DECLARE_ATTACK', player: 'p1', attackerKind: 'character', attackerUid: a, targetKind: 'leader', targetUid: null });
     l = passAll(l);
-    expect(l.players.p2.life).toBe(12);
+    expect(l.players.p2.life).toBe(17);
     illegal(l, { type: 'DECLARE_ATTACK', player: 'p1', attackerKind: 'character', attackerUid: a, targetKind: 'leader', targetUid: null });
   });
   it('summoning sickness unless Rush', () => {

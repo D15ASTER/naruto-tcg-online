@@ -585,7 +585,7 @@ function CardInspector({ card, shown, onClose }: { card: CardData; shown: string
 
 
 const RULES: [string, string[]][] = [
-  ['Setup & Mulligan', ['Each player: 1 Leader (15 Life), 5 Chakra face-up, 1 Summon card, shuffled deck, draw 5.', 'Only the second player may mulligan once: shuffle the hand back and redraw 5.']],
+  ['Setup & Mulligan', ['Each player: 1 Leader (20 Life), 5 Chakra face-up, 1 Summon card, shuffled deck, draw 5.', 'Only the second player may mulligan once: shuffle the hand back and redraw 5.']],
   ['Turn Phases', ['Refresh: ready your rested Characters, Leader and Summon card (Chakra does not refresh).', 'Draw: 1 card on global turn 1, otherwise 2.', 'Main: summon, set or play Supports, use effects, attack.', 'End: all Characters lose damage and temporary bonuses; turn passes.']],
   ['Chakra & Recovery', ['Playing Supports flips face-up Chakra face-down to pay their cost.', 'Recovery (Leader skill, from turn 2): rest your standing Leader to flip all your Chakra face-up.']],
   ['Normal vs EX Summoning', ['Normal Summon: 1 per turn, no Chakra cost, rests your Summon card.', 'EX Summon: EX Characters can’t be normal summoned; trash the required own Characters to pay their Summon Requirements.', 'Summoning sickness: Characters can’t attack the turn they are summoned unless they have Rush.']],

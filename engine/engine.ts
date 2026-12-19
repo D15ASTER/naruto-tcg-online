@@ -133,7 +133,7 @@ export interface CreateGameOptions {
 function createPlayer(id: PlayerId, name: string, deck: DeckList, seed: number): { player: PlayerState; seed: number } {
   const sh = shuffle(deck.cardIds.map((cardId, i) => ({ uid: id + '-' + i + '-' + cardId, cardId })), seed);
   const chakraIds = deck.chakraIds ?? Array(RULES.chakraCount).fill('C-001');
-  // Leaders use their printed Life (demo Leaders 15, Starter Deck Leaders like Gaara ST03-001 20).
+  // Leaders use their printed Life: all Leaders have 20 Life (official reveal, Dec 19 2026).
   const player: PlayerState = { id, name, leaderId: deck.leaderId, summonCardId: deck.summonCardId ?? 'S-001', life: getCard(deck.leaderId)?.stats.life ?? RULES.leaderLife,
     leaderRested: false, leaderAttacksUsed: 0, leaderCannotAttackUntilTurn: 0, leaderUsedThisTurn: false,
     deck: sh.items, hand: [], trash: [], characters: Array(RULES.characterSlotsShown).fill(null),

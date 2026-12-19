@@ -17,7 +17,7 @@
     "damage": 1,
     "power": 3,
     "health": null,
-    "life": 15
+    "life": 20
    },
    "traits": [
     "Wind",
@@ -74,7 +74,7 @@
     "damage": 1,
     "power": 3,
     "health": null,
-    "life": 15
+    "life": 20
    },
    "traits": [
     "Fire",
