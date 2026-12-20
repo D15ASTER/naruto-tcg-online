@@ -143,16 +143,16 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
         <nav className="hm-grid" aria-label="Menu">
-          {([['decks', 'Deck Builder', DECKS.length + ' decks'], ['gallery', 'Card Gallery', CARDS.length + ' cards']] as const).map(([v, t, d]) => (
+          {([['decks', 'Deck Builder'], ['gallery', 'Card Gallery']] as const).map(([v, t]) => (
             <button type="button" key={v} className={'hm-tile t-' + v} onClick={() => setView(v)}>
               <span className="hm-badge"><TileIcon v={v} /></span>
-              <b>{t}</b><small>{d}</small>
+              <b>{t}</b>
               <ChevronRightIcon className="hm-chev" />
             </button>
           ))}
           <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => siteData.news && setModal('news')}>
             <span className="hm-badge"><NewsIcon /></span>
-            <b>News &amp; Announcements</b><small>{siteData.news?.title || 'Latest updates'}</small>
+            <b>News &amp; Announcements</b>
             <ChevronRightIcon className="hm-chev" />
           </button>
           <button type="button" className="hm-tile hm-tab" onClick={() => setView('rules')}>

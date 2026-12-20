@@ -1221,7 +1221,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .frame.home.lobby .t-news .hm-badge svg { width: 26px; height: 26px; stroke-width: 1.6; }
 .frame.home.lobby .t-news b { margin-right: auto; }
 .frame.home.lobby .t-news small { position: absolute; left: 58px; bottom: 11px; }
-.frame.home.lobby .t-news b { align-self: flex-start; margin-top: 4px; }
+.frame.home.lobby .t-news b { align-self: center; margin-top: 0; }
 
 /* Footer */
 .frame.home.lobby .hm-foot { margin-top: auto; gap: 3px; padding: 8px 18px max(8px, env(safe-area-inset-bottom)); border-top: 0; }
