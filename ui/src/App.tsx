@@ -228,7 +228,9 @@ export function App() {
       else if (e.type === 'set_support') sfx.playSnap();
       else if (e.type === 'attack_declared') sfx.playAttack();
       else if (e.type === 'damage' && e.amount) sfx.playHit();
-      else if (e.type === 'recovery') sfx.playChakra();
+      else if (e.type === 'recovery') sfx.playRestoreChakra();
+      else if (e.type === 'ko') sfx.playCardDestroyed();
+      else if (e.type === 'leader_effect' && e.detail !== 'putBack') sfx.playLeaderEffect(e.cardId);
       const call = e.player === AI ? aiCallout(e, s, YOU, oppName) : null;
       if (call) setCallout({ text: call, key: e.seq });
       const text = eventText(e, YOU, oppName);

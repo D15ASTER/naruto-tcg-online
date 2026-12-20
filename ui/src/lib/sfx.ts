@@ -54,6 +54,33 @@ export const playHit = () => { tone(90, 0.16, 'sine', 0.25, 40); noise(0.08, 0.1
 export const playChakra = () => { tone(740, 0.25, 'sine', 0.07); tone(1110, 0.3, 'sine', 0.05, undefined, 0.06); };
 export const playTurn = () => noise(0.22, 0.06, 400, 2600);
 
+// Uploaded duel clips (loudness-matched to -18 LUFS), decoded once and cached. Base gain 0.42 keeps them moderate at the default slider.
+const clips = new Map<string, Promise<AudioBuffer | null>>();
+function clip(name: string, c: AudioContext) {
+  let p = clips.get(name);
+  if (!p) {
+    p = fetch(import.meta.env.BASE_URL + 'sfx/' + name + '.mp3').then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).catch(() => null);
+    clips.set(name, p);
+  }
+  return p;
+}
+function playClip(name: string, fallback: () => void) {
+  if (amp() <= 0) return;
+  const c = on ? ac() : null; if (!c) return;
+  void clip(name, c).then((buf) => {
+    if (!buf) { fallback(); return; }
+    if (!on || amp() <= 0) return;
+    try { const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = 0.42 * amp(); src.connect(g).connect(c.destination); src.start(); }
+    catch { /* ignore audio errors */ }
+  });
+}
+export const playRestoreChakra = () => playClip('restore-chakra', playChakra);
+export const playCardDestroyed = () => playClip('card-destroyed', playHit);
+export const playLeaderEffect = (cardId?: string) => {
+  if (cardId === 'N-012') playClip('sasuke-leader-effect', () => {});
+  else if (cardId === 'N-001') playClip('naruto-leader-effect', () => {});
+};
+
 // Auto-Pass (No Moves) preference: opt-in, default off.
 const AP_KEY = 'naruto-tcg:autopass:v1';
 export const loadAutoPass = (): boolean => { try { return localStorage.getItem(AP_KEY) === 'on'; } catch { return false; } };
