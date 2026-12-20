@@ -1,0 +1,68 @@
+-- Cloudflare D1 schema for naruto-tcg-db (accounts, sessions, PvP matches, admin content).
+-- Player accounts need only username + password; email is optional (NULL when not provided).
+
+CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        username TEXT UNIQUE NOT NULL,
+        username_lower TEXT UNIQUE NOT NULL,
+        email TEXT UNIQUE,
+        email_lower TEXT UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'player',
+        banned INTEGER NOT NULL DEFAULT 0,
+        ban_reason TEXT,
+        wins INTEGER NOT NULL DEFAULT 0,
+        losses INTEGER NOT NULL DEFAULT 0,
+        elo INTEGER NOT NULL DEFAULT 1000,
+        created_at INTEGER NOT NULL,
+        last_seen_at INTEGER NOT NULL
+      );
+
+CREATE TABLE IF NOT EXISTS sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS matches (
+        id TEXT PRIMARY KEY,
+        room_code TEXT NOT NULL,
+        format TEXT NOT NULL,
+        p1_user_id TEXT,
+        p1_name TEXT NOT NULL,
+        p2_user_id TEXT,
+        p2_name TEXT NOT NULL,
+        winner_seat INTEGER,
+        winner_user_id TEXT,
+        reason TEXT,
+        created_at INTEGER NOT NULL
+      );
+CREATE INDEX IF NOT EXISTS idx_matches_created_at ON matches(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS site_config (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+CREATE TABLE IF NOT EXISTS custom_assets (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        data_b64 TEXT NOT NULL,
+        image_url TEXT,
+        created_at INTEGER NOT NULL,
+        created_by TEXT
+      );
+
+CREATE TABLE IF NOT EXISTS card_overrides (
+        card_id TEXT PRIMARY KEY,
+        display_name TEXT NOT NULL,
+        subtitle TEXT,
+        notes TEXT,
+        updated_at INTEGER NOT NULL,
+        updated_by TEXT
+      );

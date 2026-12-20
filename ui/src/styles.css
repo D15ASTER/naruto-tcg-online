@@ -1076,3 +1076,14 @@ button:not(.card):not(:disabled):active { transform: scale(.97); }
 a.set-link { text-decoration: none; color: inherit; cursor: pointer; }
 a.set-link svg { width: 16px; height: 16px; flex: none; color: var(--surface-textSecondary); }
 .auth-foot-note a { color: var(--brand-primary); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Optional-email toggle & self-serve account deletion */
+.auth-note-left { text-align: left; }
+.auth-email-toggle { align-self: flex-start; padding: 4px 0; border: 0; background: none; cursor: pointer; font: 600 12px 'Fira Sans', sans-serif; color: var(--surface-textSecondary); text-decoration: underline; text-underline-offset: 2px; }
+.set-danger { color: #ff7a6b; border-color: rgba(239,68,68,.4); }
+.set-danger.solid { color: #fff; border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.28); }
+.set-danger:disabled { opacity: .5; }
+.set-row.set-del { flex-wrap: wrap; }
+.set-del-confirm { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; }
+.set-del-confirm p { margin: 0; font-size: 12.5px; line-height: 1.4; color: #ff9a8f; }
+.set-del-acts { display: flex; justify-content: flex-end; gap: 8px; }

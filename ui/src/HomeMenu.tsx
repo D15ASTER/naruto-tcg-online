@@ -8,7 +8,7 @@ import { chaseTier, chaseFoil } from './RarityDemo';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
-import type { AuthUser } from './lib/auth';
+import { deleteAccount, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
 import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, LEADER_ALT_BASE, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
@@ -169,18 +169,32 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </div>
         </div>
       )}
-      {modal === 'settings' && <SettingsSheet authUser={authUser} onOpenAuth={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} onOpenAdmin={() => { setModal(null); setShowAdmin(true); }} onClose={() => setModal(null)} />}
+      {modal === 'settings' && <SettingsSheet authUser={authUser} onAuthUser={onAuthUser} onOpenAuth={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} onOpenAdmin={() => { setModal(null); setShowAdmin(true); }} onClose={() => setModal(null)} />}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} onClose={() => setCoverFor(null)} />}
       {inspect && <CardInspector card={inspect.card} shown={inspect.art} onClose={() => setInspect(null)} />}
     </main></div>
   );
 }
 
-function SettingsSheet({ authUser, onOpenAuth, onOpenAdmin, onClose }: { authUser: AuthUser | null; onOpenAuth: () => void; onOpenAdmin: () => void; onClose: () => void }) {
+function SettingsSheet({ authUser, onAuthUser, onOpenAuth, onOpenAdmin, onClose }: { authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; onOpenAuth: () => void; onOpenAdmin: () => void; onClose: () => void }) {
   const [, bump] = useState(0);
   const refresh = () => bump((n) => n + 1);
   const [name, setName] = useState(loadPlayerName);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [delOpen, setDelOpen] = useState(false);
+  const [delPw, setDelPw] = useState('');
+  const [delBusy, setDelBusy] = useState(false);
+  const [delErr, setDelErr] = useState<string | null>(null);
+  const [delDone, setDelDone] = useState(false);
+  const handleDeleteAccount = async () => {
+    setDelBusy(true); setDelErr(null);
+    try {
+      await deleteAccount(delPw);
+      onAuthUser(null); setDelOpen(false); setDelPw(''); setDelDone(true);
+    } catch (e) {
+      setDelErr(e instanceof Error ? e.message : 'Could not delete account');
+    } finally { setDelBusy(false); }
+  };
   const sound = loadSfx(), vol = Math.round(sfxVolume() * 100), autoPass = loadAutoPass(), callouts = loadCallouts(), diff = loadAiDiff(), fast = fastDuel(), fx = loadFx();
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
@@ -219,6 +233,24 @@ function SettingsSheet({ authUser, onOpenAuth, onOpenAdmin, onClose }: { authUse
                 <button type="button" className="hm-chip on" onClick={onOpenAdmin}><ShieldIcon />Open</button>
               </div>
             )}
+            {authUser && (
+              <div className="set-row set-del">
+                <span className="set-label">Delete My Account<small>Permanently remove your account &amp; sessions</small></span>
+                {!delOpen && <button type="button" className="hm-chip set-danger" onClick={() => { setDelOpen(true); setDelDone(false); }}>Delete</button>}
+                {delOpen && (
+                  <div className="set-del-confirm">
+                    <p>Deletes your account, sessions, and anonymizes match history. This cannot be undone.</p>
+                    <input className="pvp-input" type="password" autoComplete="current-password" aria-label="Confirm password to delete account" placeholder="Enter your password to confirm" value={delPw} onChange={(e) => setDelPw(e.target.value)} />
+                    {delErr && <p className="pvp-err" role="alert">{delErr}</p>}
+                    <div className="set-del-acts">
+                      <button type="button" className="hm-chip" disabled={delBusy} onClick={() => { setDelOpen(false); setDelPw(''); setDelErr(null); }}>Cancel</button>
+                      <button type="button" className="hm-chip set-danger solid" disabled={delBusy || !delPw} onClick={() => void handleDeleteAccount()}>{delBusy ? 'Deleting…' : 'Permanently Delete Account'}</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            {delDone && !authUser && <div className="set-row" role="status"><span className="set-label">Account deleted<small>Your account and sessions were permanently removed.</small></span></div>}
             {!authUser && (
               <div className="set-row">
                 <label htmlFor="set-name">Solo Display Name</label>

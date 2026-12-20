@@ -1,6 +1,6 @@
 // Cloudflare Worker entrypoint for Naruto TCG Simulator Online PvP, Accounts & Admin Portal.
 import { handleAdminRequest, handleGetAsset, handlePublicConfig, isMaintenanceMode } from './admin';
-import { authenticateRequest, handleLeaderboard, handleLogin, handleLogout, handleMe, handleRegister } from './auth';
+import { authenticateRequest, handleDeleteMe, handleLeaderboard, handleLogin, handleLogout, handleMe, handleRegister } from './auth';
 import type { Env } from './cf-types';
 import { MatchmakerDO, generateRoomCode, normalizeRoomCode } from './matchmaker';
 import { RoomDO } from './room';
@@ -64,6 +64,10 @@ export default {
     }
     if (request.method === 'GET' && pathname === '/api/auth/me') {
       const res = await handleMe(request, env);
+      return json(request, res.body, res.status);
+    }
+    if (request.method === 'DELETE' && pathname === '/api/auth/me') {
+      const res = await handleDeleteMe(request, env);
       return json(request, res.body, res.status);
     }
 

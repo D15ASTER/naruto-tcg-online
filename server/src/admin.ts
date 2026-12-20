@@ -300,7 +300,7 @@ export async function handleAdminRequest(
         `SELECT id, username, username_lower, email, email_lower, password_hash,
                 role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at
          FROM users
-         WHERE username_lower LIKE ? OR email_lower LIKE ?
+         WHERE username_lower LIKE ? OR (email_lower IS NOT NULL AND email_lower LIKE ?)
          ORDER BY created_at DESC
          LIMIT ?`,
       )

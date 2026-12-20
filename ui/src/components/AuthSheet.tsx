@@ -19,6 +19,7 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [showEmail, setShowEmail] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -28,7 +29,7 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
       const nextUser =
         mode === 'login'
           ? await loginAccount({ identifier: identifier.trim(), password })
-          : await registerAccount({ username: username.trim(), email: email.trim(), password });
+          : await registerAccount({ username: username.trim(), email: showEmail ? email.trim() || undefined : undefined, password });
       savePlayerName(nextUser.username);
       onAuth(nextUser);
     } catch (ex) {
@@ -63,7 +64,7 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
                   <b>@{user.username}</b>
                   {user.role !== 'player' && <span className={'auth-role r-' + user.role}>{user.role.toUpperCase()}</span>}
                 </div>
-                <small>{user.email}</small>
+                {user.email && <small>{user.email}</small>}
               </div>
             </div>
             <div className="auth-stats">
@@ -90,8 +91,8 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
 
             {mode === 'login' ? (
               <label className="auth-field">
-                <span>Username or Email</span>
-                <input type="text" autoComplete="username" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="shinobi or you@email.com" />
+                <span>Username</span>
+                <input type="text" autoComplete="username" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="Username (or admin email)" />
               </label>
             ) : (
               <>
@@ -99,10 +100,15 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
                   <span>Username</span>
                   <input type="text" autoComplete="username" required minLength={3} maxLength={18} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="3-18 chars (letters, numbers, _ -)" />
                 </label>
-                <label className="auth-field">
-                  <span>Email</span>
-                  <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" />
-                </label>
+                <p className="auth-foot-note auth-note-left">Username &amp; password only — no email required.</p>
+                {showEmail ? (
+                  <label className="auth-field">
+                    <span>Email (optional)</span>
+                    <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Optional email" />
+                  </label>
+                ) : (
+                  <button type="button" className="auth-email-toggle" onClick={() => setShowEmail(true)}>Admin or optional email</button>
+                )}
               </>
             )}
 

@@ -7,8 +7,8 @@ export interface UserRow {
   id: string;
   username: string;
   username_lower: string;
-  email: string;
-  email_lower: string;
+  email: string | null;
+  email_lower: string | null;
   password_hash: string;
   role: UserRole;
   banned: number;
@@ -23,7 +23,7 @@ export interface UserRow {
 export interface PublicUser {
   id: string;
   username: string;
-  email: string;
+  email: string | null;
   role: UserRole;
   banned: boolean;
   banReason: string | null;
@@ -263,21 +263,27 @@ export async function handleRegister(
 
   const uCheck = validateUsername(payload.username);
   if (!uCheck.ok) return { status: 400, body: { error: uCheck.error } };
-  const eCheck = validateEmail(payload.email);
-  if (!eCheck.ok) return { status: 400, body: { error: eCheck.error } };
   const pCheck = validatePassword(payload.password);
   if (!pCheck.ok) return { status: 400, body: { error: pCheck.error } };
 
+  // Email is optional: missing, null, or blank stores NULL.
+  let email: string | null = null;
+  const rawEmail = payload.email;
+  if (rawEmail !== undefined && rawEmail !== null && !(typeof rawEmail === 'string' && rawEmail.trim() === '')) {
+    const eCheck = validateEmail(rawEmail);
+    if (!eCheck.ok) return { status: 400, body: { error: eCheck.error } };
+    email = eCheck.value;
+  }
+
   const username = uCheck.value;
   const usernameLower = username.toLowerCase();
-  const email = eCheck.value;
-  const emailLower = email.toLowerCase();
+  const emailLower = email === null ? null : email.toLowerCase();
 
   const existing = await env.DB.prepare(
-    'SELECT username_lower, email_lower FROM users WHERE username_lower = ? OR email_lower = ? LIMIT 1',
+    'SELECT username_lower FROM users WHERE username_lower = ? OR (email_lower IS NOT NULL AND email_lower = ?) LIMIT 1',
   )
     .bind(usernameLower, emailLower)
-    .first<{ username_lower: string; email_lower: string }>();
+    .first<{ username_lower: string }>();
 
   if (existing) {
     if (existing.username_lower === usernameLower) {
@@ -287,7 +293,7 @@ export async function handleRegister(
   }
 
   const adminEmail = (env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
-  const role: UserRole = emailLower === adminEmail ? 'admin' : 'player';
+  const role: UserRole = emailLower !== null && emailLower === adminEmail ? 'admin' : 'player';
   const id = crypto.randomUUID();
   const now = Date.now();
   const passwordHash = await hashPassword(pCheck.value);
@@ -340,7 +346,7 @@ export async function handleLogin(
     `SELECT id, username, username_lower, email, email_lower, password_hash,
             role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at
      FROM users
-     WHERE username_lower = ? OR email_lower = ?
+     WHERE username_lower = ? OR (email_lower IS NOT NULL AND email_lower = ?)
      LIMIT 1`,
   )
     .bind(identLower, identLower)
@@ -377,6 +383,39 @@ export async function handleLogout(
     const tokenHash = await hashToken(token);
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
   }
+  return { status: 200, body: { ok: true } };
+}
+
+export async function handleDeleteMe(
+  request: Request,
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const auth = await authenticateRequest(env, request, { touchLastSeen: false });
+  if (!auth.ok) return { status: auth.status, body: { error: auth.error } };
+
+  let payload: Record<string, unknown> = {};
+  try {
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch { /* missing body -> password required */ }
+  const password = typeof payload?.password === 'string' ? payload.password : '';
+  if (!password) return { status: 400, body: { error: 'Password is required to delete your account' } };
+
+  const row = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?')
+    .bind(auth.user.id)
+    .first<{ password_hash: string }>();
+  if (!row || !(await verifyPassword(password, row.password_hash))) {
+    return { status: 401, body: { error: 'Incorrect password' } };
+  }
+
+  const id = auth.user.id;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
+    env.DB.prepare("UPDATE matches SET p1_user_id = NULL, p1_name = 'Deleted Player' WHERE p1_user_id = ?").bind(id),
+    env.DB.prepare("UPDATE matches SET p2_user_id = NULL, p2_name = 'Deleted Player' WHERE p2_user_id = ?").bind(id),
+    env.DB.prepare('UPDATE matches SET winner_user_id = NULL WHERE winner_user_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),
+  ]);
+
   return { status: 200, body: { ok: true } };
 }
 

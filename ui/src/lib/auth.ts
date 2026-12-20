@@ -6,7 +6,7 @@ export type UserRole = 'player' | 'mod' | 'admin';
 export interface AuthUser {
   id: string;
   username: string;
-  email: string;
+  email: string | null;
   role: UserRole;
   banned: boolean;
   banReason: string | null;
@@ -78,7 +78,7 @@ export async function fetchCurrentUser(): Promise<AuthUser | null> {
 
 export async function registerAccount(input: {
   username: string;
-  email: string;
+  email?: string;
   password: string;
 }): Promise<AuthUser> {
   const data = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/register', {
@@ -101,6 +101,11 @@ export async function loginAccount(input: {
   });
   setSessionToken(data.token);
   return data.user;
+}
+
+export async function deleteAccount(password: string): Promise<void> {
+  await apiFetch('/api/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) });
+  setSessionToken(null);
 }
 
 export async function logoutAccount(): Promise<void> {

@@ -106,3 +106,142 @@ describe('Admin asset validation & RoomEngine match end callback', () => {
     expect(ended[1].winnerSeat).toBe(0);
   });
 });
+
+// ---- Username-only accounts & self-serve deletion (in-memory SQLite standing in for D1) ----
+// Loaded via process.getBuiltinModule so the root typecheck needs no @types/node.
+const proc = (globalThis as unknown as { process: { getBuiltinModule(id: string): any } }).process;
+const { DatabaseSync } = proc.getBuiltinModule('node:sqlite');
+const SCHEMA = "-- Cloudflare D1 schema for naruto-tcg-db (accounts, sessions, PvP matches, admin content).\n-- Player accounts need only username + password; email is optional (NULL when not provided).\n\nCREATE TABLE IF NOT EXISTS users (\n        id TEXT PRIMARY KEY,\n        username TEXT UNIQUE NOT NULL,\n        username_lower TEXT UNIQUE NOT NULL,\n        email TEXT UNIQUE,\n        email_lower TEXT UNIQUE,\n        password_hash TEXT NOT NULL,\n        role TEXT NOT NULL DEFAULT 'player',\n        banned INTEGER NOT NULL DEFAULT 0,\n        ban_reason TEXT,\n        wins INTEGER NOT NULL DEFAULT 0,\n        losses INTEGER NOT NULL DEFAULT 0,\n        elo INTEGER NOT NULL DEFAULT 1000,\n        created_at INTEGER NOT NULL,\n        last_seen_at INTEGER NOT NULL\n      );\n\nCREATE TABLE IF NOT EXISTS sessions (\n        token_hash TEXT PRIMARY KEY,\n        user_id TEXT NOT NULL,\n        expires_at INTEGER NOT NULL,\n        created_at INTEGER NOT NULL\n      );\nCREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);\n\nCREATE TABLE IF NOT EXISTS matches (\n        id TEXT PRIMARY KEY,\n        room_code TEXT NOT NULL,\n        format TEXT NOT NULL,\n        p1_user_id TEXT,\n        p1_name TEXT NOT NULL,\n        p2_user_id TEXT,\n        p2_name TEXT NOT NULL,\n        winner_seat INTEGER,\n        winner_user_id TEXT,\n        reason TEXT,\n        created_at INTEGER NOT NULL\n      );\nCREATE INDEX IF NOT EXISTS idx_matches_created_at ON matches(created_at DESC);\n\nCREATE TABLE IF NOT EXISTS site_config (\n        key TEXT PRIMARY KEY,\n        value TEXT NOT NULL,\n        updated_at INTEGER NOT NULL\n      );\n\nCREATE TABLE IF NOT EXISTS custom_assets (\n        id TEXT PRIMARY KEY,\n        kind TEXT NOT NULL,\n        name TEXT NOT NULL,\n        mime_type TEXT NOT NULL,\n        data_b64 TEXT NOT NULL,\n        image_url TEXT,\n        created_at INTEGER NOT NULL,\n        created_by TEXT\n      );\n\nCREATE TABLE IF NOT EXISTS card_overrides (\n        card_id TEXT PRIMARY KEY,\n        display_name TEXT NOT NULL,\n        subtitle TEXT,\n        notes TEXT,\n        updated_at INTEGER NOT NULL,\n        updated_by TEXT\n      );\n";
+import worker from '../src/index';
+import type { Env } from '../src/cf-types';
+
+function memoryD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(SCHEMA);
+  const wrap = (sql: string, args: unknown[] = []): any => ({
+    bind: (...values: unknown[]) => wrap(sql, values),
+    first: async (col?: string) => {
+      const row = db.prepare(sql).get(...(args as never[])) as Record<string, unknown> | undefined;
+      if (!row) return null;
+      return col ? row[col] : { ...row };
+    },
+    all: async () => ({ results: db.prepare(sql).all(...(args as never[])).map((r: Record<string, unknown>) => ({ ...r })), success: true }),
+    run: async () => {
+      db.prepare(sql).run(...(args as never[]));
+      return { results: [], success: true };
+    },
+    _exec: () => db.prepare(sql).run(...(args as never[])),
+  });
+  return {
+    raw: db,
+    prepare: (sql: string) => wrap(sql),
+    batch: async (stmts: { _exec: () => void }[]) => stmts.map((s) => { s._exec(); return { results: [], success: true }; }),
+  };
+}
+
+async function call(env: Env, method: string, path: string, body?: unknown, token?: string) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Origin: 'https://narutotcgonline.com' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await worker.fetch(
+    new Request('https://api.test' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }),
+    env,
+  );
+  return { status: res.status, body: (await res.json()) as Record<string, any> };
+}
+
+describe('Username-only accounts & DELETE /api/auth/me', () => {
+  let d1: ReturnType<typeof memoryD1>;
+  let env: Env;
+
+
+
+  const fresh = () => {
+    d1 = memoryD1();
+    env = { DB: d1 } as unknown as Env;
+  };
+
+  it('registers with username + password only (email null) and logs in by username', async () => {
+    fresh();
+    const reg = await call(env, 'POST', '/api/auth/register', { username: 'Sakura', password: 'medical1' });
+    expect(reg.status).toBe(201);
+    expect(reg.body.user.email).toBeNull();
+    expect(reg.body.user.role).toBe('player');
+    const me = await call(env, 'GET', '/api/auth/me', undefined, reg.body.token);
+    expect(me.status).toBe(200);
+    expect(me.body.user.email).toBeNull();
+
+    const blank = await call(env, 'POST', '/api/auth/register', { username: 'Ino_Y', email: '  ', password: 'flowers1' });
+    expect(blank.status).toBe(201);
+    expect(blank.body.user.email).toBeNull();
+    const rows = d1.raw.prepare('SELECT email, email_lower FROM users').all() as { email: unknown; email_lower: unknown }[];
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.email === null && r.email_lower === null)).toBe(true);
+
+    const login = await call(env, 'POST', '/api/auth/login', { identifier: 'sAkUrA', password: 'medical1' });
+    expect(login.status).toBe(200);
+    expect(login.body.user.username).toBe('Sakura');
+
+    const bad = await call(env, 'POST', '/api/auth/register', { username: 'BadMail', email: 'not-an-email', password: 'abcdef' });
+    expect(bad.status).toBe(400);
+  });
+
+  it('grants admin to the admin email registration and allows login by email', async () => {
+    fresh();
+    const reg = await call(env, 'POST', '/api/auth/register', { username: 'Boss', email: 'Admin@Test.Local', password: 'abcdef' });
+    expect(reg.status).toBe(201);
+    expect(reg.body.user.role).toBe('player');
+    const envAdmin = { DB: d1, ADMIN_EMAIL: 'boss@example.com' } as unknown as Env;
+    const adm = await call(envAdmin, 'POST', '/api/auth/register', { username: 'SiteBoss', email: 'BOSS@example.com', password: 'abcdef' });
+    expect(adm.status).toBe(201);
+    expect(adm.body.user.role).toBe('admin');
+    const login = await call(env, 'POST', '/api/auth/login', { identifier: 'boss@example.com', password: 'abcdef' });
+    expect(login.status).toBe(200);
+    expect(login.body.user.username).toBe('SiteBoss');
+    const dup = await call(env, 'POST', '/api/auth/register', { username: 'Other', email: 'boss@example.com', password: 'abcdef' });
+    expect(dup.status).toBe(409);
+  });
+
+  it('lets a signed-in user delete their own account, sessions, and anonymize matches', async () => {
+    fresh();
+    const a = await call(env, 'POST', '/api/auth/register', { username: 'Leaver', password: 'abcdef' });
+    const b = await call(env, 'POST', '/api/auth/register', { username: 'Stayer', password: 'abcdef' });
+    const a2 = await call(env, 'POST', '/api/auth/login', { identifier: 'Leaver', password: 'abcdef' });
+    const aid = a.body.user.id, bid = b.body.user.id;
+    d1.raw.prepare(
+      `INSERT INTO matches (id, room_code, format, p1_user_id, p1_name, p2_user_id, p2_name, winner_seat, winner_user_id, reason, created_at)
+       VALUES ('m1', 'ABCD', 'standard', ?, 'Leaver', ?, 'Stayer', 0, ?, 'life', 1),
+              ('m2', 'EFGH', 'standard', ?, 'Stayer', ?, 'Leaver', 1, ?, 'resign', 2)`,
+    ).run(aid, bid, aid, bid, aid, aid);
+
+    const noAuth = await call(env, 'DELETE', '/api/auth/me', { password: 'abcdef' });
+    expect(noAuth.status).toBe(401);
+    const noPw = await call(env, 'DELETE', '/api/auth/me', {}, a.body.token);
+    expect(noPw.status).toBe(400);
+    const wrong = await call(env, 'DELETE', '/api/auth/me', { password: 'nope!!' }, a.body.token);
+    expect(wrong.status).toBe(401);
+    expect((d1.raw.prepare('SELECT COUNT(*) c FROM users').get() as { c: number }).c).toBe(2);
+
+    const del = await call(env, 'DELETE', '/api/auth/me', { password: 'abcdef' }, a.body.token);
+    expect(del.status).toBe(200);
+    expect(del.body.ok).toBe(true);
+    expect(d1.raw.prepare('SELECT username FROM users').all()).toEqual([{ username: 'Stayer' }]);
+    expect((d1.raw.prepare('SELECT COUNT(*) c FROM sessions WHERE user_id = ?').get(aid) as { c: number }).c).toBe(0);
+    expect((d1.raw.prepare('SELECT COUNT(*) c FROM sessions WHERE user_id = ?').get(bid) as { c: number }).c).toBe(1);
+    const ms = d1.raw.prepare('SELECT id, p1_user_id, p1_name, p2_user_id, p2_name, winner_user_id FROM matches ORDER BY id').all();
+    expect(ms).toEqual([
+      { id: 'm1', p1_user_id: null, p1_name: 'Deleted Player', p2_user_id: bid, p2_name: 'Stayer', winner_user_id: null },
+      { id: 'm2', p1_user_id: bid, p1_name: 'Stayer', p2_user_id: null, p2_name: 'Deleted Player', winner_user_id: null },
+    ]);
+    expect((await call(env, 'GET', '/api/auth/me', undefined, a2.body.token)).status).toBe(401);
+  });
+
+  it('searches admin users without tripping over NULL emails', async () => {
+    fresh();
+    const adm = await call({ DB: d1, ADMIN_EMAIL: 'boss@example.com' } as unknown as Env, 'POST', '/api/auth/register', { username: 'SiteBoss', email: 'boss@example.com', password: 'abcdef' });
+    await call(env, 'POST', '/api/auth/register', { username: 'NoMail', password: 'abcdef' });
+    const res = await call(env, 'GET', '/api/admin/users?q=nomail', undefined, adm.body.token);
+    expect(res.status).toBe(200);
+    expect(res.body.users.map((u: { username: string }) => u.username)).toEqual(['NoMail']);
+    expect(res.body.users[0].email).toBeNull();
+  });
+});

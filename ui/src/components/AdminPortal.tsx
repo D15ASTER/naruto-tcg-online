@@ -353,7 +353,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                   <div key={u.id} className={'adm-row' + (u.banned ? ' banned' : '')}>
                     <div className="adm-row-main">
                       <b>@{u.username} {u.banned && <span className="adm-tag bad">BANNED</span>}</b>
-                      <small>{u.email}</small>
+                      <small>{u.email || 'Username-only'}</small>
                       <small className="adm-nums">ELO {u.elo} · {u.wins}W-{u.losses}L{u.banReason ? ' · ' + u.banReason : ''}</small>
                     </div>
                     <div className="adm-row-acts">
