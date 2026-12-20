@@ -12,7 +12,7 @@ import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, ALT_LEADER_SKINS, isGoldHoloId, type Cosmetics } from './lib/art';
+import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref }
@@ -819,7 +819,8 @@ function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authU
   const [pick, setPick] = useState(cardId ?? 'ST01-001-GOLD');
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
   const id = firstLogin ? pick : (cardId ?? pick);
-  const base = id.replace(/-GOLD$/, '');
+  const altId = id.replace(/-GOLD$/, '');
+  const base = LEADER_ALT_BASE[altId] ?? altId;
   const gold = isGoldHoloId(id);
   const need = gold ? 5 : 1;
   const refs = authUser?.referralCount ?? 0;
