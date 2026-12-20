@@ -132,9 +132,9 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <path d="M100 14l74 43v86l-74 43-74-43V57z" /><path d="M100 38l54 31v62l-54 31-54-31V69z" strokeDasharray="6 4" />
         </svg>
         <header className="hm-head">
-          <button type="button" className={'hm-acct' + (authUser ? ' on' : '')} onClick={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} aria-label={authUser ? 'Account ' + authUser.username : 'Sign In'}>
+          <button type="button" className={'hm-acct' + (authUser ? ' on' : '')} onClick={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} aria-label={authUser ? 'Account (@' + authUser.username + ')' : 'Sign In'}>
             <UserIcon />
-            <span>{authUser ? '@' + authUser.username : 'Sign In'}</span>
+            {!authUser && <span>Sign In</span>}
           </button>
           <img className="hm-logo" src={import.meta.env.BASE_URL + 'assets/ntcgo-logo.png'} alt="NARUTO CARD GAME" />
           <div className="hm-hud-right">

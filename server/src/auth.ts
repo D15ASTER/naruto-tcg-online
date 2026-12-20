@@ -20,6 +20,7 @@ export interface UserRow {
   last_seen_at: number;
   referral_count?: number;
   alt_leaders_unlocked?: number;
+  username_changes?: number;
 }
 
 export interface PublicUser {
@@ -36,6 +37,7 @@ export interface PublicUser {
   lastSeenAt: number;
   referralCount: number;
   altLeadersUnlocked: boolean;
+  usernameChanges: number;
 }
 
 export const DEFAULT_ADMIN_EMAIL = 'collinsellsinternet@gmail.com';
@@ -183,6 +185,7 @@ export function toPublicUser(row: UserRow): PublicUser {
     lastSeenAt: row.last_seen_at,
     referralCount: row.referral_count ?? 0,
     altLeadersUnlocked: row.alt_leaders_unlocked === 1 || row.role === 'admin',
+    usernameChanges: Number(row.username_changes ?? 0),
   };
 }
 
@@ -217,7 +220,7 @@ export async function authenticateRequest(
 
   const row = await env.DB.prepare(
     `SELECT u.id, u.username, u.username_lower, u.email, u.email_lower, u.password_hash,
-            u.role, u.banned, u.ban_reason, u.wins, u.losses, u.elo, u.created_at, u.last_seen_at, u.referral_count, u.alt_leaders_unlocked,
+            u.role, u.banned, u.ban_reason, u.wins, u.losses, u.elo, u.created_at, u.last_seen_at, u.referral_count, u.alt_leaders_unlocked, u.username_changes,
             s.expires_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
@@ -344,6 +347,7 @@ export async function handleRegister(
     lastSeenAt: now,
     referralCount: 0,
     altLeadersUnlocked: role === 'admin',
+    usernameChanges: 0,
   };
 
   return { status: 201, body: { token, user } };
@@ -369,7 +373,7 @@ export async function handleLogin(
   const identLower = rawIdentifier.toLowerCase();
   const row = await env.DB.prepare(
     `SELECT id, username, username_lower, email, email_lower, password_hash,
-            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked
+            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked, username_changes
      FROM users
      WHERE username_lower = ? OR (email_lower IS NOT NULL AND email_lower = ?)
      LIMIT 1`,
@@ -444,6 +448,68 @@ export async function handleDeleteMe(
   return { status: 200, body: { ok: true } };
 }
 
+export async function handleChangeUsername(
+  request: Request,
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const auth = await authenticateRequest(env, request, { touchLastSeen: false });
+  if (!auth.ok) return { status: auth.status, body: { error: auth.error } };
+
+  let payload: Record<string, unknown>;
+  try {
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return { status: 400, body: { error: 'Invalid JSON body' } };
+  }
+
+  const uCheck = validateUsername(payload?.username);
+  if (!uCheck.ok) return { status: 400, body: { error: uCheck.error } };
+  const username = uCheck.value;
+  const usernameLower = username.toLowerCase();
+  const id = auth.user.id;
+
+  const row = await env.DB.prepare(
+    `SELECT id, username, username_lower, email, email_lower, password_hash,
+            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked, username_changes
+     FROM users WHERE id = ?`,
+  ).bind(id).first<UserRow>();
+  if (!row) return { status: 401, body: { error: 'Account not found' } };
+
+  if (username === row.username) {
+    return { status: 400, body: { error: 'That is already your username' } };
+  }
+
+  const taken = await env.DB.prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ? LIMIT 1')
+    .bind(username, id)
+    .first<{ id: string }>();
+  if (taken) return { status: 409, body: { error: 'That username is already taken' } };
+
+  const changes = Number(row.username_changes ?? 0);
+  if (row.role !== 'admin' && changes >= 1) {
+    return { status: 403, body: { error: 'You have already used your one-time username change.' } };
+  }
+
+  // matches.p1_name/p2_name are denormalized snapshots; keep them in sync. Referrals join by user id (referred_by).
+  // Guard non-admins in SQL too so concurrent requests cannot spend the change twice.
+  const upd = await env.DB.prepare(
+    "UPDATE users SET username = ?, username_lower = ?, username_changes = COALESCE(username_changes, 0) + 1 WHERE id = ? AND (role = 'admin' OR COALESCE(username_changes, 0) < 1)",
+  ).bind(username, usernameLower, id).run();
+  if (upd.meta && upd.meta.changes === 0) {
+    return { status: 403, body: { error: 'You have already used your one-time username change.' } };
+  }
+  await env.DB.batch([
+    env.DB.prepare('UPDATE matches SET p1_name = ? WHERE p1_user_id = ?').bind(username, id),
+    env.DB.prepare('UPDATE matches SET p2_name = ? WHERE p2_user_id = ?').bind(username, id),
+  ]);
+
+  const fresh = await env.DB.prepare(
+    `SELECT id, username, username_lower, email, email_lower, password_hash,
+            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked, username_changes
+     FROM users WHERE id = ?`,
+  ).bind(id).first<UserRow>();
+  return { status: 200, body: { ok: true, user: toPublicUser(fresh ?? { ...row, username, username_changes: changes + 1 }) } };
+}
+
 export async function handleMe(
   request: Request,
   env: Env,
@@ -479,6 +545,7 @@ export async function handleLeaderboard(
         id: r.id,
         username: r.username,
         role: r.role,
+        isDev: r.role === 'admin',
         wins: r.wins,
         losses: r.losses,
         elo: r.elo,

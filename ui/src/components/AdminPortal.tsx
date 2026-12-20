@@ -494,7 +494,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
               <div className="adm-list">
                 {leaders.map((r, i) => (
                   <div key={r.id} className="adm-row compact">
-                    <b>#{i + 1} @{r.username}</b>
+                    <b>#{i + 1} <span className={r.role === 'admin' ? 'dev-gold-name' : undefined}>@{r.username}</span></b>
                     <span className="adm-nums">ELO {r.elo} · {r.wins}W-{r.losses}L</span>
                   </div>
                 ))}

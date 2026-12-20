@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { loginAccount, logoutAccount, registerAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, REF_CODE_KEY, type AuthUser } from '../lib/auth';
+import { changeUsername, loginAccount, logoutAccount, registerAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, REF_CODE_KEY, type AuthUser } from '../lib/auth';
 import { savePlayerName } from '../lib/pvp';
 import { LogOutIcon, ShieldIcon, SheetHead, UserIcon } from './Icons';
 
@@ -22,6 +22,31 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
   const [showEmail, setShowEmail] = useState(false);
   const [ref, setRef] = useState(() => { try { return sessionStorage.getItem(REF_CODE_KEY) ?? ''; } catch { return ''; } });
   const [copied, setCopied] = useState(false);
+  const [newName, setNewName] = useState(user?.username ?? '');
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [renameErr, setRenameErr] = useState<string | null>(null);
+  const [renameOk, setRenameOk] = useState(false);
+
+  const isDevAcct = user?.role === 'admin';
+  const canRename = Boolean(user && (isDevAcct || (user.usernameChanges ?? 0) < 1));
+  const handleRename = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setRenameErr(null);
+    setRenameOk(false);
+    setRenameBusy(true);
+    try {
+      const next = await changeUsername(newName.trim());
+      savePlayerName(next.username);
+      onAuth(next);
+      setNewName(next.username);
+      setRenameOk(true);
+    } catch (ex) {
+      setRenameErr(ex instanceof Error ? ex.message : 'Could not change username');
+    } finally {
+      setRenameBusy(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -64,11 +89,28 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
               <div className="auth-avatar"><UserIcon /></div>
               <div className="auth-meta">
                 <div className="auth-name-row">
-                  <b>@{user.username}</b>
+                  <b className={isDevAcct ? 'dev-gold-name' : undefined}>@{user.username}</b>
                   {user.role !== 'player' && <span className={'auth-role r-' + user.role}>{user.role.toUpperCase()}</span>}
                 </div>
                 {user.email && <small>{user.email}</small>}
               </div>
+            </div>
+            <div className="auth-card acct-rename">
+              <div className="auth-refer-head"><b>Change Username</b></div>
+              {canRename ? (
+                <form className="acct-rename" onSubmit={handleRename}>
+                  <div className="acct-rename-row">
+                    <input className="pvp-input" type="text" maxLength={18} value={newName} placeholder={user.username} autoComplete="off" spellCheck={false} aria-label="New username"
+                      onChange={(e) => { setNewName(e.target.value); setRenameOk(false); }} />
+                    <button type="submit" className="btn" disabled={renameBusy || !newName.trim() || newName.trim() === user.username}>{renameBusy ? 'Saving…' : 'Save'}</button>
+                  </div>
+                  <small>{isDevAcct ? 'Unlimited changes (Dev)' : '1 free username change available'}</small>
+                  {renameErr && <p className="pvp-err" role="alert">{renameErr}</p>}
+                  {renameOk && <small className="acct-rename-ok" role="status">Username updated.</small>}
+                </form>
+              ) : (
+                <span className="acct-rename-used">Username change used (1/1)</span>
+              )}
             </div>
             <div className="auth-stats">
               <div><small>ELO</small><b>{user.elo}</b></div>

@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS users (
         last_seen_at INTEGER NOT NULL,
         referred_by TEXT,
         referral_count INTEGER NOT NULL DEFAULT 0,
-        alt_leaders_unlocked INTEGER NOT NULL DEFAULT 0
+        alt_leaders_unlocked INTEGER NOT NULL DEFAULT 0,
+        username_changes INTEGER NOT NULL DEFAULT 0
       );
 -- Referral unlock for Leader Alt Arts (live D1 migrated with ALTER TABLE; every account that existed before was grandfathered with alt_leaders_unlocked = 1).
 

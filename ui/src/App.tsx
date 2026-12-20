@@ -113,6 +113,13 @@ function aiCallout(e: GameEvent, s: GameState, you: PlayerId, oppName: string): 
   }
 }
 
+/** Renders text, painting each occurrence of a dev/admin username in gold. */
+function devName(text: string, name: string, gold: boolean): ReactNode {
+  if (!gold || !name || !text.includes(name)) return text;
+  const parts = text.split(name);
+  return parts.flatMap((p, i) => (i === 0 ? [p] : [<span key={i} className="dev-gold-name">{name}</span>, p]));
+}
+
 function eventText(e: GameEvent | undefined, you: PlayerId, oppName: string): string {
   const verb = e && VERB[e.type];
   if (!e || !verb) return '';
@@ -167,6 +174,8 @@ export function App() {
   const YOU: PlayerId = isPvp ? seatToPlayer(pvp.stateMsg!.seat) : SOLO_YOU;
   const AI: PlayerId = YOU === 'p1' ? 'p2' : 'p1';
   const oppName = isPvp ? pvp.stateMsg!.opponentName : 'AI';
+  const oppDev = isPvp && pvp.stateMsg!.opponentIsDev === true;
+  const oppLabel = (text: string) => devName(text, oppName, oppDev);
   const s = isPvp ? pvp.stateMsg!.state : soloS;
   const [sel, setSel] = useState<Sel | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -596,14 +605,14 @@ export function App() {
               {s.chain.map((l, i) => <img key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
               <span className="prio">{s.priority === YOU ? 'Your priority' : s.priority === AI ? 'AI priority' : 'Resolving'}</span>
             </div>
-          ) : <span className="phase-line">{[
+          ) : <span className="phase-line">{oppLabel([
             'Turn ' + s.turn,
             targeting || fxOn ? prompt : s.awaitingMulligan === YOU ? 'Keep this hand or draw a new one'
               : decider === YOU && s.step === 'counter' ? 'Response'
               : s.pendingChoice?.player === YOU ? 'Choose a card'
               : s.activePlayer === YOU ? 'Your turn' : oppName + "'s turn",
             !targeting && !fxOn && s.phase,
-          ].filter(Boolean).join(' · ')}</span>}
+          ].filter(Boolean).join(' · '))}</span>}
         </section>
 
         <section className={'side you' + (s.activePlayer === YOU ? ' active' : '')}><div className="arena">{charRow(YOU)}</div>{supportRow(YOU)}{resbar(YOU)}</section>
@@ -635,7 +644,7 @@ export function App() {
           <div className="scrim" onClick={() => setJournal(false)}>
             <div className="sheet journal" role="dialog" aria-label="Battle journal" onClick={(e) => e.stopPropagation()}>
               <SheetHead title="Journal" onClose={() => setJournal(false)} />
-              <ol>{log.length ? log.map((t, i) => <li key={i}>{t}</li>) : <li>No actions yet.</li>}</ol>
+              <ol>{log.length ? log.map((t, i) => <li key={i}>{oppLabel(t)}</li>) : <li>No actions yet.</li>}</ol>
               <button type="button" className="btn ghost" onClick={() => setJournal(false)}>Close</button>
             </div>
           </div>
@@ -728,8 +737,8 @@ export function App() {
         })()}
 
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
-        {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppName} reconnecting…</div>}
-        {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{callout.text}</div>}
+        {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppLabel(oppName + ' reconnecting…')}</div>}
+        {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'slash' ? <div key={c.key} className="bvfx bvfx-slash" aria-hidden="true"><i /></div>
           : c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
@@ -770,11 +779,11 @@ export function App() {
             <div className="scrim">
               <div className="sheet rps-modal" role="dialog" aria-label="Rock Paper Scissors">
                 <span className="rps-kicker">Turn Order · Round {rps.round}</span>
-                <h3>{rps.winner === YOU ? 'You Won! Choose Turn Order' : rps.winner === AI ? oppName + ' Won RPS' : 'Rock, Paper, Scissors'}</h3>
-                {lastSummary && <p className="rps-sub">{lastSummary}</p>}
+                <h3>{rps.winner === YOU ? 'You Won! Choose Turn Order' : rps.winner === AI ? oppLabel(oppName + ' Won RPS') : 'Rock, Paper, Scissors'}</h3>
+                {lastSummary && <p className="rps-sub">{oppLabel(lastSummary)}</p>}
                 {!rps.winner ? (
                   myPick ? (
-                    <p className="rps-wait">Locked in <b>{cap(myPick)}</b> — waiting for {oppName}{oppPicked ? '…' : '…'}</p>
+                    <p className="rps-wait">Locked in <b>{cap(myPick)}</b> — waiting for {oppLabel(oppName)}{oppPicked ? '…' : '…'}</p>
                   ) : (
                     <div className="rps-choices">
                       {(['rock', 'paper', 'scissors'] as const).map((c) => (
@@ -794,7 +803,7 @@ export function App() {
                     </button>
                   </div>
                 ) : (
-                  <p className="rps-wait">{oppName} is choosing whether to go First or Second…</p>
+                  <p className="rps-wait">{oppLabel(oppName)} is choosing whether to go First or Second…</p>
                 )}
               </div>
             </div>
@@ -820,7 +829,7 @@ export function App() {
               <div className="choices">
                 {s.pendingChoice.options.map((o) => (
                   <button type="button" key={o.key} className="choice" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: o.key })}>
-                    <img src={artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppName} {o.zone}</small></span>
+                    <img src={artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppLabel(oppName)} {o.zone}</small></span>
                   </button>
                 ))}
               </div>
@@ -838,10 +847,10 @@ export function App() {
             <div className="scrim">
               <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')}>
                 <h2>{s.winner === YOU ? 'Victory' : 'Defeat'}</h2>
-                <p>{reason} · Turn {s.turn}</p>
+                <p>{oppLabel(reason)} · Turn {s.turn}</p>
                 {isPvp ? <>
                   <button type="button" className="btn" disabled={!!pvp.stateMsg!.yourRematchVote} onClick={() => pvpRef.current?.sendRematch()}>
-                    {pvp.stateMsg!.yourRematchVote ? 'Waiting for ' + oppName + ' (' + pvp.stateMsg!.rematchVotes + '/2)'
+                    {pvp.stateMsg!.yourRematchVote ? oppLabel('Waiting for ' + oppName + ' (' + pvp.stateMsg!.rematchVotes + '/2)')
                       : pvp.stateMsg!.rematchVotes > 0 ? 'Accept Rematch (' + pvp.stateMsg!.rematchVotes + '/2)' : 'Rematch'}
                   </button>
                   <button type="button" className="btn ghost" onClick={leavePvp}>Leave Room</button>

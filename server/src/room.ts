@@ -15,6 +15,7 @@ export interface SeatRecord {
   clientId: string;
   userId?: string;
   name: string;
+  isDev?: boolean;
   deck: DeckList;
   format: Format;
   cosmetics: PlayerCosmetics;
@@ -27,6 +28,7 @@ export interface JoinInput {
   clientId: string;
   userId?: string;
   name?: string;
+  isDev?: boolean;
   deck: DeckPayload;
   cosmetics?: PlayerCosmetics;
   send: (msg: ServerMessage) => void;
@@ -136,6 +138,7 @@ export class RoomEngine {
         existing.send = input.send;
         existing.connected = true;
         existing.disconnectedAt = null;
+        if (input.isDev !== undefined) existing.isDev = input.isDev;
         if (this.state) {
           this.broadcastState();
         } else {
@@ -158,6 +161,7 @@ export class RoomEngine {
         clientId,
         userId: input.userId,
         name: sanitizeName(input.name, 'Shinobi 1'),
+        isDev: input.isDev === true,
         deck: validated.deck,
         format: validated.format,
         cosmetics: sanitizeCosmetics(input.cosmetics),
@@ -181,6 +185,7 @@ export class RoomEngine {
         clientId,
         userId: input.userId,
         name: sanitizeName(input.name, 'Shinobi 2'),
+        isDev: input.isDev === true,
         deck: validated.deck,
         format: validated.format,
         cosmetics: sanitizeCosmetics(input.cosmetics),
@@ -365,6 +370,8 @@ export class RoomEngine {
         state: redactStateForSeat(this.state, seat),
         legal,
         opponentName: opp?.name ?? 'Opponent',
+        opponentIsDev: opp?.isDev === true,
+        youIsDev: rec.isDev === true,
         opponentCosmetics: opp?.cosmetics ?? {},
         opponentConnected: opp?.connected ?? false,
         rematchVotes: this.rematchVotes.size,
@@ -394,6 +401,8 @@ export class RoomDO {
     const code = (request.headers.get('X-Room-Code') ?? url.pathname.split('/').pop() ?? 'ROOM').toUpperCase();
     const authUserId = request.headers.get('X-User-Id') || undefined;
     const authUserName = request.headers.get('X-User-Name') || undefined;
+    const devHeader = request.headers.get('X-User-Dev');
+    const authUserIsDev = devHeader === null ? undefined : devHeader === '1';
 
     if (!this.engine) {
       this.engine = new RoomEngine(code, {
@@ -424,6 +433,7 @@ export class RoomDO {
           clientId: msg.clientId,
           userId: authUserId,
           name: authUserName ?? msg.name,
+          isDev: authUserIsDev,
           deck: msg.deck,
           cosmetics: msg.cosmetics,
           send,

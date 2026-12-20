@@ -17,6 +17,7 @@ export interface AuthUser {
   lastSeenAt: number;
   referralCount?: number;
   altLeadersUnlocked?: boolean;
+  usernameChanges?: number;
 }
 
 const SESSION_KEY = 'naruto_tcg_session_v1';
@@ -145,4 +146,12 @@ export async function logoutAccount(): Promise<void> {
     await apiFetch('/api/auth/logout', { method: 'POST' });
   } catch { /* ignore network errors on logout */ }
   setSessionToken(null);
+}
+
+export async function changeUsername(username: string): Promise<AuthUser> {
+  const data = await apiFetch<{ ok: boolean; user: AuthUser }>('/api/auth/username', {
+    method: 'POST',
+    body: JSON.stringify({ username }),
+  });
+  return data.user;
 }

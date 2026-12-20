@@ -1,6 +1,6 @@
 // Cloudflare Worker entrypoint for Naruto TCG Simulator Online PvP, Accounts & Admin Portal.
 import { handleAdminRequest, handleGetAsset, handleGetCustomCardImage, handleListCustomCards, handlePublicConfig, handleSubmitBug, isMaintenanceMode } from './admin';
-import { authenticateRequest, handleDeleteMe, handleLeaderboard, handleLogin, handleLogout, handleMe, handleRegister } from './auth';
+import { authenticateRequest, handleDeleteMe, handleLeaderboard, handleChangeUsername, handleLogin, handleLogout, handleMe, handleRegister } from './auth';
 import type { Env } from './cf-types';
 import { MatchmakerDO, generateRoomCode, normalizeRoomCode } from './matchmaker';
 import { RoomDO } from './room';
@@ -66,6 +66,10 @@ export default {
       const res = await handleMe(request, env);
       return json(request, res.body, res.status);
     }
+    if (request.method === 'POST' && pathname === '/api/auth/username') {
+      const res = await handleChangeUsername(request, env);
+      return json(request, res.body, res.status);
+    }
     if (request.method === 'DELETE' && pathname === '/api/auth/me') {
       const res = await handleDeleteMe(request, env);
       return json(request, res.body, res.status);
@@ -128,6 +132,7 @@ export default {
       const headers = new Headers(request.headers);
       headers.set('X-User-Id', auth.user.id);
       headers.set('X-User-Name', auth.user.username);
+      headers.set('X-User-Dev', auth.user.role === 'admin' ? '1' : '0');
       return stub.fetch(new Request(request.url, { method: request.method, headers }));
     }
 
@@ -145,6 +150,7 @@ export default {
       headers.set('X-Room-Code', code);
       headers.set('X-User-Id', auth.user.id);
       headers.set('X-User-Name', auth.user.username);
+      headers.set('X-User-Dev', auth.user.role === 'admin' ? '1' : '0');
       return stub.fetch(new Request(request.url, { method: request.method, headers }));
     }
 

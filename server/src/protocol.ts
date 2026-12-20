@@ -44,6 +44,8 @@ export type ServerMessage =
       state: GameState;
       legal: Action[];
       opponentName: string;
+      opponentIsDev?: boolean;
+      youIsDev?: boolean;
       opponentCosmetics: PlayerCosmetics;
       opponentConnected: boolean;
       rematchVotes: number;
