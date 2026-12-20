@@ -84,7 +84,11 @@ export const ART = import.meta.glob<string>('../../../data/assets/**/*.webp', { 
 /** Admin-only unreleased preview cards for private holo/render testing (never in cards.json or decks). */
 const UNRELEASED_ART: Record<string, string> = {
   'UNRELEASED-SASUKE': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-SASUKE.jpg',
-  'UNRELEASED-KONAN': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-KONAN.jpg',
+  'UNRELEASED-KONAN': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-KONAN.jpg?v=2',
+  'UNRELEASED-SASORI': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-SASORI.jpg',
+  'UNRELEASED-ITACHI': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-ITACHI.jpg',
+  'UNRELEASED-NARUTO': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-NARUTO.jpg',
+  'UNRELEASED-HINATA': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-HINATA.jpg',
 };
 const baseChar = requireCard('N-003');
 export const UNRELEASED_CARDS: CardData[] = [
@@ -97,10 +101,38 @@ export const UNRELEASED_CARDS: CardData[] = [
   },
   {
     ...baseChar,
-    id: 'UNRELEASED-KONAN', type: 'character', color: 'green', rarity: 'C',
+    id: 'UNRELEASED-KONAN', type: 'character', color: 'green', rarity: 'L',
     name: { en: 'Konan', fr: null, ja: null },
     stats: { power: 6, damage: 3, health: 6, life: null },
     traits: ['Special', 'Akatsuki'], keywords: [], skills: [], support: null, art: '',
+  },
+  {
+    ...baseChar,
+    id: 'UNRELEASED-SASORI', type: 'character', color: 'red', rarity: 'L',
+    name: { en: 'Sasori', fr: null, ja: null },
+    stats: { power: 6, damage: 3, health: 6, life: null },
+    traits: ['Special', 'Akatsuki'], keywords: [], skills: [], support: null, art: '',
+  },
+  {
+    ...baseChar,
+    id: 'UNRELEASED-ITACHI', type: 'character', color: 'red', rarity: 'L',
+    name: { en: 'Itachi Uchiha', fr: null, ja: null },
+    stats: { power: 6, damage: 3, health: 6, life: null },
+    traits: ['Illusion', 'Uchiha Clan', 'Akatsuki'], keywords: [], skills: [], support: null, art: '',
+  },
+  {
+    ...baseChar,
+    id: 'UNRELEASED-NARUTO', type: 'character', color: 'red', rarity: 'L',
+    name: { en: 'Naruto Uzumaki', fr: null, ja: null },
+    stats: { power: 6, damage: 3, health: 6, life: null },
+    traits: ['Special', 'Hidden Leaf Village'], keywords: [], skills: [], support: null, art: '',
+  },
+  {
+    ...baseChar,
+    id: 'UNRELEASED-HINATA', type: 'character', color: 'blue', rarity: 'L',
+    name: { en: 'Hinata Hyuga', fr: null, ja: null },
+    stats: { power: 6, damage: 3, health: 6, life: null },
+    traits: ['Taijutsu', 'Hidden Leaf Village'], keywords: [], skills: [], support: null, art: '',
   },
 ];
 export const artOf = (id: string) => {
