@@ -18,6 +18,8 @@ export interface UserRow {
   elo: number;
   created_at: number;
   last_seen_at: number;
+  referral_count?: number;
+  alt_leaders_unlocked?: number;
 }
 
 export interface PublicUser {
@@ -32,6 +34,8 @@ export interface PublicUser {
   elo: number;
   createdAt: number;
   lastSeenAt: number;
+  referralCount: number;
+  altLeadersUnlocked: boolean;
 }
 
 export const DEFAULT_ADMIN_EMAIL = 'collinsellsinternet@gmail.com';
@@ -177,6 +181,8 @@ export function toPublicUser(row: UserRow): PublicUser {
     elo: row.elo,
     createdAt: row.created_at,
     lastSeenAt: row.last_seen_at,
+    referralCount: row.referral_count ?? 0,
+    altLeadersUnlocked: row.alt_leaders_unlocked === 1 || row.role === 'admin',
   };
 }
 
@@ -211,7 +217,7 @@ export async function authenticateRequest(
 
   const row = await env.DB.prepare(
     `SELECT u.id, u.username, u.username_lower, u.email, u.email_lower, u.password_hash,
-            u.role, u.banned, u.ban_reason, u.wins, u.losses, u.elo, u.created_at, u.last_seen_at,
+            u.role, u.banned, u.ban_reason, u.wins, u.losses, u.elo, u.created_at, u.last_seen_at, u.referral_count, u.alt_leaders_unlocked,
             s.expires_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
@@ -298,13 +304,30 @@ export async function handleRegister(
   const now = Date.now();
   const passwordHash = await hashPassword(pCheck.value);
 
+  // Optional referral: a matching existing username (case-insensitive) credits the referrer and unlocks their Alt Art Leaders.
+  let referredBy: string | null = null;
+  const ref = typeof payload.ref === 'string' ? payload.ref.trim().replace(/^@/, '') : '';
+  if (ref && ref.toLowerCase() !== usernameLower) {
+    const referrer = await env.DB.prepare('SELECT id FROM users WHERE username_lower = ? LIMIT 1')
+      .bind(ref.toLowerCase())
+      .first<{ id: string }>();
+    referredBy = referrer?.id ?? null;
+  }
+
+  // New accounts start locked (admins are always treated as unlocked).
   await env.DB.prepare(
     `INSERT INTO users
-      (id, username, username_lower, email, email_lower, password_hash, role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 0, 0, 1000, ?, ?)`,
+      (id, username, username_lower, email, email_lower, password_hash, role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referred_by, referral_count, alt_leaders_unlocked)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 0, 0, 1000, ?, ?, ?, 0, 0)`,
   )
-    .bind(id, username, usernameLower, email, emailLower, passwordHash, role, now, now)
+    .bind(id, username, usernameLower, email, emailLower, passwordHash, role, now, now, referredBy)
     .run();
+
+  if (referredBy) {
+    await env.DB.prepare('UPDATE users SET referral_count = referral_count + 1, alt_leaders_unlocked = 1 WHERE id = ?')
+      .bind(referredBy)
+      .run();
+  }
 
   const token = await createSession(env.DB, id, now);
   const user: PublicUser = {
@@ -319,6 +342,8 @@ export async function handleRegister(
     elo: 1000,
     createdAt: now,
     lastSeenAt: now,
+    referralCount: 0,
+    altLeadersUnlocked: role === 'admin',
   };
 
   return { status: 201, body: { token, user } };
@@ -344,7 +369,7 @@ export async function handleLogin(
   const identLower = rawIdentifier.toLowerCase();
   const row = await env.DB.prepare(
     `SELECT id, username, username_lower, email, email_lower, password_hash,
-            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at
+            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked
      FROM users
      WHERE username_lower = ? OR (email_lower IS NOT NULL AND email_lower = ?)
      LIMIT 1`,

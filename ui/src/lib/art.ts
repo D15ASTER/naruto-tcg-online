@@ -222,6 +222,20 @@ export const CARD_SKIN_OPTIONS: Record<string, string[]> = {
   'N-001': ['ST01-001'],
   'N-012': ['ST02-001'],
 };
+/** Referral-locked Leader Alt Arts (ST01-001 Naruto, ST02-001 Sasuke). Character SAMPLE-* skins are never locked. */
+export const ALT_LEADER_SKINS = ['ST01-001', 'ST02-001'];
+/** Copy of cosmetics with locked Leader Alt Art skins unequipped (global + every per-deck entry). Returns the same object when nothing is locked. */
+export function withoutAltLeaders(c: Cosmetics): Cosmetics {
+  const strip = (skins?: Record<string, string>) => {
+    if (!skins || !Object.values(skins).some((v) => ALT_LEADER_SKINS.includes(v))) return skins;
+    return Object.fromEntries(Object.entries(skins).filter(([, v]) => !ALT_LEADER_SKINS.includes(v)));
+  };
+  const cardSkins = strip(c.cardSkins);
+  let byDeck = c.byDeck;
+  if (byDeck && Object.values(byDeck).some((d) => strip(d.cardSkins) !== d.cardSkins))
+    byDeck = Object.fromEntries(Object.entries(byDeck).map(([k, d]) => [k, { ...d, cardSkins: strip(d.cardSkins) }]));
+  return cardSkins === c.cardSkins && byDeck === c.byDeck ? c : { ...c, cardSkins, byDeck };
+}
 export const cardDisplayId = (cardId: string, c: Cosmetics) => c.cardSkins?.[cardId] ?? cardId;
 export const cardArtFor = (cardId: string, c: Cosmetics) => artOf(cardDisplayId(cardId, c)) ?? artOf(cardId);
 /** Equipped Leader Alt Art skin for a Leader id (null when Default or not a Leader with skins). */

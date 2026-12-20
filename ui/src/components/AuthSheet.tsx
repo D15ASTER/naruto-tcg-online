@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { loginAccount, logoutAccount, registerAccount, type AuthUser } from '../lib/auth';
+import { loginAccount, logoutAccount, registerAccount, canUseAltLeaders, copyText, inviteLink, REF_CODE_KEY, type AuthUser } from '../lib/auth';
 import { savePlayerName } from '../lib/pvp';
 import { LogOutIcon, ShieldIcon, SheetHead, UserIcon } from './Icons';
 
@@ -12,7 +12,7 @@ interface AuthSheetProps {
 }
 
 export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSheetProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>(() => { try { return sessionStorage.getItem(REF_CODE_KEY) ? 'register' : 'login'; } catch { return 'login'; } });
   const [identifier, setIdentifier] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -20,6 +20,8 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [showEmail, setShowEmail] = useState(false);
+  const [ref, setRef] = useState(() => { try { return sessionStorage.getItem(REF_CODE_KEY) ?? ''; } catch { return ''; } });
+  const [copied, setCopied] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -29,7 +31,8 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
       const nextUser =
         mode === 'login'
           ? await loginAccount({ identifier: identifier.trim(), password })
-          : await registerAccount({ username: username.trim(), email: showEmail ? email.trim() || undefined : undefined, password });
+          : await registerAccount({ username: username.trim(), email: showEmail ? email.trim() || undefined : undefined, password, ref: ref.trim() || undefined });
+      if (mode === 'register') { try { sessionStorage.removeItem(REF_CODE_KEY); } catch { /* ignore */ } }
       savePlayerName(nextUser.username);
       onAuth(nextUser);
     } catch (ex) {
@@ -77,6 +80,17 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
                 <ShieldIcon /> Open Admin Portal
               </button>
             )}
+            <div className="auth-card auth-refer">
+              <div className="auth-refer-head"><b>Refer a Friend</b><small>{inviteLink(user.username).replace('https://', '')}</small></div>
+              <button type="button" className="btn ghost" onClick={async () => { if (await copyText(inviteLink(user.username))) { setCopied(true); setTimeout(() => setCopied(false), 1800); } }}>
+                {copied ? 'Copied!' : 'Copy Invite Link'}
+              </button>
+              <p className="auth-foot-note auth-note-left">
+                {canUseAltLeaders(user)
+                  ? 'Alt Art Leaders unlocked' + ((user.referralCount ?? 0) > 0 ? ' · ' + user.referralCount + ' friend' + (user.referralCount === 1 ? '' : 's') + ' referred' : '')
+                  : 'Refer 1 friend to unlock Alt Art Leaders (' + Math.min(user.referralCount ?? 0, 1) + '/1)'}
+              </p>
+            </div>
             <button type="button" className="btn ghost" disabled={busy} onClick={handleLogout}>
               <LogOutIcon /> {busy ? 'Signing out…' : 'Sign Out'}
             </button>
@@ -101,6 +115,10 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
                   <input type="text" autoComplete="username" required minLength={3} maxLength={18} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="3-18 chars (letters, numbers, _ -)" />
                 </label>
                 <p className="auth-foot-note auth-note-left">Username &amp; password only — no email required.</p>
+                <label className="auth-field">
+                  <span>Referred by (username, optional)</span>
+                  <input type="text" autoComplete="off" maxLength={19} value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Friend's username" />
+                </label>
                 {showEmail ? (
                   <label className="auth-field">
                     <span>Email (optional)</span>

@@ -15,6 +15,8 @@ export interface AuthUser {
   elo: number;
   createdAt: number;
   lastSeenAt: number;
+  referralCount?: number;
+  altLeadersUnlocked?: boolean;
 }
 
 const SESSION_KEY = 'naruto_tcg_session_v1';
@@ -64,6 +66,32 @@ export async function apiFetch<T = Record<string, unknown>>(
   return data as T;
 }
 
+export const REF_CODE_KEY = 'ntcgo_ref_code';
+export const canUseAltLeaders = (u: AuthUser | null | undefined) => Boolean(u && (u.altLeadersUnlocked || u.role === 'admin'));
+export const inviteLink = (username: string) => 'https://narutotcgonline.com/?ref=' + encodeURIComponent(username);
+export async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back below */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
+/** Stores ?ref=<username> from an invite link so Sign Up can prefill "Referred by". */
+export function captureRefCode(): void {
+  try {
+    const url = new URL(location.href);
+    const ref = url.searchParams.get('ref')?.trim();
+    if (!ref) return;
+    sessionStorage.setItem(REF_CODE_KEY, ref.replace(/^@/, '').slice(0, 18));
+    url.searchParams.delete('ref');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  } catch { /* ignore */ }
+}
+
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   if (!getSessionToken()) return null;
   try {
@@ -80,6 +108,7 @@ export async function registerAccount(input: {
   username: string;
   email?: string;
   password: string;
+  ref?: string;
 }): Promise<AuthUser> {
   const data = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/register', {
     method: 'POST',

@@ -4,6 +4,9 @@ import { App } from './App';
 import './styles.css';
 import './styles/holo-card.css';
 import { loadFx } from './lib/sfx';
+import { captureRefCode } from './lib/auth';
+
+captureRefCode();
 
 if (!loadFx()) document.documentElement.classList.add('reduced-fx');
 

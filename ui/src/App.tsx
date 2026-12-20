@@ -14,9 +14,9 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
-import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
+import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, withoutAltLeaders, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession } from './lib/pvp';
-import { fetchCurrentUser, getSessionToken, logoutAccount, type AuthUser } from './lib/auth';
+import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
 import { getSiteData, refreshSiteData, subscribeSiteData, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
@@ -183,7 +183,10 @@ export function App() {
   const [screen, setScreen] = useState<'home' | 'duel'>(params.has('deck') ? 'duel' : 'home');
   const [started, setStarted] = useState(false); // a duel was started from the Home menu
   const [cosmeticsAll, setCosmeticsState] = useState<Cosmetics>(loadCosmetics);
-  const cosmetics = deckCosmetics(setup.you, cosmeticsAll); // the active deck's cosmetics
+  // Referral lock: Leader Alt Arts (ST01-001 / ST02-001) only render for unlocked accounts; saved picks are kept for when they unlock.
+  const altLeadersOk = canUseAltLeaders(authUser) || (!authReady && Boolean(getSessionToken())); // keep saved skins while the session check is pending
+  const shownCosmeticsAll = altLeadersOk ? cosmeticsAll : withoutAltLeaders(cosmeticsAll);
+  const cosmetics = deckCosmetics(setup.you, shownCosmeticsAll); // the active deck's cosmetics
   const [customDecks, setCustomDecksState] = useState(loadCustomDecks);
   DECKS = allDecks(customDecks.filter((d) => validateDeck(d).ok)); // only legal custom decks are playable
   const setCustomDecks = (d: typeof customDecks) => { setCustomDecksState(d); saveCustomDecks(d); };
@@ -543,7 +546,7 @@ export function App() {
 
   const pvpDeckOpts = (name: string) => {
     const active = findDeck(setup.you) ?? DECKS[0];
-    return { name, deck: deckToPayload(active), cosmetics: cosmeticsToPayload(deckCosmetics(active.key, cosmeticsAll)) };
+    return { name, deck: deckToPayload(active), cosmetics: cosmeticsToPayload(deckCosmetics(active.key, shownCosmeticsAll)) };
   };
   if (maint && !isAdmin) {
     if (!authReady) return <div className="app mnt" aria-busy="true" />; // hold until the session check settles

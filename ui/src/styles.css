@@ -1408,3 +1408,13 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .fx-targeting .char.fx-picked .card, .fx-targeting .char.fx-picked { box-shadow: 0 0 0 3px #ffd86a, 0 0 26px rgba(255,216,106,.95); }
 .fx-targeting .char.fx-picked .card::after { content: '✓'; position: absolute; top: 4px; right: 4px; z-index: 3; width: 20px; height: 20px; border-radius: 50%;
   display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #1a1206; background: #ffd86a; }
+
+/* Referral lock: Alt Art Leaders (ST01-001 / ST02-001) */
+.auth-refer { flex-direction: column; align-items: stretch; gap: 8px; }
+.auth-refer-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.auth-refer-head small { color: var(--surface-textMuted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-locked { opacity: .55; cursor: not-allowed; }
+.cs-locked .card { position: relative; }
+.cs-lock { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,.78); border: 1px solid rgba(255,255,255,.25); color: #fff; font: 700 9px 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; font-style: normal; white-space: nowrap; }
+.cs-lock-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font: 600 12.5px 'Barlow Semi Condensed', sans-serif; }
+.cs-lock-note .btn { flex: none; width: auto; padding: 6px 12px; font-size: 12px; }

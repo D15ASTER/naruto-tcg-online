@@ -9,10 +9,10 @@ import { NarutoHoloCard } from './components/NarutoHoloCard';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
-import { apiFetch, deleteAccount, type AuthUser } from './lib/auth';
+import { apiFetch, deleteAccount, canUseAltLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, type Cosmetics } from './lib/art';
+import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref }
@@ -288,7 +288,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       {modal === 'support' && (
         <SupportModal isAdmin={authUser?.role === 'admin'} onOpenAdmin={() => { setModal(null); setShowAdmin(true); }} onClose={() => setModal(null)} />
       )}
-      {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} onClose={() => setCoverFor(null)} />}
+      {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} authUser={authUser} onClose={() => setCoverFor(null)} />}
       {inspect && <CardInspector card={inspect.card} shown={inspect.art} onClose={() => setInspect(null)} />}
     </main></div>
   );
@@ -625,7 +625,9 @@ function DeckEditor({ deck, onSave, onCancel }: { deck: CustomDeck; onSave: (d: 
 
 const TABS = [['cover', 'Cover'], ['summon', 'Summon'], ['chakra', 'Chakra'], ['sleeve', 'Sleeves'], ['playmat', 'Playmat'], ['skins', 'Skins']] as const;
 /** Per-deck cosmetics sheet: cover, Summon card art, Chakra card art, sleeves, playmat, rarity skins. Visual only. */
-function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckKey: string; decks: StarterDeck[]; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onClose: () => void }) {
+function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose }: { deckKey: string; decks: StarterDeck[]; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; authUser: AuthUser | null; onClose: () => void }) {
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const altLeadersOk = canUseAltLeaders(authUser);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('cover');
   const cd = decks.find((d) => d.key === deckKey)!;
   const customCards = useCustomCards();
@@ -700,14 +702,24 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
         <h3>Card &amp; Leader Rarity Skins</h3>
         <p className="hm-note">Equip a Manga or Alt Art variant for this deck in Solo Duels. Visual only; rules are unchanged.</p>
         {skinBases.length === 0 && <p className="hm-note">No cards in this deck have Alt Art variants yet.</p>}
+        {!altLeadersOk && skinBases.some((b) => CARD_SKIN_OPTIONS[b].some((id) => ALT_LEADER_SKINS.includes(id))) && (
+          <div className="cs-lock-note">
+            <span>{authUser ? 'Refer 1 friend to unlock Alt Art Leaders' : 'Sign in & refer 1 friend to unlock Alt Art Leaders'}</span>
+            {authUser && <button type="button" className="btn ghost" onClick={async () => { if (await copyText(inviteLink(authUser.username))) { setInviteCopied(true); setTimeout(() => setInviteCopied(false), 1800); } }}>{inviteCopied ? 'Copied!' : 'Copy Invite Link'}</button>}
+          </div>
+        )}
         {skinBases.map((base) => {
-          const sel = dc.cardSkins?.[base] ?? base;
-          const opt = (id: string, label: string) => (
-            <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '')} aria-pressed={sel === id} onClick={() => set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } })}>
-              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" /></NarutoHoloCard></span>
+          const saved = dc.cardSkins?.[base] ?? base;
+          const sel = !altLeadersOk && ALT_LEADER_SKINS.includes(saved) ? base : saved; // locked Alt Art Leaders render as Default
+          const opt = (id: string, label: string) => {
+            const locked = !altLeadersOk && ALT_LEADER_SKINS.includes(id);
+            return (
+            <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} disabled={locked} onClick={() => set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } })}>
+              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" /></NarutoHoloCard>{locked && <i className="cs-lock">Locked</i>}</span>
               <small>{label}{sel === id ? ' · Equipped' : ''}</small>
             </button>
-          );
+            );
+          };
           return (
             <div key={base} className="cs-row">
               <b>{getCardDisplayName(requireCard(base))} <small>{idPrefix(base)}{requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
