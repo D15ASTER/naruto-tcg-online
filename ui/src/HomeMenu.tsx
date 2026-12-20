@@ -138,6 +138,12 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </button>
           <img className="hm-logo" src={import.meta.env.BASE_URL + 'assets/ntcgo-logo.png'} alt="NARUTO CARD GAME" />
           <div className="hm-hud-right">
+            <button type="button" className="hm-reload" aria-label="Reload app" title="Reload" onClick={() => window.location.reload()}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
             <button type="button" className="hm-gear" aria-label="Settings" onClick={() => setModal('settings')}><Icon n="gear" /></button>
           </div>
         </header>

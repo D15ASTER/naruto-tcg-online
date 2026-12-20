@@ -841,7 +841,11 @@ button:not(.card):not(:disabled):active { transform: scale(.97); }
 .db-leader-art img { width: 100%; height: 100%; }
 
 /* Official NARUTO CARD GAME logo, dead-centered in the Home header */
-.hm-head:has(.hm-logo) { display: grid; grid-template-columns: 44px 1fr 44px; }
+.hm-head:has(.hm-logo) { display: grid; grid-template-columns: 84px 1fr 84px; }
+.hm-reload { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid rgba(255,214,170,.16); border-radius: 10px; background: rgba(255,255,255,.05); color: var(--surface-textSecondary); cursor: pointer; padding: 0; transition: transform .18s ease, color .15s ease; }
+.hm-reload svg { width: 16px; height: 16px; }
+.hm-reload:hover { color: var(--surface-textPrimary); }
+.hm-reload:active { transform: scale(.93) rotate(-60deg); }
 .hm-head:has(.hm-logo) .hm-hud-right { justify-self: end; }
 .hm-logo { justify-self: center; display: block; height: 46px; width: auto; max-width: min(220px, 100%); object-fit: contain; }
 
