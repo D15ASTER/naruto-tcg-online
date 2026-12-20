@@ -1102,3 +1102,71 @@ a.set-link svg { width: 16px; height: 16px; flex: none; color: var(--surface-tex
 .mnt-bar button { flex: none; min-height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); cursor: pointer; background: var(--surface-3);
   box-shadow: inset 0 0 0 1px var(--border-strong); font: 700 10.5px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
+
+/* ---------- redesign-draft: Home lobby (game-ui-ux + naruto-tcg-ui + game-visuals) ---------- */
+.frame.home.lobby { gap: 12px; padding: max(10px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+  background: radial-gradient(120% 34% at 50% 0%, rgba(24,34,58,.9), transparent 75%), radial-gradient(90% 30% at 50% 30%, color-mix(in srgb, var(--lc) 9%, transparent), transparent 70%), linear-gradient(180deg, #0a0f1c 0%, #070a13 55%, #05070d 100%); }
+.frame.home.lobby .hm-seal { opacity: .045; }
+.frame.home.lobby .hm-head { padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); }
+.frame.home.lobby .hm-head:has(.hm-logo) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.frame.home.lobby .hm-acct { justify-self: start; height: 36px; border-radius: var(--r-md); background: var(--surface-2); box-shadow: var(--hl-top); }
+.frame.home.lobby .hm-gear { width: 40px; min-width: 40px; min-height: 40px; }
+.frame.home.lobby .hm-logo { height: 44px; }
+.frame.home.lobby .hm-hero { height: clamp(240px, 36dvh, 310px); border-radius: var(--r-lg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lc) 55%, transparent), 0 0 22px -6px color-mix(in srgb, var(--lc) 45%, transparent), 0 14px 30px rgba(0,0,0,.5); }
+.frame.home.lobby .hm-hero::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lc) 40%, rgba(255,255,255,.08)), inset 0 -100px 70px -30px rgba(4,6,11,.96); }
+.frame.home.lobby .hm-hero::before { opacity: .32; }
+.frame.home.lobby .hm-cta-row .hm-solo, .frame.home.lobby .hm-pvp { min-height: 56px; font-size: 17px; letter-spacing: .09em; }
+.frame.home.lobby .hm-cta-row .hm-solo { background: linear-gradient(180deg, #ff9433, #f97316 60%, #e0610a); box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 6px 16px rgba(249,115,22,.22); }
+.frame.home.lobby .hm-pvp { border: 0; background: linear-gradient(180deg, #1b2438, #121a2b); box-shadow: inset 0 0 0 1px rgba(249,115,22,.85), inset 0 1px 0 rgba(255,255,255,.08), 0 6px 16px rgba(0,0,0,.35); }
+.frame.home.lobby .hm-grid { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; gap: 8px; }
+.frame.home.lobby .hm-grid .t-rules { grid-column: auto; min-height: 0; }
+.frame.home.lobby .hm-tile { min-height: 104px; align-items: center; justify-content: flex-end; gap: 4px; padding: 48px 6px 11px; text-align: center;
+  border: 1px solid var(--border-subtle); border-radius: var(--r-lg); background: linear-gradient(180deg, var(--surface-2), var(--surface-1)); box-shadow: var(--hl-top); }
+.frame.home.lobby .hm-badge { top: 10px; left: 50%; margin-left: -18px; width: 36px; height: 36px; border-radius: var(--r-md); }
+.frame.home.lobby .hm-badge svg { width: 20px; height: 20px; }
+.frame.home.lobby .hm-tile b { font-size: 12.5px; letter-spacing: .02em; white-space: nowrap; }
+.frame.home.lobby .hm-tile small { font-size: 10.5px; }
+.frame.home.lobby .hm-foot { padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+
+/* ---------- redesign-draft: Duel battlefield ---------- */
+.app.duel .frame { background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='none' stroke='%23a8bddf' stroke-opacity='.035'%3E%3Ccircle cx='60' cy='60' r='44'/%3E%3Ccircle cx='60' cy='60' r='30' stroke-dasharray='3 4'/%3E%3Cpath d='M60 16v88M16 60h88M29 29l62 62M91 29L29 91'/%3E%3C/g%3E%3C/svg%3E") 50% 46% / 120px 120px,
+  radial-gradient(80% 34% at 50% 46%, rgba(60,84,130,.10), transparent 72%),
+  linear-gradient(180deg, #090d18, #070a12 50%, #06080f); }
+.app.duel .frame[data-playmat]:not([data-playmat="leaf"]) { background:
+  var(--pm-tex) 0 0 / var(--pm-size, 120px 120px),
+  radial-gradient(90% 36% at 50% 0%, var(--pm-top), transparent 70%),
+  linear-gradient(180deg, #0a0f1c, var(--field-bg) 50%, #0a0f1c); }
+.app.duel .resbar { height: 50px; padding: 0 6px; border-radius: var(--r-md); background: rgba(10,15,28,.72); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--hl-top); }
+.life-meter { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 46px; flex: none; }
+.res-leader .life { display: flex; align-items: baseline; justify-content: center; gap: 1px; text-shadow: none; font-size: 17px; color: #ffb26b; font-variant-numeric: tabular-nums; }
+.res-leader .life small { font: 700 10px/1 'Barlow Semi Condensed', sans-serif; color: #8f9bb0; }
+.life-bar { display: block; height: 5px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,.10); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.life-bar i { display: block; height: 100%; background: #ff8a24; transition: width .3s var(--ease-out); }
+.life-bar { -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 calc(5% - .5px), transparent calc(5% - .5px) 5%); mask-image: repeating-linear-gradient(90deg, #000 0 calc(5% - .5px), transparent calc(5% - .5px) 5%); }
+.life-meter.mid .res-leader .life, .life-meter.mid .life { color: #ffd86a; } .life-meter.mid .life-bar i { background: #e0b23a; }
+.life-meter.low .life { color: #ff6b5e; } .life-meter.low .life-bar i { background: #e5483b; }
+.app.duel .center { min-height: 24px; background: rgba(6,9,17,.96); }
+.app.duel .phase-line { color: #dbe2ee; letter-spacing: .12em; }
+.app.duel .center.mine .phase-line { color: #ffb26b; }
+.app.duel .slot { border: 1px solid rgba(160,185,225,.13); }
+.app.duel .arena { background: linear-gradient(180deg, rgba(12,18,32,.5), rgba(7,11,20,.5)); }
+.card.legal { animation: none; box-shadow: 0 0 0 1.5px #ff9a3d, 0 -2px 0 0 #ffd08a, 0 0 10px rgba(249,115,22,.45); }
+.card { transition: transform .18s var(--ease-out), scale .16s var(--ease-out), box-shadow .2s; }
+.card:active { scale: .96; }
+.app.duel .hand { padding-top: 6px; }
+
+/* game-feel: tiered shake + impact ring (GPU transform/opacity only) */
+.shake-md .frame { animation: bshake .32s ease-out both; }
+.shake-lg .frame { animation: bshake-lg .42s ease-out both; }
+@keyframes bshake-lg { 0%, 100% { transform: none; } 15% { transform: translate(-7px, 4px); } 35% { transform: translate(6px, -4px); } 55% { transform: translate(-4px, 2px); } 75% { transform: translate(2px, -1px); } }
+.impact-ring { position: absolute; left: 50%; z-index: 28; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; pointer-events: none;
+  border: 2px solid rgba(255,120,80,.9); box-shadow: 0 0 18px rgba(255,90,60,.45), inset 0 0 14px rgba(255,140,90,.35); animation: impact-ring .45s var(--ease-out) both; }
+.impact-ring.p2 { top: 20%; } .impact-ring.p1 { top: 66%; }
+@keyframes impact-ring { from { opacity: .9; transform: scale(.3); } to { opacity: 0; transform: scale(1.25); } }
+.hit-pop { font-variant-numeric: tabular-nums; }
+.reduced .impact-ring, .reduced-fx .impact-ring { display: none; }
+.reduced .shake-md .frame, .reduced .shake-lg .frame, .reduced-fx .shake-md .frame, .reduced-fx .shake-lg .frame { animation: none; }
+@media (prefers-reduced-motion: reduce) { .impact-ring { display: none; } .shake-md .frame, .shake-lg .frame { animation: none; } }
+.app.duel .sslot { border: 1px solid rgba(160,185,225,.13); background: rgba(255,255,255,.012); }

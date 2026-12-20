@@ -417,6 +417,7 @@ export function App() {
   const resbar = (p: PlayerId) => {
     const pl = s.players[p];
     const up = pl.chakra.filter((c) => c.faceUp).length;
+    const maxLife = requireCard(pl.leaderId)?.stats.life ?? 20;
     const pile = (n: number, label: string, inner?: ReactNode) => <span className="pile">{inner}<b>{n}</b><small>{label}</small></span>;
     return (
       <div className={'resbar ' + p + (s.activePlayer === p ? ' active' : '') + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')}>
@@ -433,7 +434,10 @@ export function App() {
             onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>Trash</small></button>
           {p === AI && pile(pl.hand.length, 'Hand', <i className="deck-stack back" />)}
         </div>
-        <div className="res-leader">{leaderOf(p)}<b key={pl.life} className="life" aria-label={'Life ' + pl.life}>{pl.life}</b></div>
+        <div className="res-leader">{leaderOf(p)}<span className={'life-meter' + (pl.life <= maxLife / 4 ? ' low' : pl.life <= maxLife / 2 ? ' mid' : '')}>
+          <b key={pl.life} className="life" aria-label={'Life ' + pl.life + ' of ' + maxLife}>{pl.life}<small>/{maxLife}</small></b>
+          <span className="life-bar" aria-hidden="true"><i style={{ width: Math.max(0, Math.min(100, (pl.life / maxLife) * 100)) + '%' }} /></span>
+        </span></div>
       </div>
     );
   };
@@ -537,7 +541,7 @@ export function App() {
     onPvpCancel={() => pvpRef.current?.disconnect()} /></>;
 
   return (<>{adminBar}
-    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'slash') ? 'hit-shake ' : '') + (targeting ? 'targeting' : '')}>
+    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'slash' || c.kind === 'hit') ? 'shake-md ' : '') + (targeting ? 'targeting' : '')}>
       <main className="frame" ref={frameRef} data-playmat={cosmetics.playmat ?? 'leaf'}>
         <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')}>
           <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button></div>
@@ -692,7 +696,7 @@ export function App() {
             {c.kind === 'manga' ? <><i className="rd-rays" /><i className="rd-ring" /><i className="rd-slash" /></> : <><i className="rd-pring" /><i className="bv-surge" /></>}
           </div>
         ) : c.kind === 'slash' ? <div key={c.key} className="bvfx bvfx-slash" aria-hidden="true"><i /></div>
-          : c.kind === 'hit' ? <b key={c.key} className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b> : null)}
+          : c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
 
         {sel && selCard && (
           <div className="scrim" onClick={() => setSel(null)}>

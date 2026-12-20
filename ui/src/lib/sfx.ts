@@ -3,6 +3,9 @@ const KEY = 'naruto-tcg:sfx:v1';
 export const loadSfx = (): boolean => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
 export const saveSfx = (on: boolean) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private mode */ } };
 let on = loadSfx();
+// Perceptual slider: square the 0..1 value, true silence at 0. Repeated cues get +/-4% pitch so they don't sound robotic.
+const amp = () => vol * vol;
+const vary = () => 1 + (Math.random() - 0.5) * 0.08;
 export const setSfx = (v: boolean) => { on = v; saveSfx(v); };
 export const sfxOn = () => on;
 
@@ -18,23 +21,25 @@ function ac(): AudioContext | null {
 if (typeof window !== 'undefined') window.addEventListener('pointerdown', () => { if (on) ac(); }, { once: true, passive: true });
 
 function tone(freq: number, dur: number, type: OscillatorType, gain: number, slideTo?: number, delay = 0) {
+  if (amp() <= 0) return;
   const c = on ? ac() : null; if (!c) return;
   try {
     const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * vol || 0.0001, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.type = type;
+    const v = vary(); o.frequency.setValueAtTime(freq * v, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo * v, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * amp() || 0.0001, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
   } catch { /* ignore audio errors */ }
 }
 function noise(dur: number, gain: number, from: number, to: number) {
+  if (amp() <= 0) return;
   const c = on ? ac() : null; if (!c) return;
   try {
-    const t = c.currentTime, buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = buf.getChannelData(0);
+    const t = c.currentTime, pv = vary(), buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
     const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-    src.buffer = buf; f.type = 'bandpass'; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
-    g.gain.setValueAtTime(gain * vol || 0.0001, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.buffer = buf; f.type = 'bandpass'; f.frequency.setValueAtTime(from * pv, t); f.frequency.exponentialRampToValueAtTime(to * pv, t + dur);
+    g.gain.setValueAtTime(gain * amp() || 0.0001, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f).connect(g).connect(c.destination); src.start(t);
   } catch { /* ignore audio errors */ }
 }
