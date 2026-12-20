@@ -133,7 +133,14 @@ export async function handlePublicConfig(
     };
   }
 
-  return { status: 200, body: { config, assets, cardOverrides } };
+  // Per-card admin Gloss/Holo overrides: { [artId]: 'common' | 'rare' | 'super-rare' | 'secret-rare' }.
+  let holoGlossOverrides: Record<string, string> = {};
+  try {
+    const row = await env.DB.prepare("SELECT value FROM site_config WHERE key = 'holo_gloss_overrides'").first<{ value: string }>();
+    if (row?.value) holoGlossOverrides = JSON.parse(row.value) as Record<string, string>;
+  } catch { /* bad JSON -> no overrides */ }
+
+  return { status: 200, body: { config, assets, cardOverrides, holoGlossOverrides } };
 }
 
 export async function handleGetAsset(
@@ -481,6 +488,29 @@ export async function handleAdminRequest(
 
     const config = await getSiteConfig(env.DB);
     return { status: 200, body: { ok: true, config } };
+  }
+
+  // PUT /api/admin/holo-gloss  { cardId, gloss }  (gloss null/'' = back to Auto default)
+  if (method === 'PUT' && pathname === '/api/admin/holo-gloss') {
+    let payload: Record<string, unknown>;
+    try { payload = (await request.json()) as Record<string, unknown>; }
+    catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+    const cardId = typeof payload.cardId === 'string' ? payload.cardId.trim().slice(0, 48) : '';
+    if (!cardId) return { status: 400, body: { error: 'cardId is required' } };
+    const gloss = payload.gloss == null ? '' : String(payload.gloss);
+    if (gloss && !['common', 'rare', 'super-rare', 'secret-rare'].includes(gloss)) {
+      return { status: 400, body: { error: 'gloss must be common, rare, super-rare, secret-rare, or empty for Auto' } };
+    }
+    let map: Record<string, string> = {};
+    try {
+      const row = await env.DB.prepare("SELECT value FROM site_config WHERE key = 'holo_gloss_overrides'").first<{ value: string }>();
+      if (row?.value) map = JSON.parse(row.value) as Record<string, string>;
+    } catch { map = {}; }
+    if (gloss) map[cardId] = gloss; else delete map[cardId];
+    await env.DB.prepare(
+      "INSERT INTO site_config (key, value, updated_at) VALUES ('holo_gloss_overrides', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+    ).bind(JSON.stringify(map), Date.now()).run();
+    return { status: 200, body: { ok: true, holoGlossOverrides: map } };
   }
 
   // POST /api/admin/assets

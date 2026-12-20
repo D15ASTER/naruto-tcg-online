@@ -74,7 +74,7 @@ export default {
     // ---- Public Config, Assets & Leaderboard ----
     if (request.method === 'GET' && pathname === '/api/public/config') {
       const res = await handlePublicConfig(request, env);
-      return json(request, res.body, res.status, { 'Cache-Control': 'public, max-age=15' });
+      return json(request, res.body, res.status, { 'Cache-Control': 'no-store' });
     }
 
     const assetMatch = pathname.match(/^\/api\/assets\/([^/]+)$/);

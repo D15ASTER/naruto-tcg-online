@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CARDS, getCard, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloGlossOverride } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
-import { NarutoHoloCard } from './NarutoHoloCard';
+import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 
 const W = 354, H = 516; // 59:86 card ratio, crisp but fast on iPhone
+type Gloss = HoloRarity | 'auto';
+const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Matte / No Holo)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo']];
+const savedGloss = (artId: string): Gloss => (getHoloGlossOverride(artId) as HoloRarity | undefined) ?? 'auto';
 type Tool = 'cut' | 'restore' | 'wand' | 'pan';
 type Pt = { x: number; y: number };
 interface Entry { artId: string; card: CardData; label: string; tag: string }
@@ -47,6 +50,7 @@ export function HoloMaskEditor() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [gloss, setGloss] = useState<Gloss>('auto');
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
 
   const viewRef = useRef<HTMLCanvasElement>(null);
@@ -136,7 +140,7 @@ export function HoloMaskEditor() {
     if (!sel) return;
     let alive = true;
     setLoading(true); setMsg(null); setPreview(false); resetView();
-    undoRef.current = []; setUndoCount(0);
+    undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId));
     (async () => {
       const art = mk(), mask = mk();
       const actx = art.getContext('2d')!, mctx = mask.getContext('2d')!;
@@ -309,12 +313,25 @@ export function HoloMaskEditor() {
     setBusy(true); setMsg(null);
     try {
       await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId, dataUrl }) });
+      if (gloss !== savedGloss(sel.artId)) await putGloss();
       await refreshSiteData(true);
-      bump((n) => n + 1);
       setMsg({ ok: true, text: 'Mask saved for ' + sel.artId + '. The live site now uses it.' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Save failed' }); }
     finally { setBusy(false); }
   };
+  const putGloss = () => apiFetch('/api/admin/holo-gloss', { method: 'PUT', body: JSON.stringify({ cardId: sel!.artId, gloss: gloss === 'auto' ? '' : gloss }) });
+  const saveGloss = async () => {
+    if (!sel) return;
+    setBusy(true); setMsg(null);
+    try {
+      await putGloss();
+      await refreshSiteData(true);
+      bump((n) => n + 1);
+      setMsg({ ok: true, text: 'Gloss type saved for ' + sel.artId + '. Everyone sees it on their next load.' });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Gloss save failed' }); }
+    finally { setBusy(false); }
+  };
+
   const remove = async () => {
     if (!sel) return;
     const ids = getSavedHoloMaskIds(sel.artId);
@@ -363,9 +380,18 @@ export function HoloMaskEditor() {
         <button type="button" className={'hm-chip' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Live Holo Preview'}</button>
       </div>
 
+      <div className="hme-tools" role="group" aria-label="Gloss / Holo Type">
+        <label className="hme-slider"><span>Gloss / Holo Type</span>
+          <select className="pvp-input" value={gloss} onChange={(e) => setGloss(e.target.value as Gloss)}>
+            {GLOSS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+        </label>
+        <button type="button" className="hm-chip" disabled={busy || gloss === savedGloss(sel.artId)} onClick={() => void saveGloss()}>Save Gloss</button>
+      </div>
+
       <div className="hme-stage">
         {preview
-          ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
+          ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl} glossOverride={gloss}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
           : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setCur(null)}>
             <canvas ref={viewRef} width={W} height={H} className="hme-canvas" style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')', cursor: tool === 'pan' ? 'grab' : undefined }} />
             {cur && <>

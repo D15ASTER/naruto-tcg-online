@@ -1,6 +1,6 @@
 // Live public site config, custom art assets, and card name overrides hydrated from Cloudflare D1.
 import { getApiBaseUrl } from './auth';
-import { setCustomAssets, type CustomAssetItem } from './art';
+import { setCustomAssets, setHoloGlossOverrides, type CustomAssetItem } from './art';
 
 export interface SiteConfig {
   announcement_text: string;
@@ -22,6 +22,7 @@ export interface PublicSiteData {
   config: SiteConfig;
   assets: CustomAssetItem[];
   cardOverrides: Record<string, CardOverride>;
+  holoGlossOverrides?: Record<string, string>;
 }
 
 export const DEFAULT_SITE_DATA: PublicSiteData = {
@@ -57,13 +58,14 @@ export function applySiteData(next: PublicSiteData): void {
     cardOverrides: next.cardOverrides ?? {},
   };
   setCustomAssets(currentData.assets);
+  setHoloGlossOverrides(next.holoGlossOverrides);
   for (const fn of listeners) fn(currentData);
 }
 
 export async function refreshSiteData(bustCache = false): Promise<PublicSiteData> {
   try {
     const url = getApiBaseUrl() + '/api/public/config' + (bustCache ? '?t=' + Date.now() : '');
-    const res = await fetch(url, bustCache ? { cache: 'no-store' } : undefined);
+    const res = await fetch(url, { cache: 'no-store' }); // always pick up the latest admin masks / gloss
     if (!res.ok) return currentData;
     const data = (await res.json()) as PublicSiteData;
     applySiteData(data);

@@ -31,6 +31,13 @@ export function getHoloMaskUrl(artId: string): string | undefined {
   return rel ? new URL(rel, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href : undefined;
 }
 /** Admin-saved mask asset ids for an art id (used by the Mask Editor's Remove button). */
+/** Admin per-card Gloss/Holo overrides (art id -> holo tier), hydrated from /api/public/config. */
+let holoGloss: Record<string, string> = {};
+export function setHoloGlossOverrides(m: unknown): void {
+  holoGloss = m && typeof m === 'object' ? (m as Record<string, string>) : {};
+}
+export const getHoloGlossOverride = (artId: string): string | undefined => holoGloss[artId];
+
 export const getSavedHoloMaskIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId).map((a) => a.id);
 
 export const customAssetUrl = (id?: string): string | undefined => (id ? customById.get(id)?.url : undefined);
