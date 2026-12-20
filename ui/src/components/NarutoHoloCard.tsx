@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
 
@@ -32,32 +32,57 @@ function apply(el: HTMLElement, px: number, py: number) {
   s.setProperty('--background-y', (37 + py * 26).toFixed(2) + '%');
 }
 
-/** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers. */
+/** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
+ *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
 export function NarutoHoloCard({ card, artId, rarity, active, className, style, children }:
   { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const rect = useRef<DOMRect | null>(null);
+  const pt = useRef({ x: 0, y: 0 });
+  const raf = useRef(0);
 
-  const settle = () => {
-    const el = ref.current;
-    if (!el) return;
-    el.classList.remove('is-interacting');
-    for (const [k, v] of Object.entries(REST)) el.style.setProperty(k, v);
-  };
-  const track = (e: RPointerEvent<HTMLDivElement>) => {
-    const el = ref.current!;
-    const r = el.getBoundingClientRect();
+  const cancel = () => { if (raf.current) cancelAnimationFrame(raf.current); raf.current = 0; };
+  useEffect(() => cancel, []);
+
+  const flush = () => {
+    raf.current = 0;
+    const el = ref.current, r = rect.current;
+    if (!el || !r || !r.width || !r.height) return;
     el.classList.add('is-interacting');
-    apply(el, clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1));
+    apply(el, clamp((pt.current.x - r.left) / r.width, 0, 1), clamp((pt.current.y - r.top) / r.height, 0, 1));
+  };
+  const queue = (e: RPointerEvent<HTMLDivElement>) => {
+    pt.current = { x: e.clientX, y: e.clientY };
+    if (!raf.current) raf.current = requestAnimationFrame(flush);
+  };
+  /** Start of an interaction: measure the untilted bounds once. */
+  const begin = (e: RPointerEvent<HTMLDivElement>) => {
+    const el = ref.current!;
+    if (!rect.current || !el.classList.contains('is-interacting')) {
+      const r = el.getBoundingClientRect();
+      // The wrapper is centered in its container, so undo any hover scale to get the flat box.
+      const w = el.offsetWidth || r.width, h = el.offsetHeight || r.height;
+      rect.current = new DOMRect(r.left + (r.width - w) / 2, r.top + (r.height - h) / 2, w, h);
+    }
+    queue(e);
   };
   const move = (e: RPointerEvent<HTMLDivElement>) => {
     // Touch: only tilt while pressed, so vertical swipes still scroll the grid.
-    if (e.pointerType === 'mouse' || ref.current!.classList.contains('is-interacting')) track(e);
+    if (e.pointerType === 'mouse' || ref.current!.classList.contains('is-interacting')) queue(e);
   };
   const down = (e: RPointerEvent<HTMLDivElement>) => {
     if (active && e.pointerType !== 'mouse') { // grid cards: no capture, so scrolling still works
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture unsupported */ }
     }
-    track(e);
+    begin(e);
+  };
+  const settle = () => {
+    const el = ref.current;
+    cancel();
+    rect.current = null;
+    if (!el) return;
+    el.classList.remove('is-interacting');
+    for (const [k, v] of Object.entries(REST)) el.style.setProperty(k, v);
   };
   const release = (e: RPointerEvent<HTMLDivElement>) => {
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
@@ -67,7 +92,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   return (
     <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (className ? ' ' + className : '')} style={style}
       data-rarity={rarity ?? resolveHoloRarity(card, artId)}
-      onPointerEnter={(e) => { if (e.pointerType === 'mouse') track(e); }} onPointerMove={move} onPointerDown={down}
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
       {children}
