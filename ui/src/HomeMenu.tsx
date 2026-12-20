@@ -761,7 +761,7 @@ function CardInspector({ card, shown, onClose }: { card: CardData; shown: string
         <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')}>
           <NarutoHoloCard card={card} artId={shown} active><img src={summonArt(shown)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
         </div>
-        <InspectorInfo card={card} tag={ALT_OF[shown] ? (chaseTier(shown) === 'manga' ? 'Manga Alt Art' : 'Alt Art') : undefined} onClose={onClose} />
+        <InspectorInfo card={card} onClose={onClose} />
       </div>
     </div>
   );
@@ -786,9 +786,8 @@ async function refreshBuild() {
   window.location.replace(window.location.origin + window.location.pathname + '?v=' + Date.now());
 }
 
-const STAT_CHIP = { power: 'POW', damage: 'DMG', health: 'HP', life: 'LIFE' } as const;
-/** Shared Card Inspector detail panel (Gallery + Duel): name + close, compact chips, traits, keyword-tagged effects. */
-export function InspectorInfo({ card, tag, onClose, children }: { card: CardData; tag?: string; onClose: () => void; children?: ReactNode }) {
+/** Shared Card Inspector detail panel (Gallery + Duel): name + close, traits, keyword-tagged effects. */
+export function InspectorInfo({ card, onClose, children }: { card: CardData; onClose: () => void; children?: ReactNode }) {
   return (
     <div className="insp-body">
       <div className="insp-head">
@@ -797,14 +796,6 @@ export function InspectorInfo({ card, tag, onClose, children }: { card: CardData
           {getCardOverride(card.id)?.subtitle && <p className="insp-sub">{getCardOverride(card.id)!.subtitle}</p>}
         </div>
         <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
-      </div>
-      <div className="insp-chips">
-        {shownId(card.id) && <span className="insp-chip code">{card.id}</span>}
-        <span className="insp-chip">{card.type.replace('_', ' ')}</span>
-        {tag && <span className="insp-chip alt">{tag}</span>}
-        {card.color && <span className="insp-chip"><i className="insp-dot" style={{ background: 'var(--' + card.color + ')' }} />{card.color}</span>}
-        {(['power', 'damage', 'health', 'life'] as const).map((k) => card.stats[k] != null && <span key={k} className="insp-chip stat"><small>{STAT_CHIP[k]}</small>{card.stats[k]}</span>)}
-        {card.support && <span className="insp-chip stat"><small>COST</small>{card.support.cost}</span>}
       </div>
       {card.traits.length > 0 && <div className="traits">{card.traits.join(' · ')}</div>}
       {(card.skills.length > 0 || card.support) && <div className="insp-fx">

@@ -155,9 +155,9 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 
 .scrim { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 14px; background: rgba(5,3,2,.78); backdrop-filter: blur(6px); animation: fade .2s both; }
 @keyframes fade { from { opacity: 0; } }
-.inspector { position: relative; width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; animation: rise .28s cubic-bezier(.2,.9,.3,1.1) both; }
+.inspector { position: relative; width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; overflow: hidden; animation: rise .28s cubic-bezier(.2,.9,.3,1.1) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(24px) scale(.96); } }
-.insp-art { position: relative; flex: none; width: min(250px, 62vw); aspect-ratio: .716; border-radius: 12px; overflow: hidden; --mx: 50%; --my: 50%;
+.insp-art { position: relative; flex: none; width: min(250px, 62vw); aspect-ratio: 59 / 86; border-radius: 12px; overflow: hidden; --mx: 50%; --my: 50%;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--cc) 70%, #000), 0 0 40px color-mix(in srgb, var(--cc) 35%, transparent), 0 20px 50px rgba(0,0,0,.8); }
 .insp-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .insp-art.foil::after { animation: none; background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.45), transparent 45%), linear-gradient(115deg, transparent 35%, rgba(255,216,106,.25) 50%, transparent 65%); background-size: auto; }
@@ -861,8 +861,8 @@ button:not(.card):not(:disabled):active { transform: scale(.97); }
 .insp-chip.stat { color: var(--surface-textPrimary); font-size: 12px; }
 .insp-chip.stat small { font: 700 9px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .1em; color: var(--surface-textMuted); }
 .insp-dot { width: 7px; height: 7px; border-radius: 50%; }
-.insp-body .traits { margin: 0 0 8px; font-size: 11px; }
-.insp-fx { padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+.insp-body .traits { margin: 6px 0 8px; font-size: 11px; }
+.insp-fx { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
 .insp-fx p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.45; }
 .insp-fx p:last-child { margin-bottom: 0; }
 .insp-kw { display: inline-block; margin: 0 4px 0 0; padding: 1px 5px; border-radius: 4px; background: rgba(249,115,22,.12); box-shadow: inset 0 0 0 1px rgba(249,115,22,.32); font: 700 10px/1.4 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-primaryHighlight); vertical-align: 1px; }
