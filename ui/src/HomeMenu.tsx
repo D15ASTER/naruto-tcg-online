@@ -66,7 +66,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <UserIcon />
             <span>{authUser ? '@' + authUser.username : 'Sign In'}</span>
           </button>
-          <img className="hm-logo" src={import.meta.env.BASE_URL + 'naruto-logo.png'} alt="NARUTO CARD GAME" />
+          <img className="hm-logo" src={import.meta.env.BASE_URL + 'assets/ntcgo-logo.png'} alt="NARUTO CARD GAME" />
           <div className="hm-hud-right">
             <button type="button" className="hm-gear" aria-label="Settings" onClick={() => setModal('settings')}><Icon n="gear" /></button>
           </div>

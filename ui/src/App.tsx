@@ -512,7 +512,7 @@ export function App() {
     return (
       <div className="app mnt">
         <main className="mnt-card" role="main">
-          <img className="mnt-logo" src={import.meta.env.BASE_URL + 'naruto-logo.png'} alt="NARUTO CARD GAME" />
+          <img className="mnt-logo" src={import.meta.env.BASE_URL + 'assets/ntcgo-logo.png'} alt="NARUTO CARD GAME" />
           <h1>Under Maintenance</h1>
           <p>{siteData.config.announcement_text.trim() || "We're making updates right now and will be back shortly."}</p>
           {authUser ? <>
