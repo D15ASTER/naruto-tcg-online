@@ -173,17 +173,15 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
               <span className="hm-badge"><KofiIcon /></span><b>Donate</b>
             </button>
           )}
+          <button type="button" className="hm-tile hm-tab" onClick={() => setModal('bug')}>
+            <span className="hm-badge"><BugIcon /></span><b>Report a Bug</b>
+          </button>
+          <a className="hm-tile hm-tab" href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-sim'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub">
+            <span className="hm-badge"><GitHubIcon /></span><b>GitHub</b>
+          </a>
         </nav>
         <footer className="hm-foot">
           {siteData.config.site_tagline && <p className="hm-tagline">{siteData.config.site_tagline}</p>}
-          <div className="hm-foot-acts">
-            <button type="button" className="hm-foot-btn" onClick={() => setModal('bug')}>
-              <BugIcon />Report a Bug
-            </button>
-          </div>
-          <div className="hm-socials">
-            <a href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-sim'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub"><GitHubIcon />GitHub</a>
-          </div>
           <a className="hm-privacy" href="/privacy">Privacy Policy</a>
           <p className="hm-legal">Unofficial fan-made simulator. Not affiliated with Bandai, Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All rights belong to their respective owners.</p>
         </footer>

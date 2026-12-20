@@ -1410,9 +1410,9 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 
 /* ---------- Home: News & Announcements bar (former Rules bar) + 4 equal tabs ---------- */
 .frame.home.lobby .hm-tile.unread::after { content: ''; position: absolute; top: 12px; right: 38px; width: 8px; height: 8px; border-radius: 50%; background: var(--brand-primary); box-shadow: 0 0 8px var(--brand-primary); }
-.frame.home.lobby .hm-tab { min-height: 104px; align-items: center; justify-content: flex-end; gap: 5px; padding: 12px 6px; text-align: center; text-decoration: none; color: inherit; }
-.frame.home.lobby .hm-tab .hm-badge { position: static; margin: 0; width: 30px; height: 30px; color: #c9a27a; }
-.frame.home.lobby .hm-tab .hm-badge svg { width: 26px; height: 26px; }
+.frame.home.lobby .hm-tab { min-height: 96px; align-items: center; justify-content: center; gap: 6px; padding: 14px 10px; text-align: center; text-decoration: none; color: inherit; }
+.frame.home.lobby .hm-tab .hm-badge { position: static; inset: auto; margin: 0; display: grid; place-items: center; width: 32px; height: 32px; flex: none; color: #c9a27a; }
+.frame.home.lobby .hm-tab .hm-badge svg { display: block; width: 26px; height: 26px; }
 .frame.home.lobby .hm-tab b { letter-spacing: .05em; }
 .frame.home.lobby .hm-tab small { letter-spacing: .02em; }
 .frame.home.lobby .hm-tab.t-donate { border-color: rgba(249,115,22,.32); }
