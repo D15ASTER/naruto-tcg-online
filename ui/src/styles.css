@@ -1403,3 +1403,8 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .frame.home.lobby .hm-tab small { letter-spacing: .02em; }
 .frame.home.lobby .hm-tab.t-donate { border-color: rgba(249,115,22,.32); }
 .frame.home.lobby .hm-tab.t-donate .hm-badge { color: #ffb37a; }
+
+/* Effect targeting: picked targets glow gold */
+.fx-targeting .char.fx-picked .card, .fx-targeting .char.fx-picked { box-shadow: 0 0 0 3px #ffd86a, 0 0 26px rgba(255,216,106,.95); }
+.fx-targeting .char.fx-picked .card::after { content: '✓'; position: absolute; top: 4px; right: 4px; z-index: 3; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #1a1206; background: #ffd86a; }
