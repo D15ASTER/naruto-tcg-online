@@ -5,7 +5,7 @@ import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, g
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { HOLOSPOT_FINISH_OPTIONS, type HolospotFinish } from './holospotFinishes';
-import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, type EmbossOptions, type EmbossStyle } from '../lib/embossGenerator';
+import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, type EmbossOptions, type EmbossStyle, type EmbossZone } from '../lib/embossGenerator';
 
 const W = 354, H = 516; // 59:86 card ratio, crisp but fast on iPhone
 type Gloss = HoloRarity | HolospotFinish | 'gold-holo' | 'auto';
@@ -55,7 +55,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
   }, [initialArtId, entries]);
   const [tool, setTool] = useState<Tool>('cut');
   const [dockTab, setDockTab] = useState<'mask' | 'gloss' | 'emboss'>('mask');
-  const [embossOpts, setEmbossOpts] = useState<EmbossOptions>({ style: 'mew-dual', density: 5, angle: 35, warp: 4, seed: 42 });
+  const [embossOpts, setEmbossOpts] = useState<EmbossOptions>({ style: 'mew-dual', density: 5, angle: 35, warp: 4, seed: 42, zone: 'both' });
   const [embossUrl, setEmbossUrl] = useState<string | null>(null);
   const [embossDirty, setEmbossDirty] = useState(false);
   const embossFileRef = useRef<HTMLInputElement>(null);
@@ -498,7 +498,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
             <select className="pvp-input hme-sel" aria-label="Emboss pattern" value={embossOpts.style} onChange={(e) => runEmboss({ ...embossOpts, style: e.target.value as EmbossStyle })}>
               {EMBOSS_STYLES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
-            <button type="button" className="hm-chip hme-btn-sm on" onClick={() => runEmboss(randomEmbossOptions())}>Random</button>
+            <button type="button" className="hm-chip hme-btn-sm on" onClick={() => runEmboss(randomEmbossOptions(embossOpts.zone ?? 'both'))}>Random</button>
             <label className="hme-slider"><span>Lines <b>{embossOpts.density}</b></span><input type="range" min={1} max={10} value={embossOpts.density} onChange={(e) => runEmboss({ ...embossOpts, density: +e.target.value })} /></label>
           </div>
         ) : showGloss ? (
@@ -536,7 +536,12 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
           {showEmboss ? (
             <>
               <input ref={embossFileRef} type="file" accept="image/png,image/webp" hidden onChange={(e) => { onEmbossUpload(e.target.files?.[0]); e.target.value = ''; }} />
-              <button type="button" className="hm-chip hme-btn-sm" onClick={() => embossFileRef.current?.click()}>Upload PNG</button>
+              <button type="button" className={'hm-chip hme-btn-sm' + ((embossOpts.zone ?? 'both') !== 'both' ? ' on' : '')} onClick={() => {
+                const order: EmbossZone[] = ['both', 'holo', 'cutout'];
+                const next = order[(order.indexOf(embossOpts.zone ?? 'both') + 1) % order.length];
+                runEmboss({ ...embossOpts, zone: next });
+              }}>{embossOpts.zone === 'holo' ? 'Holo Only' : embossOpts.zone === 'cutout' ? 'Cutout Only' : 'Full Card'}</button>
+              <button type="button" className="hm-chip hme-btn-sm" onClick={() => embossFileRef.current?.click()}>Upload</button>
               <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || (!embossUrl && !getSavedHoloEmbossIds(sel.artId).length)} onClick={() => void removeEmboss()}>Remove</button>
               <button type="button" className="btn hme-save" disabled={busy || !embossUrl || (!embossDirty && !!getSavedHoloEmbossIds(sel.artId).length)} onClick={() => void saveEmboss()}>Save Emboss</button>
             </>

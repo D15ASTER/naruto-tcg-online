@@ -5,6 +5,7 @@
  */
 
 export type EmbossStyle = 'mew-dual' | 'contours' | 'guilloche' | 'sunburst' | 'diagonal' | 'hex';
+export type EmbossZone = 'both' | 'holo' | 'cutout';
 
 export const EMBOSS_STYLES: Array<[EmbossStyle, string]> = [
   ['mew-dual', 'Silhouette + Waves'],
@@ -21,9 +22,10 @@ export interface EmbossOptions {
   angle: number;   // degrees 0..180
   warp: number;    // 0..10 wave/organic distortion
   seed: number;    // 0..9999
+  zone?: EmbossZone;
 }
 
-export function randomEmbossOptions(): EmbossOptions {
+export function randomEmbossOptions(zone: EmbossZone = 'both'): EmbossOptions {
   const styles: EmbossStyle[] = ['mew-dual', 'contours', 'guilloche', 'sunburst', 'diagonal', 'hex'];
   return {
     style: styles[Math.floor(Math.random() * styles.length)],
@@ -31,6 +33,7 @@ export function randomEmbossOptions(): EmbossOptions {
     angle: Math.floor(Math.random() * 180),
     warp: 2 + Math.floor(Math.random() * 8),    // 2..9
     seed: Math.floor(Math.random() * 10000),
+    zone,
   };
 }
 
@@ -136,6 +139,8 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
     for (let x = 0; x < EW; x++) {
       const p = row + x;
       const inHolo = maskBin[p] === 1;
+      const zone = opts.zone ?? 'both';
+      if ((zone === 'holo' && !inHolo) || (zone === 'cutout' && inHolo)) continue;
       let v = 0; // -1..1 ridge wave
 
       if (opts.style === 'mew-dual') {
