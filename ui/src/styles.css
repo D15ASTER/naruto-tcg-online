@@ -1270,3 +1270,14 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .hme-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hme-slider { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .hme-slider input { width: 100%; }
+
+/* ---------- Slide-up menus -> centered pop-up modals (Admin Portal stays full-screen) ---------- */
+.hm-scrim { align-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: rgba(5,7,12,.78); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.hm-sheet { width: min(100%, 420px); max-height: min(86dvh, 720px); border-radius: 18px; border: 1px solid rgba(255,255,255,.12);
+  box-shadow: var(--hl-top), 0 24px 60px rgba(0,0,0,.65); padding: 12px 14px 16px; animation: pop-in .18s ease-out both; }
+.hm-sheet.tall { width: min(100%, 440px); }
+.dc-sheet { height: min(86dvh, 720px); }
+@keyframes pop-in { from { opacity: 0; transform: scale(.94); } }
+.sheet-handle { display: none; }
+@media (prefers-reduced-motion: reduce) { .hm-sheet { animation: fade .15s both; } }
