@@ -78,10 +78,10 @@ export function deckCosmetics(deckKey: string, c: Cosmetics): Cosmetics {
 export const setDeckCosmetics = (c: Cosmetics, deckKey: string, patch: DeckCosmetics): Cosmetics =>
   ({ ...c, byDeck: { ...c.byDeck, [deckKey]: { ...c.byDeck?.[deckKey], ...patch } } });
 
-/** True when id is an Extra Summon option (card-backed summon, built-in alt art, or admin-uploaded summon asset). */
+/** True when id is a full-art Deck Cover artwork (built-in alt art or admin-uploaded summon asset); the 3 card-backed Summon cards are not covers. */
 export const isSummonCover = (id?: string): boolean =>
-  !!id && (getCard(id)?.type === 'summon' || SUMMON_ALTS.includes(id) || customById.get(id)?.kind === 'summon');
-/** Per-deck cover: always a full-art Extra Summon option. A chosen Summon cover wins; otherwise (none chosen, or a legacy card cover) a Leader-matched default. */
+  !!id && (SUMMON_ALTS.includes(id) || customById.get(id)?.kind === 'summon');
+/** Per-deck cover: always a full-art Extra Summon option. A chosen full-art cover wins; otherwise (none chosen, or a legacy card cover incl. S-001/PCC0-S-001/SP-001) a Leader-matched default. */
 export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) => {
   const id = c.deckCovers?.[deckKey];
   if (isSummonCover(id)) return summonArt(id!);

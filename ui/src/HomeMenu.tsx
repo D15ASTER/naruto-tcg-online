@@ -490,10 +490,10 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
       <div className="hm-chips dc-tabs" role="tablist" aria-label="Cosmetic type">
         {TABS.map(([k, t]) => <button type="button" role="tab" aria-selected={tab === k} key={k} className={'hm-chip ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)}>{t}</button>)}
       </div>
-      {tab === 'cover' && (() => { const allSummonIds = [...SUMMON_COVERS, ...getCustomAssets('summon').map((a) => a.id)]; return <>
+      {tab === 'cover' && (() => { const allSummonIds = [...SUMMON_ALTS, ...getCustomAssets('summon').map((a) => a.id)]; return <>
         <section className="hm-cover">
-          <h3>Extra Summon Cards</h3>
-          <div className="hm-covers" role="radiogroup" aria-label="Extra Summon cards">
+          <h3>Preview</h3>
+          <div className="hm-covers" role="radiogroup" aria-label="Preview">
             {allSummonIds.map((id) => tile(id, summonArt(id), assetDisplayName(id), isSummonCover(cur) ? cur === id : deckCoverArt(cd.key, cd.leaderId, cosmetics) === summonArt(id), () => pickCover(id)))}
           </div>
         </section>
