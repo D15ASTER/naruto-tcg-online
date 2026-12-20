@@ -1,10 +1,11 @@
-import { useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, requireCard, type CardData } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
 import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { chaseTier, chaseFoil } from './RarityDemo';
+import { NarutoHoloCard } from './components/NarutoHoloCard';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
@@ -24,11 +25,6 @@ const Icon = ({ n, className }: { n: 'emblem' | 'gear' | 'duel'; className?: str
 const TileIcon = ({ v }: { v: 'decks' | 'gallery' | 'rules' }) => {
   const C = { decks: LayersIcon, gallery: GridIcon, rules: ScrollIcon }[v];
   return <C />;
-};
-const tilt = (e: PointerEvent<HTMLElement>) => {
-  const r = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
-  e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
 };
 
 export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel, authUser, onAuthUser, siteData }:
@@ -536,7 +532,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
           const sel = dc.cardSkins?.[base] ?? base;
           const opt = (id: string, label: string) => (
             <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '')} aria-pressed={sel === id} onClick={() => set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } })}>
-              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><img src={artOf(id)} alt="" loading="lazy" /></span>
+              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" /></NarutoHoloCard></span>
               <small>{label}{sel === id ? ' · Equipped' : ''}</small>
             </button>
           );
@@ -590,7 +586,7 @@ function Gallery({ onInspect }: { onInspect: (c: CardData, art: string) => void 
           const holo = tier ?? (art === 'ST03-001' ? 'alt' : null);
           return (
             <button type="button" key={key} className={'card ' + (isFoil(card) ? 'foil' : '') + (holo ? chaseFoil(art) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(card, art)} aria-label={(getCardDisplayName(card) ?? key) + (tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
-              <img src={summonArt(art)} alt="" loading="lazy" />
+              <NarutoHoloCard card={card} artId={art}><img src={summonArt(art)} alt="" loading="lazy" /></NarutoHoloCard>
             </button>
           );
         })}
@@ -604,8 +600,8 @@ function CardInspector({ card, shown, onClose }: { card: CardData; shown: string
   return (
     <div className="scrim hm-full" onClick={onClose}>
       <div className="inspector" role="dialog" aria-label={getCardDisplayName(card) ?? ''} onClick={(e) => e.stopPropagation()}>
-        <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')} onPointerMove={tilt}>
-          <img src={summonArt(shown)} alt={getCardDisplayName(card) ?? ''} />
+        <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')}>
+          <NarutoHoloCard card={card} artId={shown} active enableGyro><img src={summonArt(shown)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
         </div>
         <InspectorInfo card={card} tag={ALT_OF[shown] ? (chaseTier(shown) === 'manga' ? 'Manga Alt Art' : 'Alt Art') : undefined} onClose={onClose} />
       </div>

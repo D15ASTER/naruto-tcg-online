@@ -1,0 +1,112 @@
+/* Simey-tier (poke-holo) multi-layer holo card. Vars are driven by components/NarutoHoloCard.tsx. */
+@property --pointer-x { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+@property --pointer-y { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+@property --pointer-from-center { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --background-x { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+@property --background-y { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+@property --rotate-x { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+@property --rotate-y { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+@property --card-opacity { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+/* Inline SVG textures (no external files) */
+:root {
+  --holo-sparkle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='6' cy='9' r='.9'/%3E%3Ccircle cx='25' cy='4' r='.6'/%3E%3Ccircle cx='48' cy='12' r='1.1'/%3E%3Ccircle cx='66' cy='5' r='.7'/%3E%3Ccircle cx='14' cy='28' r='.7'/%3E%3Ccircle cx='37' cy='24' r='1'/%3E%3Ccircle cx='58' cy='33' r='.6'/%3E%3Ccircle cx='4' cy='47' r='1'/%3E%3Ccircle cx='27' cy='51' r='.6'/%3E%3Ccircle cx='45' cy='44' r='.8'/%3E%3Ccircle cx='69' cy='55' r='.9'/%3E%3Ccircle cx='17' cy='67' r='.8'/%3E%3Ccircle cx='39' cy='64' r='1.1'/%3E%3Ccircle cx='56' cy='69' r='.6'/%3E%3C/g%3E%3C/svg%3E");
+  --holo-etch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M0 6L6 0M-1 1L1-1M5 7L7 5' stroke='%23888' stroke-width='.6'/%3E%3C/svg%3E");
+  --holo-etch-rev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M0 0L6 6M-1 5L1 7M5-1L7 1' stroke='%23888' stroke-width='.6'/%3E%3C/svg%3E");
+  --holo-rainbow: #ff5fa2, #ffd45c, #6dffb0, #5fd0ff, #b58cff, #ff5fa2;
+}
+
+/* 3D stage: the outer card / inspector frame provides perspective; the wrapper tilts. */
+.card:has(> .naruto-holo-card), .insp-art:has(> .naruto-holo-card) { perspective: 600px; overflow: visible; }
+.hm-pick .naruto-holo-card { pointer-events: auto; } /* .hm-pick .card is pointer-events:none; clicks still bubble to the button */
+
+.naruto-holo-card {
+  --pointer-from-top: 0.5; --pointer-from-left: 0.5;
+  position: absolute; inset: 0; display: block; width: 100%; aspect-ratio: 59 / 86;
+  border-radius: inherit; overflow: hidden; transform-style: preserve-3d;
+  transform: rotateX(var(--rotate-x)) rotateY(var(--rotate-y));
+  transition: transform .6s cubic-bezier(.22, 1, .36, 1), box-shadow .6s cubic-bezier(.22, 1, .36, 1),
+    --rotate-x .6s cubic-bezier(.22, 1, .36, 1), --rotate-y .6s cubic-bezier(.22, 1, .36, 1),
+    --pointer-x .6s cubic-bezier(.22, 1, .36, 1), --pointer-y .6s cubic-bezier(.22, 1, .36, 1),
+    --pointer-from-center .6s cubic-bezier(.22, 1, .36, 1), --background-x .6s cubic-bezier(.22, 1, .36, 1),
+    --background-y .6s cubic-bezier(.22, 1, .36, 1), --card-opacity .6s cubic-bezier(.22, 1, .36, 1);
+}
+.naruto-holo-card > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.naruto-holo-card.is-interacting {
+  transition: transform .1s ease-out, box-shadow .2s ease-out, --rotate-x .1s ease-out, --rotate-y .1s ease-out,
+    --pointer-x .1s ease-out, --pointer-y .1s ease-out, --pointer-from-center .1s ease-out,
+    --background-x .1s ease-out, --background-y .1s ease-out, --card-opacity .25s ease-out;
+}
+.naruto-holo-card:hover, .naruto-holo-card:focus-visible, .naruto-holo-card.is-interacting, .naruto-holo-card.is-active,
+.card:hover > .naruto-holo-card, .card:focus-visible > .naruto-holo-card, .hm-pick:hover .naruto-holo-card, .hm-pick:focus-visible .naruto-holo-card { --card-opacity: 1; }
+.hm-pick:hover .naruto-holo-card, .card:hover > .naruto-holo-card { transform: rotateX(var(--rotate-x)) rotateY(var(--rotate-y)) scale(1.02); }
+
+/* Resting overlays: cheap (no blend / filter / compositing hints) so big grids scroll at 60fps. */
+.card__shine, .card__glare { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; mix-blend-mode: normal; filter: none; will-change: auto; }
+.card__shine { z-index: 2; background-size: cover; background-position: center; }
+.card__glare {
+  z-index: 3;
+  background: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.8) 0%, rgba(255,255,255,.45) 12%, rgba(0,0,0,.45) 80%);
+}
+
+/* Activate optical layers only while hovered / focused / interacting / in the active inspector. */
+.naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare,
+.card:is(:hover, :focus-visible) > .naruto-holo-card .card__glare, .hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__glare {
+  mix-blend-mode: overlay; opacity: calc(var(--card-opacity) * .85);
+}
+.naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine,
+.card:is(:hover, :focus-visible) > .naruto-holo-card .card__shine, .hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__shine {
+  opacity: calc(var(--card-opacity) * var(--shine-strength, .5)); mix-blend-mode: color-dodge;
+  filter: brightness(calc((var(--pointer-from-center) * .4) + .5)) contrast(2) saturate(1.4);
+  will-change: filter, opacity;
+}
+
+/* Common / Uncommon: tilt + subtle glare only, no rainbow shine */
+.naruto-holo-card[data-rarity='common'] .card__shine { display: none; }
+
+/* Rare: vertical silver/cyan beams */
+.naruto-holo-card[data-rarity='rare'] { --shine-strength: .45; }
+.naruto-holo-card[data-rarity='rare'] .card__shine {
+  background-image:
+    var(--holo-etch),
+    repeating-linear-gradient(90deg, rgba(120,170,200,.5) 0 2%, rgba(160,190,210,.15) 2% 4%, transparent 4% 7%),
+    repeating-linear-gradient(115deg, transparent 0 6%, rgba(140,220,255,.5) 8%, rgba(255,255,255,.65) 10%, rgba(140,220,255,.5) 12%, transparent 14% 20%);
+  background-blend-mode: overlay, exclusion, normal;
+  background-size: 90px 90px, 200% 200%, 300% 300%;
+  background-position: center, var(--background-x) var(--background-y), var(--background-x) var(--background-y);
+}
+
+/* Super Rare: chakra-gold + rainbow diagonal diffraction with sparkle */
+.naruto-holo-card[data-rarity='super-rare'] { --shine-strength: .5; }
+.naruto-holo-card[data-rarity='super-rare'] .card__shine {
+  background-image:
+    var(--holo-sparkle),
+    repeating-linear-gradient(110deg, #ffd45c 0 3%, transparent 3% 5%, var(--holo-rainbow) 8% 14%, transparent 14% 17%),
+    linear-gradient(110deg, transparent 20%, rgba(255,200,80,.7) 40%, rgba(255,240,190,.8) 50%, rgba(255,200,80,.7) 60%, transparent 80%);
+  background-blend-mode: overlay, exclusion, normal;
+  background-size: 72px 72px, 300% 300%, 200% 200%;
+  background-position: center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
+}
+
+/* Secret Rare / Alt Art / Manga Alt Art / Promo: dual opposing etched micro-ridges + glitter, intense gold/prismatic dodge, hover glow */
+.naruto-holo-card[data-rarity='secret-rare'] { --shine-strength: .45; }
+.naruto-holo-card[data-rarity='secret-rare'] .card__shine {
+  background-image:
+    var(--holo-etch), var(--holo-etch-rev), var(--holo-sparkle),
+    repeating-linear-gradient(115deg, #ffd45c 0 2%, transparent 2% 4%, var(--holo-rainbow) 6% 12%, transparent 12% 15%),
+    repeating-linear-gradient(-65deg, rgba(255,216,106,.45) 0 2%, transparent 2% 5%, rgba(200,200,200,.35) 6% 8%, transparent 8% 12%);
+  background-blend-mode: difference, difference, overlay, exclusion, normal;
+  background-size: 6px 6px, 7px 7px, 72px 72px, 400% 400%, 300% 300%;
+  background-position: center, center, center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
+}
+.naruto-holo-card[data-rarity='secret-rare']:is(:hover, .is-interacting, .is-active), .hm-pick:hover .naruto-holo-card[data-rarity='secret-rare'] {
+  box-shadow: 0 0 14px rgba(255,200,80,.55), 0 0 34px rgba(195,139,255,.35);
+}
+
+/* Legacy .foil / .chase pseudo overlays would double up under the new layers; keep their outer glows only. */
+.card:has(> .naruto-holo-card)::before, .card:has(> .naruto-holo-card)::after,
+.insp-art:has(> .naruto-holo-card)::before, .insp-art:has(> .naruto-holo-card)::after { content: none; }
+
+/* Settings > "Foil & Glow Effects" OFF */
+.reduced-fx .card__shine, .reduced-fx .card__glare { display: none; }
+.reduced-fx .naruto-holo-card { transform: none; box-shadow: none; }

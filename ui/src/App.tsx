@@ -8,6 +8,7 @@ import { expandCounts, type StarterDeck } from '../../data/starter-decks';
 import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck } from './lib/decks';
 import { onCardActionVfx, battleCues, type VfxKind, type BattleCue } from './vfx/hooks';
 import { chaseFoil, chaseTier } from './RarityDemo';
+import { NarutoHoloCard } from './components/NarutoHoloCard';
 import * as sfx from './lib/sfx';
 import type { AiDifficulty } from '../../engine';
 
@@ -123,7 +124,7 @@ function Card({ id, className = '', onClick, style, back, backSrc, src, skin, ch
   return (
     <button type="button" className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
       onClick={onClick} aria-label={isHidden ? 'Face-down card' : c?.name.en ?? id}>
-      {isHidden ? <span className="back" style={{ backgroundImage: 'url(' + (backSrc ?? cardBackArt('character')) + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} /> : <img src={src ?? artOf(id)} alt="" draggable={false} />}
+      {isHidden ? <span className="back" style={{ backgroundImage: 'url(' + (backSrc ?? cardBackArt('character')) + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} /> : <NarutoHoloCard card={c} artId={skin ?? id}><img src={src ?? artOf(id)} alt="" draggable={false} /></NarutoHoloCard>}
       {children}
     </button>
   );
@@ -501,11 +502,6 @@ export function App() {
 
   const selCard = sel && requireCard(sel.cardId);
   const selActs = sel ? actionsFor(s, legal, sel, YOU) : [];
-  const tilt = (e: PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
-    e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
-  };
 
   const pvpDeckOpts = (name: string) => {
     const active = findDeck(setup.you) ?? DECKS[0];
@@ -704,8 +700,8 @@ export function App() {
         {sel && selCard && (
           <div className="scrim" onClick={() => setSel(null)}>
             <div className="inspector" role="dialog" aria-label={getCardDisplayName(selCard)} onClick={(e) => e.stopPropagation()}>
-              <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : selCard.id) + ' el-' + (selCard.color ?? 'red')} onPointerMove={tilt} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
-                <img src={sel.owner === YOU ? (sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)) : oppCosmetics ? (sel.zone === 'summon' ? summonArt(oppCosmetics.summon) : cardArtFor(selCard.id, oppCosmetics)) : artOf(selCard.id)} alt={getCardDisplayName(selCard)} />
+              <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : selCard.id) + ' el-' + (selCard.color ?? 'red')} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
+                <NarutoHoloCard active enableGyro card={selCard} artId={sel.zone === 'summon' ? (sel.owner === YOU ? cosmetics.summon : oppCosmetics?.summon ?? selCard.id) : sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : oppCosmetics ? cardDisplayId(selCard.id, oppCosmetics) : selCard.id}><img src={sel.owner === YOU ? (sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)) : oppCosmetics ? (sel.zone === 'summon' ? summonArt(oppCosmetics.summon) : cardArtFor(selCard.id, oppCosmetics)) : artOf(selCard.id)} alt={getCardDisplayName(selCard)} /></NarutoHoloCard>
               </div>
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>
                 {selActs.length > 0 && <div className="actions">

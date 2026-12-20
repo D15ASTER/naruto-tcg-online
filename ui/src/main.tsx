@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import tokens from '../../data/design-tokens.json';
 import { App } from './App';
 import './styles.css';
+import './styles/holo-card.css';
 import { loadFx } from './lib/sfx';
 
 if (!loadFx()) document.documentElement.classList.add('reduced-fx');
