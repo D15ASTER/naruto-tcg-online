@@ -76,6 +76,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 @keyframes summon-in { from { opacity: 0; transform: translateY(40px) scale(1.25); filter: brightness(2.4); } }
 @keyframes summon-in-top { from { opacity: 0; transform: translateY(-40px) scale(1.25); filter: brightness(2.4); } }
 @keyframes ex-in { 0% { opacity: 0; transform: scale(1.7); filter: brightness(3) drop-shadow(0 0 20px var(--brand-primary)); } 60% { opacity: 1; filter: brightness(1.4) drop-shadow(0 0 18px var(--brand-primary)); } }
+.char > .card { width: 100%; }
 .char .card.rested { transform: rotate(90deg) scale(.72); filter: brightness(.78); }
 .p1 .char.lunging, .hud .leader.lunging { translate: 0 -14px; }
 .p2 .char.lunging { translate: 0 14px; }
