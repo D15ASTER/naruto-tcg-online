@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CARDS, getCard, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloGlossOverride, getHoloSecondaryGlossOverride, useCustomCards } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloGlossOverride, getHoloSecondaryGlossOverride, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { HOLOSPOT_FINISH_OPTIONS, type HolospotFinish } from './holospotFinishes';
@@ -20,6 +20,7 @@ interface Entry { artId: string; card: CardData; label: string; tag: string }
 /** Every card plus every Alt Art / Manga Alt Art variant, deduped by displayed art id. */
 function buildEntries(): Entry[] {
   const out = new Map<string, Entry>();
+  for (const c of UNRELEASED_CARDS) if (!out.has(c.id)) out.set(c.id, { artId: c.id, card: c, label: c.name.en || c.id, tag: 'Unreleased' });
   for (const c of CARDS) if (!out.has(c.id)) out.set(c.id, { artId: c.id, card: c, label: c.name.en || c.id, tag: '' });
   for (const [base, alts] of Object.entries(CARD_SKIN_OPTIONS)) for (const v of alts) {
     const card = getCard(v) ?? getCard(base);
@@ -364,7 +365,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
 
   const savedMasks = new Set(getCustomAssets('holo_mask').map((a) => a.name));
   const q = query.trim().toLowerCase();
-  const list = entries.filter((e) => (!q || e.artId.toLowerCase().includes(q) || e.label.toLowerCase().includes(q)) && (!onlyMasked || !!getHoloMaskUrl(e.artId)));
+  const list = entries.filter((e) => (!q || e.artId.toLowerCase().includes(q) || e.label.toLowerCase().includes(q) || e.tag.toLowerCase().includes(q)) && (!onlyMasked || !!getHoloMaskUrl(e.artId)));
 
   if (!sel) return (
     <section className="adm-sec hme">
