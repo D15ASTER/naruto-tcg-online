@@ -171,7 +171,7 @@ export class RoomEngine {
 
     if (!this.seats[1]) {
       if (validated.format !== this.seats[0].format) {
-        const expected = this.seats[0].format === 'standard' ? 'Standard (50 cards)' : 'Classic (30 cards)';
+        const expected = this.seats[0].format === 'standard' ? 'Vanilla (50 cards)' : 'Classic (30 cards)';
         const msg = 'Deck format mismatch — this room is ' + expected;
         input.send({ type: 'error', message: msg });
         return { ok: false, error: msg };

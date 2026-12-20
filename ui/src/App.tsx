@@ -135,7 +135,7 @@ function Card({ id, className = '', onClick, style, back, backSrc, src, skin, ch
 export function App() {
   const [setup, setSetup] = useState<Setup>(() => {
     const you = params.get('deck') ?? DECKS[0].key;
-    return { you, ai: params.get('ai') ?? sameFormat(you).find((d) => d.key !== you)!.key, seed: Number(params.get('seed') ?? randomSeed()) };
+    return { you, ai: (params.get('ai') && sameFormat(you).some((d) => d.key === params.get('ai')) ? params.get('ai')! : sameFormat(you).find((d) => d.key !== you)!.key), seed: Number(params.get('seed') ?? randomSeed()) };
   });
   const [soloS, setSoloS] = useState(() => newGame(setup));
   const [mode, setMode] = useState<'solo' | 'pvp'>('solo');
@@ -827,7 +827,7 @@ function MatchDrawer({ setup, reduced, onReduced, onStart, onClose }:
       <div className="decks">
         {DECKS.map((d) => (
           <button type="button" key={d.key} className={'deck ' + (o.you === d.key ? 'on' : '')} onClick={() => pickYou(d.key)}>
-            <img src={artOf(d.leaderId)} alt="" /><span>{d.name}<small>{d.format === 'standard' ? 'Standard · 50' : 'Classic · 30'}</small></span>
+            <img src={artOf(d.leaderId)} alt="" /><span>{d.name}<small>{d.format === 'standard' ? 'Vanilla · 50' : 'Classic · 30'}</small></span>
           </button>
         ))}
       </div>

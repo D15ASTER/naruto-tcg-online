@@ -18,7 +18,7 @@ export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref }
 type View = 'main' | 'decks' | 'gallery' | 'rules';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
-const fmt = (f: string) => (f === 'standard' ? 'Standard · 50' : 'Classic · 30');
+const fmt = (f: string) => (f === 'standard' ? 'Vanilla · 50' : 'Classic · 30');
 const Icon = ({ n, className }: { n: 'emblem' | 'gear' | 'duel'; className?: string }) => {
   const C = { emblem: EmblemIcon, gear: SettingsIcon, duel: SwordsIcon }[n];
   return <C className={className ?? 'hm-ico'} />;
@@ -458,7 +458,7 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
               <small>YOUR DECK</small>
               <img src={deckCoverArt(youDeck.key, youDeck.leaderId, cosmetics)} alt="" />
               <b>{youDeck.name}</b>
-              <span className="solo-pill">{cap(youFmt)}</span>
+              <span className="solo-pill">{youFmt === 'standard' ? 'Vanilla' : 'Classic'}</span>
               <em>Tap to change</em>
             </button>
             <span className="solo-vs-badge">VS</span>
@@ -470,7 +470,6 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
               <em>Tap to change</em>
             </button>
           </div>
-          {youFmt !== aiDeck.format && <p className="hm-note">Cross-format match: The duel runs under your deck's {youFmt} rules.</p>}
           <div className="solo-acts">
             <button type="button" className="btn hm-start" onClick={() => onStart({ ...o, turnOrder: 'rps' })}><SwordsIcon />Start Duel</button>
           </div>
@@ -490,7 +489,7 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
             <div className="hm-scroll solo-pick">
               {sub === 'you'
                 ? <DeckPicker decks={STARTER_DECKS} label="Your deck" value={o.you} cosmetics={cosmetics} onPick={pickYou} />
-                : <DeckPicker decks={STARTER_DECKS} label="Opponent deck" value={o.ai} cosmetics={cosmetics} onPick={(ai) => { setO({ ...o, ai }); setSub(null); }} />}
+                : <DeckPicker decks={STARTER_DECKS} only={youFmt} label="Opponent deck" value={o.ai} cosmetics={cosmetics} onPick={(ai) => { setO({ ...o, ai }); setSub(null); }} />}
             </div>
             {sub === 'ai' && <button type="button" className="btn hm-start" onClick={() => setSub(null)}>Done</button>}
           </div>
@@ -765,6 +764,7 @@ function CardInspector({ card, shown, onClose }: { card: CardData; shown: string
 
 
 const RULES: [string, string[]][] = [
+  ['Formats', ['30-card decks play in Classic Format only; 50-card decks play in Vanilla Format only. Both players must use the same format.']],
   ['Setup & Mulligan', ['Play Rock-Paper-Scissors before setup; the winner chooses whether to go First or Second.', 'Each player: 1 Leader (20 base Life; second player starts with +2 Life, i.e., 22 Life), 5 Chakra face-up, 1 Summon card, shuffled deck, draw 5.', 'Both players may mulligan once during setup: shuffle the hand back and redraw 5.']],
   ['Turn Phases', ['Refresh: ready your rested Characters, Leader and Summon card (Chakra does not refresh).', 'Draw: 1 card on global turn 1, otherwise 2.', 'Main: summon, set or play Supports, use effects, attack.', 'End: all Characters lose damage and temporary bonuses; turn passes.']],
   ['Chakra & Recovery', ['Playing Supports flips face-up Chakra face-down to pay their cost.', 'Recovery (Leader skill, from turn 2): rest your standing Leader to flip all your Chakra face-up.']],

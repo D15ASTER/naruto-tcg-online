@@ -25,6 +25,20 @@ describe('deck validation', () => {
     expect(validateDeck(classic, 'standard').ok).toBe(false);
     expect(validateDeck({ ...classic, cardIds: [...classic.cardIds.slice(1), classic.cardIds[3]] }, 'classic').errors.some((e) => e.includes('Max 3'))).toBe(true);
   });
+  it('30-card decks play Classic only, 50-card decks play Vanilla (standard) only; no cross-format duels', () => {
+    const c30 = deck('classic-red'), v50 = deck('teamTen');
+    expect(c30.cardIds.length).toBe(30);
+    expect(v50.cardIds.length).toBe(50);
+    expect(validateDeck(c30, 'classic').ok).toBe(true);
+    expect(validateDeck(c30, 'standard').ok).toBe(false); // 30 cards rejected in Vanilla
+    expect(validateDeck(v50, 'standard').ok).toBe(true);
+    expect(validateDeck(v50, 'classic').ok).toBe(false); // 50 cards rejected in Classic
+    expect(() => createGame({ seed: 1, format: 'classic', decks: { p1: c30, p2: v50 } })).toThrow(); // cross-format duel
+    expect(() => createGame({ seed: 1, format: 'standard', decks: { p1: c30, p2: v50 } })).toThrow();
+    expect(() => createGame({ seed: 1, format: 'standard', decks: { p1: c30, p2: c30 } })).toThrow(); // wrong format launch
+    expect(createGame({ seed: 1, format: 'classic', decks: { p1: c30, p2: c30 } }).format).toBe('classic');
+    expect(createGame({ seed: 1, format: 'standard', decks: { p1: v50, p2: v50 } }).format).toBe('standard');
+  });
   it('createGame rejects illegal decks unless skipValidation', () => {
     expect(() => createGame({ seed: 1, decks: { p1: { leaderId: 'N-001', cardIds: ['SAMPLE-2'] }, p2: deck('theTaka') } })).toThrow();
   });
