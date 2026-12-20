@@ -18,12 +18,14 @@
 
 /* 3D stage: the outer card / inspector frame provides perspective; the wrapper tilts. */
 .card:has(> .naruto-holo-card), .insp-art:has(> .naruto-holo-card) { perspective: 600px; overflow: visible; }
-.hm-pick .naruto-holo-card { pointer-events: auto; } /* .hm-pick .card is pointer-events:none; clicks still bubble to the button */
+.hm-pick .naruto-holo-card { pointer-events: auto; }
+.naruto-holo-card { touch-action: pan-y; } /* grids stay scrollable */
+.naruto-holo-card.is-active { touch-action: none; -webkit-user-select: none; user-select: none; } /* inspector: finger drag tilts, no scroll/bounce */ /* .hm-pick .card is pointer-events:none; clicks still bubble to the button */
 
 .naruto-holo-card {
   --pointer-from-top: 0.5; --pointer-from-left: 0.5;
   position: absolute; inset: 0; display: block; width: 100%; aspect-ratio: 59 / 86;
-  border-radius: inherit; overflow: hidden; transform-style: preserve-3d;
+  border-radius: inherit; overflow: visible; transform-style: preserve-3d; /* visible: own box-shadow glow tilts with the card */
   transform: rotateX(var(--rotate-x)) rotateY(var(--rotate-y));
   transition: transform .6s cubic-bezier(.22, 1, .36, 1), box-shadow .6s cubic-bezier(.22, 1, .36, 1),
     --rotate-x .6s cubic-bezier(.22, 1, .36, 1), --rotate-y .6s cubic-bezier(.22, 1, .36, 1),
@@ -31,7 +33,7 @@
     --pointer-from-center .6s cubic-bezier(.22, 1, .36, 1), --background-x .6s cubic-bezier(.22, 1, .36, 1),
     --background-y .6s cubic-bezier(.22, 1, .36, 1), --card-opacity .6s cubic-bezier(.22, 1, .36, 1);
 }
-.naruto-holo-card > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.naruto-holo-card > img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
 .naruto-holo-card.is-interacting {
   transition: transform .1s ease-out, box-shadow .2s ease-out, --rotate-x .1s ease-out, --rotate-y .1s ease-out,
     --pointer-x .1s ease-out, --pointer-y .1s ease-out, --pointer-from-center .1s ease-out,
@@ -107,6 +109,27 @@
 .card:has(> .naruto-holo-card)::before, .card:has(> .naruto-holo-card)::after,
 .insp-art:has(> .naruto-holo-card)::before, .insp-art:has(> .naruto-holo-card)::after { content: none; }
 
+
+/* Glow lock: the outer .card / .insp-art frame does not tilt, so its flat border/glow is removed and the same
+   shadows are painted on the rotating .naruto-holo-card instead (edge + glow follow the 3D tilt). */
+.card:has(> .naruto-holo-card), .insp-art:has(> .naruto-holo-card) { box-shadow: none !important; animation: none !important; }
+.card > .naruto-holo-card { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cc) 55%, #000), 0 4px 10px rgba(0,0,0,.55); }
+.insp-art > .naruto-holo-card { box-shadow: 0 0 0 2px color-mix(in srgb, var(--cc, var(--brand-gold)) 70%, #000), 0 0 40px color-mix(in srgb, var(--cc, var(--brand-gold)) 35%, transparent), 0 20px 50px rgba(0,0,0,.8); }
+.foil-manga > .naruto-holo-card, .insp-art.foil-manga > .naruto-holo-card { box-shadow: 0 0 0 1.5px rgba(var(--mg), .75), 0 0 10px rgba(var(--mg), .32), 0 18px 40px rgba(0,0,0,.7); }
+.foil-alt > .naruto-holo-card, .insp-art.foil-alt > .naruto-holo-card { animation: rim 2.4s ease-in-out infinite; }
+/* Gameplay highlights (were on the outer .card) */
+.card.legal > .naruto-holo-card { box-shadow: 0 0 0 1.5px #ff9a3d, 0 -2px 0 0 #ffd08a, 0 0 10px rgba(249,115,22,.45); }
+.card.effect-ready > .naruto-holo-card { box-shadow: 0 0 0 2px #5ff2ff, 0 0 0 4px rgba(255,216,106,.55), 0 0 18px rgba(64,224,255,.95), 0 0 30px rgba(64,224,255,.5); animation: effect-ready 1.3s ease-in-out infinite; }
+.reduced .card.effect-ready > .naruto-holo-card { animation: none; }
+.char.lunging .card > .naruto-holo-card, .leader.lunging > .naruto-holo-card { box-shadow: 0 0 0 2px var(--brand-gold), 0 0 22px rgba(255,216,106,.8); }
+.char.targeted .card > .naruto-holo-card, .leader.targeted > .naruto-holo-card { box-shadow: 0 0 0 2px var(--state-damage), 0 0 22px rgba(255,77,61,.9); }
+.targeting .char.attacker .card > .naruto-holo-card { box-shadow: none; }
+.targeting .tgt > .naruto-holo-card, .targeting .char.tgt .card > .naruto-holo-card { box-shadow: 0 0 0 3px var(--state-damage), 0 0 26px rgba(255,77,61,.95); }
+.targeting .hover > .naruto-holo-card, .targeting .char.hover .card > .naruto-holo-card { box-shadow: 0 0 0 4px #fff, 0 0 34px rgba(255,77,61,1) !important; }
+.card.sleeved:has(> .naruto-holo-card) { outline: none; }
+.card.sleeved > .naruto-holo-card { outline: 1.75px solid rgba(255,255,255,.92); outline-offset: -1.75px; }
+
 /* Settings > "Foil & Glow Effects" OFF */
 .reduced-fx .card__shine, .reduced-fx .card__glare { display: none; }
-.reduced-fx .naruto-holo-card { transform: none; box-shadow: none; }
+.reduced-fx .naruto-holo-card { transform: none; }
+.reduced-fx .foil-alt > .naruto-holo-card { animation: none; }

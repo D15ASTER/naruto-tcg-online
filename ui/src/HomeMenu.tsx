@@ -601,7 +601,7 @@ function CardInspector({ card, shown, onClose }: { card: CardData; shown: string
     <div className="scrim hm-full" onClick={onClose}>
       <div className="inspector" role="dialog" aria-label={getCardDisplayName(card) ?? ''} onClick={(e) => e.stopPropagation()}>
         <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')}>
-          <NarutoHoloCard card={card} artId={shown} active enableGyro><img src={summonArt(shown)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
+          <NarutoHoloCard card={card} artId={shown} active><img src={summonArt(shown)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
         </div>
         <InspectorInfo card={card} tag={ALT_OF[shown] ? (chaseTier(shown) === 'manga' ? 'Manga Alt Art' : 'Alt Art') : undefined} onClose={onClose} />
       </div>
