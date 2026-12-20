@@ -37,6 +37,8 @@ export function HoloMaskEditor() {
   const [tool, setTool] = useState<Tool>('cut');
   const [wandRestores, setWandRestores] = useState(false);
   const [brush, setBrush] = useState(24);
+  const [brushOffset, setBrushOffset] = useState(32); // screen px the brush sits above the finger
+  const [cur, setCur] = useState<{ x: number; y: number; fx: number; fy: number; d: number; touch: boolean } | null>(null);
   const [tol, setTol] = useState(32);
   const [tint, setTint] = useState(true);
   const [preview, setPreview] = useState(false);
@@ -170,7 +172,16 @@ export function HoloMaskEditor() {
 
   const toXY = (e: RPointerEvent<HTMLElement>) => {
     const r = viewRef.current!.getBoundingClientRect(); // reflects the zoom/pan transform
-    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+    const off = tool === 'cut' || tool === 'restore' ? brushOffset : 0; // offset upward in screen px, zoom-independent
+    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - off - r.top) / r.height) * H };
+  };
+
+  // Reticle lives in viewport px: ring diameter = painted stroke diameter on screen at any zoom.
+  const track = (e: RPointerEvent<HTMLDivElement>) => {
+    const vp = vpRef.current, c = viewRef.current;
+    if (!vp || !c || (tool !== 'cut' && tool !== 'restore')) { setCur(null); return; }
+    const v = vp.getBoundingClientRect(), k = c.getBoundingClientRect().width / W;
+    setCur({ x: e.clientX - v.left, y: e.clientY - brushOffset - v.top, fx: e.clientX - v.left, fy: e.clientY - v.top, d: brush * k, touch: e.pointerType !== 'mouse' });
   };
 
   const paintTo = (p: { x: number; y: number }) => {
@@ -223,6 +234,7 @@ export function HoloMaskEditor() {
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* unsupported */ }
     ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.current.size === 2) {
+      setCur(null);
       if (painted.current) { // undo the stray dot/stroke from the first finger
         const snap = undoRef.current.pop();
         if (snap) maskRef.current!.getContext('2d')!.putImageData(snap, 0, 0);
@@ -235,6 +247,7 @@ export function HoloMaskEditor() {
     }
     if (ptrs.current.size > 2 || blocked.current) return;
     if (tool === 'pan') { const v = vz.current; panFrom.current = { x: e.clientX, y: e.clientY, px: v.x, py: v.y }; return; }
+    track(e);
     snapshot();
     painted.current = true;
     const p = toXY(e);
@@ -243,10 +256,11 @@ export function HoloMaskEditor() {
     render();
   };
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
-    if (!ptrs.current.has(e.pointerId)) return;
+    if (!ptrs.current.has(e.pointerId)) { if (e.pointerType === 'mouse' && ready) track(e); return; } // desktop hover
     ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = pinch.current;
     if (g && ptrs.current.size >= 2) {
+      setCur(null);
       const t = two(), r = vpRef.current!.getBoundingClientRect();
       const ns = Math.max(1, Math.min(4, g.s * (t.d / g.d))), k = ns / g.s;
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -255,6 +269,7 @@ export function HoloMaskEditor() {
     }
     if (panFrom.current) { const f = panFrom.current; setZoom(vz.current.s, f.px + e.clientX - f.x, f.py + e.clientY - f.y); return; }
     if (!ready || blocked.current || tool === 'wand' || tool === 'pan' || !painted.current) return;
+    track(e);
     paintTo(toXY(e));
     render();
   };
@@ -262,7 +277,7 @@ export function HoloMaskEditor() {
     ptrs.current.delete(e.pointerId);
     stroke.current = null; panFrom.current = null;
     if (ptrs.current.size < 2) pinch.current = null;
-    if (ptrs.current.size === 0) { blocked.current = false; painted.current = false; }
+    if (ptrs.current.size === 0) { blocked.current = false; painted.current = false; if (e.pointerType !== 'mouse') setCur(null); }
   };
 
   const undo = () => {
@@ -351,8 +366,15 @@ export function HoloMaskEditor() {
       <div className="hme-stage">
         {preview
           ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
-          : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+          : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setCur(null)}>
             <canvas ref={viewRef} width={W} height={H} className="hme-canvas" style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')', cursor: tool === 'pan' ? 'grab' : undefined }} />
+            {cur && <>
+              {cur.touch && brushOffset > 0 && <>
+                <i className="hme-guide" style={{ left: cur.fx, top: cur.y, height: brushOffset }} />
+                <i className="hme-finger" style={{ left: cur.fx, top: cur.fy }} />
+              </>}
+              <i className={'hme-reticle' + (tool === 'restore' ? ' restore' : '')} style={{ left: cur.x, top: cur.y, width: cur.d, height: cur.d }} />
+            </>}
           </div>}
       </div>
       {!preview && <div className="hme-tools hme-zoom" role="group" aria-label="Zoom">
@@ -376,6 +398,7 @@ export function HoloMaskEditor() {
           <button type="button" className={'hm-chip' + (wandRestores ? ' on' : '')} aria-pressed={wandRestores} onClick={() => setWandRestores(true)}>Deselect (Restore Holo)</button>
         </div>}
         <label className="hme-slider"><span>Brush Size <b>{brush}px</b></span><input type="range" min={2} max={64} value={brush} onChange={(e) => setBrush(+e.target.value)} /></label>
+        {(tool === 'cut' || tool === 'restore') && <label className="hme-slider"><span>Brush Offset <b>{brushOffset}px</b></span><input type="range" min={0} max={80} value={brushOffset} onChange={(e) => { setBrushOffset(+e.target.value); setCur(null); }} /></label>}
         {tool === 'wand' && <label className="hme-slider"><span>Tolerance <b>{tol}</b></span><input type="range" min={10} max={90} value={tol} onChange={(e) => setTol(+e.target.value)} /></label>}
         <div className="hme-tools">
           <button type="button" className="hm-chip" disabled={!undoCount} onClick={undo}>Undo ({undoCount})</button>

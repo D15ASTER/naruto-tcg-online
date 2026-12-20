@@ -1257,6 +1257,12 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .hme-viewport { position: relative; width: min(100%, 354px); aspect-ratio: 59 / 86; overflow: hidden; touch-action: none; border-radius: 10px; }
 .hme-viewport .hme-canvas { width: 100%; transform-origin: center center; }
 .hme-zoom { justify-content: center; }
+.hme-reticle, .hme-finger, .hme-guide { position: absolute; pointer-events: none; z-index: 2; }
+.hme-reticle { transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #ff4d4f; background: rgba(255,77,79,.18); box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1.5px #fff; }
+.hme-reticle.restore { border-color: #38bdf8; background: rgba(56,189,248,.18); }
+.hme-reticle::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.7); }
+.hme-finger { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+.hme-guide { border-left: 1px dashed rgba(255,255,255,.8); filter: drop-shadow(0 0 1px #000); }
 .hme-canvas { width: min(100%, 354px); aspect-ratio: 59 / 86; height: auto; border-radius: 10px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
 .hme-preview { position: relative; width: min(100%, 300px); aspect-ratio: 59 / 86; perspective: 600px; }
 .hme-preview .naruto-holo-card { width: 100%; height: 100%; border-radius: 10px; }
