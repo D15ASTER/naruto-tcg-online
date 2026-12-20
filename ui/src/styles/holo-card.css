@@ -161,26 +161,55 @@
 .naruto-holo-card.holospot-live > .card__shine:not(.card__shine--secondary) { display: none; }
 .reduced-fx .holospot-foil { display: none; }
 
-/* Gold Holo Foil (5-referral Gold Leaders, or admin Gloss override 'gold-holo'): 24k metallic sweep + gold micro-glitter that follows the touch tilt. */
-.naruto-holo-card[data-foil='gold-holo'] { --shine-strength: .58; }
+/* Gold Holo Foil (5-referral Gold Leaders, or admin Gloss override 'gold-holo'):
+   Zero flat gold wash — counter-moving micro-glimmer flecks + focused 24k specular light ribbons that twinkle and flash as you rotate. */
+.naruto-holo-card[data-foil='gold-holo'] { --shine-strength: .82; }
 .naruto-holo-card[data-foil='gold-holo'] .card__shine:not(.card__shine--secondary) {
   display: block;
   background-image:
     var(--holo-sparkle),
-    repeating-linear-gradient(115deg, rgba(255,246,200,.62) 0 2%, transparent 2% 5%, rgba(255,216,94,.55) 7% 9%, rgba(138,84,6,.45) 11% 13%, transparent 13% 18%),
-    linear-gradient(125deg, #8a5406 0%, #c88a14 18%, #ffd85e 36%, #fff6c8 50%, #ffd85e 62%, #c88a14 80%, #8a5406 100%);
-  background-blend-mode: overlay, color-dodge, normal;
-  background-size: 56px 56px, 320% 320%, 240% 240%;
-  background-position: center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
+    var(--holo-sparkle),
+    repeating-linear-gradient(118deg,
+      transparent 0% 16%,
+      rgba(214,152,24,.32) 21%,
+      rgba(255,224,104,.92) 25%,
+      rgba(255,254,240,1) 27.5%,
+      rgba(255,212,72,.88) 30%,
+      rgba(196,132,14,.26) 34%,
+      transparent 40% 62%,
+      rgba(255,236,158,.72) 67%,
+      rgba(255,255,244,.95) 69%,
+      rgba(255,210,68,.65) 71%,
+      transparent 76% 100%),
+    linear-gradient(62deg,
+      transparent 28%,
+      rgba(255,226,120,.38) 44%,
+      rgba(255,255,245,.86) 50%,
+      rgba(255,210,74,.38) 56%,
+      transparent 72%);
+  background-blend-mode: color-dodge, screen, color-dodge, normal;
+  background-size: 46px 46px, 74px 74px, 340% 340%, 260% 260%;
+  background-position:
+    calc(var(--background-x) * 0.45) calc(var(--background-y) * 0.45),
+    calc(100% - var(--background-x) * 0.65) calc(100% - var(--background-y) * 0.65),
+    var(--background-x) var(--background-y),
+    calc(100% - var(--background-y)) var(--background-x);
+  mix-blend-mode: color-dodge;
+  filter: brightness(1.04) contrast(1.48) saturate(1.38);
 }
 .naruto-holo-card[data-foil='gold-holo']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine:not(.card__shine--secondary) {
-  opacity: calc(var(--card-opacity) * var(--shine-strength, .58) * min(1, var(--pointer-from-center) * 1.7));
+  opacity: calc(var(--card-opacity) * var(--shine-strength, .82) * min(1, var(--pointer-from-center) * 1.9));
 }
 .naruto-holo-card[data-foil='gold-holo'] .card__glare {
-  background: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,252,240,.65) 0%, rgba(255,232,160,.22) 16%, rgba(0,0,0,.35) 80%);
+  background: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    rgba(255,254,244,.82) 0%,
+    rgba(255,222,110,.36) 16%,
+    rgba(235,174,36,.12) 34%,
+    transparent 56%);
+  mix-blend-mode: screen;
 }
 .naruto-holo-card[data-foil='gold-holo']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare {
-  opacity: calc(var(--card-opacity) * .65 * min(1, var(--pointer-from-center) * 1.6));
+  opacity: calc(var(--card-opacity) * .78 * min(1, var(--pointer-from-center) * 1.7));
 }
 /* Metallic gold border + warm outer glow, painted on the rotating card so it stays locked to the tilt plane. */
 .card > .naruto-holo-card[data-foil='gold-holo'], .insp-art > .naruto-holo-card[data-foil='gold-holo'],
@@ -246,16 +275,22 @@
 .naruto-holo-card[data-foil='gold-holo'] .card__emboss {
   background-image:
     radial-gradient(farthest-corner circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
-      rgba(255, 250, 220, 0.96) 0%,
-      rgba(255, 214, 92, 0.55) 28%,
-      rgba(218, 156, 24, 0.1) 68%),
-    linear-gradient(125deg,
-      rgba(218, 156, 24, 0.9) 0%,
-      rgba(255, 232, 140, 0.96) 35%,
-      rgba(255, 252, 230, 0.98) 50%,
-      rgba(235, 178, 42, 0.92) 68%,
-      rgba(218, 156, 24, 0.88) 100%);
-  mix-blend-mode: screen;
-  opacity: calc(0.14 + var(--pointer-from-center, 0) * 0.78);
+      rgba(255, 254, 242, 1) 0%,
+      rgba(255, 220, 96, 0.62) 22%,
+      rgba(218, 156, 24, 0.06) 56%),
+    repeating-linear-gradient(125deg,
+      rgba(168, 112, 14, 0.25) 0%,
+      rgba(255, 220, 96, 0.92) 18%,
+      rgba(255, 255, 242, 1) 24%,
+      rgba(255, 212, 74, 0.88) 30%,
+      rgba(168, 112, 14, 0.2) 46%,
+      rgba(255, 238, 160, 0.85) 68%,
+      rgba(255, 255, 246, 0.98) 72%,
+      rgba(168, 112, 14, 0.25) 100%);
+  background-size: 100% 100%, 280% 280%;
+  background-position: 50% 50%, var(--background-x, 50%) var(--background-y, 50%);
+  mix-blend-mode: color-dodge;
+  filter: brightness(1.06) contrast(1.38) saturate(1.25);
+  opacity: calc(0.12 + var(--pointer-from-center, 0) * 0.86);
 }
 .reduced-fx .naruto-holo-card .card__emboss { opacity: 0.22; }
