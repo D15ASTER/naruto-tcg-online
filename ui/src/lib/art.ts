@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getCard } from '../../../data/cards';
+import { getCard, requireCard, type CardData } from '../../../data/cards';
 
 export interface CustomAssetItem {
   id: string;
@@ -81,7 +81,30 @@ const SUMMON_ALT_NAMES: Record<string, string> = {
 export const assetDisplayName = (id: string): string => customCardById.get(id)?.name ?? customById.get(id)?.name ?? SUMMON_ALT_NAMES[id] ?? id;
 
 export const ART = import.meta.glob<string>('../../../data/assets/**/*.webp', { eager: true, query: '?url', import: 'default' });
+/** Admin-only unreleased preview cards for private holo/render testing (never in cards.json or decks). */
+const UNRELEASED_ART: Record<string, string> = {
+  'UNRELEASED-SASUKE': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-SASUKE.jpg',
+  'UNRELEASED-KONAN': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-KONAN.jpg',
+};
+const baseChar = requireCard('N-003');
+export const UNRELEASED_CARDS: CardData[] = [
+  {
+    ...baseChar,
+    id: 'UNRELEASED-SASUKE', type: 'character', color: 'blue', rarity: 'SR',
+    name: { en: 'Sasuke Uchiha', fr: null, ja: null },
+    stats: { power: 6, damage: 3, health: 6, life: null },
+    traits: ['Lightning', 'Uchiha Clan'], keywords: [], skills: [], support: null, art: '',
+  },
+  {
+    ...baseChar,
+    id: 'UNRELEASED-KONAN', type: 'character', color: 'green', rarity: 'C',
+    name: { en: 'Konan', fr: null, ja: null },
+    stats: { power: 6, damage: 3, health: 6, life: null },
+    traits: ['Special', 'Akatsuki'], keywords: [], skills: [], support: null, art: '',
+  },
+];
 export const artOf = (id: string) => {
+  if (UNRELEASED_ART[id]) return UNRELEASED_ART[id];
   const custom = customCardById.get(id)?.imageUrl ?? customById.get(id)?.url;
   if (custom) return custom;
   const a = getCard(id)?.art;

@@ -12,7 +12,7 @@ import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, type Cosmetics } from './lib/art';
+import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref }
@@ -197,7 +197,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             : <DeckBuilder decks={DECKS} cosmetics={cosmetics} onEditCover={setCoverFor} onEdit={setEditing}
                 onDuplicate={(d) => setEditing({ ...d, key: newDeckKey(), name: d.name + ' Copy', counts: { ...d.counts }, chakraIds: [...d.chakraIds] })} onNew={() => setEditing({ key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001', summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {} })}
                 onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }} />)}
-          {view === 'gallery' && <Gallery onInspect={(card, art) => setInspect({ card, art })} />}
+          {view === 'gallery' && <Gallery isAdmin={authUser?.role === 'admin'} onInspect={(card, art) => setInspect({ card, art })} />}
           {view === 'rules' && <Rules />}
         </div>
       </>}
@@ -716,21 +716,26 @@ const SUMMON_ALT_GALLERY: GalleryEntry[] = SUMMON_ALTS.map((id) => {
   const card = { ...requireCard('S-001'), id, name: { en: assetDisplayName(id), fr: null, ja: null } };
   return { key: id, card, base: card, art: id };
 });
-function Gallery({ onInspect }: { onInspect: (c: CardData, art: string) => void }) {
+const UNRELEASED_GALLERY: GalleryEntry[] = UNRELEASED_CARDS.map((c) => ({ key: c.id, card: c, base: c, art: c.id }));
+function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: CardData, art: string) => void }) {
   const customCards = useCustomCards();
-  const [type, setType] = useState<(typeof TYPES)[number][0]>('all');
+  const [type, setType] = useState<(typeof TYPES)[number][0] | 'unreleased'>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
+  const activeType = !isAdmin && type === 'unreleased' ? 'all' : type;
   // Admin-published custom Chakra / Summon cards, presented as their base card type.
   const customGallery: GalleryEntry[] = customCards.map((cc) => {
     const card = { ...requireCard(cc.cardType === 'summon' ? 'S-001' : 'C-001'), id: cc.id, name: { en: cc.name, fr: null, ja: null } };
     return { key: cc.id, card, base: card, art: cc.id };
   });
-  const list = [...GALLERY, ...(type === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter(({ base: c }) =>
-    (color === 'all' || c.color === color) &&
-    (type === 'all' || (type === 'ex' ? c.type === 'ex_character' : c.type === type)));
+  const list = activeType === 'unreleased'
+    ? UNRELEASED_GALLERY.filter(({ base: c }) => color === 'all' || c.color === color)
+    : [...GALLERY, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter(({ base: c }) =>
+      (color === 'all' || c.color === color) &&
+      (activeType === 'all' || (activeType === 'ex' ? c.type === 'ex_character' : c.type === activeType)));
+  const tabs: readonly (readonly [typeof type, string])[] = isAdmin ? [...TYPES, ['unreleased', 'Unreleased'] as const] : TYPES;
   return (
     <>
-      <div className="hm-chips">{TYPES.map(([k, t]) => <button type="button" key={k} className={'hm-chip ' + (type === k ? 'on' : '')} onClick={() => setType(k)}>{t}</button>)}</div>
+      <div className="hm-chips">{tabs.map(([k, t]) => <button type="button" key={k} className={'hm-chip ' + (activeType === k ? 'on' : '')} onClick={() => setType(k)}>{t}</button>)}</div>
       <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
       <p className="hm-count">{list.length} cards</p>
       <div className="hm-gallery">

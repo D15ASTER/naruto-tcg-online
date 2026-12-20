@@ -1,3 +1,4 @@
+import { UNRELEASED_CARDS } from '../lib/art';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CARDS } from '../../../data/cards';
 import { apiFetch, type AuthUser, type UserRole } from '../lib/auth';
@@ -187,15 +188,16 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
   // Sync card override editor when selected card changes
   useEffect(() => {
     const ov = siteData.cardOverrides[selectedCardId];
-    const base = CARDS.find((c) => c.id === selectedCardId);
+    const base = [...CARDS, ...UNRELEASED_CARDS].find((c) => c.id === selectedCardId);
     setOverrideName(ov?.displayName ?? base?.name.en ?? '');
     setOverrideSubtitle(ov?.subtitle ?? '');
   }, [selectedCardId, siteData.cardOverrides]);
 
   const filteredCards = useMemo(() => {
+    const all = [...UNRELEASED_CARDS, ...CARDS];
     const q = cardSearch.trim().toLowerCase();
-    if (!q) return CARDS.slice(0, 40);
-    return CARDS.filter((c) => c.id.toLowerCase().includes(q) || (c.name.en ?? '').toLowerCase().includes(q)).slice(0, 40);
+    if (!q) return all.slice(0, 40);
+    return all.filter((c) => c.id.toLowerCase().includes(q) || (c.name.en ?? '').toLowerCase().includes(q)).slice(0, 40);
   }, [cardSearch]);
 
   const handleRoleChange = async (userId: string, role: UserRole) => {
