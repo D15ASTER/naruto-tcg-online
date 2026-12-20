@@ -107,6 +107,45 @@ const UNRELEASED_ART: Record<string, string> = {
   'UNRELEASED-HINATA': import.meta.env.BASE_URL + 'assets/unreleased/UNRELEASED-HINATA.jpg',
 };
 const baseChar = requireCard('N-003');
+export interface UnreleasedOverrideMeta {
+  t?: CardData['type'];
+  c?: 'red' | 'blue' | 'green';
+  r?: string;
+  d?: number | null;
+  p?: number | null;
+  h?: number | null;
+  fx?: string;
+}
+
+export function resolveUnreleasedCard(card: CardData): CardData {
+  if (!card.id.startsWith('UNRELEASED-')) return card;
+  const ov = getCardOverride(card.id);
+  if (!ov) return card;
+  let meta: UnreleasedOverrideMeta = {};
+  if (ov.notes && ov.notes.trim().startsWith('{')) {
+    try { meta = JSON.parse(ov.notes) as UnreleasedOverrideMeta; } catch { /* ignore plain notes */ }
+  }
+  const traits = ov.subtitle ? ov.subtitle.split(/[·,]/).map((s) => s.trim()).filter(Boolean) : card.traits;
+  const type = meta.t ?? card.type;
+  const fx = typeof meta.fx === 'string' ? meta.fx.trim() : undefined;
+  const skills = fx !== undefined
+    ? (fx ? [{ labels: [], text: { en: fx, fr: null, ja: null } }] : [])
+    : card.skills;
+  return {
+    ...card,
+    type,
+    color: meta.c ?? card.color,
+    rarity: meta.r ?? card.rarity,
+    name: { ...card.name, en: ov.displayName || card.name.en },
+    traits,
+    damage: meta.d !== undefined ? meta.d : card.damage,
+    power: meta.p !== undefined ? meta.p : card.power,
+    health: type === 'leader' ? null : (meta.h !== undefined ? meta.h : card.health),
+    life: type === 'leader' ? (meta.h !== undefined ? meta.h : (card.life ?? 20)) : null,
+    skills,
+  };
+}
+
 export const UNRELEASED_CARDS: CardData[] = [
   {
     ...baseChar,

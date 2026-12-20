@@ -1504,3 +1504,16 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
   --brand-primarySoft: #f58424 !important;
   --border-accent: rgba(232,106,12,.48) !important;
 }
+
+/* ---------- Admin Unreleased Card Inline Edit ---------- */
+.insp-head-acts { display: flex; align-items: center; gap: 6px; flex: none; }
+.insp-edit-btn { color: var(--brand-primaryHighlight, #f58424); border-color: rgba(232,106,12,.45); background: rgba(232,106,12,.12); }
+.insp-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.insp-stats span { padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); font-size: 11px; color: var(--surface-textSecondary, #cbd5e1); }
+.insp-stats b { color: #fff; font-weight: 800; }
+.insp-edit { display: flex; flex-direction: column; gap: 7px; }
+.insp-fld { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--surface-textSecondary, #cbd5e1); min-width: 0; }
+.insp-fld .pvp-input { height: 32px; padding: 0 8px; font-size: 12.5px; width: 100%; }
+.insp-fld .insp-ta { height: auto; padding: 6px 8px; resize: vertical; }
+.insp-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.insp-edit-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 2px; }

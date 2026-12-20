@@ -10,9 +10,9 @@ import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIc
 import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
-import { getCardDisplayName, getCardOverride, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
+import { getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, type Cosmetics } from './lib/art';
+import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref }
@@ -305,7 +305,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <SupportModal isAdmin={authUser?.role === 'admin'} onOpenAdmin={() => { setModal(null); setShowAdmin(true); }} onClose={() => setModal(null)} />
       )}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} authUser={authUser} onClose={() => setCoverFor(null)} />}
-      {inspect && <CardInspector card={inspect.card} shown={inspect.art} onClose={() => setInspect(null)} />}
+      {inspect && <CardInspector card={inspect.card} shown={inspect.art} isAdmin={isAdmin} onClose={() => setInspect(null)} />}
     </main></div>
   );
 }
@@ -650,6 +650,8 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('cover');
   const cd = decks.find((d) => d.key === deckKey)!;
   const customCards = useCustomCards();
+  const [, bumpSite] = useState(0);
+  useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
   const dc = deckCosmetics(cd.key, cosmetics);
   const set = (patch: Parameters<typeof setDeckCosmetics>[2]) => onCosmetics(setDeckCosmetics(cosmetics, cd.key, patch));
   const cur = cosmetics.deckCovers?.[cd.key] ?? '';
@@ -789,7 +791,7 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
     return { key: cc.id, card, base: card, art: cc.id };
   });
   const list = activeType === 'unreleased'
-    ? UNRELEASED_GALLERY.filter(({ base: c }) => color === 'all' || c.color === color)
+    ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter(({ base: c }) => color === 'all' || c.color === color)
     : [...GALLERY, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter(({ base: c }) =>
       (color === 'all' || c.color === color) &&
       (activeType === 'all' || (activeType === 'ex' ? c.type === 'ex_character' : c.type === activeType)));
@@ -857,14 +859,132 @@ function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authU
   );
 }
 
-function CardInspector({ card, shown, onClose }: { card: CardData; shown: string; onClose: () => void }) {
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+      <path d="m15 5 4 4" />
+    </svg>
+  );
+}
+
+function CardInspector({ card: rawCard, shown, isAdmin, onClose }: { card: CardData; shown: string; isAdmin?: boolean; onClose: () => void }) {
+  const [, bump] = useState(0);
+  useEffect(() => subscribeSiteData(() => bump((n) => n + 1)), []);
+  const isUnreleased = rawCard.id.startsWith('UNRELEASED-');
+  const card = isUnreleased ? resolveUnreleasedCard(rawCard) : rawCard;
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(card.name.en || '');
+  const [type, setType] = useState<CardData['type']>(card.type);
+  const [color, setColor] = useState<'red' | 'blue' | 'green'>((card.color as 'red' | 'blue' | 'green') || 'red');
+  const [rarity, setRarity] = useState(card.rarity || 'SR');
+  const [dmg, setDmg] = useState(card.damage != null ? String(card.damage) : '');
+  const [pow, setPow] = useState(card.power != null ? String(card.power) : '');
+  const [hp, setHp] = useState((card.type === 'leader' ? card.life : card.health) != null ? String(card.type === 'leader' ? card.life : card.health) : '');
+  const [traits, setTraits] = useState(card.traits.join(' · '));
+  const [fx, setFx] = useState(card.skills.map((s) => s.text.en).filter(Boolean).join(' '));
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const openEdit = () => {
+    setName(card.name.en || '');
+    setType(card.type);
+    setColor(((card.color as 'red' | 'blue' | 'green') || 'red'));
+    setRarity(card.rarity || 'SR');
+    setDmg(card.damage != null ? String(card.damage) : '');
+    setPow(card.power != null ? String(card.power) : '');
+    setHp((card.type === 'leader' ? card.life : card.health) != null ? String(card.type === 'leader' ? card.life : card.health) : '');
+    setTraits(card.traits.join(' · '));
+    setFx(card.skills.map((s) => s.text.en).filter(Boolean).join(' '));
+    setErr(null);
+    setEditing(true);
+  };
+
+  const saveEdit = async () => {
+    if (!name.trim()) { setErr('Name is required'); return; }
+    setSaving(true); setErr(null);
+    try {
+      const num = (v: string) => (v.trim() === '' ? null : Number(v));
+      const meta = {
+        t: type,
+        c: color,
+        r: rarity.trim() || 'SR',
+        d: num(dmg),
+        p: num(pow),
+        h: num(hp),
+        fx: fx.trim().slice(0, 180),
+      };
+      await apiFetch('/api/admin/card-overrides/' + encodeURIComponent(card.id), {
+        method: 'PUT',
+        body: JSON.stringify({
+          displayName: name.trim().slice(0, 80),
+          subtitle: traits.trim().slice(0, 120),
+          notes: JSON.stringify(meta).slice(0, 300),
+        }),
+      });
+      await refreshSiteData(true);
+      setEditing(false);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="scrim hm-full" onClick={onClose}>
       <div className="inspector" role="dialog" aria-label={getCardDisplayName(card) ?? ''} onClick={(e) => e.stopPropagation()}>
         <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')}>
           <NarutoHoloCard card={card} artId={shown} active><img src={summonArt(shown)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
         </div>
-        <InspectorInfo card={card} onClose={onClose} />
+        {editing ? (
+          <div className="insp-body insp-edit">
+            <div className="insp-head">
+              <h2>Edit Unreleased</h2>
+              <button type="button" className="sheet-x" aria-label="Cancel edit" onClick={() => setEditing(false)}><CloseIcon /></button>
+            </div>
+            <label className="insp-fld"><span>Name</span><input className="pvp-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
+            <div className="insp-row3">
+              <label className="insp-fld"><span>Type</span>
+                <select className="pvp-input" value={type} onChange={(e) => setType(e.target.value as CardData['type'])}>
+                  <option value="character">Character</option>
+                  <option value="ex_character">EX</option>
+                  <option value="leader">Leader</option>
+                </select>
+              </label>
+              <label className="insp-fld"><span>Color</span>
+                <select className="pvp-input" value={color} onChange={(e) => setColor(e.target.value as 'red' | 'blue' | 'green')}>
+                  <option value="red">Red</option>
+                  <option value="blue">Blue</option>
+                  <option value="green">Green</option>
+                </select>
+              </label>
+              <label className="insp-fld"><span>Rarity</span>
+                <select className="pvp-input" value={rarity} onChange={(e) => setRarity(e.target.value)}>
+                  <option value="L">L</option>
+                  <option value="SR">SR</option>
+                  <option value="R">R</option>
+                  <option value="C">C</option>
+                  <option value="P">P</option>
+                </select>
+              </label>
+            </div>
+            <div className="insp-row3">
+              <label className="insp-fld"><span>DMG</span><input className="pvp-input" type="number" inputMode="numeric" value={dmg} onChange={(e) => setDmg(e.target.value)} /></label>
+              <label className="insp-fld"><span>POW</span><input className="pvp-input" type="number" inputMode="numeric" value={pow} onChange={(e) => setPow(e.target.value)} /></label>
+              <label className="insp-fld"><span>{type === 'leader' ? 'LIFE' : 'HP'}</span><input className="pvp-input" type="number" inputMode="numeric" value={hp} onChange={(e) => setHp(e.target.value)} /></label>
+            </div>
+            <label className="insp-fld"><span>Traits</span><input className="pvp-input" value={traits} onChange={(e) => setTraits(e.target.value)} placeholder="Lightning · Uchiha Clan" maxLength={120} /></label>
+            <label className="insp-fld"><span>Effect</span><textarea className="pvp-input insp-ta" rows={2} value={fx} onChange={(e) => setFx(e.target.value)} maxLength={180} placeholder="Card effect text…" /></label>
+            {err && <p className="pvp-err">{err}</p>}
+            <div className="insp-edit-acts">
+              <button type="button" className="hm-chip" onClick={() => setEditing(false)}>Cancel</button>
+              <button type="button" className="btn primary" disabled={saving} onClick={() => void saveEdit()}>{saving ? 'Saving…' : 'Save'}</button>
+            </div>
+          </div>
+        ) : (
+          <InspectorInfo card={card} onClose={onClose} onEdit={isAdmin && isUnreleased ? openEdit : undefined} showStats={isUnreleased} />
+        )}
       </div>
     </div>
   );
@@ -890,16 +1010,28 @@ async function refreshBuild() {
 }
 
 /** Shared Card Inspector detail panel (Gallery + Duel): name + close, traits, keyword-tagged effects. */
-export function InspectorInfo({ card, onClose, children }: { card: CardData; onClose: () => void; children?: ReactNode }) {
+export function InspectorInfo({ card, onClose, onEdit, showStats, children }: { card: CardData; onClose: () => void; onEdit?: () => void; showStats?: boolean; children?: ReactNode }) {
+  const isUnreleased = card.id.startsWith('UNRELEASED-');
   return (
     <div className="insp-body">
       <div className="insp-head">
         <div>
           <h2>{getCardDisplayName(card)}</h2>
-          {getCardOverride(card.id)?.subtitle && <p className="insp-sub">{getCardOverride(card.id)!.subtitle}</p>}
+          {!isUnreleased && getCardOverride(card.id)?.subtitle && <p className="insp-sub">{getCardOverride(card.id)!.subtitle}</p>}
         </div>
-        <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
+        <div className="insp-head-acts">
+          {onEdit && <button type="button" className="sheet-x insp-edit-btn" aria-label="Edit card details" onClick={onEdit}><PencilIcon /></button>}
+          <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
+        </div>
       </div>
+      {showStats && (
+        <div className="insp-stats">
+          {card.damage != null && <span>DMG <b>{card.damage}</b></span>}
+          {card.power != null && <span>POW <b>{card.power}</b></span>}
+          {card.type === 'leader' ? (card.life != null && <span>LIFE <b>{card.life}</b></span>) : (card.health != null && <span>HP <b>{card.health}</b></span>)}
+          {card.rarity && <span><b>{card.rarity}</b></span>}
+        </div>
+      )}
       {card.traits.length > 0 && <div className="traits">{card.traits.join(' · ')}</div>}
       {(card.skills.length > 0 || card.support) && <div className="insp-fx">
         {card.skills.map((sk, i) => <p key={i}>{sk.labels.map((l) => <span key={l} className="insp-kw">{l}</span>)}{sk.text.en}</p>)}
