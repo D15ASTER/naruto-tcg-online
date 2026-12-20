@@ -712,7 +712,7 @@ export async function handleAdminRequest(
     const body: Record<string, unknown> = { ok: true };
     if ('gloss' in payload) {
       const gloss = payload.gloss == null ? '' : String(payload.gloss);
-      if (gloss && !['common', 'rare', 'super-rare', 'secret-rare', 'holospot-prism', 'holospot-sunburst', 'holospot-gold-shatter', 'holospot-silver-shatter', 'holospot-nebula', 'holospot-sparkle', 'holospot-vortex'].includes(gloss)) {
+      if (gloss && !['common', 'rare', 'super-rare', 'secret-rare', 'gold-holo', 'holospot-prism', 'holospot-sunburst', 'holospot-gold-shatter', 'holospot-silver-shatter', 'holospot-nebula', 'holospot-sparkle', 'holospot-vortex'].includes(gloss)) {
         return { status: 400, body: { error: 'gloss must be common, rare, super-rare, secret-rare, a holospot finish, or empty for Auto' } };
       }
       const map = await readGlossMap(env.DB, 'holo_gloss_overrides');
@@ -723,7 +723,7 @@ export async function handleAdminRequest(
     if ('secondaryGloss' in payload) {
       let sec = payload.secondaryGloss == null ? '' : String(payload.secondaryGloss);
       if (sec === 'none') sec = '';
-      if (sec && !['rare', 'super-rare', 'secret-rare'].includes(sec)) {
+      if (sec && !['rare', 'super-rare', 'secret-rare', 'gold-holo'].includes(sec)) {
         return { status: 400, body: { error: 'secondaryGloss must be rare, super-rare, secret-rare, or empty for none' } };
       }
       const map = await readGlossMap(env.DB, 'holo_secondary_gloss_overrides');
