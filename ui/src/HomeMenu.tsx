@@ -162,7 +162,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <span className="hm-badge"><SettingsIcon /></span><b>Settings</b>
           </button>
           <a className="hm-tile hm-tab" href={siteData.config.x_url || 'https://x.com/NarutoTCGOnline'} target="_blank" rel="noopener noreferrer" aria-label="Socials: Naruto TCG Online on X">
-            <span className="hm-badge"><XLogoIcon /></span><b>Socials</b><small>@NarutoTCGOnline</small>
+            <span className="hm-badge"><XLogoIcon /></span><b>Socials</b>
           </a>
           {donationUrl ? (
             <a className="hm-tile hm-tab t-donate" href={donationUrl} target="_blank" rel="noopener noreferrer">
