@@ -35,6 +35,38 @@ function apply(el: HTMLElement, px: number, py: number) {
   s.setProperty('--background-y', (37 + py * 26).toFixed(2) + '%');
 }
 
+// Inverted copies of holo masks (alpha flipped), generated once per mask URL on an offscreen canvas.
+// iOS Safari ignores mask-composite, so the secondary gloss uses a real inverted single-layer mask image.
+const invertedMasks = new Map<string, string>();
+function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): string | undefined {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (!enabled || !maskUrl || invertedMasks.has(maskUrl)) return;
+    let alive = true;
+    (async () => {
+      try {
+        let src = maskUrl;
+        if (/^https?:/i.test(maskUrl)) { // fetch as blob so cross-origin API masks never taint the canvas
+          const res = await fetch(maskUrl, { mode: 'cors' });
+          if (res.ok) src = URL.createObjectURL(await res.blob());
+        }
+        const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('mask load failed')); i.src = src; });
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const ctx = c.getContext('2d')!;
+        ctx.drawImage(img, 0, 0);
+        const px = ctx.getImageData(0, 0, c.width, c.height), d = px.data;
+        for (let i = 0; i < d.length; i += 4) { d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = 255 - d[i + 3]; }
+        ctx.putImageData(px, 0, 0);
+        invertedMasks.set(maskUrl, c.toDataURL('image/png'));
+        if (alive) bump((n) => n + 1);
+      } catch { /* leave secondary gloss hidden rather than unmasked */ }
+    })();
+    return () => { alive = false; };
+  }, [maskUrl, enabled]);
+  return enabled && maskUrl ? invertedMasks.get(maskUrl) : undefined;
+}
+
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
 export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, glossOverride, secondaryGlossOverride }:
@@ -50,12 +82,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   // Secondary gloss paints only the excluded (transparent) part of the mask, via an inverted two-layer mask.
   const secRaw = secondaryGlossOverride === undefined ? getHoloSecondaryGlossOverride(artId ?? card?.id ?? '') : secondaryGlossOverride;
   const secondary = maskUrl && secRaw && ['rare', 'super-rare', 'secret-rare'].includes(secRaw) ? secRaw : undefined;
-  const inverseMask: CSSProperties | undefined = secondary ? {
-    maskImage: 'linear-gradient(#000 0 0), url("' + maskUrl + '")', WebkitMaskImage: 'linear-gradient(#000 0 0), url("' + maskUrl + '")',
-    maskSize: '100% 100%, 100% 100%', WebkitMaskSize: '100% 100%, 100% 100%',
-    maskRepeat: 'no-repeat, no-repeat', WebkitMaskRepeat: 'no-repeat, no-repeat',
-    maskComposite: 'exclude', WebkitMaskComposite: 'xor',
-  } : undefined;
+  const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!secondary);
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);
@@ -116,7 +143,8 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       onPointerUp={release} onPointerCancel={release}>
       {children}
       <i className="card__shine" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />
-      {secondary && <i className="card__shine card__shine--secondary" data-secondary-rarity={secondary} aria-hidden="true" style={inverseMask} />}
+      {secondary && invertedMaskUrl && <i className="card__shine card__shine--secondary" data-secondary-rarity={secondary} aria-hidden="true"
+        style={{ maskImage: 'url("' + invertedMaskUrl + '")', WebkitMaskImage: 'url("' + invertedMaskUrl + '")', maskSize: '100% 100%', WebkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }} />}
       <i className="card__glare" aria-hidden="true" />
     </div>
   );
