@@ -137,3 +137,11 @@
 .reduced-fx .card__shine, .reduced-fx .card__glare { display: none; }
 .reduced-fx .naruto-holo-card { transform: none; }
 .reduced-fx .foil-alt > .naruto-holo-card { animation: none; }
+
+/* Background-only shine (e.g. Alt Art Leader ST01-001): character cut out of .card__shine; .card__glare stays full-card. */
+.naruto-holo-card.has-shine-mask .card__shine {
+  -webkit-mask-image: var(--holo-mask); mask-image: var(--holo-mask);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-mode: alpha; mask-mode: alpha;
+}

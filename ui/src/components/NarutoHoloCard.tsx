@@ -13,6 +13,9 @@ export function resolveHoloRarity(card?: CardData | null, displayArtId?: string)
   return 'common'; // C, SB, null / unknown, base SAMPLE-11 / SAMPLE-12
 }
 
+/** Background-only shine masks (opaque = shine visible, transparent = character cut out), keyed by displayed art id. */
+const HOLO_SHINE_MASKS: Record<string, string> = { 'ST01-001': `${import.meta.env.BASE_URL}holo-masks/ST01-001.webp` };
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const REST: Record<string, string> = {
   '--pointer-x': '50%', '--pointer-y': '50%', '--pointer-from-center': '0', '--pointer-from-top': '0.5', '--pointer-from-left': '0.5',
@@ -37,6 +40,7 @@ function apply(el: HTMLElement, px: number, py: number) {
 export function NarutoHoloCard({ card, artId, rarity, active, className, style, children }:
   { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const mask = HOLO_SHINE_MASKS[artId ?? card?.id ?? ''];
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);
@@ -90,7 +94,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   };
 
   return (
-    <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (className ? ' ' + className : '')} style={style}
+    <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (mask ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={mask ? { ...style, '--holo-mask': `url(${mask})` } as CSSProperties : style}
       data-rarity={rarity ?? resolveHoloRarity(card, artId)}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
