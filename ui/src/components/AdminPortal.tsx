@@ -505,7 +505,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                 <input className="pvp-input" type="text" maxLength={300} value={cfg.announcement_text} onChange={(e) => setCfg({ ...cfg, announcement_text: e.target.value })} placeholder="Announcement text…" />
 
                 <div className="set-row">
-                  <span className="set-label">Maintenance Mode<small>Blocks non-admin players from joining Online PvP</small></span>
+                  <span className="set-label">Lock Site for Maintenance<small>Locks the entire site for everyone except admins (non-admins see a maintenance screen with standard Sign In).</small></span>
                   <button type="button" role="switch" aria-checked={cfg.maintenance_mode} className={'set-switch' + (cfg.maintenance_mode ? ' on' : '')} onClick={() => setCfg({ ...cfg, maintenance_mode: !cfg.maintenance_mode })}><i /></button>
                 </div>
 

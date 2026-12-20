@@ -15,7 +15,9 @@ import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
 import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession } from './lib/pvp';
-import { fetchCurrentUser, type AuthUser } from './lib/auth';
+import { fetchCurrentUser, getSessionToken, logoutAccount, type AuthUser } from './lib/auth';
+import { AuthSheet } from './components/AuthSheet';
+import { AdminPortal } from './components/AdminPortal';
 import { getSiteData, refreshSiteData, subscribeSiteData, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
 const BADGE: Record<string, string> = { ex: 'EX', manga: 'Manga', alt: 'Alt Art', sr: 'SR', r: 'R', sb: 'SB' };
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
@@ -137,12 +139,18 @@ export function App() {
   const [pvp, setPvp] = useState<PvpSession>(INITIAL_PVP_SESSION);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [siteData, setSiteData] = useState<PublicSiteData>(getSiteData);
+  const [authReady, setAuthReady] = useState(() => !getSessionToken()); // guests resolve instantly
+  const [lockAuth, setLockAuth] = useState(false);
+  const [lockAdmin, setLockAdmin] = useState(false);
   useEffect(() => {
     const unsub = subscribeSiteData(setSiteData);
     void refreshSiteData();
-    void fetchCurrentUser().then((u) => { if (u) setAuthUser(u); });
+    void fetchCurrentUser().then((u) => { if (u) setAuthUser(u); }).finally(() => setAuthReady(true));
     return unsub;
   }, []);
+  const maint = siteData.config.maintenance_mode;
+  const isAdmin = authUser?.role === 'admin';
+  useEffect(() => { document.documentElement.classList.toggle('mnt-admin', maint && isAdmin); }, [maint, isAdmin]);
   const pvpRef = useRef<PvpClient | null>(null);
   const [initialRoomCode] = useState<string | null>(initialRoomParam);
   useEffect(() => {
@@ -496,16 +504,39 @@ export function App() {
     const active = findDeck(setup.you) ?? DECKS[0];
     return { name, deck: deckToPayload(active), cosmetics: cosmeticsToPayload(deckCosmetics(active.key, cosmeticsAll)) };
   };
-  if (screen === 'home') return <HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
+  if (maint && !isAdmin) {
+    if (!authReady) return <div className="app mnt" aria-busy="true" />; // hold until the session check settles
+    return (
+      <div className="app mnt">
+        <main className="mnt-card" role="main">
+          <img className="mnt-logo" src={import.meta.env.BASE_URL + 'naruto-logo.png'} alt="NARUTO CARD GAME" />
+          <h1>Under Maintenance</h1>
+          <p>{siteData.config.announcement_text.trim() || "We're making updates right now and will be back shortly."}</p>
+          {authUser ? <>
+            <small className="mnt-user">Signed in as @{authUser.username}</small>
+            <button type="button" className="btn ghost" onClick={() => { void logoutAccount(); setAuthUser(null); }}>Sign Out</button>
+          </> : <button type="button" className="btn" onClick={() => setLockAuth(true)}>Sign In</button>}
+        </main>
+        {lockAuth && !authUser && <AuthSheet user={null} onAuth={(u) => { setAuthUser(u); if (u) setLockAuth(false); }} onClose={() => setLockAuth(false)} />}
+      </div>
+    );
+  }
+  const adminBar = maint && isAdmin && <>
+    <div className="mnt-bar" role="status"><span>Maintenance Lock is ON — only admins can access the site</span>
+      <button type="button" onClick={() => setLockAdmin(true)}>Admin Portal</button></div>
+    {lockAdmin && <AdminPortal currentUser={authUser!} onClose={() => setLockAdmin(false)} />}
+  </>;
+
+  if (screen === 'home') return <>{adminBar}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
     authUser={authUser} onAuthUser={setAuthUser} siteData={siteData}
     onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))}
     pvp={pvp} initialRoomCode={initialRoomCode}
     onPvpQuickMatch={(name) => pvpRef.current?.joinQueue(pvpDeckOpts(name))}
     onPvpJoinRoom={(code, name) => pvpRef.current?.joinRoom(code, pvpDeckOpts(name))}
-    onPvpCancel={() => pvpRef.current?.disconnect()} />;
+    onPvpCancel={() => pvpRef.current?.disconnect()} /></>;
 
-  return (
+  return (<>{adminBar}
     <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'slash') ? 'hit-shake ' : '') + (targeting ? 'targeting' : '')}>
       <main className="frame" ref={frameRef} data-playmat={cosmetics.playmat ?? 'leaf'}>
         <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')}>
@@ -727,7 +758,7 @@ export function App() {
         )}
       </main>
     </div>
-  );
+  </>);
 }
 
 function MatchDrawer({ setup, reduced, onReduced, onStart, onClose }:

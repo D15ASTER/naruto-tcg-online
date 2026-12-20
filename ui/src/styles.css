@@ -1087,3 +1087,18 @@ a.set-link svg { width: 16px; height: 16px; flex: none; color: var(--surface-tex
 .set-del-confirm { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; }
 .set-del-confirm p { margin: 0; font-size: 12.5px; line-height: 1.4; color: #ff9a8f; }
 .set-del-acts { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---- Full-site Maintenance Lock ---- */
+.app.mnt { background: var(--chrome); padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); }
+.mnt-card { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(340px, 100%); text-align: center; }
+.mnt-logo { display: block; height: 64px; width: auto; max-width: 100%; object-fit: contain; margin-bottom: 6px; }
+.mnt-card h1 { margin: 0; font: 700 22px/1.2 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--surface-textPrimary); }
+.mnt-card p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--surface-textSecondary); overflow-wrap: anywhere; }
+.mnt-card .btn { width: 100%; }
+.mnt-user { font-size: 12px; letter-spacing: .04em; color: var(--surface-textSecondary); }
+.mnt-bar { position: fixed; z-index: 90; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 4px) 10px 4px; background: #1a1208; border-bottom: 1px solid var(--border-accent);
+  font: 600 10px/1.3 'Barlow Semi Condensed', sans-serif; letter-spacing: .04em; color: #ffb26b; white-space: nowrap; }
+.mnt-bar button { flex: none; min-height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); cursor: pointer; background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--border-strong); font: 700 10.5px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
