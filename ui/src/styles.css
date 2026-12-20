@@ -1105,7 +1105,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .frame.home.lobby .hm-head:has(.hm-logo) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 .frame.home.lobby .hm-acct { justify-self: start; height: 36px; border-radius: var(--r-md); background: var(--surface-2); box-shadow: var(--hl-top); }
 .frame.home.lobby .hm-gear { width: 40px; min-width: 40px; min-height: 40px; }
-.frame.home.lobby .hm-logo { height: 44px; }
+.frame.home.lobby .hm-logo { height: 37px; max-width: min(187px, 100%); } /* ~15% smaller: breathing room beside the username */
 .frame.home.lobby .hm-hero { height: clamp(240px, 36dvh, 310px); border-radius: var(--r-lg);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--lc) 55%, transparent), 0 0 22px -6px color-mix(in srgb, var(--lc) 45%, transparent), 0 14px 30px rgba(0,0,0,.5); }
 .frame.home.lobby .hm-hero::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lc) 40%, rgba(255,255,255,.08)), inset 0 -100px 70px -30px rgba(4,6,11,.96); }
@@ -1235,7 +1235,8 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .frame.home.lobby .hm-hero { overflow: visible; clip-path: inset(0 0 -40px 0); }
 .frame.home.lobby .hm-hero-holo { bottom: -40px; }
 .frame.home.lobby .hm-hero::after { bottom: -40px;
-  background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 10%, rgba(11,13,16,0) 19%, rgba(11,13,16,0) 48%, rgba(11,13,16,.55) 76%, rgba(11,13,16,.9) 92%, #0b0d10 100%),
+  /* bottom fade: transparent at the middle of SWAP/CUSTOMIZE (~33px above hero bottom), solid page bg #0b0d10 from the hero's bottom edge down */
+  background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 10%, rgba(11,13,16,0) 19%, rgba(11,13,16,0) calc(100% - 73px), rgba(11,13,16,.35) calc(100% - 60px), rgba(11,13,16,.75) calc(100% - 48px), #0b0d10 calc(100% - 40px), #0b0d10 100%),
     linear-gradient(90deg, rgba(11,13,16,.7) 0%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 84%, rgba(11,13,16,.55) 100%); }
 .frame.home.lobby .hm-cta { z-index: 2; }
 .frame.home.lobby .hm-cta-row .hm-solo, .frame.home.lobby .hm-pvp { background: #14161b; } /* opaque: no backdrop blur over the hero art behind the buttons */
