@@ -124,7 +124,7 @@ function Card({ id, className = '', onClick, style, back, backSrc, src, skin, ch
   const isHidden = back || id === REDACTED_CARD_ID;
   const c = isHidden ? undefined : getCard(id);
   return (
-    <button type="button" className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
+    <button type="button" className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') + ' ' : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
       onClick={onClick} aria-label={isHidden ? 'Face-down card' : c?.name.en ?? id}>
       {isHidden ? <span className="back" style={{ backgroundImage: 'url(' + (backSrc ?? cardBackArt('character')) + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} /> : <NarutoHoloCard card={c} artId={skin ?? id}><img src={src ?? artOf(id)} alt="" draggable={false} /></NarutoHoloCard>}
       {children}
@@ -439,10 +439,7 @@ export function App() {
             onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>Trash</small></button>
           {p === AI && pile(pl.hand.length, 'Hand', <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />)}
         </div>
-        <div className="res-leader">{leaderOf(p)}<span className={'life-meter' + (pl.life <= maxLife / 4 ? ' low' : pl.life <= maxLife / 2 ? ' mid' : '')}>
-          <b key={pl.life} className="life" aria-label={'Life ' + pl.life + ' of ' + maxLife}>{pl.life}<small>/{maxLife}</small></b>
-          <span className="life-bar" aria-hidden="true"><i style={{ width: Math.max(0, Math.min(100, (pl.life / maxLife) * 100)) + '%' }} /></span>
-        </span></div>
+        <div className="res-leader">{leaderOf(p)}<b key={pl.life} className={'life' + (pl.life <= maxLife / 4 ? ' low' : pl.life <= maxLife / 2 ? ' mid' : '')} aria-label={'Life ' + pl.life}>{pl.life}</b></div>
       </div>
     );
   };
