@@ -93,15 +93,17 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
             <h2>{getCardDisplayName(leader)}</h2>
-            <p>{deck.name} <em>{fmt(deck.format)}</em></p>
+            <p>{deck.name} <em>· {fmt(deck.format)}</em></p>
+            <div className="hm-hero-acts">
+              <button type="button" className="hm-swap" aria-label="Swap active deck" onClick={() => setModal('swap')}>Swap <ChevronRightIcon /></button>
+              <button type="button" className="hm-swap hm-hero-edit" aria-label={'Customize deck ' + deck.name} onClick={() => setCoverFor(deck.key)}><PencilIcon />Customize</button>
+            </div>
           </div>
-          <button type="button" className="hm-swap hm-hero-edit" aria-label={'Customize deck ' + deck.name} onClick={() => setCoverFor(deck.key)}><PencilIcon />Customize</button>
-          <button type="button" className="hm-swap" aria-label="Swap active deck" onClick={() => setModal('swap')}>Swap <ChevronRightIcon /></button>
         </section>
         <div className="hm-cta">
           <div className="hm-cta-row">
-            <button type="button" className="hm-solo" onClick={() => setModal('setup')}><Icon n="duel" /> Solo Duel</button>
-            <button type="button" className="hm-pvp" onClick={openPvp}><GlobeIcon className="hm-ico" /> Online PvP</button>
+            <button type="button" className="hm-solo" onClick={() => setModal('setup')}><Icon n="duel" /><span>Solo Duel</span><ChevronRightIcon className="hm-chev" /></button>
+            <button type="button" className="hm-pvp" onClick={openPvp}><GlobeIcon className="hm-ico" /><span>Online PvP</span><ChevronRightIcon className="hm-chev" /></button>
           </div>
           {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
@@ -111,6 +113,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <button type="button" key={v} className={'hm-tile t-' + v} onClick={() => setView(v)}>
               <span className="hm-badge"><TileIcon v={v} /></span>
               <b>{t}</b><small>{d}</small>
+              <ChevronRightIcon className="hm-chev" />
             </button>
           ))}
         </nav>

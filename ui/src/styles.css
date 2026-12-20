@@ -1170,3 +1170,66 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .reduced .shake-md .frame, .reduced .shake-lg .frame, .reduced-fx .shake-md .frame, .reduced-fx .shake-lg .frame { animation: none; }
 @media (prefers-reduced-motion: reduce) { .impact-ring { display: none; } .shake-md .frame, .shake-lg .frame { animation: none; } }
 .app.duel .sslot { border: 1px solid rgba(160,185,225,.13); background: rgba(255,255,255,.012); }
+
+/* ---------- redesign-draft v2: Home lobby editorial restructure (premium reference composition + real features) ---------- */
+.frame.home.lobby { gap: 0; padding: max(6px, env(safe-area-inset-top)) 0 0; background: #0b0d10; }
+.frame.home.lobby .hm-seal { top: -40px; color: #c9ced6; opacity: .05; }
+.frame.home.lobby .hm-head { z-index: 3; min-height: 52px; padding: 4px 18px 0; border-bottom: 0; }
+.frame.home.lobby .hm-acct { height: 34px; padding: 0 2px; border: 0; background: transparent; box-shadow: none; color: #d6d9de; }
+.frame.home.lobby .hm-gear { width: 40px; min-width: 40px; min-height: 40px; border: 0; background: transparent; box-shadow: none; color: #d6d9de; }
+.frame.home.lobby .hm-banner { margin: 8px 18px 0; }
+
+/* Hero: full-bleed art, no card box, fades into #0b0d10 */
+.frame.home.lobby .hm-hero { z-index: 1; height: clamp(320px, 44.5dvh, 400px); margin-top: -56px; border-radius: 0; background: #0b0d10; box-shadow: none; }
+.frame.home.lobby .hm-hero::before { content: none; }
+.frame.home.lobby .hm-hero::after { z-index: 2; box-shadow: none;
+  background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 12%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 50%, rgba(11,13,16,.72) 76%, #0b0d10 100%),
+    linear-gradient(90deg, rgba(11,13,16,.7) 0%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 84%, rgba(11,13,16,.55) 100%); }
+.frame.home.lobby .hm-hero-art { top: -34px; width: 150%; }
+.frame.home.lobby .hm-hero-art.cover { object-position: center 18%; }
+.frame.home.lobby .hm-hero-holo { opacity: .5; }
+.frame.home.lobby .hm-plate { z-index: 3; left: 20px; right: 20px; bottom: 14px; }
+.frame.home.lobby .hm-plate small { gap: 9px; font-size: 10.5px; letter-spacing: .26em; color: #a7adb6; }
+.frame.home.lobby .hm-dot { width: 6px; height: 6px; border-radius: 1px; transform: rotate(45deg); box-shadow: none; }
+.frame.home.lobby .hm-plate h2 { margin: 9px 0 7px; font: 500 32px/1.05 Georgia, 'Times New Roman', serif; letter-spacing: -.005em; color: #f4f5f7; text-shadow: none; }
+.frame.home.lobby .hm-plate p { font-size: 12px; letter-spacing: .18em; color: #9aa1ab; }
+.frame.home.lobby .hm-plate em { margin: 0; padding: 0; font-size: inherit; color: inherit; background: none; border-radius: 0; }
+.frame.home.lobby .hm-hero-acts { display: flex; gap: 8px; margin-top: 14px; }
+.frame.home.lobby .hm-swap { position: static; min-height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16);
+  background: rgba(14,16,20,.62); box-shadow: none; color: #e8eaed; font-size: 12px; letter-spacing: .16em; }
+.frame.home.lobby .hm-swap svg { width: 14px; height: 14px; }
+
+/* Game modes: equal dark chamfered bars with orange left stripe */
+.frame.home.lobby .hm-cta { padding: 14px 18px 0; }
+.frame.home.lobby .hm-cta-row { gap: 10px; }
+.frame.home.lobby .hm-cta-row .hm-solo, .frame.home.lobby .hm-pvp { position: relative; min-height: 64px; padding: 0 12px 0 22px; border: 0; border-radius: 0;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); display: grid; grid-template-columns: 26px 1fr 18px; align-items: center; gap: 6px;
+  background: #14161b; box-shadow: inset 0 0 0 1px rgba(255,255,255,.10); color: #f1f2f4;
+  font: 700 15px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.frame.home.lobby .hm-cta-row .hm-solo::after, .frame.home.lobby .hm-pvp::after { content: ''; position: absolute; top: 0; bottom: 0; left: 9px; width: 5px; transform: skewX(-12.5deg); background: #e8631a; animation: none; }
+.frame.home.lobby .hm-cta-row .hm-solo .hm-ico, .frame.home.lobby .hm-pvp .hm-ico { width: 22px; height: 22px; color: #e6e8eb; justify-self: center; }
+.frame.home.lobby .hm-cta-row span { text-align: center; white-space: nowrap; }
+.frame.home.lobby .hm-chev { width: 18px; height: 18px; color: #e8631a; }
+.frame.home.lobby .hm-resume { margin-top: 10px; }
+
+/* Navigation tiles: 2-up + slim Rules bar */
+.frame.home.lobby .hm-grid { flex: none; grid-template-columns: 1fr 1fr; grid-auto-rows: auto; gap: 10px; margin: 12px 0 0; padding: 0 18px; }
+.frame.home.lobby .hm-tile { position: relative; min-height: 138px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px;
+  padding: 14px 34px 14px 16px; text-align: left; overflow: hidden; border-radius: var(--r-md); border: 1px solid rgba(255,255,255,.08);
+  background: linear-gradient(180deg, #16181e, #13151a); box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+.frame.home.lobby .hm-badge { top: 18px; left: 50%; margin-left: -30px; width: 60px; height: 60px; border-radius: 0; background: none; box-shadow: none; color: rgba(255,255,255,.16); }
+.frame.home.lobby .hm-badge svg { width: 60px; height: 60px; stroke-width: 1.1; }
+.frame.home.lobby .hm-tile b { font: 600 14px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #eceef1; white-space: nowrap; }
+.frame.home.lobby .hm-tile small { font-size: 11.5px; color: #8d949e; }
+.frame.home.lobby .hm-tile > .hm-chev { position: absolute; right: 12px; bottom: 16px; }
+.frame.home.lobby .hm-grid .t-rules { grid-column: 1 / -1; min-height: 62px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; padding: 10px 40px 10px 16px; }
+.frame.home.lobby .t-rules .hm-badge { position: static; margin: 0; width: 28px; height: 28px; color: #c9a27a; }
+.frame.home.lobby .t-rules .hm-badge svg { width: 26px; height: 26px; stroke-width: 1.6; }
+.frame.home.lobby .t-rules b { margin-right: auto; }
+.frame.home.lobby .t-rules small { position: absolute; left: 58px; bottom: 11px; }
+.frame.home.lobby .t-rules b { align-self: flex-start; margin-top: 4px; }
+
+/* Footer */
+.frame.home.lobby .hm-foot { margin-top: auto; gap: 6px; padding: 16px 18px max(16px, env(safe-area-inset-bottom)); border-top: 0; }
+.frame.home.lobby .hm-socials a { min-height: 34px; background: #13151a; border-color: rgba(255,255,255,.08); box-shadow: none; }
+.frame.home.lobby .hm-legal { max-width: 360px; font-size: 10.5px; line-height: 1.4; }
