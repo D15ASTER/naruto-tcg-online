@@ -7,7 +7,42 @@ import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { HOLOSPOT_FINISH_OPTIONS, type HolospotFinish } from './holospotFinishes';
 import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, type EmbossOptions, type EmbossStyle, type EmbossZone } from '../lib/embossGenerator';
 
-const W = 354, H = 516; // 59:86 card ratio, crisp but fast on iPhone
+const W = 360, H = 503; // 63:88 card ratio matching actual Naruto TCG art 1:1
+
+/** Fast separable 2-pass box blur on an alpha channel for smooth iOS-safe mask feathering. */
+function featherAlpha(src: Uint8ClampedArray, w: number, h: number, r: number): Uint8ClampedArray {
+  const rad = Math.max(0, Math.round(r));
+  if (!rad) return src;
+  const n = w * h;
+  let a = new Float32Array(n);
+  let b = new Float32Array(n);
+  for (let i = 0; i < n; i++) a[i] = src[i];
+  const div = rad * 2 + 1;
+  for (let pass = 0; pass < 2; pass++) {
+    // Horizontal
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      let sum = 0;
+      for (let k = -rad; k <= rad; k++) sum += a[row + Math.max(0, Math.min(w - 1, k))];
+      for (let x = 0; x < w; x++) {
+        b[row + x] = sum / div;
+        sum += a[row + Math.min(w - 1, x + rad + 1)] - a[row + Math.max(0, x - rad)];
+      }
+    }
+    // Vertical
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      for (let k = -rad; k <= rad; k++) sum += b[Math.max(0, Math.min(h - 1, k)) * w + x];
+      for (let y = 0; y < h; y++) {
+        a[y * w + x] = sum / div;
+        sum += b[Math.min(h - 1, y + rad + 1) * w + x] - b[Math.max(0, y - rad) * w + x];
+      }
+    }
+  }
+  const out = new Uint8ClampedArray(n);
+  for (let i = 0; i < n; i++) out[i] = Math.max(0, Math.min(255, Math.round(a[i])));
+  return out;
+}
 type Gloss = HoloRarity | HolospotFinish | 'gold-holo' | 'auto';
 const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Matte / No Holo)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo']];
 const savedGloss = (artId: string): Gloss => (getHoloGlossOverride(artId) as HoloRarity | undefined) ?? 'auto';
@@ -64,6 +99,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
   const [brushOffset, setBrushOffset] = useState(32); // screen px the brush sits above the finger
   const [cur, setCur] = useState<{ x: number; y: number; fx: number; fy: number; d: number; touch: boolean } | null>(null);
   const [tol, setTol] = useState(32);
+  const [feather, setFeather] = useState(0);
   const [tint, setTint] = useState(true);
   const [preview, setPreview] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -99,13 +135,21 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     if (!tint) return;
     // Invert colors where the mask is cut out (alpha 0) for high contrast on any card palette.
     const m = mask.getContext('2d')!.getImageData(0, 0, W, H).data;
+    const rawAlpha = new Uint8ClampedArray(W * H);
+    for (let i = 0; i < W * H; i++) rawAlpha[i] = m[i * 4 + 3];
+    const alpha = feather > 0 ? featherAlpha(rawAlpha, W, H, feather) : rawAlpha;
     const t = ctx.getImageData(0, 0, W, H);
     const d = t.data;
-    for (let i = 3; i < d.length; i += 4) if (m[i] < 128) {
-      d[i - 3] = 255 - d[i - 3]; d[i - 2] = 255 - d[i - 2]; d[i - 1] = 255 - d[i - 1];
+    for (let p = 0; p < W * H; p++) {
+      const inv = (255 - alpha[p]) / 255;
+      if (inv <= 0.01) continue;
+      const i = p * 4;
+      d[i] = Math.round(d[i] * (1 - inv) + (255 - d[i]) * inv);
+      d[i + 1] = Math.round(d[i + 1] * (1 - inv) + (255 - d[i + 1]) * inv);
+      d[i + 2] = Math.round(d[i + 2] * (1 - inv) + (255 - d[i + 2]) * inv);
     }
     ctx.putImageData(t, 0, 0);
-  }, [tint]);
+  }, [tint, feather]);
 
   const exportMask = useCallback((): string | null => {
     const mask = maskRef.current;
@@ -113,11 +157,17 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     const out = mk();
     const octx = out.getContext('2d')!;
     const img = mask.getContext('2d')!.getImageData(0, 0, W, H);
-    for (let i = 0; i < img.data.length; i += 4) { img.data[i] = 255; img.data[i + 1] = 255; img.data[i + 2] = 255; img.data[i + 3] = img.data[i + 3] < 128 ? 0 : 255; }
+    const rawAlpha = new Uint8ClampedArray(W * H);
+    for (let i = 0; i < W * H; i++) rawAlpha[i] = img.data[i * 4 + 3];
+    const alpha = feather > 0 ? featherAlpha(rawAlpha, W, H, feather) : rawAlpha;
+    for (let i = 0; i < W * H; i++) {
+      const o = i * 4;
+      img.data[o] = 255; img.data[o + 1] = 255; img.data[o + 2] = 255; img.data[o + 3] = alpha[i];
+    }
     octx.putImageData(img, 0, 0);
     const webp = out.toDataURL('image/webp', 0.95);
     return webp.startsWith('data:image/webp') ? webp : out.toDataURL('image/png');
-  }, []);
+  }, [feather]);
 
   const snapshot = () => {
     const mask = maskRef.current!;
@@ -161,7 +211,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
   useEffect(() => {
     if (!sel) return;
     let alive = true;
-    setLoading(true); setMsg(null); setPreview(false); resetView();
+    setLoading(true); setMsg(null); setPreview(false); setFeather(0); resetView();
     undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setSecondary(savedSecondary(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false);
     (async () => {
       const art = mk(), mask = mk();
@@ -180,7 +230,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
           mctx.drawImage(mi, 0, 0, W, H);
           // Normalize to binary alpha, white RGB.
           const d = mctx.getImageData(0, 0, W, H);
-          for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 255; d.data[i + 1] = 255; d.data[i + 2] = 255; d.data[i + 3] = d.data[i + 3] < 128 ? 0 : 255; }
+          for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 255; d.data[i + 1] = 255; d.data[i + 2] = 255; }
           mctx.putImageData(d, 0, 0);
         } catch { mctx.fillStyle = '#fff'; mctx.fillRect(0, 0, W, H); }
       }
@@ -559,19 +609,21 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
             </label>
           </div>
         ) : tool === 'wand' ? (
-          <div className="hme-ctx hme-ctx-wand">
-            <button type="button" className={'hm-chip hme-btn-sm' + (!wandRestores ? ' on' : '')} onClick={() => setWandRestores((v) => !v)}>{wandRestores ? 'Mode: Restore' : 'Mode: Cut Out'}</button>
-            <label className="hme-slider"><span>Tolerance <b>{tol}</b></span><input type="range" min={10} max={90} value={tol} onChange={(e) => setTol(+e.target.value)} /></label>
+          <div className="hme-ctx hme-ctx-3col">
+            <button type="button" className={'hm-chip hme-btn-sm' + (!wandRestores ? ' on' : '')} onClick={() => setWandRestores((v) => !v)}>{wandRestores ? 'Restore' : 'Cut Out'}</button>
+            <label className="hme-slider"><span>Tol <b>{tol}</b></span><input type="range" min={10} max={90} value={tol} onChange={(e) => setTol(+e.target.value)} /></label>
+            <label className="hme-slider"><span>Feather <b>{feather}px</b></span><input type="range" min={0} max={12} value={feather} onChange={(e) => setFeather(+e.target.value)} /></label>
           </div>
         ) : tool === 'pan' ? (
           <div className="hme-ctx hme-ctx-pan">
-            <small className="hm-note">Pinch to zoom · drag to move canvas</small>
+            <label className="hme-slider"><span>Feather <b>{feather}px</b></span><input type="range" min={0} max={12} value={feather} onChange={(e) => setFeather(+e.target.value)} /></label>
             <button type="button" className="hm-chip hme-btn-sm" onClick={resetView}>Reset View</button>
           </div>
         ) : (
-          <div className="hme-ctx hme-ctx-2col">
+          <div className="hme-ctx hme-ctx-3col">
             <label className="hme-slider"><span>Size <b>{brush}px</b></span><input type="range" min={2} max={64} value={brush} onChange={(e) => setBrush(+e.target.value)} /></label>
             <label className="hme-slider"><span>Offset <b>{brushOffset}px</b></span><input type="range" min={0} max={80} value={brushOffset} onChange={(e) => { setBrushOffset(+e.target.value); setCur(null); }} /></label>
+            <label className="hme-slider"><span>Feather <b>{feather}px</b></span><input type="range" min={0} max={12} value={feather} onChange={(e) => setFeather(+e.target.value)} /></label>
           </div>
         )}
 

@@ -1,5 +1,5 @@
 /**
- * Client-side procedural micro-embossed foil plate generator (590x860, 59:86 card ratio).
+ * Client-side procedural micro-embossed foil plate generator (630x880, 59:86 card ratio).
  * Produces a crisp white-on-transparent ridge mask where raised micro-embossed lines
  * catch iridescent metallic light via `.card__emboss` in holo-card.css.
  */
@@ -34,8 +34,8 @@ export function randomEmbossOptions(current: EmbossOptions): EmbossOptions {
   };
 }
 
-const EW = 590;
-const EH = 860;
+const EW = 630;
+const EH = 880;
 
 /** Fast 2-pass Chamfer distance transform (returns pixel distance to nearest boundary for every pixel). */
 function computeSignedDistance(mask: Uint8Array, w: number, h: number): { dist: Float32Array; hasCutout: boolean } {
@@ -96,7 +96,7 @@ function computeSignedDistance(mask: Uint8Array, w: number, h: number): { dist: 
   return { dist, hasCutout: true };
 }
 
-/** Generate a 590x860 white-on-transparent micro-embossed foil plate data URL. */
+/** Generate a 630x880 white-on-transparent micro-embossed foil plate data URL. */
 export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: EmbossOptions): string {
   const c = document.createElement('canvas');
   c.width = EW;

@@ -157,9 +157,9 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 @keyframes fade { from { opacity: 0; } }
 .inspector { position: relative; width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; overflow: hidden; animation: rise .28s cubic-bezier(.2,.9,.3,1.1) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(24px) scale(.96); } }
-.insp-art { position: relative; flex: none; width: min(250px, 62vw); aspect-ratio: 59 / 86; border-radius: 12px; overflow: hidden; --mx: 50%; --my: 50%;
+.insp-art { position: relative; flex: none; width: min(250px, 62vw); aspect-ratio: 63 / 88; border-radius: 12px; overflow: hidden; --mx: 50%; --my: 50%;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--cc) 70%, #000), 0 0 40px color-mix(in srgb, var(--cc) 35%, transparent), 0 20px 50px rgba(0,0,0,.8); }
-.insp-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.insp-art img { width: 100%; height: 100%; object-fit: fill; display: block; }
 .insp-art.foil::after { animation: none; background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.45), transparent 45%), linear-gradient(115deg, transparent 35%, rgba(255,216,106,.25) 50%, transparent 65%); background-size: auto; }
 .insp-body { width: 100%; min-height: 0; overflow-y: auto; padding: 12px 14px 14px; border-radius: 16px; background: linear-gradient(180deg, #241910, #160f0a); border: 1px solid var(--surface-divider); }
 .insp-meta { font: 600 11px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--brand-primaryHighlight); }
@@ -320,9 +320,9 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .hm-list .lead span { color: var(--brand-primaryHighlight); }
 .hm-list .tot { border: 0; justify-content: space-between; }
 .hm-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 12px; }
-.hm-gallery .card { width: 100%; aspect-ratio: 59 / 86; }
+.hm-gallery .card { width: 100%; aspect-ratio: 63 / 88; }
 .hm-pick { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 2px solid transparent; border-radius: 10px; background: transparent; cursor: pointer; min-width: 0; }
-.hm-pick .card { width: 100%; aspect-ratio: 59 / 86; pointer-events: none; }
+.hm-pick .card { width: 100%; aspect-ratio: 63 / 88; pointer-events: none; }
 .hm-pick small { font: 600 10px 'Barlow Semi Condensed', sans-serif; letter-spacing: .04em; color: var(--surface-textMuted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-pick.on { border-color: var(--brand-primary); background: rgba(232,106,12,.12); box-shadow: 0 0 14px rgba(232,106,12,.35); }
 .hm-pick.on small { color: var(--brand-primaryHighlight); }
@@ -1235,7 +1235,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 /* ---------- Admin > Holo Masks editor ---------- */
 .hme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
 .hme-pick { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: var(--surface-textPrimary, #fff); text-align: left; cursor: pointer; }
-.hme-pick img { width: 100%; aspect-ratio: 59 / 86; object-fit: cover; border-radius: 6px; }
+.hme-pick img { width: 100%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 6px; }
 .hme-pick b { font-size: 12px; line-height: 1.2; }
 .hme-pick small { font-size: 10px; opacity: .7; }
 .hme-badge { position: absolute; top: 10px; left: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(232,106,12,.9); color: #fff; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
@@ -1250,12 +1250,12 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .hme-btn-sm { min-height: 32px; padding: 0 10px; font-size: 11px; flex: none; }
 
 .hme-stage { flex: 1 1 auto; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 2px 0 34px; }
-.hme-viewport { position: relative; height: 100%; max-height: 100%; width: auto; max-width: 100%; aspect-ratio: 59 / 86; overflow: hidden; touch-action: none; border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+.hme-viewport { position: relative; height: 100%; max-height: 100%; width: auto; max-width: 100%; aspect-ratio: 63 / 88; overflow: hidden; touch-action: none; border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
 .hme-viewport .hme-canvas { width: 100%; height: 100%; display: block; transform-origin: center center; }
 .hme-canvas { border-radius: 10px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
-.hme-preview { position: relative; height: 100%; max-height: 100%; width: auto; max-width: 100%; aspect-ratio: 59 / 86; perspective: 600px; }
+.hme-preview { position: relative; height: 100%; max-height: 100%; width: auto; max-width: 100%; aspect-ratio: 63 / 88; perspective: 600px; }
 .hme-preview .naruto-holo-card { width: 100%; height: 100%; border-radius: 10px; }
-.hme-preview .naruto-holo-card img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.hme-preview .naruto-holo-card img { width: 100%; height: 100%; object-fit: fill; display: block; border-radius: inherit; }
 
 .hme-zoom-pill { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 2px; padding: 3px 6px; border-radius: 999px;
   background: rgba(18,22,30,.9); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 4px 14px rgba(0,0,0,.45); z-index: 3; }
@@ -1517,3 +1517,5 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .insp-fld .insp-ta { height: auto; padding: 6px 8px; resize: vertical; }
 .insp-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .insp-edit-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 2px; }
+
+.hme-ctx-3col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
