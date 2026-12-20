@@ -1235,8 +1235,8 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .frame.home.lobby .hm-hero { overflow: visible; clip-path: inset(0 0 -40px 0); }
 .frame.home.lobby .hm-hero-holo { bottom: -40px; }
 .frame.home.lobby .hm-hero::after { bottom: -40px;
-  /* bottom fade: transparent at the middle of SWAP/CUSTOMIZE (~33px above hero bottom), solid page bg #0b0d10 from the hero's bottom edge down */
-  background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 10%, rgba(11,13,16,0) 19%, rgba(11,13,16,0) calc(100% - 73px), rgba(11,13,16,.35) calc(100% - 60px), rgba(11,13,16,.75) calc(100% - 48px), #0b0d10 calc(100% - 40px), #0b0d10 100%),
+  /* bottom fade: starts above SWAP/CUSTOMIZE, solid page bg #0b0d10 from 16px above the hero's bottom edge down */
+  background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 10%, rgba(11,13,16,0) 19%, rgba(11,13,16,0) calc(100% - 175px), rgba(11,13,16,.28) calc(100% - 135px), rgba(11,13,16,.65) calc(100% - 100px), rgba(11,13,16,.92) calc(100% - 74px), #0b0d10 calc(100% - 56px), #0b0d10 100%),
     linear-gradient(90deg, rgba(11,13,16,.7) 0%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 84%, rgba(11,13,16,.55) 100%); }
 .frame.home.lobby .hm-cta { z-index: 2; }
 .frame.home.lobby .hm-cta-row .hm-solo, .frame.home.lobby .hm-pvp { background: #14161b; } /* opaque: no backdrop blur over the hero art behind the buttons */
