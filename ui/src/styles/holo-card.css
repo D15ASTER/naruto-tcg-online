@@ -191,24 +191,23 @@
 
 /* Looping 24k gold shimmer sweep on gold-holo cards (respects painted mask, zero flat tint, pauses while tilting). */
 .naruto-holo-card[data-foil='gold-holo'] .card__gold-sweep {
-  position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
+  position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; overflow: hidden;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  background-image:
-    var(--holo-sparkle),
-    linear-gradient(115deg, transparent 30%, rgba(255,216,94,0) 37%, rgba(255,216,94,.42) 45%, rgba(255,248,212,.82) 50%, rgba(255,216,94,.42) 55%, rgba(255,216,94,0) 63%, transparent 70%);
-  background-size: 64px 64px, 260% 260%;
-  background-position: center, 130% 130%;
-  background-blend-mode: overlay, normal;
-  mix-blend-mode: screen;
-  opacity: 0;
-  animation: gold-holo-sweep 5.4s ease-in-out infinite;
   transition: opacity .25s ease;
 }
-.naruto-holo-card[data-foil='gold-holo'].is-interacting .card__gold-sweep { animation: none; opacity: 0; }
+.naruto-holo-card[data-foil='gold-holo'] .card__gold-sweep::before {
+  content: ''; position: absolute; top: -40%; bottom: -40%; left: -60%; width: 55%;
+  background: linear-gradient(90deg, rgba(212,150,23,0) 0%, rgba(218,156,24,.34) 26%, rgba(255,212,74,.62) 50%, rgba(218,156,24,.34) 74%, rgba(212,150,23,0) 100%);
+  transform: translate3d(-120%, 0, 0) skewX(-24deg);
+  animation: gold-holo-sweep 5.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.naruto-holo-card[data-foil='gold-holo'].is-interacting .card__gold-sweep { opacity: 0; }
+.naruto-holo-card[data-foil='gold-holo'].is-interacting .card__gold-sweep::before { animation: none; }
 @keyframes gold-holo-sweep {
-  0%, 24% { background-position: center, 130% 130%; opacity: 0; }
-  32% { opacity: .9; }
-  66% { background-position: center, -30% -30%; opacity: .9; }
-  74%, 100% { background-position: center, -30% -30%; opacity: 0; }
+  0%, 24% { transform: translate3d(-120%, 0, 0) skewX(-24deg); opacity: 0; }
+  30% { opacity: 1; }
+  70% { opacity: 1; }
+  76%, 100% { transform: translate3d(420%, 0, 0) skewX(-24deg); opacity: 0; }
 }
 .reduced-fx .naruto-holo-card[data-foil='gold-holo'] .card__gold-sweep { display: none; }
