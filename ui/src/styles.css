@@ -1370,7 +1370,9 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .frame.home.lobby .hm-hero { position: absolute; top: 0; left: 0; right: 0; height: var(--hh); margin-top: 0; z-index: 1; pointer-events: none; }
 .frame.home.lobby .hm-hero::after { background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 10%, rgba(11,13,16,0) 19%, rgba(11,13,16,0) 100%),
     linear-gradient(90deg, rgba(11,13,16,.7) 0%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 84%, rgba(11,13,16,.55) 100%); }
-.frame.home.lobby > .hm-head { position: relative; z-index: 5; pointer-events: none; }
+.frame.home.lobby > .hm-head { position: relative; z-index: 5; pointer-events: none; transition: transform .24s cubic-bezier(.22,1,.36,1), opacity .2s ease; will-change: transform, opacity; }
+.frame.home.lobby > .hm-head.away { transform: translateY(calc(-100% - 24px)); opacity: 0; }
+.frame.home.lobby > .hm-head.away button, .frame.home.lobby > .hm-head.away a { pointer-events: none; }
 .frame.home.lobby > .hm-head button, .frame.home.lobby > .hm-head a { pointer-events: auto; }
 .frame.home.lobby > .hm-banner { position: relative; z-index: 5; }
 .frame.home.lobby > .hm-front:not(.hm-seal) { position: absolute; inset: 0; z-index: 2; margin-top: 0;
