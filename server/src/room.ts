@@ -8,6 +8,7 @@ import { playerToSeat, seatToPlayer, type ClientMessage, type DeckPayload, type 
 import { redactStateForSeat } from './sanitize';
 
 export const RECONNECT_GRACE_MS = 60_000;
+export const RPS_TIMEOUT_MS = 20_000;
 
 export interface SeatRecord {
   seat: Seat;
@@ -34,6 +35,7 @@ export interface JoinInput {
 export interface RoomEngineOptions {
   seedFn?: () => number;
   firstFn?: () => PlayerId;
+  rps?: boolean;
   onMatchEnd?: (result: CompletedMatchInput) => void;
 }
 
@@ -68,6 +70,8 @@ function arrEq(a?: readonly string[], b?: readonly string[], unordered = false):
 export function actionsEqual(a: Action, b: Action): boolean {
   if (a.type !== b.type || a.player !== b.player) return false;
   switch (a.type) {
+    case 'RPS_PICK': return b.type === 'RPS_PICK' && a.choice === b.choice;
+    case 'CHOOSE_TURN_ORDER': return b.type === 'CHOOSE_TURN_ORDER' && a.first === b.first;
     case 'MULLIGAN': return b.type === 'MULLIGAN' && a.keep === b.keep;
     case 'SUMMON': return b.type === 'SUMMON' && a.handUid === b.handUid;
     case 'SUMMON_EX': return b.type === 'SUMMON_EX' && a.handUid === b.handUid && arrEq(a.payment, b.payment, true);
@@ -98,12 +102,15 @@ export class RoomEngine {
   private rematchVotes = new Set<Seat>();
   private readonly seedFn: () => number;
   private readonly firstFn: () => PlayerId;
+  private readonly useRps: boolean;
+  private rpsStartedAt: number | null = null;
   private readonly onMatchEnd?: (result: CompletedMatchInput) => void;
 
   constructor(roomCode: string, opts: RoomEngineOptions = {}) {
     this.roomCode = roomCode;
     this.seedFn = opts.seedFn ?? randomSeed;
     this.firstFn = opts.firstFn ?? randomFirst;
+    this.useRps = opts.rps ?? !opts.firstFn;
     this.onMatchEnd = opts.onMatchEnd;
   }
 
@@ -195,10 +202,11 @@ export class RoomEngine {
     if (!s0 || !s1) return;
     this.rematchVotes.clear();
     this.matchRecorded = false;
+    this.rpsStartedAt = this.useRps ? Date.now() : null;
     this.state = createGame({
       seed: this.seedFn(),
       format: s0.format,
-      first: this.firstFn(),
+      ...(this.useRps ? { rps: true } : { first: this.firstFn() }),
       decks: { p1: s0.deck, p2: s1.deck },
       names: { p1: s0.name, p2: s1.name },
       skipValidation: true, // Already validated via resolveAndValidateDeck on join.
@@ -240,7 +248,8 @@ export class RoomEngine {
       rec.send({ type: 'error', message: 'Action does not belong to your seat' });
       return { ok: false, error: 'Action does not belong to your seat' };
     }
-    if (deciderOf(this.state) !== player) {
+    const simultaneousRps = Boolean(this.state.rps && !this.state.rps.winner && action.type === 'RPS_PICK');
+    if (!simultaneousRps && deciderOf(this.state) !== player) {
       rec.send({ type: 'error', message: 'Not your turn to act' });
       return { ok: false, error: 'Not your turn to act' };
     }
@@ -251,6 +260,8 @@ export class RoomEngine {
       return { ok: false, error: 'Illegal action' };
     }
     this.state = applyAction(this.state, matched);
+    if (!this.state.rps) this.rpsStartedAt = null;
+    else this.rpsStartedAt = Date.now();
     this.broadcastState();
     if (this.state.winner) this.notifyMatchEnd(this.state.winReason ?? 'win');
     return { ok: true };
@@ -321,15 +332,32 @@ export class RoomEngine {
     return false;
   }
 
+  checkRpsTimeout(now = Date.now()): boolean {
+    if (!this.state || !this.state.rps || this.rpsStartedAt === null) return false;
+    if (now - this.rpsStartedAt < RPS_TIMEOUT_MS) return false;
+    const winner: PlayerId = this.state.rps.winner
+      ?? (this.state.rps.picks.p1 && !this.state.rps.picks.p2 ? 'p1'
+        : this.state.rps.picks.p2 && !this.state.rps.picks.p1 ? 'p2'
+        : this.firstFn());
+    const withWinner: GameState = this.state.rps.winner
+      ? this.state
+      : { ...this.state, rps: { ...this.state.rps, picks: {}, winner } };
+    this.state = applyAction(withWinner, { type: 'CHOOSE_TURN_ORDER', player: winner, first: winner });
+    this.rpsStartedAt = null;
+    this.broadcastState();
+    return true;
+  }
+
   private broadcastState(): void {
     if (!this.state) return;
     const decider = deciderOf(this.state);
+    const simultaneousRps = Boolean(this.state.rps && !this.state.rps.winner);
     for (const seat of [0, 1] as const) {
       const rec = this.seats[seat];
       const opp = this.seats[seat === 0 ? 1 : 0];
       if (!rec || !rec.connected) continue;
       const player = seatToPlayer(seat);
-      const legal = !this.state.winner && decider === player ? getLegalActions(this.state, player) : [];
+      const legal = !this.state.winner && (simultaneousRps || decider === player) ? getLegalActions(this.state, player) : [];
       rec.send({
         type: 'state',
         roomCode: this.roomCode,
@@ -400,7 +428,10 @@ export class RoomDO {
           cosmetics: msg.cosmetics,
           send,
         });
-        if (res.ok) this.socketSeat.set(server, res.seat);
+        if (res.ok) {
+          this.socketSeat.set(server, res.seat);
+          if (this.engine!.getState()?.rps) void this.doState.storage?.setAlarm?.(Date.now() + RPS_TIMEOUT_MS + 500);
+        }
         return;
       }
 
@@ -429,6 +460,7 @@ export class RoomDO {
   }
 
   async alarm(): Promise<void> {
+    this.engine?.checkRpsTimeout(Date.now());
     this.engine?.checkDisconnectTimeout(Date.now());
   }
 }

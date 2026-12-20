@@ -14,8 +14,9 @@ function redactPlayerFor(p: PlayerState, isSelf: boolean): PlayerState {
     hand: isSelf
       ? p.hand.map((c) => ({ ...c }))
       : p.hand.map((_, i) => ({ uid: 'hidden-hand-' + i, cardId: REDACTED_CARD_ID })),
-    // Trash, characters, chakra, leader, summon, and life are public.
+    // Trash, exclusion, characters, chakra, leader, summon, and life are public.
     trash: p.trash.map((c) => ({ ...c })),
+    exclusion: p.exclusion.map((c) => ({ ...c })),
     characters: p.characters.map((c) => (c ? { ...c } : null)),
     chakra: p.chakra.map((c) => ({ ...c })),
     // Opponent unrevealed set supports stay hidden; own set supports and revealed supports stay visible.
@@ -48,6 +49,17 @@ export function redactStateForSeat(state: GameState, seat: Seat): GameState {
       p1: redactPlayerFor(state.players.p1, viewer === 'p1'),
       p2: redactPlayerFor(state.players.p2, viewer === 'p2'),
     },
+    rps: state.rps
+      ? {
+          round: state.rps.round,
+          picks: {
+            ...(state.rps.picks[viewer] ? { [viewer]: state.rps.picks[viewer] } : {}),
+            ...(state.rps.picks[opp] ? { [opp]: 'hidden' as const } : {}),
+          },
+          lastPicks: state.rps.lastPicks ? { ...state.rps.lastPicks } : null,
+          winner: state.rps.winner,
+        }
+      : null,
     pendingAttack: state.pendingAttack ? { ...state.pendingAttack } : null,
     pendingChoice: state.pendingChoice ? redactChoice(state.pendingChoice, viewer) : null,
     queuedChoices: state.queuedChoices.map((c) => redactChoice(c, viewer)),

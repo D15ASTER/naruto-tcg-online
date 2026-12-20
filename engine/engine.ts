@@ -5,7 +5,7 @@ import { random, shuffle } from './rng';
 import { effectsOf, type SummonRequirement, type TargetSpec } from './effects';
 import type {
   Action, CardInstance, ChainLink, CharacterState, ChoiceOption, DeckList, Format, GameEvent, GameEventType,
-  GameState, PendingChoice, PlayerId, PlayerState,
+  GameState, PendingChoice, PlayerId, PlayerState, RpsChoice,
 } from './types';
 
 export type BlockReason = 'noTarget' | 'noChakra' | 'noSlot' | 'alreadyUsed' | 'conditionUnmet' | 'timing'
@@ -40,13 +40,14 @@ function emit(s: GameState, type: GameEventType, player: PlayerId | 'system', ex
 }
 
 function clonePlayer(p: PlayerState): PlayerState {
-  return { ...p, deck: [...p.deck], hand: [...p.hand], trash: [...p.trash],
+  return { ...p, deck: [...p.deck], hand: [...p.hand], trash: [...p.trash], exclusion: [...p.exclusion],
     characters: p.characters.map((c) => (c ? { ...c } : null)), supports: p.supports.map((c) => (c ? { ...c } : null)),
     chakra: p.chakra.map((c) => ({ ...c })) };
 }
 const cloneChoice = (c: PendingChoice): PendingChoice => ({ ...c, options: c.options.map((o) => ({ ...o })), taken: [...c.taken] });
 export function cloneState(s: GameState): GameState {
   return { ...s, players: { p1: clonePlayer(s.players.p1), p2: clonePlayer(s.players.p2) },
+    rps: s.rps ? { round: s.rps.round, picks: { ...s.rps.picks }, lastPicks: s.rps.lastPicks ? { ...s.rps.lastPicks } : null, winner: s.rps.winner } : null,
     pendingAttack: s.pendingAttack ? { ...s.pendingAttack } : null,
     pendingChoice: s.pendingChoice ? cloneChoice(s.pendingChoice) : null,
     queuedChoices: s.queuedChoices.map(cloneChoice),
@@ -127,16 +128,17 @@ export function validateDeck(deck: DeckList, format: Format = 'standard'): { ok:
 
 // ---------- setup ----------
 export interface CreateGameOptions {
-  seed?: number; decks: Record<PlayerId, DeckList>; format?: Format; first?: PlayerId;
+  seed?: number; decks: Record<PlayerId, DeckList>; format?: Format; first?: PlayerId; rps?: boolean;
   names?: Record<PlayerId, string>; skipValidation?: boolean;
 }
 function createPlayer(id: PlayerId, name: string, deck: DeckList, seed: number): { player: PlayerState; seed: number } {
   const sh = shuffle(deck.cardIds.map((cardId, i) => ({ uid: id + '-' + i + '-' + cardId, cardId })), seed);
   const chakraIds = deck.chakraIds ?? Array(RULES.chakraCount).fill('C-001');
   // Leaders use their printed Life: all Leaders have 20 Life (official reveal, Dec 19 2026).
-  const player: PlayerState = { id, name, leaderId: deck.leaderId, summonCardId: deck.summonCardId ?? 'S-001', life: getCard(deck.leaderId)?.stats.life ?? RULES.leaderLife,
+  const baseLife = getCard(deck.leaderId)?.stats.life ?? RULES.leaderLife;
+  const player: PlayerState = { id, name, leaderId: deck.leaderId, summonCardId: deck.summonCardId ?? 'S-001', life: baseLife, maxLife: baseLife,
     leaderRested: false, leaderAttacksUsed: 0, leaderCannotAttackUntilTurn: 0, leaderUsedThisTurn: false,
-    deck: sh.items, hand: [], trash: [], characters: Array(RULES.characterSlotsShown).fill(null),
+    deck: sh.items, hand: [], trash: [], exclusion: [], characters: Array(RULES.characterSlotsShown).fill(null),
     supports: Array(RULES.supportSlots).fill(null),
     chakra: chakraIds.map((cardId, i) => ({ uid: id + '-chakra-' + i, cardId, faceUp: true })),
     summonRested: false, summonsUsedThisTurn: 0, mulliganDone: false, chakraLockedUntilTurn: 0 };
@@ -155,13 +157,21 @@ export function createGame(o: CreateGameOptions): GameState {
   const a = createPlayer('p1', o.names?.p1 ?? 'Player 1', o.decks.p1, seed); seed = a.seed;
   const b = createPlayer('p2', o.names?.p2 ?? 'Player 2', o.decks.p2, seed); seed = b.seed;
   const h = random(seed); seed = h.seed;
+  const useRps = Boolean(o.rps);
   const first: PlayerId = o.first ?? (h.value < 0.5 ? 'p1' : 'p2');
   const s: GameState = { format, turn: 1, activePlayer: first, phase: 'refresh', step: 'normal', players: { p1: a.player, p2: b.player },
     pendingAttack: null, pendingChoice: null, queuedChoices: [], owedSummonWindow: null, chain: [], resolvingSupport: null,
-    priority: null, consecutivePasses: 0, awaitingMulligan: RULES.mulliganForSecondPlayer ? opponentOf(first) : null,
+    priority: null, consecutivePasses: 0,
+    rps: useRps ? { round: 1, picks: {}, lastPicks: null, winner: null } : null,
+    awaitingMulligan: useRps ? null : (RULES.mulliganForBothPlayers ? first : (RULES.mulliganForSecondPlayer ? opponentOf(first) : null)),
     winner: null, winReason: null, rng: seed, events: [], eventSeq: 0 };
-  emit(s, 'game_start', 'system', { detail: first });
-  if (!s.awaitingMulligan) startTurn(s);
+  if (!useRps) {
+    const second = opponentOf(first);
+    s.players[second].life += RULES.secondPlayerLifeBonus;
+    s.players[second].maxLife += RULES.secondPlayerLifeBonus;
+  }
+  emit(s, 'game_start', 'system', { detail: useRps ? 'rps' : first });
+  if (!useRps && !s.awaitingMulligan) startTurn(s);
   return s;
 }
 
@@ -220,8 +230,21 @@ function checkState(s: GameState) {
   }
 }
 
+/** Move a card instance into a player's Exclusion Area (除外エリア). */
+export function excludeCard(s: GameState, p: PlayerId, card: CardInstance, detail?: string): void {
+  s.players[p].exclusion.push({ uid: card.uid, cardId: card.cardId });
+  emit(s, 'exclude', p, { cardId: card.cardId, ...(detail ? { detail } : {}) });
+}
+
+function rpsWinner(p1: RpsChoice, p2: RpsChoice): PlayerId | null {
+  if (p1 === p2) return null;
+  if ((p1 === 'rock' && p2 === 'scissors') || (p1 === 'scissors' && p2 === 'paper') || (p1 === 'paper' && p2 === 'rock')) return 'p1';
+  return 'p2';
+}
+
 export function canAct(s: GameState, p: PlayerId): boolean {
   if (s.winner || s.pendingChoice) return false;
+  if (s.rps) return s.rps.winner ? s.rps.winner === p : !s.rps.picks[p];
   if (s.awaitingMulligan) return s.awaitingMulligan === p;
   if (s.step === 'counter') return s.priority === p;
   return s.activePlayer === p && s.phase === 'main';
@@ -230,6 +253,12 @@ export function canAct(s: GameState, p: PlayerId): boolean {
 export function deciderOf(s: GameState): PlayerId | null {
   if (s.winner) return null;
   if (s.pendingChoice) return s.pendingChoice.player;
+  if (s.rps) {
+    if (s.rps.winner) return s.rps.winner;
+    if (!s.rps.picks.p1) return 'p1';
+    if (!s.rps.picks.p2) return 'p2';
+    return null;
+  }
   if (s.awaitingMulligan) return s.awaitingMulligan;
   if (s.step === 'counter') return s.priority;
   return s.activePlayer;
@@ -781,7 +810,7 @@ export function exPaymentOptions(s: GameState, p: PlayerId, cardId: string): str
 }
 
 // ---------- applyAction ----------
-const mainGate = (s: GameState, p: PlayerId) => canAct(s, p) && s.step !== 'counter' && !s.awaitingMulligan;
+const mainGate = (s: GameState, p: PlayerId) => canAct(s, p) && s.step !== 'counter' && !s.rps && !s.awaitingMulligan;
 
 /** Pure transition: returns a NEW state, or the SAME reference when the action is illegal. */
 export function applyAction(state: GameState, action: Action): GameState {
@@ -791,6 +820,40 @@ export function applyAction(state: GameState, action: Action): GameState {
   const p = action.player;
   const pl = s.players[p];
   switch (action.type) {
+    case 'RPS_PICK': {
+      if (!s.rps || s.rps.winner || s.rps.picks[p]) return state;
+      if (action.choice !== 'rock' && action.choice !== 'paper' && action.choice !== 'scissors') return state;
+      s.rps.picks[p] = action.choice;
+      const p1c = s.rps.picks.p1;
+      const p2c = s.rps.picks.p2;
+      if (p1c && p2c && p1c !== 'hidden' && p2c !== 'hidden') {
+        s.rps.lastPicks = { p1: p1c, p2: p2c };
+        s.rps.picks = {};
+        const win = rpsWinner(p1c, p2c);
+        if (!win) {
+          s.rps.round += 1;
+          emit(s, 'rps_tie', 'system', { detail: p1c });
+        } else {
+          s.rps.winner = win;
+          emit(s, 'rps_win', win, { detail: p1c + '_vs_' + p2c });
+        }
+      }
+      return s;
+    }
+    case 'CHOOSE_TURN_ORDER': {
+      if (!s.rps || s.rps.winner !== p) return state;
+      if (action.first !== 'p1' && action.first !== 'p2') return state;
+      const first = action.first;
+      const second = opponentOf(first);
+      s.activePlayer = first;
+      s.rps = null;
+      s.players[second].life += RULES.secondPlayerLifeBonus;
+      s.players[second].maxLife += RULES.secondPlayerLifeBonus;
+      emit(s, 'turn_order_chosen', p, { detail: first });
+      s.awaitingMulligan = RULES.mulliganForBothPlayers ? first : (RULES.mulliganForSecondPlayer ? second : null);
+      if (!s.awaitingMulligan) startTurn(s);
+      return s;
+    }
     case 'MULLIGAN': {
       if (s.awaitingMulligan !== p) return state;
       if (action.keep) emit(s, 'keep_hand', p);
@@ -800,8 +863,14 @@ export function applyAction(state: GameState, action: Action): GameState {
         for (let i = 0; i < RULES.openingHand; i += 1) { const c = pl.deck.shift(); if (c) pl.hand.push(c); }
         emit(s, 'mulligan', p);
       }
-      pl.mulliganDone = true; s.awaitingMulligan = null;
-      startTurn(s);
+      pl.mulliganDone = true;
+      const other = opponentOf(p);
+      if (RULES.mulliganForBothPlayers && !s.players[other].mulliganDone) {
+        s.awaitingMulligan = other;
+      } else {
+        s.awaitingMulligan = null;
+        startTurn(s);
+      }
       return s;
     }
     case 'SUMMON': {
@@ -851,7 +920,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
     case 'ACTIVATE_SUPPORT':
     case 'ACTIVATE_SUPPORT_FROM_HAND': {
-      if (s.awaitingMulligan) return state;
+      if (s.rps || s.awaitingMulligan) return state;
       let inst: CardInstance;
       if (action.type === 'ACTIVATE_SUPPORT') {
         if (slotSupportBlock(s, p, action.slot) !== null) return state;
@@ -937,7 +1006,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       return s;
     }
     case 'END_TURN':
-      if (s.activePlayer !== p || s.step === 'counter' || s.awaitingMulligan) return state;
+      if (s.activePlayer !== p || s.step === 'counter' || s.rps || s.awaitingMulligan) return state;
       endTurn(s); checkState(s);
       return s;
     default:
@@ -962,7 +1031,18 @@ function targetSets(s: GameState, spec: TargetSpec | undefined): (string[] | und
 }
 
 export function getLegalActions(s: GameState, p: PlayerId): Action[] {
-  if (s.winner || deciderOf(s) !== p) return [];
+  if (s.winner) return [];
+  if (s.rps) {
+    if (s.rps.winner) {
+      return s.rps.winner === p
+        ? [{ type: 'CHOOSE_TURN_ORDER', player: p, first: p }, { type: 'CHOOSE_TURN_ORDER', player: p, first: opponentOf(p) }]
+        : [];
+    }
+    return !s.rps.picks[p]
+      ? (['rock', 'paper', 'scissors'] as const).map((choice) => ({ type: 'RPS_PICK', player: p, choice }))
+      : [];
+  }
+  if (deciderOf(s) !== p) return [];
   if (s.pendingChoice) {
     const out: Action[] = s.pendingChoice.options.map((o) => ({ type: 'RESOLVE_CHOICE', player: p, key: o.key }));
     if (s.pendingChoice.cancellable) out.push({ type: 'RESOLVE_CHOICE', player: p, key: null });

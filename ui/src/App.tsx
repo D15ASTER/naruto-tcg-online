@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import {
   applyAction, characterDamage, characterHealth, characterPower, chooseAction, createGame, deciderOf, getLegalActions,
-  type Action, type CharacterState, type GameEvent, type GameEventType, type GameState, type PlayerId,
+  type Action, type CharacterState, type GameEvent, type GameEventType, type GameState, type PlayerId, type RpsChoice,
 } from '../../engine';
 import { getCard, requireCard, type CardData } from '../../data/cards';
 import { expandCounts, type StarterDeck } from '../../data/starter-decks';
@@ -29,7 +29,7 @@ const SOLO_AI: PlayerId = 'p2';
 
 type Zone = 'hand' | 'char' | 'support' | 'leader' | 'summon' | 'trash'; // 'trash': view-only inspect
 interface Sel { owner: PlayerId; zone: Zone; cardId: string; uid?: string; slot?: number }
-interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDifficulty }
+interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDifficulty; turnOrder?: 'rps' | 'first' | 'second' }
 
 const params = new URLSearchParams(location.search);
 const randomSeed = () => Math.floor(Math.random() * 0x7fffffff);
@@ -41,7 +41,9 @@ const deckList = (key: string) => {
 };
 const sameFormat = (key: string) => DECKS.filter((d) => d.format === (findDeck(key) ?? DECKS[0]).format);
 function newGame(o: Setup): GameState {
+  const order = o.turnOrder ?? 'rps';
   return createGame({ seed: o.seed, format: (findDeck(o.you) ?? DECKS[0]).format,
+    ...(order === 'rps' ? { rps: true } : { first: order === 'second' ? 'p2' : 'p1' }),
     decks: { p1: deckList(o.you), p2: deckList(o.ai) }, names: { p1: 'You', p2: 'AI' } });
 }
 
@@ -89,7 +91,7 @@ function label(s: GameState, a: Action, you: PlayerId): string {
 const VERB: Partial<Record<GameEventType, string>> = {
   summon: 'summoned', ex_summon: 'EX summoned', set_support: 'set a Support', support_activated: 'activated', negate: 'negated with',
   attack_declared: 'attacked with', ko: 'lost', leader_effect: 'used', character_ability: 'activated', recovery: 'used Recovery',
-  mulligan: 'redrew the hand', keep_hand: 'kept the hand', win: 'won the match',
+  mulligan: 'redrew the hand', keep_hand: 'kept the hand', rps_tie: 'tied Rock-Paper-Scissors', rps_win: 'won Rock-Paper-Scissors', turn_order_chosen: 'chose turn order', exclude: 'excluded', win: 'won the match',
 };
 function aiCallout(e: GameEvent, s: GameState, you: PlayerId, oppName: string): string | null {
   const name = e.characterName ?? (e.cardId ? getCard(e.cardId)?.name.en : undefined) ?? '';
@@ -254,7 +256,7 @@ export function App() {
     else setSoloS((cur) => applyAction(cur, a));
   };
   // Auto-Pass: only when the human's sole legal action is a pure pass/skip (never Mulligan, choices with options, or any real move).
-  const autoOnly = legal.length === 1 && !s.winner && !s.awaitingMulligan && (legal[0].type === 'END_TURN' || legal[0].type === 'PASS'
+  const autoOnly = legal.length === 1 && !s.winner && !s.rps && !s.awaitingMulligan && (legal[0].type === 'END_TURN' || legal[0].type === 'PASS'
     || (legal[0].type === 'RESOLVE_CHOICE' && legal[0].key === null)) ? legal[0] : null;
   const autoFire = autoPass && screen === 'duel' && !!autoOnly && !drawer && !journal && !trashView;
   useEffect(() => {
@@ -420,7 +422,7 @@ export function App() {
   const resbar = (p: PlayerId) => {
     const pl = s.players[p];
     const up = pl.chakra.filter((c) => c.faceUp).length;
-    const maxLife = requireCard(pl.leaderId)?.stats.life ?? 20;
+    const maxLife = pl.maxLife ?? (requireCard(pl.leaderId)?.stats.life ?? 20);
     const pile = (n: number, label: string, inner?: ReactNode) => <span className="pile">{inner}<b>{n}</b><small>{label}</small></span>;
     return (
       <div className={'resbar ' + p + (s.activePlayer === p ? ' active' : '') + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')}>
@@ -486,7 +488,7 @@ export function App() {
   if (targeting) {
     prompt = (swiping ? 'Release on a target for ' : 'Tap a target for ') + (requireCard(atkSel!.cardId).name.en ?? '');
     cta = <button type="button" className="btn ghost" onClick={() => setTgt(null)}>Cancel</button>;
-  } else if (s.winner) prompt = '';
+  } else if (s.winner || s.rps) prompt = '';
   else if (s.pendingChoice?.player === YOU) prompt = 'Choose a card for the effect';
   else if (s.awaitingMulligan === YOU) {
     prompt = 'Keep this opening hand?';
@@ -712,6 +714,56 @@ export function App() {
             </div>
           </div>
         )}
+
+        {s.rps && !s.winner && (() => {
+          const rps = s.rps;
+          const myPick = rps.picks[YOU];
+          const oppPicked = Boolean(rps.picks[AI]);
+          const cap = (c?: string) => (c ? c[0].toUpperCase() + c.slice(1) : '');
+          const rpsIcon = (c: RpsChoice) => c === 'rock'
+            ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 12V7a2 2 0 0 1 4 0v2"/><path d="M10 9V6a2 2 0 0 1 4 0v3"/><path d="M14 9V7a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6h-1a5 5 0 0 1-5-5v-2a2 2 0 0 1 4 0"/></svg>
+            : c === 'paper'
+            ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 13V5a1.5 1.5 0 0 1 3 0v5"/><path d="M9 10V4a1.5 1.5 0 0 1 3 0v6"/><path d="M12 10V5a1.5 1.5 0 0 1 3 0v6"/><path d="M15 11V7a1.5 1.5 0 0 1 3 0v7a6 6 0 0 1-6 6h-1a5 5 0 0 1-5-5v-2"/></svg>
+            : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M8.3 15.7 19 5"/><path d="M15.7 15.7 5 5"/></svg>;
+          const lastSummary = rps.lastPicks
+            ? (rps.lastPicks[YOU] === rps.lastPicks[AI]
+              ? 'Tie! Both threw ' + cap(rps.lastPicks[YOU]) + ' — throw again'
+              : 'You threw ' + cap(rps.lastPicks[YOU]) + ' · ' + oppName + ' threw ' + cap(rps.lastPicks[AI]))
+            : null;
+          return (
+            <div className="scrim">
+              <div className="sheet rps-modal" role="dialog" aria-label="Rock Paper Scissors">
+                <span className="rps-kicker">Turn Order · Round {rps.round}</span>
+                <h3>{rps.winner === YOU ? 'You Won! Choose Turn Order' : rps.winner === AI ? oppName + ' Won RPS' : 'Rock, Paper, Scissors'}</h3>
+                {lastSummary && <p className="rps-sub">{lastSummary}</p>}
+                {!rps.winner ? (
+                  myPick ? (
+                    <p className="rps-wait">Locked in <b>{cap(myPick)}</b> — waiting for {oppName}{oppPicked ? '…' : '…'}</p>
+                  ) : (
+                    <div className="rps-choices">
+                      {(['rock', 'paper', 'scissors'] as const).map((c) => (
+                        <button type="button" key={c} className="rps-btn" onClick={() => act({ type: 'RPS_PICK', player: YOU, choice: c })}>
+                          {rpsIcon(c)}<span>{cap(c)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )
+                ) : rps.winner === YOU ? (
+                  <div className="rps-order">
+                    <button type="button" className="btn" onClick={() => act({ type: 'CHOOSE_TURN_ORDER', player: YOU, first: YOU })}>
+                      Go First <small>20 Life · Draw 1</small>
+                    </button>
+                    <button type="button" className="btn ghost" onClick={() => act({ type: 'CHOOSE_TURN_ORDER', player: YOU, first: AI })}>
+                      Go Second <small>22 Life (+2) · Draw 2</small>
+                    </button>
+                  </div>
+                ) : (
+                  <p className="rps-wait">{oppName} is choosing whether to go First or Second…</p>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {s.pendingChoice?.player === YOU && (
           <div className="scrim">

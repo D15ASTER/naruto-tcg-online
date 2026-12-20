@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, getLegalActions, validateDeck, replay, characterPower, recoveryBlock, characterAttackBlock, leaderAttackBlock, handSupportBlock, slotSupportBlock } from '../engine';
+import { applyAction, createGame, getLegalActions, validateDeck, replay, characterPower, recoveryBlock, characterAttackBlock, leaderAttackBlock, handSupportBlock, slotSupportBlock , cloneState, excludeCard, opponentOf } from '../engine';
 import { random, shuffle } from '../rng';
 import { STARTER_DECKS, expandCounts } from '../../data/starter-decks';
 import { LEADERS } from '../../data/cards';
@@ -32,42 +32,95 @@ describe('deck validation', () => {
 
 describe('setup & mulligan', () => {
   const g = () => createGame({ seed: 42, decks: { p1: deck('teamTen'), p2: deck('theTaka') } });
-  it('20 life, 5 face-up chakra, summon card, 5-card hand, 45-card deck', () => {
+  it('P1 20 life, P2 22 life (+2 bonus), 5 face-up chakra, summon card, 5-card hand, 45-card deck, empty exclusion', () => {
     const s = g();
+    const first = s.activePlayer;
+    const second = opponentOf(first);
+    expect(s.players[first].life).toBe(20);
+    expect(s.players[first].maxLife).toBe(20);
+    expect(s.players[second].life).toBe(22);
+    expect(s.players[second].maxLife).toBe(22);
     for (const p of ['p1', 'p2'] as const) {
       const pl = s.players[p];
-      expect(pl.life).toBe(20); expect(pl.chakra.filter((c) => c.faceUp)).toHaveLength(5);
+      expect(pl.chakra.filter((c) => c.faceUp)).toHaveLength(5);
       expect(pl.summonCardId).toBe('S-001'); expect(pl.hand).toHaveLength(5); expect(pl.deck).toHaveLength(45);
-      expect(pl.supports).toHaveLength(5);
+      expect(pl.supports).toHaveLength(5); expect(pl.exclusion).toEqual([]);
     }
     expect(s.turn).toBe(1); expect(s.phase).toBe('refresh');
   });
-  it('all Leaders have 20 Life and every Leader starts the game at 20 Life (Standard and Classic)', () => {
+  it('all Leaders have printed Life 20; first starts at 20 Life and second starts at 22 Life (Standard and Classic)', () => {
     expect(RULES.leaderLife).toBe(20);
+    expect(RULES.secondPlayerLifeBonus).toBe(2);
     expect(LEADERS.length).toBeGreaterThanOrEqual(3);
     for (const leader of LEADERS) {
       expect(leader.stats.life, leader.id).toBe(20);
       for (const format of ['standard', 'classic'] as const) {
-        const s = createGame({ seed: 3, format, skipValidation: true, decks: {
+        const s = createGame({ seed: 3, format, first: 'p1', skipValidation: true, decks: {
           p1: { leaderId: leader.id, cardIds: Array(30).fill(RED_FILLER) },
           p2: { leaderId: leader.id, cardIds: Array(30).fill(RED_FILLER) } } });
         expect(s.format).toBe(format);
-        expect(s.players.p1.life, leader.id).toBe(20); expect(s.players.p2.life, leader.id).toBe(20);
+        expect(s.players.p1.life, leader.id).toBe(20); expect(s.players.p1.maxLife, leader.id).toBe(20);
+        expect(s.players.p2.life, leader.id).toBe(22); expect(s.players.p2.maxLife, leader.id).toBe(22);
       }
     }
   });
-  it('only the second player may mulligan, once, before turn 1 starts', () => {
+  it('both players may mulligan once during setup (first player then second player) before turn 1 starts', () => {
     const s = g();
-    const second = s.awaitingMulligan!;
-    expect(second).not.toBe(s.activePlayer);
-    expect(getLegalActions(s, s.activePlayer)).toEqual([]);
-    illegal(s, { type: 'MULLIGAN', player: s.activePlayer, keep: false });
-    const m = act(s, { type: 'MULLIGAN', player: second, keep: false });
-    expect(m.players[second].hand).toHaveLength(5); expect(m.players[second].deck).toHaveLength(45);
-    expect(m.players[second].hand.map((h) => h.uid)).not.toEqual(s.players[second].hand.map((h) => h.uid));
-    expect(m.awaitingMulligan).toBeNull(); expect(m.phase).toBe('main');
-    illegal(m, { type: 'MULLIGAN', player: second, keep: true });
-    expect(m.players[m.activePlayer].hand).toHaveLength(6); // first player drew 1 on turn 1
+    const first = s.activePlayer;
+    const second = opponentOf(first);
+    expect(s.awaitingMulligan).toBe(first);
+    expect(getLegalActions(s, second)).toEqual([]);
+    illegal(s, { type: 'MULLIGAN', player: second, keep: false });
+    const m1 = act(s, { type: 'MULLIGAN', player: first, keep: false });
+    expect(m1.players[first].hand).toHaveLength(5); expect(m1.players[first].deck).toHaveLength(45);
+    expect(m1.players[first].hand.map((h) => h.uid)).not.toEqual(s.players[first].hand.map((h) => h.uid));
+    expect(m1.awaitingMulligan).toBe(second); expect(m1.phase).toBe('refresh');
+    illegal(m1, { type: 'MULLIGAN', player: first, keep: true });
+    const m2 = act(m1, { type: 'MULLIGAN', player: second, keep: false });
+    expect(m2.players[second].hand).toHaveLength(5); expect(m2.players[second].deck).toHaveLength(45);
+    expect(m2.players[second].hand.map((h) => h.uid)).not.toEqual(m1.players[second].hand.map((h) => h.uid));
+    expect(m2.awaitingMulligan).toBeNull(); expect(m2.phase).toBe('main');
+    illegal(m2, { type: 'MULLIGAN', player: first, keep: true });
+    illegal(m2, { type: 'MULLIGAN', player: second, keep: true });
+    expect(m2.players[first].hand).toHaveLength(6); // first player drew 1 on turn 1
+  });
+  it('RPS turn-order flow: replays ties, winner chooses First or Second, second player gets +2 Life, then both mulligan', () => {
+    let s = createGame({ seed: 42, rps: true, decks: { p1: deck('teamTen'), p2: deck('theTaka') } });
+    expect(s.rps).toEqual({ round: 1, picks: {}, lastPicks: null, winner: null });
+    expect(s.awaitingMulligan).toBeNull();
+    expect(s.players.p1.life).toBe(20); expect(s.players.p2.life).toBe(20);
+    // Tie round -> round increments and both throw again
+    s = act(s, { type: 'RPS_PICK', player: 'p1', choice: 'rock' });
+    illegal(s, { type: 'RPS_PICK', player: 'p1', choice: 'paper' }); // cannot pick twice in same round
+    s = act(s, { type: 'RPS_PICK', player: 'p2', choice: 'rock' });
+    expect(s.rps?.round).toBe(2);
+    expect(s.rps?.winner).toBeNull();
+    expect(s.rps?.lastPicks).toEqual({ p1: 'rock', p2: 'rock' });
+    // Round 2: p2 wins with scissors vs paper
+    s = act(s, { type: 'RPS_PICK', player: 'p1', choice: 'paper' });
+    s = act(s, { type: 'RPS_PICK', player: 'p2', choice: 'scissors' });
+    expect(s.rps?.winner).toBe('p2');
+    illegal(s, { type: 'CHOOSE_TURN_ORDER', player: 'p1', first: 'p1' });
+    // p2 chooses to go Second (p1 goes First)
+    s = act(s, { type: 'CHOOSE_TURN_ORDER', player: 'p2', first: 'p1' });
+    expect(s.rps).toBeNull();
+    expect(s.activePlayer).toBe('p1');
+    expect(s.players.p1.life).toBe(20); expect(s.players.p1.maxLife).toBe(20);
+    expect(s.players.p2.life).toBe(22); expect(s.players.p2.maxLife).toBe(22);
+    expect(s.awaitingMulligan).toBe('p1');
+  });
+  it('Exclusion Area (除外エリア) initializes empty, supports excludeCard, and clones cleanly across transitions', () => {
+    const s = newGame();
+    expect(s.players.p1.exclusion).toEqual([]);
+    expect(s.players.p2.exclusion).toEqual([]);
+    const copy = cloneState(s);
+    const card = copy.players.p1.hand[0];
+    excludeCard(copy, 'p1', card, 'test_effect');
+    expect(copy.players.p1.exclusion).toEqual([{ uid: card.uid, cardId: card.cardId }]);
+    expect(copy.events.some((e) => e.type === 'exclude' && e.cardId === card.cardId)).toBe(true);
+    expect(s.players.p1.exclusion).toEqual([]); // original state untouched
+    const next = act(copy, { type: 'END_TURN', player: 'p1' });
+    expect(next.players.p1.exclusion).toEqual([{ uid: card.uid, cardId: card.cardId }]);
   });
   it('first player is seeded-random or preset', () => {
     const firsts = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => createGame({ seed, decks: { p1: deck('teamTen'), p2: deck('theTaka') } }).activePlayer));
@@ -182,7 +235,7 @@ describe('Support timing, chain & priority', () => {
     expect(s.priority).toBe('p2');
     s = act(s, { type: 'PASS', player: 'p2' });
     expect(chars(s, 'p1')).toHaveLength(0);
-    expect(s.players.p2.life).toBe(20);
+    expect(s.players.p2.life).toBe(22);
     expect(s.players.p2.trash.map((t) => t.cardId)).toContain('N-006');
     expect(s.step).toBe('normal'); expect(s.pendingAttack).toBeNull();
   });
@@ -201,7 +254,7 @@ describe('Support timing, chain & priority', () => {
     expect(s.events.some((e) => e.type === 'negate' && e.targetCardId === 'N-006')).toBe(true);
     expect(chars(s, 'p1')).toHaveLength(1);
     expect(s.players.p1.life).toBe(18);
-    expect(s.players.p2.life).toBe(17); // Boruto SAMPLE-2 Damage 3
+    expect(s.players.p2.life).toBe(19); // P2 starts at 22; Boruto SAMPLE-2 Damage 3
   });
   it('Shisui negates and locks the controller from Recovery until the end of their next turn', () => {
     let s = toTurn(newGame({ p1Leader: 'N-012', p2Leader: 'N-012' }), 3);
@@ -262,7 +315,7 @@ describe('combat', () => {
     expect(l.players.p2.characters.find((c) => c?.uid === rested)!.damage).toBe(3); // leader power 3, survives
     l = act(l, { type: 'DECLARE_ATTACK', player: 'p1', attackerKind: 'character', attackerUid: a, targetKind: 'leader', targetUid: null });
     l = passAll(l);
-    expect(l.players.p2.life).toBe(17);
+    expect(l.players.p2.life).toBe(19); // P2 starts at 22; Damage 3
     illegal(l, { type: 'DECLARE_ATTACK', player: 'p1', attackerKind: 'character', attackerUid: a, targetKind: 'leader', targetUid: null });
   });
   it('summoning sickness unless Rush', () => {

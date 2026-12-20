@@ -14,7 +14,8 @@ import { getCardDisplayName, getCardOverride, type NewsAnnouncement, type Public
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
 import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, type Cosmetics } from './lib/art';
 
-export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
+export type TurnOrderPref = 'rps' | 'first' | 'second';
+export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref }
 type View = 'main' | 'decks' | 'gallery' | 'rules';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const fmt = (f: string) => (f === 'standard' ? 'Standard · 50' : 'Classic · 30');
@@ -435,6 +436,7 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
   const youFmt = youDeck.format;
   const match = mode === 'auto' ? youFmt : mode;
   const diff = o.aiDifficulty ?? 'standard';
+  const order: TurnOrderPref = o.turnOrder ?? 'rps';
   const pickYou = (you: string) => {
     const yf = deckOf(you).format;
     setO({ ...o, you, ai: mode !== 'auto' || deckOf(o.ai).format === yf ? o.ai : (STARTER_DECKS.find((d) => d.format === yf && d.key !== you) ?? STARTER_DECKS[0]).key });
@@ -483,6 +485,14 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
               <div className="hm-chips" role="radiogroup" aria-label="AI Difficulty">
                 {(['casual', 'standard', 'jonin'] as const).map((d) => (
                   <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => { saveAiDiff(d); setO({ ...o, aiDifficulty: d }); }}>{d[0].toUpperCase() + d.slice(1)}</button>
+                ))}
+              </div>
+            </div>
+            <div className="solo-rule-row">
+              <label>Turn Order</label>
+              <div className="hm-chips" role="radiogroup" aria-label="Turn Order">
+                {([['rps', 'RPS'], ['first', 'Go First'], ['second', 'Go Second']] as const).map(([v, lbl]) => (
+                  <button type="button" role="radio" aria-checked={order === v} key={v} className={'hm-chip ' + (order === v ? 'on' : '')} onClick={() => setO({ ...o, turnOrder: v })}>{lbl}</button>
                 ))}
               </div>
             </div>
@@ -763,12 +773,12 @@ function CardInspector({ card, shown, onClose }: { card: CardData; shown: string
 
 
 const RULES: [string, string[]][] = [
-  ['Setup & Mulligan', ['Each player: 1 Leader (20 Life), 5 Chakra face-up, 1 Summon card, shuffled deck, draw 5.', 'Only the second player may mulligan once: shuffle the hand back and redraw 5.']],
+  ['Setup & Mulligan', ['Play Rock-Paper-Scissors before setup; the winner chooses whether to go First or Second.', 'Each player: 1 Leader (20 base Life; second player starts with +2 Life, i.e., 22 Life), 5 Chakra face-up, 1 Summon card, shuffled deck, draw 5.', 'Both players may mulligan once during setup: shuffle the hand back and redraw 5.']],
   ['Turn Phases', ['Refresh: ready your rested Characters, Leader and Summon card (Chakra does not refresh).', 'Draw: 1 card on global turn 1, otherwise 2.', 'Main: summon, set or play Supports, use effects, attack.', 'End: all Characters lose damage and temporary bonuses; turn passes.']],
   ['Chakra & Recovery', ['Playing Supports flips face-up Chakra face-down to pay their cost.', 'Recovery (Leader skill, from turn 2): rest your standing Leader to flip all your Chakra face-up.']],
   ['Normal vs EX Summoning', ['Normal Summon: 1 per turn, no Chakra cost, rests your Summon card.', 'EX Summon: EX Characters can’t be normal summoned; trash the required own Characters to pay their Summon Requirements.', 'Summoning sickness: Characters can’t attack the turn they are summoned unless they have Rush.']],
   ['Support Timing & Chains', ['Set a Support face-down in 1 of 5 slots, or play it from hand on your turn.', 'Activating pays Chakra and adds a chain link. Timings: Main, Counter (during an attack), Quick, Response (chain not empty).', 'Links resolve last-in, first-out after both players pass. Negate effects remove the link below them.']],
-  ['Combat & Winning', ['Characters and Leaders attack once per turn; no attacks on turns 1–2. Attacking rests the attacker.', 'Target the enemy Leader, or an enemy Character only if it is rested. No blocking.', 'Leader hit deals the attacker’s Damage; Character hit deals its Power. A Character is K.O.’d at damage ≥ Health.', 'Win: enemy Leader at 0 Life, or the opponent must draw from an empty deck.']],
+  ['Combat, Zones & Winning', ['Characters and Leaders attack once per turn; no attacks on turns 1–2. Attacking rests the attacker.', 'Target the enemy Leader, or an enemy Character only if it is rested. No blocking.', 'Leader hit deals the attacker’s Damage; Character hit deals its Power. A Character is K.O.’d at damage ≥ Health.', 'Exclusion Area: cards excluded by effects go to the public Exclusion Area (separate from Trash).', 'Win: enemy Leader at 0 Life, or the opponent must draw from an empty deck.']],
 ];
 function Rules() {
   return <>{RULES.map(([t, lines]) => <section key={t} className="hm-rule"><h3>{t}</h3><ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul></section>)}</>;

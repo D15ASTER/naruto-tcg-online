@@ -1362,3 +1362,19 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .ccc-zoom { display: flex; flex-direction: column; gap: 4px; font: 700 12px/1.2 'Barlow Semi Condensed', sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--surface-textSecondary); }
 .ccc-zoom input { width: 100%; accent-color: #f97316; min-height: 32px; }
 .ccc .adm-asset-card img { object-fit: contain; }
+
+/* Centered Rock-Paper-Scissors turn-order pop-up */
+.rps-modal { text-align: center; max-width: 340px; width: min(92vw, 340px); padding: 18px 16px; gap: 10px; }
+.rps-kicker { font: 700 11px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-primaryHighlight, #ff8a24); }
+.rps-modal h3 { margin: 0; font: 700 18px/1.2 'Barlow Semi Condensed', sans-serif; color: var(--surface-textPrimary, #f8fafc); }
+.rps-sub { margin: 0; font: 500 12.5px/1.35 'Fira Sans', sans-serif; color: var(--surface-textSecondary, #cbd5e1); }
+.rps-wait { margin: 4px 0 0; font: 500 13px/1.4 'Fira Sans', sans-serif; color: var(--surface-textSecondary, #cbd5e1); }
+.rps-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+.rps-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 10px 6px; border-radius: var(--r-md, 10px);
+  background: var(--surface-2, #141b2d); border: 1px solid var(--border-strong, rgba(255,255,255,.14)); color: var(--surface-textPrimary, #f8fafc);
+  font: 700 12px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: transform .12s ease, border-color .12s ease; }
+.rps-btn svg { width: 24px; height: 24px; color: var(--brand-primaryHighlight, #ff8a24); }
+.rps-btn:active { transform: scale(.96); border-color: rgba(249,115,22,.6); }
+.rps-order { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.rps-order .btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; padding: 10px 14px; }
+.rps-order .btn small { font: 500 11px/1.2 'Fira Sans', sans-serif; opacity: .82; letter-spacing: 0; text-transform: none; }

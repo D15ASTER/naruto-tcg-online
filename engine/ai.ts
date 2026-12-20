@@ -55,6 +55,14 @@ export function chooseAction(s: GameState, me: PlayerId, difficulty: AiDifficult
   const legal = getLegalActions(s, me);
   if (legal.length === 0) throw new Error('AI asked to act with no legal actions');
   if (legal.length === 1) return legal[0];
+  if (s.rps) {
+    if (s.rps.winner === me) {
+      const goFirst = roll(s, me, 97) < 0.55 ? me : opponentOf(me);
+      return legal.find((a) => a.type === 'CHOOSE_TURN_ORDER' && a.first === goFirst) ?? legal[0];
+    }
+    const idx = Math.floor(roll(s, me, 31 * s.rps.round) * legal.length) % legal.length;
+    return legal[idx];
+  }
   if (s.awaitingMulligan === me) return legal.find((a) => a.type === 'MULLIGAN' && a.keep)!;
   const score = difficulty === 'jonin'
     ? (a: Action) => evaluate(rollout(applyAction(s, a), me), me) + joninBonus(s, a, me) + gaaraWaste(s, a, me)

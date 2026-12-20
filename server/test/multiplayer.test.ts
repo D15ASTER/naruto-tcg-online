@@ -4,7 +4,7 @@ import { applyAction, createGame, deciderOf, getLegalActions } from '../../engin
 import { resolveAndValidateDeck } from '../src/deck';
 import { MatchmakerQueue, generateRoomCode, normalizeRoomCode } from '../src/matchmaker';
 import { REDACTED_CARD_ID, type ServerMessage } from '../src/protocol';
-import { RECONNECT_GRACE_MS, RoomEngine } from '../src/room';
+import { RECONNECT_GRACE_MS, RPS_TIMEOUT_MS, RoomEngine } from '../src/room';
 import { redactStateForSeat } from '../src/sanitize';
 
 const narutoStarter = STARTER_DECKS.find((d) => d.format === 'standard')!;
@@ -102,8 +102,8 @@ describe('sanitize (hidden information redaction)', () => {
     const d2 = { leaderId: sasukeStarter.leaderId, cardIds: expandCounts(sasukeStarter.counts) };
     let state = createGame({ seed: 42, first: 'p1', decks: { p1: d1, p2: d2 } });
 
-    // Resolve p2 mulligan so game enters main phase.
-    if (state.awaitingMulligan) {
+    // Resolve both players' mulligans so game enters main phase.
+    while (state.awaitingMulligan) {
       state = applyAction(state, { type: 'MULLIGAN', player: state.awaitingMulligan, keep: true });
     }
     // Have p1 set a support if legal, then check redaction from p2's perspective.
@@ -245,5 +245,48 @@ describe('RoomEngine', () => {
     expect(room.checkDisconnectTimeout(10_000 + RECONNECT_GRACE_MS - 1)).toBe(false);
     expect(room.checkDisconnectTimeout(10_000 + RECONNECT_GRACE_MS)).toBe(true);
     expect(lastState(p1Msgs).state.winner).toBe('p1');
+  });
+});
+
+describe('RoomEngine RPS & Exclusion', () => {
+  it('runs simultaneous RPS with hidden opponent pick, resolves turn order +2 Life, and handles RPS timeout fallback', () => {
+    const room = new RoomEngine('RPS1', { seedFn: () => 99 });
+    const p1Msgs: ServerMessage[] = [];
+    const p2Msgs: ServerMessage[] = [];
+    room.join({ clientId: 'c1', name: 'P1', deck: { starterKey: narutoStarter.key }, send: (m) => p1Msgs.push(m) });
+    room.join({ clientId: 'c2', name: 'P2', deck: { starterKey: sasukeStarter.key }, send: (m) => p2Msgs.push(m) });
+
+    const lastState = (msgs: ServerMessage[]) => [...msgs].reverse().find((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state')!;
+    expect(lastState(p1Msgs).state.rps?.round).toBe(1);
+    expect(lastState(p1Msgs).legal.map((a) => a.type)).toEqual(['RPS_PICK', 'RPS_PICK', 'RPS_PICK']);
+    expect(lastState(p2Msgs).legal.map((a) => a.type)).toEqual(['RPS_PICK', 'RPS_PICK', 'RPS_PICK']);
+    expect(lastState(p1Msgs).state.players.p1.exclusion).toEqual([]);
+
+    // Seat 1 submits first (simultaneous RPS allowed); Seat 0 sees 'hidden' for opponent pick
+    expect(room.handleAction(1, { type: 'RPS_PICK', player: 'p2', choice: 'rock' })).toEqual({ ok: true });
+    expect(lastState(p1Msgs).state.rps?.picks.p2).toBe('hidden');
+    expect(lastState(p2Msgs).state.rps?.picks.p2).toBe('rock');
+
+    // Seat 0 picks paper -> p1 wins RPS and chooses p2 to go first (so p1 gets +2 Life!)
+    expect(room.handleAction(0, { type: 'RPS_PICK', player: 'p1', choice: 'paper' })).toEqual({ ok: true });
+    expect(lastState(p1Msgs).state.rps?.winner).toBe('p1');
+    expect(room.handleAction(0, { type: 'CHOOSE_TURN_ORDER', player: 'p1', first: 'p2' })).toEqual({ ok: true });
+    const afterOrder = lastState(p1Msgs).state;
+    expect(afterOrder.rps).toBeNull();
+    expect(afterOrder.activePlayer).toBe('p2');
+    expect(afterOrder.players.p2.life).toBe(20);
+    expect(afterOrder.players.p1.life).toBe(22);
+    expect(afterOrder.awaitingMulligan).toBe('p2');
+
+    // Timeout fallback test on a second room
+    const room2 = new RoomEngine('RPS2', { seedFn: () => 101 });
+    const q1: ServerMessage[] = [];
+    const q2: ServerMessage[] = [];
+    room2.join({ clientId: 'd1', name: 'P1', deck: { starterKey: narutoStarter.key }, send: (m) => q1.push(m) });
+    room2.join({ clientId: 'd2', name: 'P2', deck: { starterKey: sasukeStarter.key }, send: (m) => q2.push(m) });
+    expect(room2.handleAction(0, { type: 'RPS_PICK', player: 'p1', choice: 'scissors' })).toEqual({ ok: true });
+    expect(room2.checkRpsTimeout(Date.now() + RPS_TIMEOUT_MS + 1000)).toBe(true);
+    expect(lastState(q1).state.rps).toBeNull();
+    expect(lastState(q1).state.activePlayer).toBe('p1');
   });
 });

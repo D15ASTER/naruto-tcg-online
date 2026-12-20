@@ -66,7 +66,7 @@ describe('Character abilities', () => {
     expect(characterAttackBlock(s, 'p1', h)).toBeNull(); // granted Rush
     expect(characterAbilityBlock(s, 'p1', ino)).toBe('alreadyUsed');
     s = passAll(act(s, atkWith('p1', h)));
-    expect(s.players.p2.life).toBe(18); // Choji damage 1 + 1
+    expect(s.players.p2.life).toBe(20); // P2 starts at 22; Choji damage 1 + 1
   });
   it('N-007 Minato gains Rush at 10+ power', () => {
     let s = toTurn(newGame(), 3);
@@ -167,7 +167,7 @@ describe('Support effects', () => {
     const a = field(s, 'p1', RED_FILLER);
     const slot = setSupport(s, 'p2', 'N-008');
     s = passAll(act(act(s, atkWith('p1', a)), { type: 'ACTIVATE_SUPPORT', player: 'p2', slot }));
-    expect(s.players.p2.life).toBe(20);
+    expect(s.players.p2.life).toBe(22);
     expect(charByCard(s, 'p2', 'N-008')).toBeDefined();
     expect(s.players.p2.trash).toHaveLength(0);
     expect(s.players.p1.characters.find((c) => c?.uid === a)!.rested).toBe(true); // attack is spent
@@ -177,7 +177,7 @@ describe('Support effects', () => {
     let s = toTurn(newGame({ p1Leader: 'N-012', p2Leader: 'N-012' }), 3);
     const slot = setSupport(s, 'p2', 'N-010');
     s = passAll(act(act(s, atkLeader('p1')), { type: 'ACTIVATE_SUPPORT', player: 'p2', slot }));
-    expect(s.players.p2.life).toBe(21);
+    expect(s.players.p2.life).toBe(23); // 22 + 2 heal - 1 leader damage
     expect(charByCard(s, 'p2', 'N-010')).toBeDefined();
   });
   it('N-002 Choji (Quick): double printed power + bonuses, then summon itself', () => {
@@ -226,7 +226,7 @@ describe('Support effects', () => {
     s = passAll(act(act(s, atkWith('p1', a)), { type: 'ACTIVATE_SUPPORT', player: 'p2', slot, targets: [a] }));
     expect(chars(s, 'p1')).toHaveLength(0);
     expect(s.players.p1.hand.some((h) => h.uid === a)).toBe(true);
-    expect(s.players.p2.life).toBe(20);
+    expect(s.players.p2.life).toBe(22);
   });
   it('N-017 Orochimaru: K.O. up to 2 rested Characters; standing ones are not legal targets', () => {
     let s = toTurn(newGame({ p1Leader: 'N-001', p2Leader: 'N-012' }), 3);

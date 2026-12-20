@@ -3,6 +3,13 @@ export type PlayerId = 'p1' | 'p2';
 export type Format = 'standard' | 'classic';
 export type Phase = 'refresh' | 'draw' | 'main' | 'end';
 export type Step = 'normal' | 'counter';
+export type RpsChoice = 'rock' | 'paper' | 'scissors';
+export interface RpsState {
+  round: number;
+  picks: Partial<Record<PlayerId, RpsChoice | 'hidden'>>;
+  lastPicks: Partial<Record<PlayerId, RpsChoice>> | null;
+  winner: PlayerId | null;
+}
 
 export interface CardInstance { uid: string; cardId: string }
 export interface SupportSlot extends CardInstance { revealed: boolean }
@@ -16,9 +23,9 @@ export interface CharacterState {
 }
 
 export interface PlayerState {
-  id: PlayerId; name: string; leaderId: string; summonCardId: string; life: number;
+  id: PlayerId; name: string; leaderId: string; summonCardId: string; life: number; maxLife: number;
   leaderRested: boolean; leaderAttacksUsed: number; leaderCannotAttackUntilTurn: number; leaderUsedThisTurn: boolean;
-  deck: CardInstance[]; hand: CardInstance[]; trash: CardInstance[];
+  deck: CardInstance[]; hand: CardInstance[]; trash: CardInstance[]; exclusion: CardInstance[];
   characters: (CharacterState | null)[]; supports: (SupportSlot | null)[]; chakra: ChakraCard[];
   summonRested: boolean; summonsUsedThisTurn: number; mulliganDone: boolean; chakraLockedUntilTurn: number;
 }
@@ -44,18 +51,18 @@ export interface GameState {
   pendingAttack: PendingAttack | null; pendingChoice: PendingChoice | null; queuedChoices: PendingChoice[];
   owedSummonWindow: PlayerId | null; chain: ChainLink[];
   resolvingSupport: (ChainLink & { keepsCard: boolean }) | null;
-  priority: PlayerId | null; consecutivePasses: number; awaitingMulligan: PlayerId | null;
+  priority: PlayerId | null; consecutivePasses: number; rps: RpsState | null; awaitingMulligan: PlayerId | null;
   winner: PlayerId | null; winReason: WinReason | null; rng: number;
   /** Events emitted by the most recent applyAction (VFX hook stream). */
   events: GameEvent[]; eventSeq: number;
 }
 
 export type GameEventType =
-  | 'game_start' | 'mulligan' | 'keep_hand' | 'turn_start' | 'phase' | 'draw' | 'summon' | 'ex_summon'
+  | 'game_start' | 'rps_tie' | 'rps_win' | 'turn_order_chosen' | 'mulligan' | 'keep_hand' | 'turn_start' | 'phase' | 'draw' | 'summon' | 'ex_summon'
   | 'summon_requirement_paid' | 'set_support' | 'support_activated' | 'chain_resolve' | 'negate' | 'pass'
   | 'leader_effect' | 'character_ability' | 'power_change' | 'recovery' | 'attack_declared' | 'attack_interrupted'
   | 'damage' | 'life_change' | 'ko' | 'bounce' | 'reveal' | 'freeze' | 'choice_requested' | 'choice_cancelled'
-  | 'support_no_effect' | 'support_immune' | 'chakra_lock' | 'deck_out' | 'win';
+  | 'support_no_effect' | 'support_immune' | 'chakra_lock' | 'exclude' | 'deck_out' | 'win';
 
 export interface GameEvent {
   seq: number; turn: number; type: GameEventType; player: PlayerId | 'system';
@@ -63,6 +70,8 @@ export interface GameEvent {
 }
 
 export type Action =
+  | { type: 'RPS_PICK'; player: PlayerId; choice: RpsChoice }
+  | { type: 'CHOOSE_TURN_ORDER'; player: PlayerId; first: PlayerId }
   | { type: 'MULLIGAN'; player: PlayerId; keep: boolean }
   | { type: 'SUMMON'; player: PlayerId; handUid: string }
   | { type: 'SUMMON_EX'; player: PlayerId; handUid: string; payment: string[] }

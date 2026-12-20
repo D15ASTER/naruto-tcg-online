@@ -1,6 +1,7 @@
-// Mirrors narutocardgamesimulator.com OFFICIAL_RULES / PROVISIONAL_RULES (audited Dec 17 2026).
+// Mirrors official Jump Festa demo walkthrough + Bandai reveals (audited Dec 20 2026).
 export const RULES = {
-  leaderLife: 20, chakraCount: 5, supportSlots: 5, openingHand: 5, mulliganForSecondPlayer: true,
+  leaderLife: 20, secondPlayerLifeBonus: 2, chakraCount: 5, supportSlots: 5, openingHand: 5,
+  mulliganForBothPlayers: true, mulliganForSecondPlayer: true,
   firstTurnDraw: 1, normalDraw: 2, noAttackOnFirstTurn: true, normalSummonsPerTurn: 1, summonOpensSupportWindow: true,
   attacksPerCharacter: 1, attackingRestsAttacker: true, canAttackStandingCharacter: false, blocking: false,
   damageWipesAtEndOfTurn: true, damageToLeaderUses: 'damage', damageToCharacterUses: 'power', recoveryFromTurn: 2,

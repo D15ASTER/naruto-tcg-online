@@ -14,7 +14,7 @@ export function newGame(o: { p1Leader?: string; p2Leader?: string; seed?: number
   let s = createGame({ seed: o.seed ?? 7, first: o.first ?? 'p1', skipValidation: true, decks: {
     p1: { leaderId: p1Leader, cardIds: Array(50).fill(filler(p1Leader)) },
     p2: { leaderId: p2Leader, cardIds: Array(50).fill(filler(p2Leader)) } } });
-  s = applyAction(s, { type: 'MULLIGAN', player: s.awaitingMulligan!, keep: true });
+  while (s.awaitingMulligan) s = applyAction(s, { type: 'MULLIGAN', player: s.awaitingMulligan, keep: true });
   return s;
 }
 export function give(s: GameState, p: PlayerId, cardId: string): string {

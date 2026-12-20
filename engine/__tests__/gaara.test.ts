@@ -8,11 +8,12 @@ const LE = { type: 'LEADER_EFFECT' as const, player: 'p1' as const };
 const faceUp = (s: ReturnType<typeof gaara>) => s.players.p1.chakra.filter((c) => c.faceUp).length;
 
 describe('ST03-001 Gaara Leader', () => {
-  it('is a green Leader with printed Life 20 and starts the game at 20 Life', () => {
+  it('is a green Leader with printed Life 20 and starts at 20 Life (P1) / 22 Life (P2 +2 bonus)', () => {
     const c = requireCard('ST03-001');
     expect(c.type).toBe('leader'); expect(c.color).toBe('green'); expect(c.stats.life).toBe(20);
     const s = gaara();
-    expect(s.players.p1.life).toBe(20); expect(s.players.p2.life).toBe(20);
+    expect(s.players.p1.life).toBe(20); expect(s.players.p1.maxLife).toBe(20);
+    expect(s.players.p2.life).toBe(22); expect(s.players.p2.maxLife).toBe(22);
   });
 
   it('flips 1 Chakra face-down and readies a rested Summon card when you have 0 or 1 Characters', () => {
