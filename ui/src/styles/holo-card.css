@@ -46,7 +46,23 @@
 .card__shine { z-index: 2; background-size: cover; background-position: center; }
 .card__glare {
   z-index: 3;
-  background: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.8) 0%, rgba(255,255,255,.45) 12%, rgba(0,0,0,.45) 80%);
+  background:
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.88) 0%, rgba(255,255,255,.32) 16%, transparent 48%),
+    linear-gradient(122deg, transparent 32%, rgba(255,255,255,.28) 47%, rgba(255,255,255,.62) 50%, rgba(255,255,255,.22) 53%, transparent 68%);
+  background-size: 100% 100%, 240% 240%;
+  background-position: 50% 50%, var(--background-x) var(--background-y);
+}
+/* Common (non-foil) cards and masked-out regions keep a soft matte finish. */
+.naruto-holo-card[data-rarity='common'] .card__glare,
+.naruto-holo-card .card__glare--matte {
+  background: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.36) 0%, rgba(255,255,255,.12) 18%, rgba(0,0,0,.28) 82%);
+  background-size: 100% 100%;
+  background-position: 50% 50%;
+}
+.naruto-holo-card .card__glare--gloss,
+.naruto-holo-card .card__glare--matte {
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
 
 /* Activate optical layers only while hovered / focused / interacting / in the active inspector. */
@@ -55,12 +71,18 @@
 .hm-pick:is(:hover, :focus-visible) .naruto-holo-card :is(.card__shine, .card__glare) { visibility: visible; }
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare,
 .card:is(:hover, :focus-visible) > .naruto-holo-card .card__glare, .hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__glare {
-  mix-blend-mode: overlay; opacity: calc(var(--card-opacity) * .85);
+  mix-blend-mode: screen; opacity: calc(var(--card-opacity) * .72);
+}
+.naruto-holo-card[data-rarity='common']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare,
+.naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare--matte,
+.card:is(:hover, :focus-visible) > .naruto-holo-card .card__glare--matte,
+.hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__glare--matte {
+  mix-blend-mode: overlay; opacity: calc(var(--card-opacity) * .45);
 }
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine,
 .card:is(:hover, :focus-visible) > .naruto-holo-card .card__shine, .hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__shine {
-  opacity: calc(var(--card-opacity) * var(--shine-strength, .5)); mix-blend-mode: color-dodge;
-  filter: brightness(calc((var(--pointer-from-center) * .4) + .5)) contrast(2) saturate(1.4);
+  opacity: calc(var(--card-opacity) * var(--shine-strength, .58)); mix-blend-mode: color-dodge;
+  filter: brightness(calc((var(--pointer-from-center) * .42) + .78)) contrast(1.85) saturate(1.45);
   will-change: filter, opacity;
 }
 
@@ -143,7 +165,7 @@
 .reduced-fx .foil-alt > .naruto-holo-card { animation: none; }
 
 /* Background-only shine (e.g. Alt Art Leader ST01-001): character cut out of .card__shine; .card__glare stays full-card. */
-.naruto-holo-card.has-shine-mask { --shine-strength: .68; }
+.naruto-holo-card.has-shine-mask { --shine-strength: .78; }
 .naruto-holo-card.has-shine-mask .card__shine {
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
@@ -234,16 +256,20 @@
 .naruto-holo-card[data-foil='gold-holo']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine:not(.card__shine--secondary) {
   opacity: calc(var(--card-opacity) * var(--shine-strength, .82) * min(1, var(--pointer-from-center) * 1.9));
 }
-.naruto-holo-card[data-foil='gold-holo'] .card__glare {
-  background: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
-    rgba(255,254,244,.82) 0%,
-    rgba(255,222,110,.36) 16%,
-    rgba(235,174,36,.12) 34%,
-    transparent 56%);
+.naruto-holo-card[data-foil='gold-holo'] .card__glare:not(.card__glare--matte) {
+  background:
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      rgba(255,254,244,.9) 0%,
+      rgba(255,228,124,.42) 15%,
+      rgba(235,174,36,.12) 32%,
+      transparent 52%),
+    linear-gradient(122deg, transparent 34%, rgba(255,244,196,.3) 47%, rgba(255,255,248,.68) 50%, rgba(255,228,120,.26) 53%, transparent 66%);
+  background-size: 100% 100%, 240% 240%;
+  background-position: 50% 50%, var(--background-x) var(--background-y);
   mix-blend-mode: screen;
 }
-.naruto-holo-card[data-foil='gold-holo']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare {
-  opacity: calc(var(--card-opacity) * .78 * min(1, var(--pointer-from-center) * 1.7));
+.naruto-holo-card[data-foil='gold-holo']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare:not(.card__glare--matte) {
+  opacity: calc(var(--card-opacity) * .82 * min(1, var(--pointer-from-center) * 1.75));
 }
 /* Metallic gold border + warm outer glow, painted on the rotating card so it stays locked to the tilt plane. */
 .card > .naruto-holo-card[data-foil='gold-holo'], .insp-art > .naruto-holo-card[data-foil='gold-holo'],

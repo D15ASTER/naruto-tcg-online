@@ -92,7 +92,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   // Secondary gloss paints only the excluded (transparent) part of the mask, via an inverted two-layer mask.
   const secRaw = secondaryGlossOverride === undefined ? getHoloSecondaryGlossOverride(artId ?? card?.id ?? '') : secondaryGlossOverride;
   const secondary = maskUrl && secRaw && ['rare', 'super-rare', 'secret-rare'].includes(secRaw) ? secRaw : undefined;
-  const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!secondary);
+  const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl);
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);
@@ -158,7 +158,14 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       {gold && <i className="card__gold-sweep" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />}
       {secondary && invertedMaskUrl && <i className="card__shine card__shine--secondary" data-secondary-rarity={secondary} aria-hidden="true"
         style={{ maskImage: 'url("' + invertedMaskUrl + '")', WebkitMaskImage: 'url("' + invertedMaskUrl + '")', maskSize: '100% 100%', WebkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }} />}
-      <i className="card__glare" aria-hidden="true" />
+      {maskUrl ? (
+        <>
+          <i className="card__glare card__glare--gloss" aria-hidden="true" style={{ WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` }} />
+          {invertedMaskUrl && <i className="card__glare card__glare--matte" aria-hidden="true" style={{ WebkitMaskImage: `url("${invertedMaskUrl}")`, maskImage: `url("${invertedMaskUrl}")` }} />}
+        </>
+      ) : (
+        <i className="card__glare" aria-hidden="true" />
+      )}
     </div>
   );
 }
