@@ -101,6 +101,19 @@ export async function isMaintenanceMode(db: CfD1Database): Promise<boolean> {
   return row?.value === 'true' || row?.value === '1';
 }
 
+async function readGlossMap(db: CfD1Database, key: string): Promise<Record<string, string>> {
+  try {
+    const row = await db.prepare('SELECT value FROM site_config WHERE key = ?').bind(key).first<{ value: string }>();
+    return row?.value ? (JSON.parse(row.value) as Record<string, string>) : {};
+  } catch { return {}; }
+}
+
+async function writeGlossMap(db: CfD1Database, key: string, map: Record<string, string>): Promise<void> {
+  await db.prepare(
+    'INSERT INTO site_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+  ).bind(key, JSON.stringify(map), Date.now()).run();
+}
+
 export async function handlePublicConfig(
   request: Request,
   env: Env,
@@ -140,7 +153,9 @@ export async function handlePublicConfig(
     if (row?.value) holoGlossOverrides = JSON.parse(row.value) as Record<string, string>;
   } catch { /* bad JSON -> no overrides */ }
 
-  return { status: 200, body: { config, assets, cardOverrides, holoGlossOverrides } };
+  const holoSecondaryGlossOverrides = await readGlossMap(env.DB, 'holo_secondary_gloss_overrides');
+
+  return { status: 200, body: { config, assets, cardOverrides, holoGlossOverrides, holoSecondaryGlossOverrides } };
 }
 
 export async function handleGetAsset(
@@ -490,27 +505,37 @@ export async function handleAdminRequest(
     return { status: 200, body: { ok: true, config } };
   }
 
-  // PUT /api/admin/holo-gloss  { cardId, gloss }  (gloss null/'' = back to Auto default)
+  // PUT /api/admin/holo-gloss  { cardId, gloss?, secondaryGloss? }
+  // Only provided fields change. gloss null/'' = Auto; secondaryGloss null/''/'none' = no secondary gloss.
   if (method === 'PUT' && pathname === '/api/admin/holo-gloss') {
     let payload: Record<string, unknown>;
     try { payload = (await request.json()) as Record<string, unknown>; }
     catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
     const cardId = typeof payload.cardId === 'string' ? payload.cardId.trim().slice(0, 48) : '';
     if (!cardId) return { status: 400, body: { error: 'cardId is required' } };
-    const gloss = payload.gloss == null ? '' : String(payload.gloss);
-    if (gloss && !['common', 'rare', 'super-rare', 'secret-rare'].includes(gloss)) {
-      return { status: 400, body: { error: 'gloss must be common, rare, super-rare, secret-rare, or empty for Auto' } };
+    const body: Record<string, unknown> = { ok: true };
+    if ('gloss' in payload) {
+      const gloss = payload.gloss == null ? '' : String(payload.gloss);
+      if (gloss && !['common', 'rare', 'super-rare', 'secret-rare'].includes(gloss)) {
+        return { status: 400, body: { error: 'gloss must be common, rare, super-rare, secret-rare, or empty for Auto' } };
+      }
+      const map = await readGlossMap(env.DB, 'holo_gloss_overrides');
+      if (gloss) map[cardId] = gloss; else delete map[cardId];
+      await writeGlossMap(env.DB, 'holo_gloss_overrides', map);
+      body.holoGlossOverrides = map;
     }
-    let map: Record<string, string> = {};
-    try {
-      const row = await env.DB.prepare("SELECT value FROM site_config WHERE key = 'holo_gloss_overrides'").first<{ value: string }>();
-      if (row?.value) map = JSON.parse(row.value) as Record<string, string>;
-    } catch { map = {}; }
-    if (gloss) map[cardId] = gloss; else delete map[cardId];
-    await env.DB.prepare(
-      "INSERT INTO site_config (key, value, updated_at) VALUES ('holo_gloss_overrides', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-    ).bind(JSON.stringify(map), Date.now()).run();
-    return { status: 200, body: { ok: true, holoGlossOverrides: map } };
+    if ('secondaryGloss' in payload) {
+      let sec = payload.secondaryGloss == null ? '' : String(payload.secondaryGloss);
+      if (sec === 'none') sec = '';
+      if (sec && !['rare', 'super-rare', 'secret-rare'].includes(sec)) {
+        return { status: 400, body: { error: 'secondaryGloss must be rare, super-rare, secret-rare, or empty for none' } };
+      }
+      const map = await readGlossMap(env.DB, 'holo_secondary_gloss_overrides');
+      if (sec) map[cardId] = sec; else delete map[cardId];
+      await writeGlossMap(env.DB, 'holo_secondary_gloss_overrides', map);
+      body.holoSecondaryGlossOverrides = map;
+    }
+    return { status: 200, body };
   }
 
   // POST /api/admin/assets

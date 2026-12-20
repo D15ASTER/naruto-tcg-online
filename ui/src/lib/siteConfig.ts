@@ -1,6 +1,6 @@
 // Live public site config, custom art assets, and card name overrides hydrated from Cloudflare D1.
 import { getApiBaseUrl } from './auth';
-import { setCustomAssets, setHoloGlossOverrides, type CustomAssetItem } from './art';
+import { setCustomAssets, setHoloGlossOverrides, setHoloSecondaryGlossOverrides, type CustomAssetItem } from './art';
 
 export interface SiteConfig {
   announcement_text: string;
@@ -23,6 +23,7 @@ export interface PublicSiteData {
   assets: CustomAssetItem[];
   cardOverrides: Record<string, CardOverride>;
   holoGlossOverrides?: Record<string, string>;
+  holoSecondaryGlossOverrides?: Record<string, string>;
 }
 
 export const DEFAULT_SITE_DATA: PublicSiteData = {
@@ -59,6 +60,7 @@ export function applySiteData(next: PublicSiteData): void {
   };
   setCustomAssets(currentData.assets);
   setHoloGlossOverrides(next.holoGlossOverrides);
+  setHoloSecondaryGlossOverrides(next.holoSecondaryGlossOverrides);
   for (const fn of listeners) fn(currentData);
 }
 

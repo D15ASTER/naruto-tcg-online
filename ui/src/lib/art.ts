@@ -38,6 +38,13 @@ export function setHoloGlossOverrides(m: unknown): void {
 }
 export const getHoloGlossOverride = (artId: string): string | undefined => holoGloss[artId];
 
+/** Admin per-card secondary gloss for the excluded (cut-out) mask area, hydrated from /api/public/config. */
+let holoSecondaryGloss: Record<string, string> = {};
+export function setHoloSecondaryGlossOverrides(m: unknown): void {
+  holoSecondaryGloss = m && typeof m === 'object' ? (m as Record<string, string>) : {};
+}
+export const getHoloSecondaryGlossOverride = (artId: string): string | undefined => holoSecondaryGloss[artId];
+
 export const getSavedHoloMaskIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId).map((a) => a.id);
 
 export const customAssetUrl = (id?: string): string | undefined => (id ? customById.get(id)?.url : undefined);

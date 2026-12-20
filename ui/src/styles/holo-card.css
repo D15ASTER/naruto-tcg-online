@@ -69,6 +69,7 @@
 /* Rare: vertical silver/cyan beams */
 .naruto-holo-card[data-rarity='rare'] { --shine-strength: .45; }
 .naruto-holo-card[data-rarity='rare'] .card__shine {
+.naruto-holo-card .card__shine--secondary[data-secondary-rarity='rare'] {
   background-image:
     var(--holo-etch),
     repeating-linear-gradient(90deg, rgba(120,170,200,.5) 0 2%, rgba(160,190,210,.15) 2% 4%, transparent 4% 7%),
@@ -81,6 +82,7 @@
 /* Super Rare: chakra-gold + rainbow diagonal diffraction with sparkle */
 .naruto-holo-card[data-rarity='super-rare'] { --shine-strength: .5; }
 .naruto-holo-card[data-rarity='super-rare'] .card__shine {
+.naruto-holo-card .card__shine--secondary[data-secondary-rarity='super-rare'] {
   background-image:
     var(--holo-sparkle),
     repeating-linear-gradient(110deg, #ffd45c 0 3%, transparent 3% 5%, var(--holo-rainbow) 8% 14%, transparent 14% 17%),
@@ -93,6 +95,7 @@
 /* Secret Rare / Alt Art / Manga Alt Art / Promo: dual opposing etched micro-ridges + glitter, intense gold/prismatic dodge, hover glow */
 .naruto-holo-card[data-rarity='secret-rare'] { --shine-strength: .45; }
 .naruto-holo-card[data-rarity='secret-rare'] .card__shine {
+.naruto-holo-card .card__shine--secondary[data-secondary-rarity='secret-rare'] {
   background-image:
     var(--holo-etch), var(--holo-etch-rev), var(--holo-sparkle),
     repeating-linear-gradient(115deg, #ffd45c 0 2%, transparent 2% 4%, var(--holo-rainbow) 6% 12%, transparent 12% 15%),
@@ -144,3 +147,9 @@
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
+
+/* Secondary gloss on the excluded (cut-out) part of a masked card; own tier via data-secondary-rarity. */
+.naruto-holo-card .card__shine.card__shine--secondary { display: block; }
+.naruto-holo-card .card__shine--secondary[data-secondary-rarity='rare'] { --shine-strength: .45; }
+.naruto-holo-card .card__shine--secondary[data-secondary-rarity='super-rare'] { --shine-strength: .5; }
+.naruto-holo-card .card__shine--secondary[data-secondary-rarity='secret-rare'] { --shine-strength: .45; }

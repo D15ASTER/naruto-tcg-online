@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
-import { getHoloMaskUrl, getHoloGlossOverride } from '../lib/art';
+import { getHoloMaskUrl, getHoloGlossOverride, getHoloSecondaryGlossOverride } from '../lib/art';
 import { subscribeSiteData } from '../lib/siteConfig';
 
 export type HoloRarity = 'common' | 'rare' | 'super-rare' | 'secret-rare';
@@ -37,8 +37,8 @@ function apply(el: HTMLElement, px: number, py: number) {
 
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
-export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, glossOverride }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; glossOverride?: HoloRarity | 'auto' }) {
+export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, glossOverride, secondaryGlossOverride }:
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; glossOverride?: HoloRarity | 'auto'; secondaryGlossOverride?: HoloRarity | null }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
@@ -47,6 +47,15 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   const ref = useRef<HTMLDivElement>(null);
   // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
   const maskUrl = maskOverrideUrl === undefined ? getHoloMaskUrl(artId ?? card?.id ?? '') : maskOverrideUrl ?? undefined;
+  // Secondary gloss paints only the excluded (transparent) part of the mask, via an inverted two-layer mask.
+  const secRaw = secondaryGlossOverride === undefined ? getHoloSecondaryGlossOverride(artId ?? card?.id ?? '') : secondaryGlossOverride;
+  const secondary = maskUrl && secRaw && ['rare', 'super-rare', 'secret-rare'].includes(secRaw) ? secRaw : undefined;
+  const inverseMask: CSSProperties | undefined = secondary ? {
+    maskImage: 'linear-gradient(#000 0 0), url("' + maskUrl + '")', WebkitMaskImage: 'linear-gradient(#000 0 0), url("' + maskUrl + '")',
+    maskSize: '100% 100%, 100% 100%', WebkitMaskSize: '100% 100%, 100% 100%',
+    maskRepeat: 'no-repeat, no-repeat', WebkitMaskRepeat: 'no-repeat, no-repeat',
+    maskComposite: 'exclude', WebkitMaskComposite: 'xor',
+  } : undefined;
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);
@@ -107,6 +116,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       onPointerUp={release} onPointerCancel={release}>
       {children}
       <i className="card__shine" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />
+      {secondary && <i className="card__shine card__shine--secondary" data-secondary-rarity={secondary} aria-hidden="true" style={inverseMask} />}
       <i className="card__glare" aria-hidden="true" />
     </div>
   );
