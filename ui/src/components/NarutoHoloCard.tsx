@@ -151,6 +151,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       {children}
       {holospot && active && <Suspense fallback={null}><HolospotFoilLayer finish={holospot} maskUrl={maskUrl} /></Suspense>}
       <i className="card__shine" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />
+      {gold && <i className="card__gold-sweep" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />}
       {secondary && invertedMaskUrl && <i className="card__shine card__shine--secondary" data-secondary-rarity={secondary} aria-hidden="true"
         style={{ maskImage: 'url("' + invertedMaskUrl + '")', WebkitMaskImage: 'url("' + invertedMaskUrl + '")', maskSize: '100% 100%', WebkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }} />}
       <i className="card__glare" aria-hidden="true" />

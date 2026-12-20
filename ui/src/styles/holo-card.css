@@ -188,3 +188,27 @@
   animation: none;
   box-shadow: 0 0 0 2px #ffd85e, 0 0 0 3.5px rgba(138,84,6,.85), 0 0 14px rgba(255,216,94,.7), 0 0 32px rgba(200,138,20,.45), 0 14px 32px rgba(0,0,0,.7);
 }
+
+/* Looping 24k gold shimmer sweep on gold-holo cards (respects painted mask, zero flat tint, pauses while tilting). */
+.naruto-holo-card[data-foil='gold-holo'] .card__gold-sweep {
+  position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  background-image:
+    var(--holo-sparkle),
+    linear-gradient(115deg, transparent 30%, rgba(255,216,94,0) 37%, rgba(255,216,94,.42) 45%, rgba(255,248,212,.82) 50%, rgba(255,216,94,.42) 55%, rgba(255,216,94,0) 63%, transparent 70%);
+  background-size: 64px 64px, 260% 260%;
+  background-position: center, 130% 130%;
+  background-blend-mode: overlay, normal;
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: gold-holo-sweep 5.4s ease-in-out infinite;
+  transition: opacity .25s ease;
+}
+.naruto-holo-card[data-foil='gold-holo'].is-interacting .card__gold-sweep { animation: none; opacity: 0; }
+@keyframes gold-holo-sweep {
+  0%, 24% { background-position: center, 130% 130%; opacity: 0; }
+  32% { opacity: .9; }
+  66% { background-position: center, -30% -30%; opacity: .9; }
+  74%, 100% { background-position: center, -30% -30%; opacity: 0; }
+}
+.reduced-fx .naruto-holo-card[data-foil='gold-holo'] .card__gold-sweep { display: none; }
