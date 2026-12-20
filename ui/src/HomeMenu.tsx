@@ -430,83 +430,68 @@ function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: S
 }
 
 function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }: { decks: StarterDeck[]; setup: DuelSetup; cosmetics: Cosmetics; onStart: (o: DuelSetup) => void; onClose: () => void }) {
-  const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff() }));
-  const [mode, setMode] = useState<'auto' | 'standard' | 'classic'>('auto');
+  const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff(), turnOrder: 'rps' as TurnOrderPref }));
+  const [sub, setSub] = useState<'you' | 'ai' | null>(null);
   const deckOf = (k: string) => STARTER_DECKS.find((d) => d.key === k) ?? STARTER_DECKS[0];
   const youDeck = deckOf(o.you);
   const aiDeck = deckOf(o.ai);
   const youFmt = youDeck.format;
-  const match = mode === 'auto' ? youFmt : mode;
   const diff = o.aiDifficulty ?? 'standard';
-  const order: TurnOrderPref = o.turnOrder ?? 'rps';
+  const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
   const pickYou = (you: string) => {
     const yf = deckOf(you).format;
-    setO({ ...o, you, ai: mode !== 'auto' || deckOf(o.ai).format === yf ? o.ai : (STARTER_DECKS.find((d) => d.format === yf && d.key !== you) ?? STARTER_DECKS[0]).key });
-  };
-  const pickMode = (m: typeof mode) => {
-    setMode(m);
-    const f = m === 'auto' ? youFmt : m;
-    if (deckOf(o.ai).format !== f) setO({ ...o, ai: (STARTER_DECKS.find((d) => d.format === f && d.key !== o.you) ?? STARTER_DECKS.find((d) => d.format === f) ?? STARTER_DECKS[0]).key });
+    setO({ ...o, you, ai: deckOf(o.ai).format === yf ? o.ai : (STARTER_DECKS.find((d) => d.format === yf && d.key !== you) ?? STARTER_DECKS[0]).key });
+    setSub(null);
   };
   return (
-    <div className="scrim hm-scrim" onClick={onClose}>
-      <div className="hm-sheet tall solo-sheet" role="dialog" aria-label="Solo Duel setup" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title={<span className="solo-head-title"><SwordsIcon />Solo Duel Setup</span>} onClose={onClose} />
-        <div className="solo-vs" aria-label="Selected matchup">
-          <div className="solo-side">
-            <img src={deckCoverArt(youDeck.key, youDeck.leaderId, cosmetics)} alt="" />
-            <div><small>YOU · {youFmt.toUpperCase()}</small><b>{youDeck.name}</b></div>
+    <>
+      <div className="scrim hm-scrim" onClick={onClose}>
+        <div className="hm-sheet solo-sheet" role="dialog" aria-label="Solo Duel setup" onClick={(e) => e.stopPropagation()}>
+          <SheetHead title={<span className="solo-head-title"><SwordsIcon />Solo Duel Setup</span>} onClose={onClose} />
+          <div className="solo-match" aria-label="Selected matchup">
+            <button type="button" className="solo-card" onClick={() => setSub('you')} aria-label={'Your deck: ' + youDeck.name + '. Tap to change'}>
+              <small>YOUR DECK</small>
+              <img src={deckCoverArt(youDeck.key, youDeck.leaderId, cosmetics)} alt="" />
+              <b>{youDeck.name}</b>
+              <span className="solo-pill">{cap(youFmt)}</span>
+              <em>Tap to change</em>
+            </button>
+            <span className="solo-vs-badge">VS</span>
+            <button type="button" className="solo-card" onClick={() => setSub('ai')} aria-label={'AI opponent: ' + aiDeck.name + ', ' + diff + '. Tap to change'}>
+              <small>AI OPPONENT</small>
+              <img src={deckCoverArt(aiDeck.key, aiDeck.leaderId, cosmetics)} alt="" />
+              <b>{aiDeck.name}</b>
+              <span className="solo-pill">{cap(diff)}</span>
+              <em>Tap to change</em>
+            </button>
           </div>
-          <span className="solo-vs-badge">VS</span>
-          <div className="solo-side ai">
-            <div><small>AI · {diff.toUpperCase()}</small><b>{aiDeck.name}</b></div>
-            <img src={deckCoverArt(aiDeck.key, aiDeck.leaderId, cosmetics)} alt="" />
-          </div>
-        </div>
-        <div className="solo-body">
-          <section className="solo-sec">
-            <label>Your Deck</label>
-            <DeckPicker decks={STARTER_DECKS} label="Your deck" value={o.you} cosmetics={cosmetics} onPick={pickYou} />
-          </section>
-          <section className="solo-sec">
-            <label>Opponent Deck (AI)</label>
-            <DeckPicker decks={STARTER_DECKS} label="Opponent deck" value={o.ai} cosmetics={cosmetics} onPick={(ai) => setO({ ...o, ai })} only={match} />
-          </section>
-          <section className="solo-sec solo-rules">
-            <div className="solo-rule-row">
-              <label>Format</label>
-              <div className="hm-chips">
-                <button type="button" className={'hm-chip ' + (mode === 'auto' ? 'on' : '')} onClick={() => pickMode('auto')}>Auto</button>
-                {(['standard', 'classic'] as const).map((f) => (
-                  <button type="button" key={f} className={'hm-chip ' + (mode === f ? 'on' : '')} onClick={() => pickMode(f)}>{f}</button>
-                ))}
-              </div>
-            </div>
-            <div className="solo-rule-row">
-              <label>AI Difficulty</label>
-              <div className="hm-chips" role="radiogroup" aria-label="AI Difficulty">
-                {(['casual', 'standard', 'jonin'] as const).map((d) => (
-                  <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => { saveAiDiff(d); setO({ ...o, aiDifficulty: d }); }}>{d[0].toUpperCase() + d.slice(1)}</button>
-                ))}
-              </div>
-            </div>
-            <div className="solo-rule-row">
-              <label>Turn Order</label>
-              <div className="hm-chips" role="radiogroup" aria-label="Turn Order">
-                {([['rps', 'RPS'], ['first', 'Go First'], ['second', 'Go Second']] as const).map(([v, lbl]) => (
-                  <button type="button" role="radio" aria-checked={order === v} key={v} className={'hm-chip ' + (order === v ? 'on' : '')} onClick={() => setO({ ...o, turnOrder: v })}>{lbl}</button>
-                ))}
-              </div>
-            </div>
-          </section>
           {youFmt !== aiDeck.format && <p className="hm-note">Cross-format match: The duel runs under your deck's {youFmt} rules.</p>}
-        </div>
-        <div className="solo-acts">
-          <button type="button" className="btn hm-start" onClick={() => onStart(o)}><SwordsIcon />Start Duel</button>
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <div className="solo-acts">
+            <button type="button" className="btn hm-start" onClick={() => onStart({ ...o, turnOrder: 'rps' })}><SwordsIcon />Start Duel</button>
+          </div>
         </div>
       </div>
-    </div>
+      {sub && (
+        <div className="scrim hm-scrim solo-sub" onClick={() => setSub(null)}>
+          <div className="hm-sheet" role="dialog" aria-label={sub === 'you' ? 'Choose Your Deck' : 'Opponent & Difficulty'} onClick={(e) => e.stopPropagation()}>
+            <SheetHead title={sub === 'you' ? 'Choose Your Deck' : 'Opponent & Difficulty'} onClose={() => setSub(null)} />
+            {sub === 'ai' && (
+              <div className="hm-chips" role="radiogroup" aria-label="AI Difficulty">
+                {(['casual', 'standard', 'jonin'] as const).map((d) => (
+                  <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => { saveAiDiff(d); setO({ ...o, aiDifficulty: d }); }}>{cap(d)}</button>
+                ))}
+              </div>
+            )}
+            <div className="hm-scroll solo-pick">
+              {sub === 'you'
+                ? <DeckPicker decks={STARTER_DECKS} label="Your deck" value={o.you} cosmetics={cosmetics} onPick={pickYou} />
+                : <DeckPicker decks={STARTER_DECKS} label="Opponent deck" value={o.ai} cosmetics={cosmetics} onPick={(ai) => { setO({ ...o, ai }); setSub(null); }} />}
+            </div>
+            {sub === 'ai' && <button type="button" className="btn hm-start" onClick={() => setSub(null)}>Done</button>}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

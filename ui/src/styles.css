@@ -1391,3 +1391,17 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .frame.home.lobby .hm-front > :not(.hm-plate) { background: #0b0d10; }
 .frame.home.lobby .hm-front > .hm-plate { position: relative; left: auto; right: auto; bottom: auto; flex: none; height: calc(var(--hh) - 56px);
   display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 14px; }
+
+/* ---------- Solo Duel setup: tappable matchup cards + centered sub pop-ups ---------- */
+.solo-sub { z-index: 45; }
+.solo-match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.solo-card { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 12px 8px 10px; border-radius: var(--r-md);
+  border: 1px solid var(--border-subtle); background: var(--surface-2); color: var(--surface-textPrimary); cursor: pointer; text-align: center; }
+.solo-card:active { transform: scale(.98); }
+.solo-card small { font: 700 10px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .1em; color: var(--brand-primaryHighlight); }
+.solo-card img { width: 72px; height: 100px; border-radius: var(--r-sm); object-fit: cover; object-position: 50% 18%; border: 1px solid var(--border-strong); }
+.solo-card b { max-width: 100%; font: 700 13px/1.15 'Fira Sans', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.solo-pill { padding: 3px 9px; border-radius: 99px; font: 700 10.5px/1.2 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase;
+  background: rgba(249,115,22,.14); border: 1px solid rgba(249,115,22,.35); color: var(--brand-primaryHighlight); }
+.solo-card em { font: 600 11px/1 'Fira Sans', sans-serif; font-style: normal; color: var(--surface-textMuted); text-decoration: underline; text-underline-offset: 2px; }
+.solo-pick { max-height: 52dvh; overflow-y: auto; }
