@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getCard, requireCard, type CardData } from '../../../data/cards';
+import { getCardOverride } from './siteConfig';
 
 export interface CustomAssetItem {
   id: string;
@@ -125,7 +126,7 @@ export function resolveUnreleasedCard(card: CardData): CardData {
   if (ov.notes && ov.notes.trim().startsWith('{')) {
     try { meta = JSON.parse(ov.notes) as UnreleasedOverrideMeta; } catch { /* ignore plain notes */ }
   }
-  const traits = ov.subtitle ? ov.subtitle.split(/[·,]/).map((s) => s.trim()).filter(Boolean) : card.traits;
+  const traits = ov.subtitle ? ov.subtitle.split(/[·,]/).map((s: string) => s.trim()).filter(Boolean) : card.traits;
   const type = meta.t ?? card.type;
   const fx = typeof meta.fx === 'string' ? meta.fx.trim() : undefined;
   const skills = fx !== undefined
@@ -138,10 +139,12 @@ export function resolveUnreleasedCard(card: CardData): CardData {
     rarity: meta.r ?? card.rarity,
     name: { ...card.name, en: ov.displayName || card.name.en },
     traits,
-    damage: meta.d !== undefined ? meta.d : card.damage,
-    power: meta.p !== undefined ? meta.p : card.power,
-    health: type === 'leader' ? null : (meta.h !== undefined ? meta.h : card.health),
-    life: type === 'leader' ? (meta.h !== undefined ? meta.h : (card.life ?? 20)) : null,
+    stats: {
+      damage: meta.d !== undefined ? meta.d : card.stats.damage,
+      power: meta.p !== undefined ? meta.p : card.stats.power,
+      health: type === 'leader' ? null : (meta.h !== undefined ? meta.h : card.stats.health),
+      life: type === 'leader' ? (meta.h !== undefined ? meta.h : (card.stats.life ?? 20)) : null,
+    },
     skills,
   };
 }

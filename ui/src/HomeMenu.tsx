@@ -305,7 +305,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <SupportModal isAdmin={authUser?.role === 'admin'} onOpenAdmin={() => { setModal(null); setShowAdmin(true); }} onClose={() => setModal(null)} />
       )}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} authUser={authUser} onClose={() => setCoverFor(null)} />}
-      {inspect && <CardInspector card={inspect.card} shown={inspect.art} isAdmin={isAdmin} onClose={() => setInspect(null)} />}
+      {inspect && <CardInspector card={inspect.card} shown={inspect.art} isAdmin={authUser?.role === 'admin'} onClose={() => setInspect(null)} />}
     </main></div>
   );
 }
@@ -859,15 +859,6 @@ function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authU
   );
 }
 
-function PencilIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-      <path d="m15 5 4 4" />
-    </svg>
-  );
-}
-
 function CardInspector({ card: rawCard, shown, isAdmin, onClose }: { card: CardData; shown: string; isAdmin?: boolean; onClose: () => void }) {
   const [, bump] = useState(0);
   useEffect(() => subscribeSiteData(() => bump((n) => n + 1)), []);
@@ -878,9 +869,9 @@ function CardInspector({ card: rawCard, shown, isAdmin, onClose }: { card: CardD
   const [type, setType] = useState<CardData['type']>(card.type);
   const [color, setColor] = useState<'red' | 'blue' | 'green'>((card.color as 'red' | 'blue' | 'green') || 'red');
   const [rarity, setRarity] = useState(card.rarity || 'SR');
-  const [dmg, setDmg] = useState(card.damage != null ? String(card.damage) : '');
-  const [pow, setPow] = useState(card.power != null ? String(card.power) : '');
-  const [hp, setHp] = useState((card.type === 'leader' ? card.life : card.health) != null ? String(card.type === 'leader' ? card.life : card.health) : '');
+  const [dmg, setDmg] = useState(card.stats.damage != null ? String(card.stats.damage) : '');
+  const [pow, setPow] = useState(card.stats.power != null ? String(card.stats.power) : '');
+  const [hp, setHp] = useState((card.type === 'leader' ? card.stats.life : card.stats.health) != null ? String(card.type === 'leader' ? card.stats.life : card.stats.health) : '');
   const [traits, setTraits] = useState(card.traits.join(' · '));
   const [fx, setFx] = useState(card.skills.map((s) => s.text.en).filter(Boolean).join(' '));
   const [saving, setSaving] = useState(false);
@@ -891,9 +882,9 @@ function CardInspector({ card: rawCard, shown, isAdmin, onClose }: { card: CardD
     setType(card.type);
     setColor(((card.color as 'red' | 'blue' | 'green') || 'red'));
     setRarity(card.rarity || 'SR');
-    setDmg(card.damage != null ? String(card.damage) : '');
-    setPow(card.power != null ? String(card.power) : '');
-    setHp((card.type === 'leader' ? card.life : card.health) != null ? String(card.type === 'leader' ? card.life : card.health) : '');
+    setDmg(card.stats.damage != null ? String(card.stats.damage) : '');
+    setPow(card.stats.power != null ? String(card.stats.power) : '');
+    setHp((card.type === 'leader' ? card.stats.life : card.stats.health) != null ? String(card.type === 'leader' ? card.stats.life : card.stats.health) : '');
     setTraits(card.traits.join(' · '));
     setFx(card.skills.map((s) => s.text.en).filter(Boolean).join(' '));
     setErr(null);
@@ -1026,9 +1017,9 @@ export function InspectorInfo({ card, onClose, onEdit, showStats, children }: { 
       </div>
       {showStats && (
         <div className="insp-stats">
-          {card.damage != null && <span>DMG <b>{card.damage}</b></span>}
-          {card.power != null && <span>POW <b>{card.power}</b></span>}
-          {card.type === 'leader' ? (card.life != null && <span>LIFE <b>{card.life}</b></span>) : (card.health != null && <span>HP <b>{card.health}</b></span>)}
+          {card.stats.damage != null && <span>DMG <b>{card.stats.damage}</b></span>}
+          {card.stats.power != null && <span>POW <b>{card.stats.power}</b></span>}
+          {card.type === 'leader' ? (card.stats.life != null && <span>LIFE <b>{card.stats.life}</b></span>) : (card.stats.health != null && <span>HP <b>{card.stats.health}</b></span>)}
           {card.rarity && <span><b>{card.rarity}</b></span>}
         </div>
       )}
