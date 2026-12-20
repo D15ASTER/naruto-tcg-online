@@ -5,7 +5,7 @@ import type { Format } from '../../engine/types';
 import type { Seat } from './protocol';
 
 export type AnnouncementType = 'info' | 'warning' | 'maintenance';
-export type CustomAssetKind = 'sleeve' | 'summon' | 'chakra';
+export type CustomAssetKind = 'sleeve' | 'summon' | 'chakra' | 'holo_mask';
 
 export interface SiteConfig {
   announcement_text: string;
@@ -40,7 +40,7 @@ export interface CompletedMatchInput {
 
 const MAX_UPLOAD_BYTES = 450 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
-const ALLOWED_ASSET_KINDS = new Set<CustomAssetKind>(['sleeve', 'summon', 'chakra']);
+const ALLOWED_ASSET_KINDS = new Set<CustomAssetKind>(['sleeve', 'summon', 'chakra', 'holo_mask']);
 const ALLOWED_ROLES = new Set<UserRole>(['player', 'mod', 'admin']);
 
 export function parseDataUrlImage(
@@ -491,7 +491,7 @@ export async function handleAdminRequest(
 
     const kind = typeof payload.kind === 'string' ? payload.kind.trim().toLowerCase() : '';
     if (!ALLOWED_ASSET_KINDS.has(kind as CustomAssetKind)) {
-      return { status: 400, body: { error: 'Kind must be sleeve, summon, or chakra' } };
+      return { status: 400, body: { error: 'Kind must be sleeve, summon, chakra, or holo_mask' } };
     }
     const name = typeof payload.name === 'string' ? payload.name.trim().slice(0, 48) : '';
     if (!name) return { status: 400, body: { error: 'Asset name is required' } };
@@ -515,6 +515,11 @@ export async function handleAdminRequest(
       storedImageUrl = imageUrl;
     } else {
       return { status: 400, body: { error: 'Provide either an uploaded image (dataUrl) or an https imageUrl' } };
+    }
+
+    // Holo masks are keyed by card/art id (stored in name): a new save replaces any earlier mask for that art.
+    if (kind === 'holo_mask') {
+      await env.DB.prepare("DELETE FROM custom_assets WHERE kind = 'holo_mask' AND name = ?").bind(name).run();
     }
 
     const id = `asset_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;

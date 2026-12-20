@@ -68,9 +68,6 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </button>
           <img className="hm-logo" src={import.meta.env.BASE_URL + 'naruto-logo.png'} alt="NARUTO CARD GAME" />
           <div className="hm-hud-right">
-            {authUser?.role === 'admin' && (
-              <button type="button" className="hm-admin-btn" aria-label="Admin Portal" onClick={() => setShowAdmin(true)}><ShieldIcon /><span>Admin</span></button>
-            )}
             <button type="button" className="hm-gear" aria-label="Settings" onClick={() => setModal('settings')}><Icon n="gear" /></button>
           </div>
         </header>
@@ -224,7 +221,7 @@ function SettingsSheet({ authUser, onAuthUser, onOpenAuth, onOpenAdmin, onClose 
             </div>
             {authUser?.role === 'admin' && (
               <div className="set-row">
-                <span className="set-label">Admin Portal<small>Manage users, matches, custom art, card names &amp; site</small></span>
+                <span className="set-label">Admin Portal<small>Manage site, players, maintenance, and card holo masks</small></span>
                 <button type="button" className="hm-chip on" onClick={onOpenAdmin}><ShieldIcon />Open</button>
               </div>
             )}

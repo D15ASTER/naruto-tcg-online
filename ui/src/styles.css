@@ -1240,3 +1240,24 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .frame.home.lobby .hm-cta { z-index: 2; }
 .frame.home.lobby .hm-cta-row .hm-solo, .frame.home.lobby .hm-pvp { background: rgba(20,22,27,.78);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+/* ---------- Admin Portal: dedicated full-screen management window (opened from Settings) ---------- */
+.adm-overlay { z-index: 200; background: #070b14; backdrop-filter: none; padding: 0; }
+.adm-shell { width: 100%; border: 0; }
+.adm-head { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+
+/* ---------- Admin > Holo Masks editor ---------- */
+.hme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.hme-pick { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: var(--surface-textPrimary, #fff); text-align: left; cursor: pointer; }
+.hme-pick img { width: 100%; aspect-ratio: 59 / 86; object-fit: cover; border-radius: 6px; }
+.hme-pick b { font-size: 12px; line-height: 1.2; }
+.hme-pick small { font-size: 10px; opacity: .7; }
+.hme-badge { position: absolute; top: 10px; left: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(249,115,22,.9); color: #fff; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.hme-stage { display: flex; justify-content: center; }
+.hme-canvas { width: min(100%, 354px); aspect-ratio: 59 / 86; height: auto; border-radius: 10px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.hme-preview { position: relative; width: min(100%, 300px); aspect-ratio: 59 / 86; perspective: 600px; }
+.hme-preview .naruto-holo-card { width: 100%; height: 100%; border-radius: 10px; }
+.hme-preview .naruto-holo-card img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.hme-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hme-slider { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.hme-slider input { width: 100%; }

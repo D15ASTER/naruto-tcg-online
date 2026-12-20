@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
+import { getHoloMaskUrl } from '../lib/art';
 
 export type HoloRarity = 'common' | 'rare' | 'super-rare' | 'secret-rare';
 
@@ -13,8 +14,6 @@ export function resolveHoloRarity(card?: CardData | null, displayArtId?: string)
   return 'common'; // C, SB, null / unknown, base SAMPLE-11 / SAMPLE-12
 }
 
-/** Background-only shine masks (opaque = shine visible, transparent = character cut out), keyed by displayed art id. */
-const HOLO_SHINE_MASKS: Record<string, string> = { 'ST01-001': `${import.meta.env.BASE_URL}holo-masks/ST01-001.webp` };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const REST: Record<string, string> = {
@@ -37,11 +36,11 @@ function apply(el: HTMLElement, px: number, py: number) {
 
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
-export function NarutoHoloCard({ card, artId, rarity, active, className, style, children }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode }) {
+export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl }:
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
-  const maskRel = HOLO_SHINE_MASKS[artId ?? card?.id ?? ''];
-  const maskUrl = maskRel ? new URL(maskRel, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href : undefined;
+  // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
+  const maskUrl = maskOverrideUrl === undefined ? getHoloMaskUrl(artId ?? card?.id ?? '') : maskOverrideUrl ?? undefined;
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);

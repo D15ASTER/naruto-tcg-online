@@ -2,7 +2,7 @@ import { getCard } from '../../../data/cards';
 
 export interface CustomAssetItem {
   id: string;
-  kind: 'sleeve' | 'summon' | 'chakra';
+  kind: 'sleeve' | 'summon' | 'chakra' | 'holo_mask';
   name: string;
   url: string;
   createdAt?: number;
@@ -19,6 +19,19 @@ export function setCustomAssets(list: CustomAssetItem[]): void {
 
 export const getCustomAssets = (kind?: CustomAssetItem['kind']): CustomAssetItem[] =>
   kind ? customAssets.filter((a) => a.kind === kind) : customAssets;
+
+/** Static background-only shine masks shipped with the site (ui/public/holo-masks), keyed by displayed art id. */
+const STATIC_HOLO_MASKS: Record<string, string> = { 'ST01-001': `${import.meta.env.BASE_URL}holo-masks/ST01-001.webp` };
+/** Holo shine mask for a displayed art id: an admin-saved 'holo_mask' asset (name = art id) wins over the static default. */
+export function getHoloMaskUrl(artId: string): string | undefined {
+  if (!artId) return undefined;
+  let best: CustomAssetItem | undefined;
+  for (const a of customAssets) if (a.kind === 'holo_mask' && a.name === artId && (!best || (a.createdAt ?? 0) >= (best.createdAt ?? 0))) best = a;
+  const rel = best?.url ?? STATIC_HOLO_MASKS[artId];
+  return rel ? new URL(rel, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href : undefined;
+}
+/** Admin-saved mask asset ids for an art id (used by the Mask Editor's Remove button). */
+export const getSavedHoloMaskIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId).map((a) => a.id);
 
 export const customAssetUrl = (id?: string): string | undefined => (id ? customById.get(id)?.url : undefined);
 /** Readable labels for full-art Extra Summon illustrations named by character. */

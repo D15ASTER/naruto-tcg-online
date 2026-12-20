@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormE
 import { CARDS } from '../../../data/cards';
 import { apiFetch, type AuthUser, type UserRole } from '../lib/auth';
 import { getSiteData, refreshSiteData, type PublicSiteData, type SiteConfig } from '../lib/siteConfig';
+import { HoloMaskEditor } from './HoloMaskEditor';
 import { CloseIcon, RefreshIcon, ShieldIcon, TrashIcon, UploadIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'site';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'masks' | 'site';
 
 interface AdminStats {
   totalUsers: number;
@@ -138,7 +139,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     if (tab === 'overview') void loadOverview();
     else if (tab === 'users') void loadUsers(userQuery);
     else if (tab === 'matches') void loadMatches();
-    else if (tab === 'assets' || tab === 'site') void loadSite();
+    else if (tab === 'assets' || tab === 'site' || tab === 'masks') void loadSite();
   }, [tab, loadOverview, loadUsers, loadMatches, loadSite]);
 
   // Sync card override editor when selected card changes
@@ -294,6 +295,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     ['users', 'Users'],
     ['matches', 'Matches'],
     ['assets', 'Assets & Cards'],
+    ['masks', 'Holo Masks'],
     ['site', 'Site'],
   ];
 
@@ -304,7 +306,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
           <div className="adm-title">
             <ShieldIcon />
             <div>
-              <h2>Admin Portal</h2>
+              <h2>Site Management / Admin Portal</h2>
               <small>@{currentUser.username} · narutotcgonline.com</small>
             </div>
           </div>
@@ -490,6 +492,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
             </section>
           )}
 
+          {tab === 'masks' && <HoloMaskEditor />}
           {tab === 'site' && (
             <section className="adm-sec">
               <form className="adm-form" onSubmit={handleSaveSiteConfig}>
