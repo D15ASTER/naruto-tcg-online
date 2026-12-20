@@ -40,7 +40,8 @@ function apply(el: HTMLElement, px: number, py: number) {
 export function NarutoHoloCard({ card, artId, rarity, active, className, style, children }:
   { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const mask = HOLO_SHINE_MASKS[artId ?? card?.id ?? ''];
+  const maskRel = HOLO_SHINE_MASKS[artId ?? card?.id ?? ''];
+  const maskUrl = maskRel ? new URL(maskRel, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href : undefined;
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);
@@ -94,13 +95,13 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   };
 
   return (
-    <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (mask ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={mask ? { ...style, '--holo-mask': `url(${mask})` } as CSSProperties : style}
+    <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (maskUrl ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={style}
       data-rarity={rarity ?? resolveHoloRarity(card, artId)}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
       {children}
-      <i className="card__shine" aria-hidden="true" />
+      <i className="card__shine" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />
       <i className="card__glare" aria-hidden="true" />
     </div>
   );
