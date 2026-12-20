@@ -84,11 +84,9 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   const gold = !holospot && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId)));
   const effId = (artId ?? card?.id ?? '').toUpperCase();
   const lowName = (card?.name?.en ?? '').toLowerCase();
-  const isNaruto = effId.startsWith('ST01-001') || effId.includes('NARUTO') || lowName.includes('naruto');
-  const isSasuke = effId.startsWith('ST02-001') || effId.includes('SASUKE') || lowName.includes('sasuke');
-  const monogramUrl = gold
-    ? (isNaruto ? import.meta.env.BASE_URL + 'assets/foil/konoha-monogram.png'
-      : isSasuke ? import.meta.env.BASE_URL + 'assets/foil/rogue-monogram.png'
+  const swirlKind = gold
+    ? (effId.startsWith('ST01-001') || effId.includes('NARUTO') || lowName.includes('naruto') ? 'konoha'
+      : effId.startsWith('ST02-001') || effId.includes('SASUKE') || lowName.includes('sasuke') ? 'rogue'
       : undefined)
     : undefined;
   const gloss = holospot || gold ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
@@ -153,9 +151,8 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   };
 
   return (
-    <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (maskUrl ? ' has-shine-mask' : '') + (className ? ' ' + className : '')}
-      style={monogramUrl ? ({ ...style, '--gold-monogram': `url("${monogramUrl}")` } as CSSProperties) : style}
-      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={gold ? 'gold-holo' : undefined} data-swirl={monogramUrl ? 'monogram' : undefined}
+    <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (maskUrl ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={style}
+      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={gold ? 'gold-holo' : undefined} data-swirl={swirlKind}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
