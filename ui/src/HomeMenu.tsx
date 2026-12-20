@@ -33,12 +33,14 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string) => void; onPvpJoinRoom: (code: string, name: string) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | null>(initialRoomCode ? (authUser ? 'pvp' : 'auth') : null);
+  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | null>(initialRoomCode ? (authUser ? 'pvp' : 'auth') : null);
   const [authPrompt, setAuthPrompt] = useState<string | null>(initialRoomCode && !authUser ? 'Sign in or create a free account to join room ' + initialRoomCode + ' — Solo Duel is always open for guests.' : null);
   const [pendingPvp, setPendingPvp] = useState<boolean>(Boolean(initialRoomCode && !authUser));
   const [showAdmin, setShowAdmin] = useState(false);
   const [installEvt, setInstallEvt] = useState<{ prompt: () => Promise<void> } | null>(null);
   const [seenNewsId, setSeenNewsId] = useState<string | null>(() => { try { return localStorage.getItem('ntcgo_seen_news_id'); } catch { return null; } });
+  const [welcomeDismissedFor, setWelcomeDismissedFor] = useState<string | null>(null);
+  const needsWelcome = Boolean(authUser && welcomeDismissedFor !== authUser.id && (() => { try { return !localStorage.getItem('ntcgo_welcome_seen_v1:' + authUser.id); } catch { return false; } })());
 
   const donationUrl = siteData.donationUrl || siteData.config.donation_url || '';
   const hasUnreadNews = Boolean(siteData.news?.id && seenNewsId !== siteData.news.id);
@@ -53,9 +55,13 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
   }, []);
 
-  // Auto-pop unread News first; otherwise auto-pop Add to Home Screen once if not standalone/dismissed
+  // Auto-pop first-login Welcome first, then unread News, then Add to Home Screen once if not standalone/dismissed
   useEffect(() => {
     if (view !== 'main' || modal !== null || showAdmin) return;
+    if (needsWelcome) {
+      setModal('welcome');
+      return;
+    }
     if (hasUnreadNews) {
       setModal('news');
       return;
@@ -73,8 +79,14 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       }, 450);
       return () => window.clearTimeout(t);
     }
-  }, [view, modal, showAdmin, hasUnreadNews]);
+  }, [view, modal, showAdmin, needsWelcome, hasUnreadNews]);
 
+  const markWelcomeSeen = () => {
+    if (authUser) {
+      try { localStorage.setItem('ntcgo_welcome_seen_v1:' + authUser.id, '1'); } catch { /* ignore */ }
+      setWelcomeDismissedFor(authUser.id);
+    }
+  };
   const markNewsSeen = () => {
     if (siteData.news?.id) {
       try { localStorage.setItem('ntcgo_seen_news_id', siteData.news.id); } catch { /* ignore */ }
@@ -246,6 +258,19 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           onOpenSupport={() => setModal('support')}
           onClose={() => setModal(null)}
         />
+      )}
+      {modal === 'welcome' && (
+        <div className="scrim hm-scrim" onClick={() => { markWelcomeSeen(); setModal(null); }}>
+          <div className="hm-sheet" role="dialog" aria-label="Welcome to Naruto TCG Online" onClick={(e) => e.stopPropagation()}>
+            <SheetHead title="Welcome to Naruto TCG Online" onClose={() => { markWelcomeSeen(); setModal(null); }} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13.5, lineHeight: 1.55, color: 'var(--surface-textSecondary)' }}>
+              <p style={{ margin: 0 }}>Hey, thanks for checking out the site. I’m building this solo because I wanted a clean, fast way to actually play the Naruto Card Game online — especially on mobile — with Solo Duel, live PvP, custom decks, and full holo/cosmetic customization.</p>
+              <p style={{ margin: 0 }}>Everything here is still being improved as new cards and rulings drop. If something breaks, looks off, or you have ideas for what to add next, hit <strong style={{ color: 'var(--surface-textPrimary)' }}>Report a Bug</strong> on the home screen — I read every single one.</p>
+              <p style={{ margin: 0, color: 'var(--surface-textPrimary)' }}>Appreciate you being here early. Have fun and good luck in your matches.</p>
+            </div>
+            <button type="button" className="btn primary" style={{ marginTop: 6 }} onClick={() => { markWelcomeSeen(); setModal(null); }}>Let’s Play</button>
+          </div>
+        </div>
       )}
       {modal === 'news' && siteData.news && (
         <NewsModal news={siteData.news} onClose={() => { markNewsSeen(); setModal(null); }} />
