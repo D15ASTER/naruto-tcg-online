@@ -7,10 +7,10 @@ html, body, #root {
 }
 body { background: #06080f; color: var(--surface-textPrimary); font: 400 13px/1.35 Poppins, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; touch-action: manipulation; }
-.app { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; display: grid; place-items: center; }
+.app { position: fixed; inset: 0; width: 100%; height: auto; overflow: hidden; overscroll-behavior: none; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; }
 
 .frame {
-  position: relative; overflow: hidden; overscroll-behavior: none; width: min(100vw, 430px); height: 100%;
+  position: relative; overflow: hidden; overscroll-behavior: none; width: min(100vw, 430px); height: 100%; min-height: 0; max-height: 100%;
   display: flex; flex-direction: column; gap: 4px; padding: max(6px, env(safe-area-inset-top)) 8px max(4px, env(safe-area-inset-bottom));
   background:
     radial-gradient(circle at 50% 50%, transparent 0 86px, rgba(235,97,1,.10) 87px 88px, transparent 89px 118px, rgba(255,216,106,.06) 119px 120px, transparent 121px),
@@ -1095,7 +1095,7 @@ a.set-link svg { width: 16px; height: 16px; flex: none; color: var(--surface-tex
   font: 600 10px/1.3 'Barlow Semi Condensed', sans-serif; letter-spacing: .04em; color: #ffb26b; white-space: nowrap; }
 .mnt-bar button { flex: none; min-height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); cursor: pointer; background: var(--surface-3);
   box-shadow: inset 0 0 0 1px var(--border-strong); font: 700 10.5px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
-html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
+html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; }
 
 /* ---------- redesign-draft: Home lobby (game-ui-ux + naruto-tcg-ui + game-visuals) ---------- */
 .frame.home.lobby { gap: 12px; padding: max(10px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
