@@ -68,7 +68,7 @@
 
 /* Rare: vertical silver/cyan beams */
 .naruto-holo-card[data-rarity='rare'] { --shine-strength: .45; }
-.naruto-holo-card[data-rarity='rare'] .card__shine {
+.naruto-holo-card[data-rarity='rare'] .card__shine,
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='rare'] {
   background-image:
     var(--holo-etch),
@@ -81,7 +81,7 @@
 
 /* Super Rare: chakra-gold + rainbow diagonal diffraction with sparkle */
 .naruto-holo-card[data-rarity='super-rare'] { --shine-strength: .5; }
-.naruto-holo-card[data-rarity='super-rare'] .card__shine {
+.naruto-holo-card[data-rarity='super-rare'] .card__shine,
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='super-rare'] {
   background-image:
     var(--holo-sparkle),
@@ -94,7 +94,7 @@
 
 /* Secret Rare / Alt Art / Manga Alt Art / Promo: dual opposing etched micro-ridges + glitter, intense gold/prismatic dodge, hover glow */
 .naruto-holo-card[data-rarity='secret-rare'] { --shine-strength: .45; }
-.naruto-holo-card[data-rarity='secret-rare'] .card__shine {
+.naruto-holo-card[data-rarity='secret-rare'] .card__shine,
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='secret-rare'] {
   background-image:
     var(--holo-etch), var(--holo-etch-rev), var(--holo-sparkle),
