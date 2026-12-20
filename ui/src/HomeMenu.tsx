@@ -33,13 +33,15 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string) => void; onPvpJoinRoom: (code: string, name: string) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | null>(initialRoomCode ? (authUser ? 'pvp' : 'auth') : null);
+  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | null>(initialRoomCode ? (authUser ? 'pvp' : 'auth') : null);
   const [authPrompt, setAuthPrompt] = useState<string | null>(initialRoomCode && !authUser ? 'Sign in or create a free account to join room ' + initialRoomCode + ' — Solo Duel is always open for guests.' : null);
   const [pendingPvp, setPendingPvp] = useState<boolean>(Boolean(initialRoomCode && !authUser));
   const [showAdmin, setShowAdmin] = useState(false);
   const [installEvt, setInstallEvt] = useState<{ prompt: () => Promise<void> } | null>(null);
   const [seenNewsId, setSeenNewsId] = useState<string | null>(() => { try { return localStorage.getItem('ntcgo_seen_news_id'); } catch { return null; } });
   const [welcomeDismissedFor, setWelcomeDismissedFor] = useState<string | null>(null);
+  const [refPromoDismissedFor, setRefPromoDismissedFor] = useState<string | null>(null);
+  const needsRefPromo = Boolean(authUser && refPromoDismissedFor !== authUser.id && (() => { try { return !localStorage.getItem('ntcgo_ref_promo_seen_v1:' + authUser.id); } catch { return false; } })());
   const needsWelcome = Boolean(authUser && welcomeDismissedFor !== authUser.id && (() => { try { return !localStorage.getItem('ntcgo_welcome_seen_v1:' + authUser.id); } catch { return false; } })());
 
   const donationUrl = siteData.donationUrl || siteData.config.donation_url || '';
@@ -62,6 +64,10 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       setModal('welcome');
       return;
     }
+    if (needsRefPromo) { // referral Leader rewards promo: after Welcome, before News / Add to Home Screen (admin included)
+      setModal('refPromo');
+      return;
+    }
     if (hasUnreadNews) {
       setModal('news');
       return;
@@ -79,13 +85,20 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       }, 450);
       return () => window.clearTimeout(t);
     }
-  }, [view, modal, showAdmin, needsWelcome, hasUnreadNews]);
+  }, [view, modal, showAdmin, needsWelcome, needsRefPromo, hasUnreadNews]);
 
   const markWelcomeSeen = () => {
     if (authUser) {
       try { localStorage.setItem('ntcgo_welcome_seen_v1:' + authUser.id, '1'); } catch { /* ignore */ }
       setWelcomeDismissedFor(authUser.id);
     }
+  };
+  const markRefPromoSeen = () => {
+    if (authUser) {
+      try { localStorage.setItem('ntcgo_ref_promo_seen_v1:' + authUser.id, '1'); } catch { /* ignore */ }
+      setRefPromoDismissedFor(authUser.id);
+    }
+    setModal(null);
   };
   const markNewsSeen = () => {
     if (siteData.news?.id) {
@@ -271,6 +284,9 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <button type="button" className="btn primary" style={{ marginTop: 6 }} onClick={() => { markWelcomeSeen(); setModal(null); }}>Let’s Play</button>
           </div>
         </div>
+      )}
+      {modal === 'refPromo' && authUser && (
+        <ReferralPreviewModal authUser={authUser} firstLogin onClose={markRefPromoSeen} />
       )}
       {modal === 'news' && siteData.news && (
         <NewsModal news={siteData.news} onClose={() => { markNewsSeen(); setModal(null); }} />
@@ -627,6 +643,7 @@ const TABS = [['cover', 'Cover'], ['summon', 'Summon'], ['chakra', 'Chakra'], ['
 /** Per-deck cosmetics sheet: cover, Summon card art, Chakra card art, sleeves, playmat, rarity skins. Visual only. */
 function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose }: { deckKey: string; decks: StarterDeck[]; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; authUser: AuthUser | null; onClose: () => void }) {
   const [inviteCopied, setInviteCopied] = useState(false);
+  const [refPreview, setRefPreview] = useState<string | null>(null);
   const altLeadersOk = canUseAltLeaders(authUser);
   const goldLeadersOk = canUseGoldLeaders(authUser);
   const refs = authUser?.referralCount ?? 0;
@@ -654,7 +671,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
     </div>
   );
   const skinBases = Object.keys(CARD_SKIN_OPTIONS).filter((b) => b === cd.leaderId || cd.counts[b]);
-  return (
+  return (<>
   <div className="scrim hm-scrim" onClick={onClose}>
     <div className="hm-sheet tall dc-sheet" role="dialog" aria-label={'Deck cosmetics for ' + cd.name} onClick={(e) => e.stopPropagation()}>
       <SheetHead title="Deck Cosmetics" onClose={onClose} />
@@ -720,7 +737,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
           const opt = (id: string, label: string) => {
             const locked = (!altLeadersOk && ALT_LEADER_SKINS.includes(id)) || (!goldLeadersOk && isGoldHoloId(id));
             return (
-            <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} disabled={locked} onClick={() => set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } })}>
+            <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} onClick={() => { if (locked) { setRefPreview(id); return; } set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } }); }}>
               <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" /></NarutoHoloCard>{locked && <i className="cs-lock">{isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
               <small>{label}{sel === id ? ' · Equipped' : ''}</small>
             </button>
@@ -740,7 +757,8 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
       <button type="button" className="btn" onClick={onClose}>Done</button>
     </div>
   </div>
-  );
+  {refPreview && <ReferralPreviewModal authUser={authUser} cardId={refPreview} onClose={() => setRefPreview(null)} />}
+  </>);
 }
 
 const TYPES = [['all', 'All'], ['leader', 'Leaders'], ['character', 'Characters'], ['ex', 'EX'], ['chakra', 'Chakra'], ['summon', 'Summon Cards']] as const;
@@ -794,6 +812,47 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
       </div>
       {list.length === 0 && <p className="hm-note">No cards match these filters.</p>}
     </>
+  );
+}
+
+function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authUser: AuthUser | null; cardId?: string; firstLogin?: boolean; onClose: () => void }) {
+  const [pick, setPick] = useState(cardId ?? 'ST01-001-GOLD');
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const id = firstLogin ? pick : (cardId ?? pick);
+  const base = id.replace(/-GOLD$/, '');
+  const gold = isGoldHoloId(id);
+  const need = gold ? 5 : 1;
+  const refs = authUser?.referralCount ?? 0;
+  const unlocked = gold ? canUseGoldLeaders(authUser) : canUseAltLeaders(authUser);
+  const card = requireCard(base);
+  const copy = async (what: 'code' | 'link', text: string) => { if (await copyText(text)) { setCopied(what); setTimeout(() => setCopied(null), 1800); } };
+  return (
+    <div className="scrim ref-prev-scrim" onClick={onClose}>
+      <div className="inspector ref-prev" role="dialog" aria-modal="true" aria-label="Referral Leader preview" onClick={(e) => e.stopPropagation()}>
+        <h3 className="ref-prev-title">{firstLogin ? 'Referral Leader Rewards' : gold ? 'Gold Holo Leader' : 'Alt Art Leader'}</h3>
+        {firstLogin && (
+          <div className="hm-chips ref-prev-toggle" role="tablist" aria-label="Gold Holo Leader">
+            {[['ST01-001-GOLD', 'Naruto'], ['ST02-001-GOLD', 'Sasuke']].map(([gid, n]) => <button type="button" role="tab" aria-selected={pick === gid} key={gid} className={'hm-chip ' + (pick === gid ? 'on' : '')} onClick={() => setPick(gid)}>{n}</button>)}
+          </div>
+        )}
+        <div className={'insp-art foil' + chaseFoil(id) + ' el-' + (card.color ?? 'red')}>
+          <NarutoHoloCard card={card} artId={id} active><img src={summonArt(id)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
+        </div>
+        <div className="ref-prev-info">
+          <b>{getCardDisplayName(card)} · {gold ? 'Gold Holo' : 'Alt Art'}</b>
+          <span className={'ref-prev-status' + (unlocked ? ' ok' : '')}>{unlocked ? (firstLogin && gold && refs < 5 ? '5-Referral Reward' : 'Unlocked · ' + refs + '/' + need + ' Referrals') : 'Locked · ' + refs + '/' + need + ' Referral' + (need > 1 ? 's' : '')}</span>
+          <small>Drag to tilt and see the foil · Preview only{firstLogin ? '' : ' · ' + need + ' referral' + (need > 1 ? 's' : '') + ' to unlock'}</small>
+          {firstLogin && <small>Refer 1 friend for Alt Art Leaders · 5 friends for Gold Holo Leaders</small>}
+        </div>
+        {authUser ? (
+          <div className="ref-prev-box">
+            <button type="button" className="ref-prev-code" onClick={() => copy('code', authUser.username)} aria-label="Copy referral code"><small>Your referral code</small><b>{copied === 'code' ? 'Copied!' : authUser.username}</b></button>
+            <button type="button" className="btn ghost" onClick={() => copy('link', inviteLink(authUser.username))}>{copied === 'link' ? 'Copied!' : 'Copy Invite Link'}</button>
+          </div>
+        ) : <p className="hm-note">Sign in to get your referral code &amp; invite link</p>}
+        <button type="button" className="btn primary" onClick={onClose}>{firstLogin ? 'Got It' : 'Close'}</button>
+      </div>
+    </div>
   );
 }
 

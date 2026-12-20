@@ -1418,3 +1418,19 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .cs-lock { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,.78); border: 1px solid rgba(255,255,255,.25); color: #fff; font: 700 9px 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; font-style: normal; white-space: nowrap; }
 .cs-lock-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font: 600 12.5px 'Barlow Semi Condensed', sans-serif; }
 .cs-lock-note .btn { flex: none; width: auto; padding: 6px 12px; font-size: 12px; }
+.ref-prev-scrim { z-index: 60; align-items: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); }
+.ref-prev { width: min(360px, 100%); gap: 8px; padding: 14px 14px 12px; border-radius: 16px; background: var(--surface-card, #14100c); border: 1px solid rgba(255,216,106,.28); box-shadow: 0 24px 60px rgba(0,0,0,.7); overflow-y: auto; }
+.ref-prev .insp-art { width: min(210px, 52vw); max-height: 40dvh; }
+.ref-prev-title { margin: 0; font: 800 18px 'Poppins', sans-serif; color: var(--brand-gold, #ffd86a); }
+.ref-prev-toggle { justify-content: center; }
+.ref-prev-info { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; font-family: 'Barlow Semi Condensed', sans-serif; }
+.ref-prev-info b { font-size: 14px; color: var(--surface-textPrimary); }
+.ref-prev-info small { font-size: 11.5px; color: var(--surface-textMuted); }
+.ref-prev-status { padding: 2px 9px; border-radius: 999px; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.22); font: 700 11px 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+.ref-prev-status.ok { border-color: rgba(255,216,106,.6); color: var(--brand-gold, #ffd86a); }
+.ref-prev-box { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.ref-prev-box .btn { flex: none; width: auto; padding: 6px 12px; font-size: 12px; }
+.ref-prev-code { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
+.ref-prev-code small { font: 700 9px 'Barlow Semi Condensed', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--surface-textMuted); }
+.ref-prev-code b { font-size: 14px; color: var(--brand-gold, #ffd86a); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ref-prev > .btn { width: 100%; }
