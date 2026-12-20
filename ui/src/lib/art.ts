@@ -27,6 +27,8 @@ const SUMMON_ALT_NAMES: Record<string, string> = {
   kankuro: 'Kankuro', sasori: 'Sasori', gamabunta: 'Gamabunta', 'tsunade-jiraiya': 'Tsunade & Jiraiya', 'hinata-hyuga': 'Hinata Hyuga',
   'minato-namikaze': 'Minato Namikaze', konan: 'Konan', 'naruto-ninetails': 'Naruto (Nine-Tails)', 'itachi-uchiha': 'Itachi Uchiha',
   'sasuke-kirin': 'Sasuke (Kirin)', 'gaara-sand': 'Gaara', 'team-7': 'Team 7',
+  'SAMPLE-19': 'Naruto Uzumaki (Rasengan)', 'SAMPLE-20': 'Kabuto Yakushi', 'SAMPLE-21': 'Gaara (Sand)', 'SAMPLE-22': 'Naruto (Shadow Clone)',
+  'SAMPLE-23': 'Sasuke (Curse Mark)', 'SAMPLE-24': 'Shikamaru Nara', 'SAMPLE-25': 'Deidara',
 };
 export const assetDisplayName = (id: string): string => customById.get(id)?.name ?? SUMMON_ALT_NAMES[id] ?? id;
 

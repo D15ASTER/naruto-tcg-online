@@ -257,7 +257,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
       });
       const fresh = await refreshSiteData(true);
       setSiteData(fresh);
-      flash('Saved card rename for ' + selectedCardId);
+      flash('Saved card rename for ' + (CARDS.find((c) => c.id === selectedCardId)?.name.en ?? selectedCardId));
     } catch (ex) { setErr(ex instanceof Error ? ex.message : 'Save failed'); }
     finally { setBusy(false); }
   };
@@ -268,7 +268,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
       await apiFetch('/api/admin/card-overrides/' + encodeURIComponent(cardId), { method: 'DELETE' });
       const fresh = await refreshSiteData(true);
       setSiteData(fresh);
-      flash('Restored default name for ' + cardId);
+      flash('Restored default name for ' + (CARDS.find((c) => c.id === cardId)?.name.en ?? cardId));
     } catch (ex) { setErr(ex instanceof Error ? ex.message : 'Reset failed'); }
     finally { setBusy(false); }
   };
@@ -463,7 +463,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                 <select className="adm-select full" value={selectedCardId} onChange={(e) => setSelectedCardId(e.target.value)}>
                   {filteredCards.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.id} — {siteData.cardOverrides[c.id]?.displayName || c.name.en}
+                      {c.id.startsWith('SAMPLE-') ? '' : c.id + ' — '}{siteData.cardOverrides[c.id]?.displayName || c.name.en}
                     </option>
                   ))}
                 </select>

@@ -390,7 +390,7 @@ function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDel
                 <li className="lead"><img src={artOf(d.leaderId)} alt="" /><span>{getCardDisplayName(requireCard(d.leaderId))} <small>Leader</small></span><b>×1</b></li>
                 {Object.entries(d.counts).map(([id, n]) => {
                   const c = requireCard(id);
-                  return <li key={id}><img src={artOf(id)} alt="" /><span>{getCardDisplayName(c)} <small>{id} · {c.type.replace('_', ' ')}</small></span><b>×{n}</b></li>;
+                  return <li key={id}><img src={artOf(id)} alt="" /><span>{getCardDisplayName(c)} <small>{idPrefix(id)}{c.type.replace('_', ' ')}</small></span><b>×{n}</b></li>;
                 })}
                 <li className="tot"><span>Main deck</span><b>{total} cards</b></li>
               </ul>
@@ -440,7 +440,7 @@ function DeckEditor({ deck, onSave, onCancel }: { deck: CustomDeck; onSave: (d: 
           const n = d.counts[c.id] ?? 0;
           return (
             <li key={c.id} className={n ? 'has' : ''}>
-              <img src={artOf(c.id)} alt="" loading="lazy" /><span>{getCardDisplayName(c)} <small>{c.id} · {c.type.replace('_', ' ')}</small></span>
+              <img src={artOf(c.id)} alt="" loading="lazy" /><span>{getCardDisplayName(c)} <small>{idPrefix(c.id)}{c.type.replace('_', ' ')}</small></span>
               <span className="db-step">
                 <button type="button" aria-label={'Remove ' + getCardDisplayName(c)} disabled={!n} onClick={() => setCount(c.id, -1)}>−</button>
                 <b>{n}</b>
@@ -542,10 +542,10 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
           );
           return (
             <div key={base} className="cs-row">
-              <b>{getCardDisplayName(requireCard(base))} <small>{base} · {requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
+              <b>{getCardDisplayName(requireCard(base))} <small>{idPrefix(base)}{requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
               <div className="cs-opts">
                 {opt(base, 'Default')}
-                {CARD_SKIN_OPTIONS[base].map((id) => opt(id, chaseTier(id) === 'manga' ? 'Manga Alt Art · ' + id : 'Alt Art · ' + id))}
+                {CARD_SKIN_OPTIONS[base].map((id) => opt(id, (chaseTier(id) === 'manga' ? 'Manga Alt Art' : 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
               </div>
             </div>
           );
@@ -557,20 +557,28 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
   );
 }
 
-const TYPES = [['all', 'All'], ['leader', 'Leader'], ['character', 'Character'], ['ex', 'EX'], ['sample', 'Sample'], ['resource', 'Resource']] as const;
+const TYPES = [['all', 'All'], ['leader', 'Leaders'], ['character', 'Characters'], ['ex', 'EX'], ['chakra', 'Chakra'], ['summon', 'Summon Cards']] as const;
+/** Card id for display; temporary SAMPLE-* ids are hidden from users until official scans arrive. */
+const shownId = (id: string) => (id.startsWith('SAMPLE-') || !CARDS.some((c) => c.id === id) ? '' : id);
+const idPrefix = (id: string) => (shownId(id) ? id + ' · ' : '');
 const ALT_OF = Object.fromEntries(Object.entries(CARD_SKIN_OPTIONS).flatMap(([base, alts]) => alts.map((a) => [a, base])));
 /** Gallery entries: each card followed immediately by its Alt Art / Manga Alt Art variants (moved, never duplicated). */
-const GALLERY: { key: string; card: CardData; base: CardData; art: string }[] = CARDS.filter((c) => !ALT_OF[c.id]).flatMap((c) => [
+type GalleryEntry = { key: string; card: CardData; base: CardData; art: string };
+const GALLERY: GalleryEntry[] = CARDS.filter((c) => !ALT_OF[c.id]).flatMap((c) => [
   { key: c.id, card: c, base: c, art: c.id },
   ...(CARD_SKIN_OPTIONS[c.id] ?? []).map((v) => ({ key: v, card: CARDS.find((x) => x.id === v) ?? c, base: c, art: v })),
 ]);
+/** Full-art Extra Summon illustrations (not in cards.json) shown under Summon Cards, presented as the base Summon card. */
+const SUMMON_ALT_GALLERY: GalleryEntry[] = SUMMON_ALTS.map((id) => {
+  const card = { ...requireCard('S-001'), id, name: { en: assetDisplayName(id), fr: null, ja: null } };
+  return { key: id, card, base: card, art: id };
+});
 function Gallery({ onInspect }: { onInspect: (c: CardData, art: string) => void }) {
   const [type, setType] = useState<(typeof TYPES)[number][0]>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
-  const list = GALLERY.filter(({ base: c }) =>
+  const list = (type === 'summon' ? [...GALLERY, ...SUMMON_ALT_GALLERY] : GALLERY).filter(({ base: c }) =>
     (color === 'all' || c.color === color) &&
-    (type === 'all' || (type === 'ex' ? c.type === 'ex_character' : type === 'sample' ? c.category === 'sample' : type === 'resource' ? c.category === 'resource'
-      : type === 'character' ? c.type === 'character' && c.category !== 'sample' : c.type === type)));
+    (type === 'all' || (type === 'ex' ? c.type === 'ex_character' : c.type === type)));
   return (
     <>
       <div className="hm-chips">{TYPES.map(([k, t]) => <button type="button" key={k} className={'hm-chip ' + (type === k ? 'on' : '')} onClick={() => setType(k)}>{t}</button>)}</div>
@@ -582,8 +590,7 @@ function Gallery({ onInspect }: { onInspect: (c: CardData, art: string) => void 
           const holo = tier ?? (art === 'ST03-001' ? 'alt' : null);
           return (
             <button type="button" key={key} className={'card ' + (isFoil(card) ? 'foil' : '') + (holo ? chaseFoil(art) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(card, art)} aria-label={(getCardDisplayName(card) ?? key) + (tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
-              <img src={artOf(art)} alt="" loading="lazy" />
-              {tier && <small className={'hm-alt-tag ' + tier}>{tier === 'manga' ? 'Manga Alt Art' : 'Alt Art'}</small>}
+              <img src={summonArt(art)} alt="" loading="lazy" />
             </button>
           );
         })}
@@ -598,7 +605,7 @@ function CardInspector({ card, shown, onClose }: { card: CardData; shown: string
     <div className="scrim hm-full" onClick={onClose}>
       <div className="inspector" role="dialog" aria-label={getCardDisplayName(card) ?? ''} onClick={(e) => e.stopPropagation()}>
         <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')} onPointerMove={tilt}>
-          <img src={artOf(shown)} alt={getCardDisplayName(card) ?? ''} />
+          <img src={summonArt(shown)} alt={getCardDisplayName(card) ?? ''} />
         </div>
         <InspectorInfo card={card} tag={ALT_OF[shown] ? (chaseTier(shown) === 'manga' ? 'Manga Alt Art' : 'Alt Art') : undefined} onClose={onClose} />
       </div>
@@ -637,7 +644,7 @@ export function InspectorInfo({ card, tag, onClose, children }: { card: CardData
         <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
       </div>
       <div className="insp-chips">
-        <span className="insp-chip code">{card.id}</span>
+        {shownId(card.id) && <span className="insp-chip code">{card.id}</span>}
         <span className="insp-chip">{card.type.replace('_', ' ')}</span>
         {card.rarity && <span className="insp-chip">{card.rarity}</span>}
         {tag && <span className="insp-chip alt">{tag}</span>}

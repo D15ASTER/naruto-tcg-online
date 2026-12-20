@@ -845,10 +845,6 @@ button:not(.card):not(:disabled):active { transform: scale(.97); }
 /* Home active-deck banner: Alt Art holo for an equipped Leader Alt Art skin */
 .hm-hero-holo { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; z-index: 1; }
 
-/* Gallery: Alt Art / Manga Alt Art tag on variant tiles shown beside their original */
-.hm-alt-tag { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 2; padding: 2px 4px; border-radius: var(--r-sm); font: 800 8.5px/1.3 'Barlow Semi Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; text-align: center; white-space: nowrap; }
-.hm-alt-tag.alt { color: #120a1c; background: linear-gradient(115deg, #bff8ff, #ffe9a8, #ffc2ee); }
-.hm-alt-tag.manga { color: #2a1c05; background: linear-gradient(180deg, #fffbe8, #e9c46a 60%, #b8862b); }
 /* Deck Builder Leader picker: Gaara holo on the thumbnail */
 .db-leader-art { position: relative; flex: none; display: block; width: 40px; aspect-ratio: 1; border-radius: 6px; overflow: hidden; }
 .db-leader-art img { width: 100%; height: 100%; }
