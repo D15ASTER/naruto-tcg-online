@@ -25,15 +25,12 @@ export interface EmbossOptions {
   zone?: EmbossZone;
 }
 
-export function randomEmbossOptions(zone: EmbossZone = 'both'): EmbossOptions {
-  const styles: EmbossStyle[] = ['mew-dual', 'contours', 'guilloche', 'sunburst', 'diagonal', 'hex'];
+export function randomEmbossOptions(current: EmbossOptions): EmbossOptions {
   return {
-    style: styles[Math.floor(Math.random() * styles.length)],
-    density: 3 + Math.floor(Math.random() * 6), // 3..8
+    ...current,
     angle: Math.floor(Math.random() * 180),
-    warp: 2 + Math.floor(Math.random() * 8),    // 2..9
-    seed: Math.floor(Math.random() * 10000),
-    zone,
+    warp: 2 + Math.floor(Math.random() * 9), // 2..10
+    seed: Math.floor(Math.random() * 100000),
   };
 }
 
@@ -129,10 +126,24 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
   const ca = Math.cos(rad);
   const sa = Math.sin(rad);
   const warpAmp = opts.warp * 0.65;
-  const ph1 = (opts.seed % 360) * 0.01745;
-  const ph2 = ((opts.seed * 7) % 360) * 0.01745;
-  const cx = EW * (0.35 + ((opts.seed % 31) / 100));
-  const cy = EH * (0.28 + (((opts.seed * 3) % 35) / 100));
+  // Deterministic PRNG from seed so each tap of Random creates a distinct engraved design within the same style
+  let st = (opts.seed + 1337) >>> 0;
+  const rng = () => { st = (Math.imul(st, 1664525) + 1013904223) >>> 0; return st / 4294967296; };
+  const ph1 = rng() * Math.PI * 2;
+  const ph2 = rng() * Math.PI * 2;
+  const ph3 = rng() * Math.PI * 2;
+  const fA = 0.014 + rng() * 0.032;
+  const fB = 0.012 + rng() * 0.028;
+  const fC = 0.008 + rng() * 0.022;
+  const swirlX = EW * (0.18 + rng() * 0.64);
+  const swirlY = EH * (0.15 + rng() * 0.70);
+  const swirlK = (rng() - 0.5) * 0.045;
+  const crossMix = 0.2 + rng() * 0.55;
+  const crossScale = 0.45 + rng() * 0.65;
+  const cx = EW * (0.2 + rng() * 0.6);
+  const cy = EH * (0.18 + rng() * 0.64);
+  const rayMult = 0.6 + rng() * 0.9;
+  const contourRipple = (0.3 + rng() * 1.1) * (warpAmp * 0.35);
 
   for (let y = 0; y < EH; y++) {
     const row = y * EW;
@@ -145,53 +156,60 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
 
       if (opts.style === 'mew-dual') {
         if (hasCutout && !inHolo) {
-          // Inside character silhouette: concentric fingerprint ridges hugging the outline!
+          // Inside character silhouette: concentric ridges hugging outline with subtle seed variation
           const d = dist![p];
-          v = Math.sin(d * freq * 1.15);
-          // Crisp clean border right at silhouette edge
+          const rip = Math.sin(x * fC + ph3) * Math.cos(y * fC + ph2) * contourRipple;
+          v = Math.sin((d + rip) * freq * 1.12 + ph1 * 0.35);
           if (d < 2.5) v = 0.85;
         } else {
-          // Background: engraved Pokémon EX / V Full Art guilloché wave ridges + subtle cross-hatch
+          // Background: randomized engraved guilloché wave + swirl pocket interference
           const rx = x * ca - y * sa;
           const ry = x * sa + y * ca;
-          const wave = Math.sin(ry * 0.028 + ph1) * (4.5 + warpAmp * 1.8) + Math.cos(rx * 0.022 + ph2) * (2.5 + warpAmp);
+          const sdx = x - swirlX, sdy = y - swirlY;
+          const sr = Math.hypot(sdx, sdy);
+          const swirl = Math.sin(sr * fC + Math.atan2(sdy, sdx) * 3 + ph3) * (warpAmp * 1.5);
+          const wave = Math.sin(ry * fA + ph1) * (4 + warpAmp * 1.9) + Math.cos(rx * fB + ph2) * (2.5 + warpAmp * 1.3) + swirl;
           const primary = Math.sin((rx + wave) * freq);
-          const micro = Math.sin((ry - wave * 0.5) * freq * 0.55) * 0.35;
-          v = primary * 0.8 + micro;
-          if (hasCutout && dist![p] < 2.5) v = -1; // subtle recessed seam around character
+          const micro = Math.sin((ry - wave * 0.55) * freq * crossScale + ph2) * crossMix;
+          v = primary * (1 - crossMix * 0.35) + micro;
+          if (hasCutout && dist![p] < 2.5) v = -1;
         }
       } else if (opts.style === 'contours') {
         const d = hasCutout ? dist![p] : Math.hypot(x - cx, y - cy);
-        const wobble = warpAmp > 0 ? Math.sin(x * 0.03 + ph1) * Math.cos(y * 0.03 + ph2) * (warpAmp * 0.45) : 0;
-        v = Math.sin((d + wobble) * freq);
+        const wobble = (Math.sin(x * fA + ph1) * Math.cos(y * fB + ph2) + Math.sin((x + y) * fC + ph3) * 0.6) * (warpAmp * 0.85);
+        v = Math.sin((d + wobble) * freq + ph1);
       } else if (opts.style === 'guilloche') {
         const rx = x * ca - y * sa;
         const ry = x * sa + y * ca;
-        const w1 = Math.sin(ry * 0.032 + ph1) * (5 + warpAmp * 2.1);
-        const w2 = Math.cos((rx + ry) * 0.018 + ph2) * (3 + warpAmp * 1.2);
-        v = Math.sin((rx + w1 + w2) * freq);
+        const w1 = Math.sin(ry * fA + ph1) * (4.5 + warpAmp * 2.2);
+        const w2 = Math.cos((rx * 0.8 + ry * 0.6) * fB + ph2) * (3 + warpAmp * 1.6);
+        const w3 = Math.sin(Math.hypot(x - swirlX, y - swirlY) * fC + ph3) * (warpAmp * 1.3);
+        v = Math.sin((rx + w1 + w2 + w3) * freq) * 0.85 + Math.sin((ry + w2 * 0.5) * freq * crossScale) * (crossMix * 0.45);
       } else if (opts.style === 'sunburst') {
         const dx = x - cx;
         const dy = y - cy;
         const r = Math.hypot(dx, dy);
         const th = Math.atan2(dy, dx);
-        const rays = 24 + opts.density * 8;
-        const rayWave = Math.sin(th * rays + Math.sin(r * 0.02 + ph1) * (warpAmp * 0.25));
-        const ringWave = Math.sin(r * freq * 0.9);
-        v = Math.max(rayWave * 0.85, ringWave * 0.7);
+        const rays = Math.round((20 + opts.density * 8) * rayMult);
+        const twist = Math.sin(r * fA + ph1) * (warpAmp * 0.3) + r * swirlK * 0.08;
+        const rayWave = Math.sin(th * rays + twist + ph2);
+        const ringWave = Math.sin(r * freq * (0.75 + crossMix * 0.4) + ph3);
+        v = Math.max(rayWave * 0.85, ringWave * (0.55 + crossMix * 0.3));
       } else if (opts.style === 'diagonal') {
         const rx = x * ca - y * sa;
         const ry = x * sa + y * ca;
-        const shimmer = Math.sin(ry * 0.04 + ph1) * (warpAmp * 0.6);
+        const shimmer = Math.sin(ry * fA + ph1) * (warpAmp * 1.1) + Math.cos(rx * fB + ph2) * (warpAmp * 0.6);
         v = Math.sin((rx + shimmer) * freq * 1.15);
       } else {
-        // hex / geometric filigree
-        const s = pitch * 2.1;
-        const rx = (x * ca - y * sa) / s;
-        const ry = (x * sa + y * ca) / s;
-        const g1 = Math.abs(Math.sin(rx * Math.PI));
-        const g2 = Math.abs(Math.sin((rx * 0.5 + ry * 0.866) * Math.PI));
-        const g3 = Math.abs(Math.sin((rx * 0.5 - ry * 0.866) * Math.PI));
+        // hex / geometric filigree with seed-varied scale, rotation, and wave warp
+        const s = pitch * (1.7 + crossMix * 0.9);
+        const wx = Math.sin(y * fA + ph1) * (warpAmp * 0.4);
+        const wy = Math.cos(x * fB + ph2) * (warpAmp * 0.4);
+        const rx = ((x + wx) * ca - (y + wy) * sa) / s;
+        const ry = ((x + wx) * sa + (y + wy) * ca) / s;
+        const g1 = Math.abs(Math.sin(rx * Math.PI + ph1 * 0.2));
+        const g2 = Math.abs(Math.sin((rx * 0.5 + ry * 0.866) * Math.PI + ph2 * 0.2));
+        const g3 = Math.abs(Math.sin((rx * 0.5 - ry * 0.866) * Math.PI + ph3 * 0.2));
         const edge = Math.min(g1, Math.min(g2, g3));
         v = edge < 0.18 ? 1 - edge * 5.5 : -0.6;
       }

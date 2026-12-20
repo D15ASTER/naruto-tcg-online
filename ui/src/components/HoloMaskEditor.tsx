@@ -498,7 +498,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
             <select className="pvp-input hme-sel" aria-label="Emboss pattern" value={embossOpts.style} onChange={(e) => runEmboss({ ...embossOpts, style: e.target.value as EmbossStyle })}>
               {EMBOSS_STYLES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
-            <button type="button" className="hm-chip hme-btn-sm on" onClick={() => runEmboss(randomEmbossOptions(embossOpts.zone ?? 'both'))}>Random</button>
+            <button type="button" className="hm-chip hme-btn-sm on" onClick={() => runEmboss(randomEmbossOptions(embossOpts))}>Random</button>
             <label className="hme-slider"><span>Lines <b>{embossOpts.density}</b></span><input type="range" min={1} max={10} value={embossOpts.density} onChange={(e) => runEmboss({ ...embossOpts, density: +e.target.value })} /></label>
           </div>
         ) : showGloss ? (
