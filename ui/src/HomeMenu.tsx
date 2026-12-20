@@ -475,7 +475,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
     <div className="hm-gallery" role="radiogroup" aria-label={label}>
       {ids.map((id) => (
         <button type="button" role="radio" aria-checked={isOn(id)} key={id} className={'hm-pick ' + (isOn(id) ? 'on' : '')} onClick={() => onPick(id)}>
-          <span className={'card' + (label === 'Card sleeves' ? ' sleeved' : '')}>{id === 'default' ? <span className="back" /> : <img src={src(id)} alt="" loading="lazy" />}</span>
+          <span className={'card' + (label === 'Card sleeves' && id !== 'none' ? ' sleeved' : '')}><img src={src(id)} alt="" loading="lazy" /></span>
           <small>{name(id)}{isOn(id) ? ' · Equipped' : ''}</small>
         </button>
       ))}

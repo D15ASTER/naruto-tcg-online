@@ -13,7 +13,7 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
-import { artOf, summonArt, sleeveArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
+import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession } from './lib/pvp';
 import { fetchCurrentUser, getSessionToken, logoutAccount, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
@@ -123,7 +123,7 @@ function Card({ id, className = '', onClick, style, back, backSrc, src, skin, ch
   return (
     <button type="button" className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
       onClick={onClick} aria-label={isHidden ? 'Face-down card' : c?.name.en ?? id}>
-      {isHidden ? <span className="back" style={backSrc ? { backgroundImage: 'url(' + backSrc + ')', backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} /> : <img src={src ?? artOf(id)} alt="" draggable={false} />}
+      {isHidden ? <span className="back" style={{ backgroundImage: 'url(' + (backSrc ?? cardBackArt('character')) + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} /> : <img src={src ?? artOf(id)} alt="" draggable={false} />}
       {children}
     </button>
   );
@@ -422,17 +422,17 @@ export function App() {
     return (
       <div className={'resbar ' + p + (s.activePlayer === p ? ' active' : '') + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')}>
         <div className="chakra-strip" aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
-          {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : oppCosmetics?.chakra ? artOf(oppCosmetics.chakra) : undefined} back={!c.faceUp} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
+          {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : oppCosmetics?.chakra ? artOf(oppCosmetics.chakra) : undefined} back={!c.faceUp} backSrc={cardBackArt('chakra')} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
         </div>
         <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : oppCosmetics?.summon ? summonArt(oppCosmetics.summon) : undefined} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
         <div className="piles">
           {(() => {
-            const sl = p === YOU ? sleeveArt(cosmetics.sleeve) : oppCosmetics?.sleeve ? sleeveArt(oppCosmetics.sleeve) : null;
-            return pile(pl.deck.length, 'Deck', <i className={'deck-stack ' + (sl ? 'sleeved' : 'back')} style={sl ? { backgroundImage: 'url(' + sl + ')' } : undefined} />);
+            const sid = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
+            return pile(pl.deck.length, 'Deck', <i className={'deck-stack' + (hasSleeve(sid) ? ' sleeved' : '')} style={{ backgroundImage: 'url(' + cardBackArt('character', sid) + ')' }} />);
           })()}
           <button type="button" className={'pile trash-pile' + (pl.trash.length ? ' has' : '')} aria-label={(p === YOU ? 'Your' : 'Opponent') + ' Trash, ' + pl.trash.length + ' cards'}
             onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>Trash</small></button>
-          {p === AI && pile(pl.hand.length, 'Hand', <i className="deck-stack back" />)}
+          {p === AI && pile(pl.hand.length, 'Hand', <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />)}
         </div>
         <div className="res-leader">{leaderOf(p)}<span className={'life-meter' + (pl.life <= maxLife / 4 ? ' low' : pl.life <= maxLife / 2 ? ' mid' : '')}>
           <b key={pl.life} className="life" aria-label={'Life ' + pl.life + ' of ' + maxLife}>{pl.life}<small>/{maxLife}</small></b>
@@ -467,8 +467,9 @@ export function App() {
         if (!x) return <div key={'e' + slot} className="sslot" />;
         const hidden = p === AI && !x.revealed;
         const q: Sel = { owner: p, zone: 'support', cardId: x.cardId, slot };
-        const oppSleeve = hidden && oppCosmetics?.sleeve ? sleeveArt(oppCosmetics.sleeve) : undefined;
-        return <Card key={x.uid} id={x.cardId} back={hidden} backSrc={oppSleeve} {...(hidden ? {} : skinProps(x.cardId, p))} className={'set ' + (((p === YOU && !x.revealed && sleeveArt(cosmetics.sleeve)) || oppSleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : tap(q)} />;
+        const backSleeve = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
+        const oppSleeve = hidden ? cardBackArt('character', backSleeve) : undefined;
+        return <Card key={x.uid} id={x.cardId} back={hidden} backSrc={oppSleeve} {...(hidden ? {} : skinProps(x.cardId, p))} className={'set ' + (!x.revealed && hasSleeve(backSleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : tap(q)} />;
       })}
     </div>
   );

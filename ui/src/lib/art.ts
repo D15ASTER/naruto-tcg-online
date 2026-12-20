@@ -52,14 +52,14 @@ export interface Cosmetics { summon: string; chakra: string; sleeve?: string; de
 /** Per-deck cosmetic overrides; a missing field falls back to the legacy global value, then the default. */
 export interface DeckCosmetics { summon?: string; chakra?: string; sleeve?: string; playmat?: string; cardSkins?: Record<string, string> }
 const KEY = 'naruto_tcg_cosmetics_v1';
-export const DEFAULT_COSMETICS: Cosmetics = { summon: 'S-001', chakra: 'C-001', sleeve: 'naruto', deckCovers: {}, cardSkins: {}, playmat: 'leaf' };
-const isValidSleeveId = (id?: string) => !!id && (SLEEVES.some((s) => s.id === id) || id.startsWith('asset_'));
+export const DEFAULT_COSMETICS: Cosmetics = { summon: 'S-001', chakra: 'C-001', sleeve: 'none', deckCovers: {}, cardSkins: {}, playmat: 'leaf' };
+const isValidSleeveId = (id?: string) => id === 'none' || (!!id && (SLEEVES.some((s) => s.id === id) || id.startsWith('asset_')));
 export function loadCosmetics(): Cosmetics {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Cosmetics;
-    // Sleeves from earlier builds (or unset) become the Naruto sleeve; per-deck picks fall back to the global value.
+    // Unset or unknown sleeves become 'none' (official card backs); per-deck picks fall back to the global value.
     if (saved.byDeck) saved.byDeck = Object.fromEntries(Object.entries(saved.byDeck).map(([k, d]) => [k, d.sleeve !== undefined && !isValidSleeveId(d.sleeve) ? { ...d, sleeve: undefined } : d]));
-    const raw = { ...DEFAULT_COSMETICS, ...saved, sleeve: isValidSleeveId(saved.sleeve) ? saved.sleeve : 'naruto' } as Cosmetics;
+    const raw = { ...DEFAULT_COSMETICS, ...saved, sleeve: isValidSleeveId(saved.sleeve) ? saved.sleeve : 'none' } as Cosmetics;
     const cleanSkins: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw.cardSkins ?? {})) if (CARD_SKIN_OPTIONS[k]?.includes(v)) cleanSkins[k] = v;
     return { ...raw, cardSkins: cleanSkins, playmat: PLAYMATS.some((m) => m.id === raw.playmat) ? raw.playmat : 'leaf' };
@@ -92,12 +92,23 @@ export const summonArt = (id: string) => customAssetUrl(id) ?? artOf(id) ?? artP
 /** Official card sleeve designs (ui/public/sleeves). */
 export const SLEEVES = ['naruto', 'jiraiya', 'sakura', 'shikamaru', 'deidara', 'orochimaru'].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1), src: import.meta.env.BASE_URL + 'sleeves/' + id + '.webp' }));
 export const getAllSleeves = () => [
+  { id: 'none', name: 'None (Official Backs)', src: CARD_BACKS.character },
   ...SLEEVES,
   ...customAssets.filter((a) => a.kind === 'sleeve').map((a) => ({ id: a.id, name: a.name, src: a.url })),
 ];
-/** Equipped sleeve art; anything unknown (e.g. an old promo id) shows the Naruto sleeve. */
-export const sleeveArt = (id?: string) => (getAllSleeves().find((s) => s.id === id) ?? SLEEVES[0]).src;
-export const sleeveName = (id?: string) => (getAllSleeves().find((s) => s.id === id) ?? SLEEVES[0]).name;
+/** True when a real sleeve is equipped ('none', unset or unknown ids mean no sleeve). */
+export const hasSleeve = (id?: string) => !!id && id !== 'none' && getAllSleeves().some((s) => s.id === id);
+/** Equipped sleeve art; no sleeve or unknown id shows the official Character back. */
+export const sleeveArt = (id?: string) => (hasSleeve(id) ? getAllSleeves().find((s) => s.id === id)! : getAllSleeves()[0]).src;
+export const sleeveName = (id?: string) => (hasSleeve(id) ? getAllSleeves().find((s) => s.id === id)! : getAllSleeves()[0]).name;
+
+/** Official Naruto Card Game backs (ui/public/card-backs), shown whenever no sleeve is attached. */
+export type CardBackKind = 'leader' | 'character' | 'chakra' | 'summon';
+export const CARD_BACKS: Record<CardBackKind, string> = Object.fromEntries(
+  ['leader', 'character', 'chakra', 'summon'].map((k) => [k, import.meta.env.BASE_URL + 'card-backs/' + k + '.webp']),
+) as Record<CardBackKind, string>;
+/** Back art for a card type: Main Deck (character) cards wear the equipped sleeve; otherwise the official back for that type. */
+export const cardBackArt = (kind: CardBackKind, sleeveId?: string) => (kind === 'character' && hasSleeve(sleeveId) ? sleeveArt(sleeveId) : CARD_BACKS[kind]);
 
 /** True same-card Character alt-art & Manga Alt Art variants only (never cross-mapped onto EX or Support cards). */
 export const CARD_SKIN_OPTIONS: Record<string, string[]> = {
