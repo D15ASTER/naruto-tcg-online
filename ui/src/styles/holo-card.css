@@ -160,3 +160,25 @@
 .holospot-foil canvas { position: absolute; left: 0; top: 0; display: block; mix-blend-mode: color-dodge; opacity: .68; }
 .naruto-holo-card.holospot-live > .card__shine:not(.card__shine--secondary) { display: none; }
 .reduced-fx .holospot-foil { display: none; }
+
+/* Gold Holo Foil (5-referral Gold Leaders, or admin Gloss override 'gold-holo'): 24k metallic sweep + gold micro-glitter that follows the touch tilt. */
+.naruto-holo-card[data-foil='gold-holo'] { --shine-strength: .5; }
+.naruto-holo-card[data-foil='gold-holo'] .card__shine:not(.card__shine--secondary) {
+  display: block;
+  background-image:
+    var(--holo-sparkle),
+    repeating-linear-gradient(115deg, rgba(255,246,200,.55) 0 2%, transparent 2% 5%, rgba(255,216,94,.5) 7% 9%, rgba(138,84,6,.45) 11% 13%, transparent 13% 18%),
+    linear-gradient(125deg, #8a5406 0%, #c88a14 18%, #ffd85e 36%, #fff6c8 50%, #ffd85e 62%, #c88a14 80%, #8a5406 100%);
+  background-blend-mode: overlay, color-dodge, normal;
+  background-size: 56px 56px, 320% 320%, 240% 240%;
+  background-position: center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
+}
+.naruto-holo-card[data-foil='gold-holo'] .card__glare {
+  background: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,246,200,.85) 0%, rgba(255,216,94,.4) 14%, rgba(60,30,0,.45) 80%);
+}
+/* Metallic gold border + warm outer glow, painted on the rotating card so it stays locked to the tilt plane. */
+.card > .naruto-holo-card[data-foil='gold-holo'], .insp-art > .naruto-holo-card[data-foil='gold-holo'],
+.foil-alt > .naruto-holo-card[data-foil='gold-holo'], .insp-art.foil-alt > .naruto-holo-card[data-foil='gold-holo'] {
+  animation: none;
+  box-shadow: 0 0 0 2px #ffd85e, 0 0 0 3.5px rgba(138,84,6,.85), 0 0 14px rgba(255,216,94,.7), 0 0 32px rgba(200,138,20,.45), 0 14px 32px rgba(0,0,0,.7);
+}

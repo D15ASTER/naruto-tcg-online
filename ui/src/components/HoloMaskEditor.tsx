@@ -7,8 +7,8 @@ import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { HOLOSPOT_FINISH_OPTIONS, type HolospotFinish } from './holospotFinishes';
 
 const W = 354, H = 516; // 59:86 card ratio, crisp but fast on iPhone
-type Gloss = HoloRarity | HolospotFinish | 'auto';
-const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Matte / No Holo)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo']];
+type Gloss = HoloRarity | HolospotFinish | 'gold-holo' | 'auto';
+const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Matte / No Holo)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo']];
 const savedGloss = (artId: string): Gloss => (getHoloGlossOverride(artId) as HoloRarity | undefined) ?? 'auto';
 type SecondaryGloss = 'none' | 'rare' | 'super-rare' | 'secret-rare';
 const SECONDARY_OPTIONS: Array<[SecondaryGloss, string]> = [['none', 'None (Matte / No Holo)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo']];

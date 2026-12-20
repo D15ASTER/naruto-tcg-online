@@ -68,6 +68,9 @@ export async function apiFetch<T = Record<string, unknown>>(
 
 export const REF_CODE_KEY = 'ntcgo_ref_code';
 export const canUseAltLeaders = (u: AuthUser | null | undefined) => Boolean(u && (u.altLeadersUnlocked || u.role === 'admin'));
+export const GOLD_LEADER_REFERRAL_GOAL = 5;
+/** Gold Holo Leaders: 5 referrals, or admin. No founder grandfathering (unlike Alt Art Leaders). */
+export const canUseGoldLeaders = (u: AuthUser | null | undefined) => Boolean(u && (u.role === 'admin' || (u.referralCount ?? 0) >= GOLD_LEADER_REFERRAL_GOAL));
 export const inviteLink = (username: string) => 'https://narutotcgonline.com/?ref=' + encodeURIComponent(username);
 export async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back below */ }

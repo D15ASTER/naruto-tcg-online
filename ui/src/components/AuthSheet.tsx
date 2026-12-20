@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { loginAccount, logoutAccount, registerAccount, canUseAltLeaders, copyText, inviteLink, REF_CODE_KEY, type AuthUser } from '../lib/auth';
+import { loginAccount, logoutAccount, registerAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, REF_CODE_KEY, type AuthUser } from '../lib/auth';
 import { savePlayerName } from '../lib/pvp';
 import { LogOutIcon, ShieldIcon, SheetHead, UserIcon } from './Icons';
 
@@ -89,6 +89,8 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
                 {canUseAltLeaders(user)
                   ? 'Alt Art Leaders unlocked' + ((user.referralCount ?? 0) > 0 ? ' · ' + user.referralCount + ' friend' + (user.referralCount === 1 ? '' : 's') + ' referred' : '')
                   : 'Refer 1 friend to unlock Alt Art Leaders (' + Math.min(user.referralCount ?? 0, 1) + '/1)'}
+                <br />
+                {canUseGoldLeaders(user) ? 'Gold Holo Leaders unlocked' : 'Gold Holo Leaders: ' + Math.min(user.referralCount ?? 0, 5) + '/5 referrals'}
               </p>
             </div>
             <button type="button" className="btn ghost" disabled={busy} onClick={handleLogout}>

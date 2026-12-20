@@ -46,6 +46,7 @@ const STATIC_HOLO_MASKS: Record<string, string> = { 'ST01-001': `${import.meta.e
 /** Holo shine mask for a displayed art id: an admin-saved 'holo_mask' asset (name = art id) wins over the static default. */
 export function getHoloMaskUrl(artId: string): string | undefined {
   if (!artId) return undefined;
+  if (isGoldHoloId(artId)) artId = artId.slice(0, -5);
   let best: CustomAssetItem | undefined;
   for (const a of customAssets) if (a.kind === 'holo_mask' && a.name === artId && (!best || (a.createdAt ?? 0) >= (best.createdAt ?? 0))) best = a;
   const rel = best?.url ?? STATIC_HOLO_MASKS[artId];
@@ -136,6 +137,7 @@ export const UNRELEASED_CARDS: CardData[] = [
   },
 ];
 export const artOf = (id: string) => {
+  if (isGoldHoloId(id)) id = id.slice(0, -5); // Gold Holo Leaders reuse the Alt Art Leader image
   if (UNRELEASED_ART[id]) return UNRELEASED_ART[id];
   const custom = customCardById.get(id)?.imageUrl ?? customById.get(id)?.url;
   if (custom) return custom;
@@ -219,11 +221,14 @@ export const cardBackArt = (kind: CardBackKind, sleeveId?: string) => (kind === 
 export const CARD_SKIN_OPTIONS: Record<string, string[]> = {
   'SAMPLE-12': ['SAMPLE-8', 'SAMPLE-4'],
   'SAMPLE-11': ['SAMPLE-7', 'SAMPLE-3'],
-  'N-001': ['ST01-001'],
-  'N-012': ['ST02-001'],
+  'N-001': ['ST01-001', 'ST01-001-GOLD'],
+  'N-012': ['ST02-001', 'ST02-001-GOLD'],
 };
 /** Referral-locked Leader Alt Arts (ST01-001 Naruto, ST02-001 Sasuke). Character SAMPLE-* skins are never locked. */
 export const ALT_LEADER_SKINS = ['ST01-001', 'ST02-001'];
+/** 5-referral Gold Holo Leader variants of the Alt Art Leaders. */
+export const GOLD_LEADER_SKINS = new Set(['ST01-001-GOLD', 'ST02-001-GOLD']);
+export const isGoldHoloId = (id?: string): boolean => !!id && GOLD_LEADER_SKINS.has(id);
 /** Copy of cosmetics with locked Leader Alt Art skins unequipped (global + every per-deck entry). Returns the same object when nothing is locked. */
 export function withoutAltLeaders(c: Cosmetics): Cosmetics {
   const strip = (skins?: Record<string, string>) => {
@@ -234,6 +239,20 @@ export function withoutAltLeaders(c: Cosmetics): Cosmetics {
   let byDeck = c.byDeck;
   if (byDeck && Object.values(byDeck).some((d) => strip(d.cardSkins) !== d.cardSkins))
     byDeck = Object.fromEntries(Object.entries(byDeck).map(([k, d]) => [k, { ...d, cardSkins: strip(d.cardSkins) }]));
+  return cardSkins === c.cardSkins && byDeck === c.byDeck ? c : { ...c, cardSkins, byDeck };
+}
+/** Copy of cosmetics with Gold Holo Leader skins swapped for the Alt Art Leader (keepAlt) or removed (Default). Saved picks are untouched. */
+export function withoutGoldLeaders(c: Cosmetics, keepAlt: boolean): Cosmetics {
+  const fix = (skins?: Record<string, string>) => {
+    if (!skins || !Object.values(skins).some(isGoldHoloId)) return skins;
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(skins)) { if (!isGoldHoloId(v)) out[k] = v; else if (keepAlt) out[k] = v.slice(0, -5); }
+    return out;
+  };
+  const cardSkins = fix(c.cardSkins);
+  let byDeck = c.byDeck;
+  if (byDeck && Object.values(byDeck).some((d) => fix(d.cardSkins) !== d.cardSkins))
+    byDeck = Object.fromEntries(Object.entries(byDeck).map(([k, d]) => [k, { ...d, cardSkins: fix(d.cardSkins) }]));
   return cardSkins === c.cardSkins && byDeck === c.byDeck ? c : { ...c, cardSkins, byDeck };
 }
 export const cardDisplayId = (cardId: string, c: Cosmetics) => c.cardSkins?.[cardId] ?? cardId;
