@@ -164,7 +164,7 @@ function playClip(name: string, fallback: () => void) {
     if (!on || amp() <= 0 || !bus) return;
     try {
       const src = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
-      src.buffer = buf; g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.85 * amp(), t + 0.004);
+      src.buffer = buf; g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.24 * amp(), t + 0.004);
       src.connect(g).connect(bus); src.start(t);
       src.onended = () => { src.disconnect(); g.disconnect(); };
     } catch { /* ignore audio errors */ }
