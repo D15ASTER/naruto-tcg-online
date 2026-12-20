@@ -1355,3 +1355,10 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .adm-tag.warn { background: rgba(249,115,22,.16); color: #ffb37a; border-color: rgba(249,115,22,.35); }
 .adm-tag.ok { background: rgba(34,197,94,.16); color: #86efac; border-color: rgba(34,197,94,.35); }
 
+/* Admin Portal: Custom Chakra / Summon Card Creator */
+.ccc-stage { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.ccc-canvas { width: min(100%, 300px); aspect-ratio: 750 / 1050; touch-action: none; cursor: grab; border-radius: var(--r-md); background: var(--surface-1, #0b0d10); }
+.ccc-controls { flex: 1 1 220px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ccc-zoom { display: flex; flex-direction: column; gap: 4px; font: 700 12px/1.2 'Barlow Semi Condensed', sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--surface-textSecondary); }
+.ccc-zoom input { width: 100%; accent-color: #f97316; min-height: 32px; }
+.ccc .adm-asset-card img { object-fit: contain; }

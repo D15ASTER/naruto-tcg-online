@@ -12,7 +12,7 @@ import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
+import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
 type View = 'main' | 'decks' | 'gallery' | 'rules';
@@ -602,6 +602,7 @@ const TABS = [['cover', 'Cover'], ['summon', 'Summon'], ['chakra', 'Chakra'], ['
 function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckKey: string; decks: StarterDeck[]; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onClose: () => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('cover');
   const cd = decks.find((d) => d.key === deckKey)!;
+  const customCards = useCustomCards();
   const dc = deckCosmetics(cd.key, cosmetics);
   const set = (patch: Parameters<typeof setDeckCosmetics>[2]) => onCosmetics(setDeckCosmetics(cosmetics, cd.key, patch));
   const cur = cosmetics.deckCovers?.[cd.key] ?? '';
@@ -642,12 +643,12 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
       {tab === 'summon' && <section className="hm-cosm">
         <h3>Summon Card</h3>
         <p className="hm-note">Shown on this deck's Summon slot in Solo Duels.</p>
-        {artGrid('Summon card art', [...SUMMON_COVERS, ...getCustomAssets('summon').map((a) => a.id)], (id) => dc.summon === id, (id) => set({ summon: id }), summonArt, assetDisplayName)}
+        {artGrid('Summon card art', [...SUMMON_COVERS, ...getCustomAssets('summon').map((a) => a.id), ...customCards.filter((c) => c.cardType === 'summon').map((c) => c.id)], (id) => dc.summon === id, (id) => set({ summon: id }), summonArt, assetDisplayName)}
       </section>}
       {tab === 'chakra' && <section className="hm-cosm">
         <h3>Chakra Card</h3>
         <p className="hm-note">Shown on this deck's face-up Chakra in Solo Duels. Spent Chakra flips to the standard back.</p>
-        {artGrid('Chakra card art', [...CARDS.filter((c) => c.type === 'chakra').map((c) => c.id), ...getCustomAssets('chakra').map((a) => a.id)], (id) => dc.chakra === id, (id) => set({ chakra: id }), artOf, assetDisplayName)}
+        {artGrid('Chakra card art', [...CARDS.filter((c) => c.type === 'chakra').map((c) => c.id), ...getCustomAssets('chakra').map((a) => a.id), ...customCards.filter((c) => c.cardType === 'chakra').map((c) => c.id)], (id) => dc.chakra === id, (id) => set({ chakra: id }), artOf, assetDisplayName)}
       </section>}
       {tab === 'sleeve' && <section className="hm-cosm">
         <h3>Card Sleeves</h3>
@@ -715,9 +716,15 @@ const SUMMON_ALT_GALLERY: GalleryEntry[] = SUMMON_ALTS.map((id) => {
   return { key: id, card, base: card, art: id };
 });
 function Gallery({ onInspect }: { onInspect: (c: CardData, art: string) => void }) {
+  const customCards = useCustomCards();
   const [type, setType] = useState<(typeof TYPES)[number][0]>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
-  const list = (type === 'summon' ? [...GALLERY, ...SUMMON_ALT_GALLERY] : GALLERY).filter(({ base: c }) =>
+  // Admin-published custom Chakra / Summon cards, presented as their base card type.
+  const customGallery: GalleryEntry[] = customCards.map((cc) => {
+    const card = { ...requireCard(cc.cardType === 'summon' ? 'S-001' : 'C-001'), id: cc.id, name: { en: cc.name, fr: null, ja: null } };
+    return { key: cc.id, card, base: card, art: cc.id };
+  });
+  const list = [...GALLERY, ...(type === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter(({ base: c }) =>
     (color === 'all' || c.color === color) &&
     (type === 'all' || (type === 'ex' ? c.type === 'ex_character' : c.type === type)));
   return (

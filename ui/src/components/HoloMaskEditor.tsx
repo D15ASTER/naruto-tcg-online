@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CARDS, getCard, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloGlossOverride, getHoloSecondaryGlossOverride } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloGlossOverride, getHoloSecondaryGlossOverride, useCustomCards } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 
@@ -34,12 +34,22 @@ const loadImage = async (src: string): Promise<HTMLImageElement> => {
   return new Promise((ok, bad) => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => bad(new Error('Could not load image')); img.src = url; });
 };
 
-export function HoloMaskEditor() {
-  const entries = useMemo(buildEntries, []);
+export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {}) {
+  const customCards = useCustomCards();
+  const entries = useMemo(() => [...buildEntries(), ...customCards.map((cc): Entry => {
+    const card = { ...getCard(cc.cardType === 'summon' ? 'S-001' : 'C-001')!, id: cc.id };
+    return { artId: cc.id, card, label: cc.name, tag: cc.cardType === 'summon' ? 'Custom Summon' : 'Custom Chakra' };
+  })], [customCards]);
+  const initialDone = useRef(false);
   const [, bump] = useState(0);
   const [query, setQuery] = useState('');
   const [onlyMasked, setOnlyMasked] = useState(false);
   const [sel, setSel] = useState<Entry | null>(null);
+  useEffect(() => {
+    if (initialDone.current || !initialArtId) return;
+    const e = entries.find((x) => x.artId === initialArtId);
+    if (e) { initialDone.current = true; setSel(e); }
+  }, [initialArtId, entries]);
   const [tool, setTool] = useState<Tool>('cut');
   const [wandRestores, setWandRestores] = useState(false);
   const [brush, setBrush] = useState(24);

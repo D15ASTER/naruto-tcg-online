@@ -1,6 +1,6 @@
 // Live public site config, custom art assets, and card name overrides hydrated from Cloudflare D1.
 import { getApiBaseUrl } from './auth';
-import { setCustomAssets, setHoloGlossOverrides, setHoloSecondaryGlossOverrides, type CustomAssetItem } from './art';
+import { setCustomAssets, setCustomCards, type CustomCardItem, setHoloGlossOverrides, setHoloSecondaryGlossOverrides, type CustomAssetItem } from './art';
 
 export interface NewsAnnouncement {
   id: string;
@@ -89,6 +89,7 @@ export async function refreshSiteData(bustCache = false): Promise<PublicSiteData
     const data = (await res.json()) as PublicSiteData;
     applySiteData(data);
   } catch { /* offline / fallback to defaults */ }
+  void refreshCustomCards(); // published custom Chakra / Summon cards (non-blocking)
   return currentData;
 }
 
@@ -99,4 +100,14 @@ export function getCardDisplayName(card: { id: string; name: { en: string | null
 
 export function getCardOverride(cardId: string): CardOverride | undefined {
   return currentData.cardOverrides[cardId];
+}
+
+/** Fetch admin-published custom Chakra / Summon cards into the art registry. */
+export async function refreshCustomCards(): Promise<void> {
+  try {
+    const res = await fetch(getApiBaseUrl() + '/api/custom-cards', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = (await res.json()) as { cards?: CustomCardItem[] };
+    setCustomCards(Array.isArray(data.cards) ? data.cards : []);
+  } catch { /* offline */ }
 }

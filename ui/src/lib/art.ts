@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { getCard } from '../../../data/cards';
 
 export interface CustomAssetItem {
@@ -6,6 +7,26 @@ export interface CustomAssetItem {
   name: string;
   url: string;
   createdAt?: number;
+}
+
+/** Admin-published custom Chakra / Summon cards (full framed 750x1050 renders from /api/custom-cards). */
+export interface CustomCardItem { id: string; cardType: 'chakra' | 'summon'; name: string; imageUrl: string; createdAt?: string }
+let customCards: CustomCardItem[] = [];
+const customCardById = new Map<string, CustomCardItem>();
+const cardListeners = new Set<() => void>();
+export function setCustomCards(list: CustomCardItem[]): void {
+  customCards = list.filter((c) => c && typeof c.id === 'string' && typeof c.imageUrl === 'string');
+  customCardById.clear();
+  for (const c of customCards) customCardById.set(c.id, c);
+  for (const fn of cardListeners) fn();
+}
+export const getCustomCards = (type?: CustomCardItem['cardType']): CustomCardItem[] => (type ? customCards.filter((c) => c.cardType === type) : customCards);
+export function subscribeCustomCards(fn: () => void): () => void { cardListeners.add(fn); return () => { cardListeners.delete(fn); }; }
+/** React hook: re-renders the component whenever the published custom cards change. */
+export function useCustomCards(): CustomCardItem[] {
+  const [, bump] = useState(0);
+  useEffect(() => subscribeCustomCards(() => bump((n) => n + 1)), []);
+  return customCards;
 }
 
 let customAssets: CustomAssetItem[] = [];
@@ -57,11 +78,11 @@ const SUMMON_ALT_NAMES: Record<string, string> = {
   'SAMPLE-19': 'Naruto Uzumaki (Rasengan)', 'SAMPLE-20': 'Sasuke Curse Mark State 2', 'SAMPLE-21': 'Gaara (Sand)', 'SAMPLE-22': 'Naruto (Shadow Clone)',
   'SAMPLE-23': 'Sasuke (Curse Mark)', 'SAMPLE-24': 'Shikamaru Nara', 'SAMPLE-25': 'Deidara',
 };
-export const assetDisplayName = (id: string): string => customById.get(id)?.name ?? SUMMON_ALT_NAMES[id] ?? id;
+export const assetDisplayName = (id: string): string => customCardById.get(id)?.name ?? customById.get(id)?.name ?? SUMMON_ALT_NAMES[id] ?? id;
 
 export const ART = import.meta.glob<string>('../../../data/assets/**/*.webp', { eager: true, query: '?url', import: 'default' });
 export const artOf = (id: string) => {
-  const custom = customById.get(id)?.url;
+  const custom = customCardById.get(id)?.imageUrl ?? customById.get(id)?.url;
   if (custom) return custom;
   const a = getCard(id)?.art;
   return a ? ART['../../../data/' + a] : LEADER_ALT_ART[id];
@@ -117,7 +138,7 @@ export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) =>
 };
 /** Base Leader id for a Leader Alt Art cover (ST01-001 -> N-001), used for holo color. */
 export const LEADER_ALT_BASE: Record<string, string> = { 'ST01-001': 'N-001', 'ST02-001': 'N-012' };
-export const summonArt = (id: string) => customAssetUrl(id) ?? artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');
+export const summonArt = (id: string) => customCardById.get(id)?.imageUrl ?? customAssetUrl(id) ?? artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');
 /** Official card sleeve designs (ui/public/sleeves). */
 export const SLEEVES = ['naruto', 'jiraiya', 'sakura', 'shikamaru', 'deidara', 'orochimaru'].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1), src: import.meta.env.BASE_URL + 'sleeves/' + id + '.webp' }));
 export const getAllSleeves = () => [

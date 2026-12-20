@@ -157,6 +157,75 @@ async function readNewsAnnouncement(db: CfD1Database): Promise<NewsAnnouncement 
   }
 }
 
+// ---- Custom Chakra / Summon cards (Admin Portal Card Creator) ----
+export interface CustomCard {
+  id: string;
+  cardType: 'chakra' | 'summon';
+  name: string;
+  imageUrl: string;
+  createdAt: string;
+}
+
+const MAX_CUSTOM_CARD_CHARS = 1_300_000; // ~950KB decoded image
+
+async function ensureCustomCardsTable(db: CfD1Database): Promise<void> {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS custom_cards (
+        id TEXT PRIMARY KEY,
+        card_type TEXT NOT NULL,
+        name TEXT NOT NULL,
+        image_data TEXT NOT NULL,
+        created_by TEXT,
+        created_at TEXT NOT NULL
+      )`,
+    )
+    .run();
+}
+
+const customCardOut = (origin: string, r: { id: string; card_type: string; name: string; created_at: string }): CustomCard => ({
+  id: r.id,
+  cardType: r.card_type === 'summon' ? 'summon' : 'chakra',
+  name: r.name,
+  imageUrl: `${origin}/api/custom-cards/${encodeURIComponent(r.id)}/image`,
+  createdAt: r.created_at,
+});
+
+/** GET /api/custom-cards (public) */
+export async function handleListCustomCards(request: Request, env: Env): Promise<{ cards: CustomCard[] }> {
+  await ensureCustomCardsTable(env.DB);
+  const res = await env.DB.prepare('SELECT id, card_type, name, created_at FROM custom_cards ORDER BY created_at DESC')
+    .all<{ id: string; card_type: string; name: string; created_at: string }>();
+  const origin = new URL(request.url).origin;
+  return { cards: (res.results ?? []).map((r) => customCardOut(origin, r)) };
+}
+
+/** GET /api/custom-cards/:id/image (public, CORS * so canvas / Holo Mask Editor never taint) */
+export async function handleGetCustomCardImage(env: Env, id: string): Promise<Response> {
+  await ensureCustomCardsTable(env.DB);
+  const row = await env.DB.prepare('SELECT image_data FROM custom_cards WHERE id = ? LIMIT 1')
+    .bind(id)
+    .first<{ image_data: string }>();
+  const m = row?.image_data.match(/^data:(image\/(?:webp|png|jpeg));base64,(.+)$/);
+  if (!m) {
+    return new Response(JSON.stringify({ error: 'Custom card not found' }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+    });
+  }
+  const bin = atob(m[2]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      'Content-Type': m[1],
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+}
+
 async function ensureBugReportsTable(db: CfD1Database): Promise<void> {
   await db
     .prepare(
@@ -870,6 +939,53 @@ export async function handleAdminRequest(
     const bugId = decodeURIComponent(bugMatch[1]);
     await env.DB.prepare('DELETE FROM bug_reports WHERE id = ?').bind(bugId).run();
     return { status: 200, body: { ok: true, id: bugId } };
+  }
+
+  // GET /api/admin/custom-cards (admin list; same shape as public)
+  if (method === 'GET' && pathname === '/api/admin/custom-cards') {
+    return { status: 200, body: await handleListCustomCards(request, env) as unknown as Record<string, unknown> };
+  }
+
+  // POST /api/admin/custom-cards  { cardType: 'chakra' | 'summon', name, imageData }
+  if (method === 'POST' && pathname === '/api/admin/custom-cards') {
+    let payload: Record<string, unknown>;
+    try { payload = (await request.json()) as Record<string, unknown>; }
+    catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+    const cardType = payload.cardType;
+    if (cardType !== 'chakra' && cardType !== 'summon') return { status: 400, body: { error: "cardType must be 'chakra' or 'summon'" } };
+    const name = typeof payload.name === 'string' ? payload.name.trim() : '';
+    if (name.length < 1 || name.length > 60) return { status: 400, body: { error: 'Card name must be 1-60 characters' } };
+    const imageData = typeof payload.imageData === 'string' ? payload.imageData.trim() : '';
+    const im = imageData.match(/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/);
+    if (!im) return { status: 400, body: { error: 'imageData must be a WebP, PNG, or JPEG data URL' } };
+    if (imageData.length > MAX_CUSTOM_CARD_CHARS) return { status: 413, body: { error: 'Card image is too large (max ~900KB)' } };
+    await ensureCustomCardsTable(env.DB);
+    const id = `cc_${Date.now().toString(36)}_${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}`;
+    const createdAt = new Date().toISOString();
+    await env.DB.prepare(
+      'INSERT INTO custom_cards (id, card_type, name, image_data, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).bind(id, cardType, name, imageData, admin.username, createdAt).run();
+    return {
+      status: 201,
+      body: { card: customCardOut(url.origin, { id, card_type: cardType, name, created_at: createdAt }) },
+    };
+  }
+
+  // DELETE /api/admin/custom-cards/:id
+  const ccDel = pathname.match(/^\/api\/admin\/custom-cards\/([^/]+)$/);
+  if (method === 'DELETE' && ccDel) {
+    const cardId = decodeURIComponent(ccDel[1]);
+    await ensureCustomCardsTable(env.DB);
+    const stmts = [
+      env.DB.prepare('DELETE FROM custom_cards WHERE id = ?').bind(cardId),
+      env.DB.prepare("DELETE FROM custom_assets WHERE kind = 'holo_mask' AND name = ?").bind(cardId),
+    ];
+    await env.DB.batch(stmts);
+    for (const key of ['holo_gloss_overrides', 'holo_secondary_gloss_overrides']) {
+      const map = await readGlossMap(env.DB, key);
+      if (cardId in map) { delete map[cardId]; await writeGlossMap(env.DB, key, map); }
+    }
+    return { status: 200, body: { ok: true, id: cardId } };
   }
 
   return { status: 404, body: { error: 'Admin endpoint not found' } };

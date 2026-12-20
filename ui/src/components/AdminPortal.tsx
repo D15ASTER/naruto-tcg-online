@@ -3,9 +3,10 @@ import { CARDS } from '../../../data/cards';
 import { apiFetch, type AuthUser, type UserRole } from '../lib/auth';
 import { getSiteData, refreshSiteData, type PublicSiteData, type SiteConfig } from '../lib/siteConfig';
 import { HoloMaskEditor } from './HoloMaskEditor';
+import { CustomCardCreator } from './CustomCardCreator';
 import { CloseIcon, RefreshIcon, ShieldIcon, TrashIcon, UploadIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'masks' | 'news' | 'bugs' | 'site';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'masks' | 'news' | 'bugs' | 'site';
 
 interface AdminBugReport {
   id: string;
@@ -74,6 +75,8 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 
 export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('overview');
+  const [maskArtId, setMaskArtId] = useState<string | undefined>();
+  const failMsg = useCallback((m: string) => { setErr(m); setNotice(null); }, []);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -386,6 +389,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     ['users', 'Users'],
     ['matches', 'Matches'],
     ['assets', 'Assets & Cards'],
+    ['cards', 'Custom Cards'],
     ['masks', 'Holo Masks'],
     ['news', 'News'],
     ['bugs', openBugCount > 0 ? `Bugs (${openBugCount})` : 'Bugs'],
@@ -408,7 +412,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
         <nav className="adm-tabs" role="tablist">
           {TABS.map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { if (k !== 'masks') setMaskArtId(undefined); setTab(k); }}>
               {label}
             </button>
           ))}
@@ -585,7 +589,9 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
             </section>
           )}
 
-          {tab === 'masks' && <HoloMaskEditor />}
+          {tab === 'masks' && <HoloMaskEditor initialArtId={maskArtId} />}
+
+          {tab === 'cards' && <CustomCardCreator fail={failMsg} flash={(m) => { setNotice(m); setErr(null); }} onEditMask={(id) => { setMaskArtId(id); setTab('masks'); }} />}
           {tab === 'site' && (
             <section className="adm-sec">
               <form className="adm-form" onSubmit={handleSaveSiteConfig}>
