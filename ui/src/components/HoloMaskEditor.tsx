@@ -92,12 +92,12 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(art, 0, 0);
     if (!tint) return;
-    // Red tint where the mask is cut out (alpha 0).
+    // Invert colors where the mask is cut out (alpha 0) for high contrast on any card palette.
     const m = mask.getContext('2d')!.getImageData(0, 0, W, H).data;
     const t = ctx.getImageData(0, 0, W, H);
     const d = t.data;
     for (let i = 3; i < d.length; i += 4) if (m[i] < 128) {
-      d[i - 3] = d[i - 3] * 0.45 + 255 * 0.55; d[i - 2] = d[i - 2] * 0.45 + 30 * 0.55; d[i - 1] = d[i - 1] * 0.45 + 30 * 0.55;
+      d[i - 3] = 255 - d[i - 3]; d[i - 2] = 255 - d[i - 2]; d[i - 1] = 255 - d[i - 1];
     }
     ctx.putImageData(t, 0, 0);
   }, [tint]);
@@ -425,7 +425,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
           <button type="button" aria-label="Reset view" onClick={resetView}>{Math.round(view.s * 100)}%</button>
           <button type="button" aria-label="Zoom in" disabled={view.s >= 4} onClick={() => stepZoom(0.5)}>+</button>
           <i className="hme-pill-sep" aria-hidden="true" />
-          <button type="button" className={tint ? 'on' : ''} aria-pressed={tint} onClick={() => setTint((v) => !v)}>Tint</button>
+          <button type="button" className={tint ? 'on' : ''} aria-pressed={tint} onClick={() => setTint((v) => !v)}>Overlay</button>
         </div>}
       </div>
 
