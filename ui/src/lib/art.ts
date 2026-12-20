@@ -21,7 +21,14 @@ export const getCustomAssets = (kind?: CustomAssetItem['kind']): CustomAssetItem
   kind ? customAssets.filter((a) => a.kind === kind) : customAssets;
 
 export const customAssetUrl = (id?: string): string | undefined => (id ? customById.get(id)?.url : undefined);
-export const assetDisplayName = (id: string): string => customById.get(id)?.name ?? id;
+/** Readable labels for full-art Extra Summon illustrations named by character. */
+const SUMMON_ALT_NAMES: Record<string, string> = {
+  'sakura-haruno': 'Sakura Haruno', tayuya: 'Tayuya', 'rock-lee': 'Rock Lee', tenten: 'Tenten', temari: 'Temari', 'neji-hyuga': 'Neji Hyuga',
+  kankuro: 'Kankuro', sasori: 'Sasori', gamabunta: 'Gamabunta', 'tsunade-jiraiya': 'Tsunade & Jiraiya', 'hinata-hyuga': 'Hinata Hyuga',
+  'minato-namikaze': 'Minato Namikaze', konan: 'Konan', 'naruto-ninetails': 'Naruto (Nine-Tails)', 'itachi-uchiha': 'Itachi Uchiha',
+  'sasuke-kirin': 'Sasuke (Kirin)', 'gaara-sand': 'Gaara', 'team-7': 'Team 7',
+};
+export const assetDisplayName = (id: string): string => customById.get(id)?.name ?? SUMMON_ALT_NAMES[id] ?? id;
 
 export const ART = import.meta.glob<string>('../../../data/assets/**/*.webp', { eager: true, query: '?url', import: 'default' });
 export const artOf = (id: string) => {
@@ -69,9 +76,16 @@ export function deckCosmetics(deckKey: string, c: Cosmetics): Cosmetics {
 export const setDeckCosmetics = (c: Cosmetics, deckKey: string, patch: DeckCosmetics): Cosmetics =>
   ({ ...c, byDeck: { ...c.byDeck, [deckKey]: { ...c.byDeck?.[deckKey], ...patch } } });
 
-/** Per-deck cover: a chosen Summon art or any card id, else the deck's Leader art. */
-export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) =>
-  (c.deckCovers?.[deckKey] && summonArt(c.deckCovers[deckKey])) || cardArtFor(leaderId, deckCosmetics(deckKey, c));
+/** True when id is an Extra Summon option (card-backed summon, built-in alt art, or admin-uploaded summon asset). */
+export const isSummonCover = (id?: string): boolean =>
+  !!id && (getCard(id)?.type === 'summon' || SUMMON_ALTS.includes(id) || customById.get(id)?.kind === 'summon');
+/** Per-deck cover: always a full-art Extra Summon option. A chosen Summon cover wins; otherwise (none chosen, or a legacy card cover) a Leader-matched default. */
+export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) => {
+  const id = c.deckCovers?.[deckKey];
+  if (isSummonCover(id)) return summonArt(id!);
+  const base = LEADER_ALT_BASE[leaderId] ?? leaderId;
+  return summonArt(base === 'N-001' ? 'naruto-ninetails' : base === 'N-012' ? 'sasuke-kirin' : base === 'ST03-001' ? 'gaara-sand' : 'team-7');
+};
 /** Base Leader id for a Leader Alt Art cover (ST01-001 -> N-001), used for holo color. */
 export const LEADER_ALT_BASE: Record<string, string> = { 'ST01-001': 'N-001', 'ST02-001': 'N-012' };
 export const summonArt = (id: string) => customAssetUrl(id) ?? artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');

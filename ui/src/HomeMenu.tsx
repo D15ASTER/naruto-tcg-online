@@ -11,7 +11,7 @@ import { AdminPortal } from './components/AdminPortal';
 import { deleteAccount, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, leaderSkin, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, LEADER_ALT_BASE, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
+import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty }
 type View = 'main' | 'decks' | 'gallery' | 'rules';
@@ -56,9 +56,6 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   const PLAYABLE = allDecks(customDecks.filter((d) => validateDeck(d).ok));
   const deck = DECKS.find((d) => d.key === setup.you) ?? DECKS[0];
   const leader = requireCard(deck.leaderId);
-  const heroAlt = LEADER_ALT_BASE[cosmetics.deckCovers?.[deck.key] ?? ''];
-  const dc = deckCosmetics(deck.key, cosmetics); // active deck's cosmetics
-  const heroCover = cosmetics.deckCovers?.[deck.key];
 
   return (
     <div className="app"><main className={'frame home' + (view === 'main' ? ' lobby' : '') + ' lc-' + (leader.color ?? 'red')}>
@@ -88,8 +85,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </div>
         )}
         <section className="hm-hero">
-          <img className={'hm-hero-art' + (heroCover && heroCover !== leader.id ? ' cover' : '')} src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
-          {(heroAlt || ((!heroCover || heroCover === leader.id) && (leaderSkin(leader.id, dc) || leader.id === 'ST03-001'))) && <span className={'hm-hero-holo chase foil-alt el-' + ((heroAlt ? skinColor(heroAlt) : leader.color) ?? 'red')} aria-hidden="true" />}
+          <img className="hm-hero-art cover" src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
             <h2>{getCardDisplayName(leader)}</h2>
@@ -496,17 +492,9 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, onClose }: { deckK
       </div>
       {tab === 'cover' && (() => { const allSummonIds = [...SUMMON_COVERS, ...getCustomAssets('summon').map((a) => a.id)]; return <>
         <section className="hm-cover">
-          <h3>Cards in this Deck</h3>
-          <div className="hm-covers" role="radiogroup" aria-label="Cards in this deck">
-            {tile('', artOf(cd.leaderId), 'Leader (Default)', !cur || cur === cd.leaderId, () => pickCover(''))}
-            {(CARD_SKIN_OPTIONS[cd.leaderId] ?? []).map((id) => tile(id, artOf(id), 'Leader Alt Art', cur === id, () => pickCover(id), skinColor(cd.leaderId)))}
-            {Object.keys(cd.counts).filter((id) => id !== cd.leaderId).map((id) => tile(id, artOf(id), getCardDisplayName(requireCard(id)) ?? id, cur === id, () => pickCover(id)))}
-          </div>
-        </section>
-        <section className="hm-cover">
           <h3>Extra Summon Cards</h3>
           <div className="hm-covers" role="radiogroup" aria-label="Extra Summon cards">
-            {allSummonIds.map((id) => tile(id, summonArt(id), assetDisplayName(id), cur === id, () => pickCover(id)))}
+            {allSummonIds.map((id) => tile(id, summonArt(id), assetDisplayName(id), isSummonCover(cur) ? cur === id : deckCoverArt(cd.key, cd.leaderId, cosmetics) === summonArt(id), () => pickCover(id)))}
           </div>
         </section>
       </>; })()}
