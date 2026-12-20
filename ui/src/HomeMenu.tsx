@@ -6,7 +6,7 @@ import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { chaseTier, chaseFoil } from './RarityDemo';
 import { NarutoHoloCard } from './components/NarutoHoloCard';
-import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
+import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, type AuthUser } from './lib/auth';
@@ -143,38 +143,45 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
         <nav className="hm-grid" aria-label="Menu">
-          {([['decks', 'Deck Builder', DECKS.length + ' decks'], ['gallery', 'Card Gallery', CARDS.length + ' cards'],
-            ['rules', 'Rules & Guide', 'Cheat sheet']] as const).map(([v, t, d]) => (
+          {([['decks', 'Deck Builder', DECKS.length + ' decks'], ['gallery', 'Card Gallery', CARDS.length + ' cards']] as const).map(([v, t, d]) => (
             <button type="button" key={v} className={'hm-tile t-' + v} onClick={() => setView(v)}>
               <span className="hm-badge"><TileIcon v={v} /></span>
               <b>{t}</b><small>{d}</small>
               <ChevronRightIcon className="hm-chev" />
             </button>
           ))}
+          <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => siteData.news && setModal('news')}>
+            <span className="hm-badge"><NewsIcon /></span>
+            <b>News &amp; Announcements</b><small>{siteData.news?.title || 'Latest updates'}</small>
+            <ChevronRightIcon className="hm-chev" />
+          </button>
+          <button type="button" className="hm-tile hm-tab" onClick={() => setView('rules')}>
+            <span className="hm-badge"><ScrollIcon /></span><b>How to Play / Rules</b>
+          </button>
+          <button type="button" className="hm-tile hm-tab" onClick={() => setModal('settings')}>
+            <span className="hm-badge"><SettingsIcon /></span><b>Settings</b>
+          </button>
+          <a className="hm-tile hm-tab" href={siteData.config.x_url || 'https://x.com/NarutoTCGOnline'} target="_blank" rel="noopener noreferrer" aria-label="Socials: Naruto TCG Online on X">
+            <span className="hm-badge"><XLogoIcon /></span><b>Socials</b><small>@NarutoTCGOnline</small>
+          </a>
+          {donationUrl ? (
+            <a className="hm-tile hm-tab t-donate" href={donationUrl} target="_blank" rel="noopener noreferrer">
+              <span className="hm-badge"><KofiIcon /></span><b>Donate</b>
+            </a>
+          ) : (
+            <button type="button" className="hm-tile hm-tab t-donate" onClick={() => setModal('support')}>
+              <span className="hm-badge"><KofiIcon /></span><b>Donate</b>
+            </button>
+          )}
         </nav>
         <footer className="hm-foot">
           {siteData.config.site_tagline && <p className="hm-tagline">{siteData.config.site_tagline}</p>}
           <div className="hm-foot-acts">
-            {siteData.news && (
-              <button type="button" className={'hm-foot-btn' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>
-                <NewsIcon />News
-              </button>
-            )}
             <button type="button" className="hm-foot-btn" onClick={() => setModal('bug')}>
               <BugIcon />Report a Bug
             </button>
-            {donationUrl ? (
-              <a className="hm-foot-btn support" href={donationUrl} target="_blank" rel="noopener noreferrer">
-                <HeartIcon />Support
-              </a>
-            ) : (
-              <button type="button" className="hm-foot-btn support" onClick={() => setModal('support')}>
-                <HeartIcon />Support
-              </button>
-            )}
           </div>
           <div className="hm-socials">
-            <a href={siteData.config.x_url || 'https://x.com/NarutoTCGOnline'} target="_blank" rel="noopener noreferrer" aria-label="Naruto TCG Online on X"><XLogoIcon />@NarutoTCGOnline</a>
             <a href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-sim'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub"><GitHubIcon />GitHub</a>
           </div>
           <a className="hm-privacy" href="/privacy">Privacy Policy</a>
