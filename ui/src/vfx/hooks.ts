@@ -1,7 +1,5 @@
 // Character VFX hook points. The board calls onCardActionVfx for every engine event (state.events).
-import { getCard } from '../../../data/cards';
 import type { PlayerId } from '../../../engine';
-import { chaseTier } from '../RarityDemo';
 // Finishing-touches phase: registerCharacterVfx('N-003', (kind, e) => ...) adds a unique animation per card.
 import type { GameEvent, GameEventType } from '../../../engine';
 
@@ -24,18 +22,13 @@ export function onCardActionVfx(event: GameEvent): VfxKind | null {
 }
 
 export type BattleCue =
-  | { key: number; kind: 'manga' | 'alt'; color: string }
   | { key: number; kind: 'slash' }
   | { key: number; kind: 'hit'; side: PlayerId; amount: number }
   | { key: number; kind: 'chakra'; side: PlayerId };
 
-/** Master Duel battle cues for one engine event. skinOf maps a card id to the skin the owner shows (player skins only). */
-export function battleCues(e: GameEvent, skinOf: (cardId: string, owner: GameEvent['player']) => string): BattleCue[] {
+/** Master Duel battle cues for one engine event. */
+export function battleCues(e: GameEvent): BattleCue[] {
   const foe: PlayerId = e.player === 'p1' ? 'p2' : 'p1';
-  if ((e.type === 'summon' || e.type === 'ex_summon') && e.cardId) {
-    const tier = chaseTier(skinOf(e.cardId, e.player));
-    return tier ? [{ key: e.seq, kind: tier, color: getCard(e.cardId)?.color ?? 'red' }] : [];
-  }
   if (e.type === 'attack_declared') return [{ key: e.seq, kind: 'slash' }];
   if (e.type === 'damage' && e.amount) return [{ key: e.seq, kind: 'hit', side: foe, amount: e.amount }];
   // life_change from effects; combat leader damage already arrives as a 'damage' event.

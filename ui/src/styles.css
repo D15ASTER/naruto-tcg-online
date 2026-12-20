@@ -535,16 +535,6 @@ html.duel-lock, body.duel-lock { overflow: hidden; overscroll-behavior: none; wi
 /* ---------- Master Duel battle VFX (non-blocking) ---------- */
 .bvfx { position: absolute; inset: 0; z-index: 28; pointer-events: none; overflow: hidden; --sig: #ffd86a; }
 .bvfx i { position: absolute; display: block; }
-.bv-dim { inset: 0; background: radial-gradient(circle, rgba(0,0,0,.35), rgba(0,0,0,.7)); animation: fxdim .7s ease-out both; }
-.bvfx-manga .rd-ring { --sig: #ef4444; }
-.bvfx-manga.el-blue .rd-ring { --sig: #2f8cff; }
-.bvfx-alt.el-blue, .bvfx-alt.el-blue .rd-pring { --sig: #22c7ff; }
-.bvfx-alt.el-green, .bvfx-alt.el-green .rd-pring { --sig: #22c55e; }
-.bvfx-alt .rd-pring { --sig: #ef4444; }
-.bv-surge { left: 50%; top: 55%; width: 90%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--sig) 70%, transparent) 0 2deg, transparent 2deg 14deg);
-  -webkit-mask-image: radial-gradient(circle, transparent 30%, #000 55%, transparent 72%); mask-image: radial-gradient(circle, transparent 30%, #000 55%, transparent 72%);
-  animation: rays .65s cubic-bezier(.2,.8,.3,1) both; }
 .bvfx-slash i { left: -10%; top: 50%; width: 120%; height: 14px; rotate: -28deg; transform-origin: left center;
   background: linear-gradient(90deg, transparent, #fff 25%, #ffd86a 50%, #fff 75%, transparent); box-shadow: 0 0 22px #ffd86a, 0 0 44px rgba(255,255,255,.6);
   clip-path: polygon(0 50%, 10% 15%, 50% 0, 90% 20%, 100% 50%, 90% 80%, 50% 100%, 10% 85%); animation: bslash .38s cubic-bezier(.2,.8,.2,1) both; }

@@ -225,7 +225,7 @@ export function App() {
   useEffect(() => {
     for (const e of s.events) {
       const kind = onCardActionVfx(e);
-      if (kind) setFx({ kind, key: e.seq });
+      if (kind && kind !== 'summon' && kind !== 'ex_summon') setFx({ kind, key: e.seq });
       if (e.type === 'turn_start') { setBanner({ text: s.activePlayer === YOU ? 'YOUR TURN' : 'OPPONENT TURN', key: e.seq }); sfx.playTurn(); }
       if (e.type === 'summon' || e.type === 'ex_summon') sfx.playSummon(e.cardId ? chaseTier(skin(e.cardId, e.player)) ?? undefined : undefined);
       else if (e.type === 'set_support') sfx.playSnap();
@@ -241,7 +241,7 @@ export function App() {
     }
     // Skip effect life_change that duplicates a combat leader hit already reported as 'damage'.
     const combatLeader = s.events.some((e) => e.type === 'damage' && e.detail === 'leader');
-    const next = s.events.filter((e) => !(combatLeader && e.type === 'life_change')).flatMap((e) => battleCues(e, skin));
+    const next = s.events.filter((e) => !(combatLeader && e.type === 'life_change')).flatMap((e) => battleCues(e));
     if (next.length) setCues((cur) => [...cur, ...next].slice(-8));
   }, [s]);
   useEffect(() => { if (!cues.length) return; const t = setTimeout(() => setCues([]), 900); return () => clearTimeout(t); }, [cues]);
@@ -691,12 +691,7 @@ export function App() {
         {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppName} reconnecting…</div>}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{callout.text}</div>}
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
-        {cues.map((c) => c.kind === 'manga' || c.kind === 'alt' ? (
-          <div key={c.key} className={'bvfx bvfx-' + c.kind + ' el-' + c.color} aria-hidden="true">
-            <i className="bv-dim" />
-            {c.kind === 'manga' ? <><i className="rd-rays" /><i className="rd-ring" /><i className="rd-slash" /></> : <><i className="rd-pring" /><i className="bv-surge" /></>}
-          </div>
-        ) : c.kind === 'slash' ? <div key={c.key} className="bvfx bvfx-slash" aria-hidden="true"><i /></div>
+        {cues.map((c) => c.kind === 'slash' ? <div key={c.key} className="bvfx bvfx-slash" aria-hidden="true"><i /></div>
           : c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
 
         {sel && selCard && (
