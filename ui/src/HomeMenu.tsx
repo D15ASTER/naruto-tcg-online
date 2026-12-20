@@ -124,6 +124,8 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         )}
         <section className="hm-hero">
           <img className="hm-hero-art cover" src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
+        </section>
+        <div className="hm-front">
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
             <h2>{getCardDisplayName(leader)}</h2>
@@ -133,7 +135,6 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
               <button type="button" className="hm-swap hm-hero-edit" aria-label={'Customize deck ' + deck.name} onClick={() => setCoverFor(deck.key)}><PencilIcon />Customize</button>
             </div>
           </div>
-        </section>
         <div className="hm-cta">
           <div className="hm-cta-row">
             <button type="button" className="hm-solo" onClick={() => setModal('setup')}><Icon n="duel" /><span>Solo Duel</span><ChevronRightIcon className="hm-chev" /></button>
@@ -179,6 +180,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <a className="hm-privacy" href="/privacy">Privacy Policy</a>
           <p className="hm-legal">Unofficial fan-made simulator. Not affiliated with Bandai, Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All rights belong to their respective owners.</p>
         </footer>
+        </div>
       </> : <>
         <header className="hm-head sub">
           <button type="button" className="hm-back" onClick={() => (view === 'decks' && editing ? setEditing(null) : setView('main'))}><ChevronLeftIcon />{view === 'decks' && editing ? 'Decks' : 'Home'}</button>

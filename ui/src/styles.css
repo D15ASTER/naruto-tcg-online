@@ -1378,3 +1378,15 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .rps-order { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .rps-order .btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; padding: 10px 14px; }
 .rps-order .btn small { font: 500 11px/1.2 'Fira Sans', sans-serif; opacity: .82; letter-spacing: 0; text-transform: none; }
+
+/* ---------- Home lobby: deck art + top bar stay pinned; plate, fade and menu scroll over them ---------- */
+.frame.home.lobby { --hh: clamp(400px, 55.2dvh, 494px); overflow: hidden; } /* the .hm-front layer scrolls instead */
+.frame.home.lobby .hm-hero::after { background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 10%, rgba(11,13,16,0) 19%, rgba(11,13,16,0) 100%),
+    linear-gradient(90deg, rgba(11,13,16,.7) 0%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 84%, rgba(11,13,16,.55) 100%); } /* bottom fade moved to .hm-front so it scrolls with the menu */
+.frame.home.lobby > .hm-front:not(.hm-seal) { position: relative; z-index: 2; flex: 1 1 auto; min-height: 0; margin-top: calc(56px - var(--hh)); /* starts at the bottom of the top bar / banner */
+  display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+.frame.home.lobby .hm-front::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: -56px; height: 400vh; pointer-events: none;
+  background: linear-gradient(180deg, rgba(11,13,16,0) 0, rgba(11,13,16,0) calc(var(--hh) - 135px), rgba(11,13,16,.28) calc(var(--hh) - 95px), rgba(11,13,16,.65) calc(var(--hh) - 60px),
+    rgba(11,13,16,.92) calc(var(--hh) - 34px), #0b0d10 calc(var(--hh) - 16px), #0b0d10 100%); }
+.frame.home.lobby .hm-front > .hm-plate { position: relative; left: auto; right: auto; bottom: auto; flex: none; height: calc(var(--hh) - 56px);
+  display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 14px; }
