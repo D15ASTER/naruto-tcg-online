@@ -1375,7 +1375,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .frame.home.lobby .hm-front::before { content: none; }
 .frame.home.lobby .hm-front > .hm-plate { position: relative; left: auto; right: auto; bottom: auto; flex: none; height: calc(var(--hh) - 56px);
   display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 14px;
-  background: linear-gradient(180deg, rgba(11,13,16,0) 0, rgba(11,13,16,0) calc(100% - 105px), rgba(11,13,16,.32) calc(100% - 86px), rgba(11,13,16,.74) calc(100% - 66px), #0b0d10 calc(100% - 48px), #0b0d10 100%); }
+  background: linear-gradient(180deg, rgba(11,13,16,0) 0, rgba(11,13,16,0) calc(100% - 210px), rgba(11,13,16,.28) calc(100% - 170px), rgba(11,13,16,.68) calc(100% - 135px), rgba(11,13,16,.92) calc(100% - 115px), #0b0d10 calc(100% - 105px), #0b0d10 100%); }
 .frame.home.lobby .hm-front > :not(.hm-plate) { flex: none; background: #0b0d10; margin-top: 0; }
 .frame.home.lobby .hm-front > .hm-grid { padding-top: 10px; }
 .frame.home.lobby .hm-front > .hm-foot { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
