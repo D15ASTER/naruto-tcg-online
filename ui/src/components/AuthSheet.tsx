@@ -92,7 +92,7 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
             {mode === 'login' ? (
               <label className="auth-field">
                 <span>Username</span>
-                <input type="text" autoComplete="username" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="Username (or admin email)" />
+                <input type="text" autoComplete="username" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="Username" />
               </label>
             ) : (
               <>
