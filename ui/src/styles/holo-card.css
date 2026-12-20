@@ -251,31 +251,32 @@
   background-image:
     url('../assets/foil/rogue-monogram.png'),
     repeating-linear-gradient(118deg,
-      rgba(184,122,16,.18) 0% 14%,
-      rgba(236,176,36,.64) 20%,
-      rgba(255,232,124,1) 24%,
-      rgba(255,255,246,1) 27%,
-      rgba(255,222,88,.96) 30%,
-      rgba(212,146,20,.46) 35%,
-      rgba(156,98,10,.16) 42% 60%,
-      rgba(255,238,158,.9) 66%,
-      rgba(255,255,248,1) 68.5%,
-      rgba(255,220,82,.86) 71%,
-      rgba(156,98,10,.18) 78% 100%),
+      rgba(212,146,16,.06) 0% 15%,
+      rgba(238,176,28,.34) 21%,
+      rgba(255,216,74,.62) 25%,
+      rgba(255,246,196,.72) 27.5%,
+      rgba(246,192,42,.54) 30%,
+      rgba(204,136,14,.18) 36%,
+      rgba(186,120,10,.05) 44% 60%,
+      rgba(255,218,86,.52) 66%,
+      rgba(255,248,204,.68) 68.5%,
+      rgba(242,184,34,.46) 71%,
+      rgba(186,120,10,.06) 78% 100%),
     linear-gradient(62deg,
-      rgba(184,122,16,.26) 0%,
-      rgba(232,168,32,.54) 30%,
-      rgba(255,244,176,.98) 50%,
-      rgba(232,168,32,.54) 70%,
-      rgba(184,122,16,.26) 100%);
+      rgba(204,136,14,.08) 0%,
+      rgba(236,174,28,.24) 32%,
+      rgba(255,228,118,.52) 50%,
+      rgba(236,174,28,.24) 68%,
+      rgba(204,136,14,.08) 100%);
   background-blend-mode: normal, screen, normal;
-  background-size: 134px 134px, 320% 320%, 240% 240%;
+  background-size: 136px 136px, 320% 320%, 240% 240%;
   background-position:
     calc(var(--background-x) * 0.35) calc(var(--background-y) * 0.35),
     var(--background-x) var(--background-y),
     calc(100% - var(--background-y)) var(--background-x);
-  filter: brightness(calc((var(--pointer-from-center) * .48) + 1.06)) contrast(1.22) saturate(1.18);
-  --shine-strength: .96;
+  mix-blend-mode: normal;
+  filter: brightness(1.04) contrast(1.12) saturate(1.22);
+  --shine-strength: .88;
 }
 
 .naruto-holo-card[data-foil='gold-holo']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine:not(.card__shine--secondary) {
