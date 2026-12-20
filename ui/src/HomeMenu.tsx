@@ -124,7 +124,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <a href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-sim'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub"><GitHubIcon />GitHub</a>
           </div>
           <a className="hm-privacy" href="/privacy">Privacy Policy</a>
-          <p className="hm-legal">Unofficial, non-commercial fan-made simulator. Not affiliated with, endorsed, or sponsored by Bandai Co., Ltd., Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All Naruto characters, card artwork, names, and trademarks belong to their respective owners.</p>
+          <p className="hm-legal">Unofficial fan-made simulator. Not affiliated with Bandai, Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All rights belong to their respective owners.</p>
         </footer>
       </> : <>
         <header className="hm-head sub">

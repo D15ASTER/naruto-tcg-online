@@ -1180,7 +1180,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .frame.home.lobby .hm-banner { margin: 8px 18px 0; }
 
 /* Hero: full-bleed art, no card box, fades into #0b0d10 */
-.frame.home.lobby .hm-hero { z-index: 1; height: clamp(320px, 44.5dvh, 400px); margin-top: -56px; border-radius: 0; background: #0b0d10; box-shadow: none; }
+.frame.home.lobby .hm-hero { z-index: 1; height: clamp(360px, 49.5dvh, 444px); margin-top: -56px; border-radius: 0; background: #0b0d10; box-shadow: none; }
 .frame.home.lobby .hm-hero::before { content: none; }
 .frame.home.lobby .hm-hero::after { z-index: 2; box-shadow: none;
   background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 12%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 50%, rgba(11,13,16,.72) 76%, #0b0d10 100%),
@@ -1230,6 +1230,9 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .frame.home.lobby .t-rules b { align-self: flex-start; margin-top: 4px; }
 
 /* Footer */
-.frame.home.lobby .hm-foot { margin-top: auto; gap: 6px; padding: 16px 18px max(16px, env(safe-area-inset-bottom)); border-top: 0; }
+.frame.home.lobby .hm-foot { margin-top: auto; gap: 3px; padding: 12px 18px max(10px, env(safe-area-inset-bottom)); border-top: 0; }
+.frame.home.lobby .hm-socials a { min-height: 28px; padding: 0 10px; font-size: 11px; }
+.frame.home.lobby .hm-socials svg { width: 13px; height: 13px; }
+.frame.home.lobby .hm-privacy { font-size: 10.5px; padding: 2px 6px; }
 .frame.home.lobby .hm-socials a { min-height: 34px; background: #13151a; border-color: rgba(255,255,255,.08); box-shadow: none; }
-.frame.home.lobby .hm-legal { max-width: 360px; font-size: 10.5px; line-height: 1.4; }
+.frame.home.lobby .hm-legal { max-width: 360px; font-size: 10px; line-height: 1.35; }
