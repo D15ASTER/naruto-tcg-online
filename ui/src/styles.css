@@ -1368,12 +1368,13 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 /* ---------- Home lobby: deck art + top bar stay pinned; plate, fade and menu scroll over them ---------- */
 .frame.home.lobby { --hh: clamp(400px, 55.2dvh, 494px); overflow: hidden; }
 .frame.home.lobby .hm-hero { position: absolute; top: 0; left: 0; right: 0; height: var(--hh); margin-top: 0; z-index: 1; pointer-events: none; }
-.frame.home.lobby .hm-hero::after { background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 10%, rgba(11,13,16,0) 19%, rgba(11,13,16,0) 100%),
+.frame.home.lobby .hm-hero::after { background: linear-gradient(180deg, #0b0d10 0%, rgba(11,13,16,.86) 8%, rgba(11,13,16,.48) 18%, rgba(11,13,16,0) 32%, rgba(11,13,16,0) 100%),
     linear-gradient(90deg, rgba(11,13,16,.7) 0%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 84%, rgba(11,13,16,.55) 100%); }
-.frame.home.lobby > .hm-front:not(.hm-seal) { position: relative; z-index: 2; flex: 1 1 0; min-height: 0; margin-top: 0;
+.frame.home.lobby > .hm-head { position: relative; z-index: 5; flex: 0 0 auto; height: 56px; min-height: 56px; padding: 4px 18px 0; }
+.frame.home.lobby > .hm-front:not(.hm-seal) { position: absolute; top: calc(max(6px, env(safe-area-inset-top)) + 58px); left: 0; right: 0; bottom: 0; z-index: 2; margin-top: 0;
   display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
 .frame.home.lobby .hm-front::before { content: none; }
-.frame.home.lobby .hm-front > .hm-plate { position: relative; left: auto; right: auto; bottom: auto; flex: none; height: calc(var(--hh) - 56px);
+.frame.home.lobby .hm-front > .hm-plate { position: relative; left: auto; right: auto; bottom: auto; flex: none; height: calc(var(--hh) - 58px);
   display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 14px;
   background: linear-gradient(180deg, rgba(11,13,16,0) 0, rgba(11,13,16,0) calc(100% - 210px), rgba(11,13,16,.28) calc(100% - 170px), rgba(11,13,16,.68) calc(100% - 135px), rgba(11,13,16,.92) calc(100% - 115px), #0b0d10 calc(100% - 105px), #0b0d10 100%); }
 .frame.home.lobby .hm-front > :not(.hm-plate) { flex: none; background: #0b0d10; margin-top: 0; }
