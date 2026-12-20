@@ -211,3 +211,51 @@
   76%, 100% { transform: translate3d(420%, 0, 0) skewX(-24deg); opacity: 0; }
 }
 .reduced-fx .naruto-holo-card[data-foil='gold-holo'] .card__gold-sweep { display: none; }
+
+/* ---------- Micro-embossed etched foil plate layer ---------- */
+.naruto-holo-card .card__emboss {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  background-image:
+    radial-gradient(farthest-corner circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+      rgba(255, 255, 255, 0.95) 0%,
+      rgba(255, 255, 255, 0.45) 26%,
+      rgba(255, 255, 255, 0.08) 68%),
+    repeating-linear-gradient(125deg,
+      rgba(255, 92, 168, 0.85) 0%,
+      rgba(255, 224, 96, 0.9) 14%,
+      rgba(96, 255, 198, 0.9) 28%,
+      rgba(104, 188, 255, 0.9) 42%,
+      rgba(210, 128, 255, 0.85) 56%,
+      rgba(255, 255, 255, 0.92) 70%,
+      rgba(255, 92, 168, 0.85) 84%);
+  background-size: 100% 100%, 260% 260%;
+  background-position: 50% 50%, var(--background-x, 50%) var(--background-y, 50%);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.18 + var(--pointer-from-center, 0) * 0.72);
+  filter: contrast(1.25) brightness(1.08);
+  transition: opacity 0.22s ease;
+}
+.naruto-holo-card[data-foil='gold-holo'] .card__emboss {
+  background-image:
+    radial-gradient(farthest-corner circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+      rgba(255, 250, 220, 0.96) 0%,
+      rgba(255, 214, 92, 0.55) 28%,
+      rgba(218, 156, 24, 0.1) 68%),
+    linear-gradient(125deg,
+      rgba(218, 156, 24, 0.9) 0%,
+      rgba(255, 232, 140, 0.96) 35%,
+      rgba(255, 252, 230, 0.98) 50%,
+      rgba(235, 178, 42, 0.92) 68%,
+      rgba(218, 156, 24, 0.88) 100%);
+  mix-blend-mode: screen;
+  opacity: calc(0.14 + var(--pointer-from-center, 0) * 0.78);
+}
+.reduced-fx .naruto-holo-card .card__emboss { opacity: 0.22; }

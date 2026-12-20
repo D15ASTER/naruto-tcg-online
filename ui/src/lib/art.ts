@@ -71,6 +71,18 @@ export function setHoloSecondaryGlossOverrides(m: unknown): void {
 export const getHoloSecondaryGlossOverride = (artId: string): string | undefined => holoSecondaryGloss[artId];
 
 export const getSavedHoloMaskIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId).map((a) => a.id);
+/** Micro-embossed foil plate asset for a displayed art id (stored under holo_mask with __emboss suffix). */
+export function getHoloEmbossUrl(artId: string): string | undefined {
+  if (!artId) return undefined;
+  const keys = isGoldHoloId(artId) ? [artId + '__emboss', artId.slice(0, -5) + '__emboss'] : [artId + '__emboss'];
+  for (const key of keys) {
+    let best: CustomAssetItem | undefined;
+    for (const a of customAssets) if (a.kind === 'holo_mask' && a.name === key && (!best || (a.createdAt ?? 0) >= (best.createdAt ?? 0))) best = a;
+    if (best?.url) return new URL(best.url, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href;
+  }
+  return undefined;
+}
+export const getSavedHoloEmbossIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId + '__emboss').map((a) => a.id);
 
 export const customAssetUrl = (id?: string): string | undefined => (id ? customById.get(id)?.url : undefined);
 /** Readable labels for full-art Extra Summon illustrations named by character. */

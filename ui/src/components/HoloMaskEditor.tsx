@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CARDS, getCard, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloGlossOverride, getHoloSecondaryGlossOverride, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getHoloGlossOverride, getHoloSecondaryGlossOverride, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { HOLOSPOT_FINISH_OPTIONS, type HolospotFinish } from './holospotFinishes';
+import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, type EmbossOptions, type EmbossStyle } from '../lib/embossGenerator';
 
 const W = 354, H = 516; // 59:86 card ratio, crisp but fast on iPhone
 type Gloss = HoloRarity | HolospotFinish | 'gold-holo' | 'auto';
@@ -53,7 +54,11 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     if (e) { initialDone.current = true; setSel(e); }
   }, [initialArtId, entries]);
   const [tool, setTool] = useState<Tool>('cut');
-  const [dockTab, setDockTab] = useState<'mask' | 'gloss'>('mask');
+  const [dockTab, setDockTab] = useState<'mask' | 'gloss' | 'emboss'>('mask');
+  const [embossOpts, setEmbossOpts] = useState<EmbossOptions>({ style: 'mew-dual', density: 5, angle: 35, warp: 4, seed: 42 });
+  const [embossUrl, setEmbossUrl] = useState<string | null>(null);
+  const [embossDirty, setEmbossDirty] = useState(false);
+  const embossFileRef = useRef<HTMLInputElement>(null);
   const [wandRestores, setWandRestores] = useState(false);
   const [brush, setBrush] = useState(24);
   const [brushOffset, setBrushOffset] = useState(32); // screen px the brush sits above the finger
@@ -157,7 +162,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     if (!sel) return;
     let alive = true;
     setLoading(true); setMsg(null); setPreview(false); resetView();
-    undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setSecondary(savedSecondary(sel.artId));
+    undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setSecondary(savedSecondary(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false);
     (async () => {
       const art = mk(), mask = mk();
       const actx = art.getContext('2d')!, mctx = mask.getContext('2d')!;
@@ -364,6 +369,54 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     finally { setBusy(false); }
   };
 
+  const runEmboss = (next: EmbossOptions) => {
+    setEmbossOpts(next);
+    const url = generateEmbossPlate(maskRef.current, next);
+    setEmbossUrl(url);
+    setEmbossDirty(true);
+    setPreviewUrl(exportMask());
+    setPreview(true);
+  };
+  const onEmbossUpload = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setEmbossUrl(reader.result);
+        setEmbossDirty(true);
+        setPreviewUrl(exportMask());
+        setPreview(true);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+  const saveEmboss = async () => {
+    if (!sel || !embossUrl) return;
+    setBusy(true); setMsg(null);
+    try {
+      await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__emboss', dataUrl: embossUrl }) });
+      await refreshSiteData(true);
+      setEmbossDirty(false);
+      bump((n) => n + 1);
+      setMsg({ ok: true, text: 'Micro-emboss saved for ' + sel.artId + '.' });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Emboss save failed' }); }
+    finally { setBusy(false); }
+  };
+  const removeEmboss = async () => {
+    if (!sel) return;
+    const ids = getSavedHoloEmbossIds(sel.artId);
+    setEmbossUrl(null); setEmbossDirty(false);
+    if (!ids.length) { setMsg({ ok: true, text: 'Cleared unsaved emboss.' }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      for (const id of ids) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+      await refreshSiteData(true);
+      bump((n) => n + 1);
+      setMsg({ ok: true, text: 'Micro-emboss removed for ' + sel.artId + '.' });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Remove emboss failed' }); }
+    finally { setBusy(false); }
+  };
+
   const savedMasks = new Set(getCustomAssets('holo_mask').map((a) => a.name));
   const q = query.trim().toLowerCase();
   const list = entries.filter((e) => (!q || e.artId.toLowerCase().includes(q) || e.label.toLowerCase().includes(q) || e.tag.toLowerCase().includes(q)) && (!onlyMasked || !!getHoloMaskUrl(e.artId)));
@@ -391,7 +444,8 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
   );
 
   const selectTool = (t: Tool) => { setTool(t); setDockTab('mask'); if (preview) setPreview(false); };
-  const showGloss = preview || dockTab === 'gloss';
+  const showEmboss = dockTab === 'emboss';
+  const showGloss = !showEmboss && (preview || dockTab === 'gloss');
 
   return (
     <section className="hme-ws" aria-label="Holo Mask Editor">
@@ -409,7 +463,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
         {loading && <div className="hme-toast">Loading card…</div>}
         {!loading && msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
         {preview
-          ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl} glossOverride={gloss} secondaryGlossOverride={secondary === 'none' ? null : secondary}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
+          ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl} embossOverrideUrl={embossUrl} glossOverride={gloss} secondaryGlossOverride={secondary === 'none' ? null : secondary}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
           : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setCur(null)}>
             <canvas ref={viewRef} width={W} height={H} className="hme-canvas" style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')', cursor: tool === 'pan' ? 'grab' : undefined }} />
             {cur && <>
@@ -436,9 +490,18 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'wand' ? ' on' : '')} onClick={() => selectTool('wand')}>Wand</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'pan' ? ' on' : '')} onClick={() => selectTool('pan')}>Pan</button>
           <button type="button" className={'hm-chip' + (showGloss ? ' on' : '')} onClick={() => setDockTab((t) => (t === 'gloss' && !preview ? 'mask' : 'gloss'))}>Gloss</button>
+          <button type="button" className={'hm-chip' + (showEmboss ? ' on' : '')} onClick={() => { setDockTab('emboss'); if (!embossUrl) runEmboss(embossOpts); else { setPreviewUrl(exportMask()); setPreview(true); } }}>Emboss</button>
         </div>
 
-        {showGloss ? (
+        {showEmboss ? (
+          <div className="hme-ctx hme-ctx-emboss" role="group" aria-label="Micro-emboss generator">
+            <select className="pvp-input hme-sel" aria-label="Emboss pattern" value={embossOpts.style} onChange={(e) => runEmboss({ ...embossOpts, style: e.target.value as EmbossStyle })}>
+              {EMBOSS_STYLES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            </select>
+            <button type="button" className="hm-chip hme-btn-sm on" onClick={() => runEmboss(randomEmbossOptions())}>Random</button>
+            <label className="hme-slider"><span>Lines <b>{embossOpts.density}</b></span><input type="range" min={1} max={10} value={embossOpts.density} onChange={(e) => runEmboss({ ...embossOpts, density: +e.target.value })} /></label>
+          </div>
+        ) : showGloss ? (
           <div className="hme-ctx hme-ctx-2col" role="group" aria-label="Gloss / Holo Type">
             <label className="hme-slider"><span>Gloss / Holo</span>
               <select className="pvp-input hme-sel" value={gloss} onChange={(e) => setGloss(e.target.value as Gloss)}>
@@ -470,7 +533,14 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
         )}
 
         <div className="hme-act-row">
-          {showGloss ? (
+          {showEmboss ? (
+            <>
+              <input ref={embossFileRef} type="file" accept="image/png,image/webp" hidden onChange={(e) => { onEmbossUpload(e.target.files?.[0]); e.target.value = ''; }} />
+              <button type="button" className="hm-chip hme-btn-sm" onClick={() => embossFileRef.current?.click()}>Upload PNG</button>
+              <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || (!embossUrl && !getSavedHoloEmbossIds(sel.artId).length)} onClick={() => void removeEmboss()}>Remove</button>
+              <button type="button" className="btn hme-save" disabled={busy || !embossUrl || (!embossDirty && !!getSavedHoloEmbossIds(sel.artId).length)} onClick={() => void saveEmboss()}>Save Emboss</button>
+            </>
+          ) : showGloss ? (
             <>
               <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || !savedMasks.has(sel.artId)} onClick={() => void remove()}>Remove</button>
               <button type="button" className="btn hme-save" disabled={busy || !glossChanged} onClick={() => void saveGloss()}>Save Gloss</button>

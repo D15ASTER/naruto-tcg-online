@@ -1271,7 +1271,8 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 
 .hme-dock { flex: none; display: flex; flex-direction: column; gap: 7px; padding: 8px 9px; border-radius: 14px;
   background: rgba(18,22,30,.96); border: 1px solid rgba(255,255,255,.1); }
-.hme-tool-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.hme-tool-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.hme-ctx-emboss { display: grid; grid-template-columns: 1.25fr auto 1fr; gap: 6px; align-items: center; }
 .hme-tool-row .hm-chip { min-height: 32px; padding: 0 4px; font-size: 11px; justify-content: center; }
 .hme-ctx { min-height: 44px; display: flex; align-items: center; gap: 8px; }
 .hme-ctx-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
