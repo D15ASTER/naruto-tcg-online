@@ -82,6 +82,8 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   // Holospot WebGL finishes render only on the active hero card; elsewhere they fall back to the CSS secret-rare shimmer.
   const holospot = isHolospotFinish(adminGloss) ? adminGloss : undefined;
   const gold = !holospot && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId)));
+  const effId = (artId ?? card?.id ?? '').toUpperCase();
+  const konohaSwirl = gold && (effId.startsWith('ST01-001') || effId.includes('NARUTO') || (card?.name?.en ?? '').toLowerCase().includes('naruto'));
   const gloss = holospot || gold ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
   const ref = useRef<HTMLDivElement>(null);
   // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
@@ -145,7 +147,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
 
   return (
     <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (maskUrl ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={style}
-      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={gold ? 'gold-holo' : undefined}
+      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={gold ? 'gold-holo' : undefined} data-swirl={konohaSwirl ? 'konoha' : undefined}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>

@@ -14,6 +14,7 @@
   --holo-etch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M0 6L6 0M-1 1L1-1M5 7L7 5' stroke='%23888' stroke-width='.6'/%3E%3C/svg%3E");
   --holo-etch-rev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M0 0L6 6M-1 5L1 7M5-1L7 1' stroke='%23888' stroke-width='.6'/%3E%3C/svg%3E");
   --holo-rainbow: #ff5fa2, #ffd45c, #6dffb0, #5fd0ff, #b58cff, #ff5fa2;
+  --holo-konoha-swirl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cdefs%3E%3Cg id='k' fill='none' stroke='%23fff6d6' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 38 L14 14 C20 2 35 2 43 10 L49 4'/%3E%3Cpath d='M3 38 C16 44 37 44 43 32 C48 22 41 11 31 11 C22 11 17 18 19 26 C21 32 29 33 32 28 C34 25 32 21 29 22'/%3E%3Cpath d='M13 17 L21 41'/%3E%3C/g%3E%3C/defs%3E%3Cuse href='%23k' transform='translate(24 28) rotate(-14) scale(0.72)' opacity='0.58'/%3E%3Cuse href='%23k' transform='translate(148 92) rotate(18) scale(0.56)' opacity='0.44'/%3E%3Cuse href='%23k' transform='translate(68 168) rotate(-26) scale(0.62)' opacity='0.5'/%3E%3C/svg%3E");
 }
 
 /* 3D stage: the outer card / inspector frame provides perspective; the wrapper tilts. */
@@ -197,6 +198,39 @@
   mix-blend-mode: color-dodge;
   filter: brightness(1.04) contrast(1.48) saturate(1.38);
 }
+
+/* Naruto Gold Holo: replace tiny sparkle dots with sparse, subtle Hidden Leaf swirls (Pokemon Cosmos Swirl feel). */
+.naruto-holo-card[data-foil='gold-holo'][data-swirl='konoha'] .card__shine:not(.card__shine--secondary) {
+  background-image:
+    var(--holo-konoha-swirl),
+    var(--holo-konoha-swirl),
+    repeating-linear-gradient(118deg,
+      transparent 0% 16%,
+      rgba(214,152,24,.32) 21%,
+      rgba(255,224,104,.92) 25%,
+      rgba(255,254,240,1) 27.5%,
+      rgba(255,212,72,.88) 30%,
+      rgba(196,132,14,.26) 34%,
+      transparent 40% 62%,
+      rgba(255,236,158,.72) 67%,
+      rgba(255,255,244,.95) 69%,
+      rgba(255,210,68,.65) 71%,
+      transparent 76% 100%),
+    linear-gradient(62deg,
+      transparent 28%,
+      rgba(255,226,120,.38) 44%,
+      rgba(255,255,245,.86) 50%,
+      rgba(255,210,74,.38) 56%,
+      transparent 72%);
+  background-blend-mode: screen, color-dodge, color-dodge, normal;
+  background-size: 195px 195px, 275px 275px, 340% 340%, 260% 260%;
+  background-position:
+    calc(var(--background-x) * 0.55) calc(var(--background-y) * 0.55),
+    calc(100% - var(--background-x) * 0.35) calc(100% - var(--background-y) * 0.35),
+    var(--background-x) var(--background-y),
+    calc(100% - var(--background-y)) var(--background-x);
+}
+
 .naruto-holo-card[data-foil='gold-holo']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine:not(.card__shine--secondary) {
   opacity: calc(var(--card-opacity) * var(--shine-strength, .82) * min(1, var(--pointer-from-center) * 1.9));
 }
