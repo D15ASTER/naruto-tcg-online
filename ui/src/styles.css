@@ -1172,7 +1172,6 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .frame.home.lobby .hm-plate small { gap: 9px; font-size: 10.5px; letter-spacing: .26em; color: #a7adb6; }
 .frame.home.lobby .hm-dot { width: 6px; height: 6px; border-radius: 1px; transform: rotate(45deg); box-shadow: none; }
 .frame.home.lobby .hm-plate h2 { margin: 9px 0 7px; font: 800 30px/1.05 'Poppins', system-ui, sans-serif; letter-spacing: -.015em; color: #f4f5f7; text-shadow: none; }
-.frame.home.lobby .hm-plate h2 .hm-deck-inline { font-weight: 300; }
 .frame.home.lobby .hm-plate p { font: 400 11.5px/1.2 'Poppins', sans-serif; letter-spacing: .12em; color: #9aa1ab; }
 .frame.home.lobby .hm-plate em { margin: 0; padding: 0; font-size: inherit; color: inherit; background: none; border-radius: 0; }
 .frame.home.lobby .hm-hero-acts { display: flex; gap: 8px; margin-top: 14px; }
