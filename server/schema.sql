@@ -66,3 +66,14 @@ CREATE TABLE IF NOT EXISTS card_overrides (
         updated_at INTEGER NOT NULL,
         updated_by TEXT
       );
+
+CREATE TABLE IF NOT EXISTS bug_reports (
+        id TEXT PRIMARY KEY,
+        username TEXT,
+        category TEXT NOT NULL,
+        message TEXT NOT NULL,
+        context TEXT,
+        status TEXT NOT NULL DEFAULT 'open',
+        created_at TEXT NOT NULL
+      );
+CREATE INDEX IF NOT EXISTS idx_bug_reports_created_at ON bug_reports(created_at DESC);

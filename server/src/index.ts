@@ -1,5 +1,5 @@
 // Cloudflare Worker entrypoint for Naruto TCG Simulator Online PvP, Accounts & Admin Portal.
-import { handleAdminRequest, handleGetAsset, handlePublicConfig, isMaintenanceMode } from './admin';
+import { handleAdminRequest, handleGetAsset, handlePublicConfig, handleSubmitBug, isMaintenanceMode } from './admin';
 import { authenticateRequest, handleDeleteMe, handleLeaderboard, handleLogin, handleLogout, handleMe, handleRegister } from './auth';
 import type { Env } from './cf-types';
 import { MatchmakerDO, generateRoomCode, normalizeRoomCode } from './matchmaker';
@@ -23,7 +23,7 @@ function corsOrigin(request: Request): string {
 function corsHeaders(request: Request): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': corsOrigin(request),
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Vary': 'Origin',
   };
@@ -85,6 +85,11 @@ export default {
     if (request.method === 'GET' && pathname === '/api/leaderboard') {
       const res = await handleLeaderboard(env);
       return json(request, res.body, res.status, { 'Cache-Control': 'public, max-age=15' });
+    }
+
+    if (request.method === 'POST' && pathname === '/api/bugs') {
+      const res = await handleSubmitBug(request, env);
+      return json(request, res.body, res.status);
     }
 
     // ---- Admin Portal API ----

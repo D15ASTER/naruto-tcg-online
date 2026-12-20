@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, requireCard, type CardData } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
 import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
@@ -6,11 +6,11 @@ import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { chaseTier, chaseFoil } from './RarityDemo';
 import { NarutoHoloCard } from './components/NarutoHoloCard';
-import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon } from './components/Icons';
+import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
-import { deleteAccount, type AuthUser } from './lib/auth';
-import { getCardDisplayName, getCardOverride, type PublicSiteData } from './lib/siteConfig';
+import { apiFetch, deleteAccount, type AuthUser } from './lib/auth';
+import { getCardDisplayName, getCardOverride, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
 import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, type Cosmetics } from './lib/art';
 
@@ -32,10 +32,54 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string) => void; onPvpJoinRoom: (code: string, name: string) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | 'auth' | null>(initialRoomCode ? (authUser ? 'pvp' : 'auth') : null);
+  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | null>(initialRoomCode ? (authUser ? 'pvp' : 'auth') : null);
   const [authPrompt, setAuthPrompt] = useState<string | null>(initialRoomCode && !authUser ? 'Sign in or create a free account to join room ' + initialRoomCode + ' — Solo Duel is always open for guests.' : null);
   const [pendingPvp, setPendingPvp] = useState<boolean>(Boolean(initialRoomCode && !authUser));
   const [showAdmin, setShowAdmin] = useState(false);
+  const [installEvt, setInstallEvt] = useState<{ prompt: () => Promise<void> } | null>(null);
+  const [seenNewsId, setSeenNewsId] = useState<string | null>(() => { try { return localStorage.getItem('ntcgo_seen_news_id'); } catch { return null; } });
+
+  const donationUrl = siteData.donationUrl || siteData.config.donation_url || '';
+  const hasUnreadNews = Boolean(siteData.news?.id && seenNewsId !== siteData.news.id);
+
+  // Capture Android/Chrome beforeinstallprompt for the Add to Home Screen modal
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallEvt(e as unknown as { prompt: () => Promise<void> });
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+  }, []);
+
+  // Auto-pop unread News first; otherwise auto-pop Add to Home Screen once if not standalone/dismissed
+  useEffect(() => {
+    if (view !== 'main' || modal !== null || showAdmin) return;
+    if (hasUnreadNews) {
+      setModal('news');
+      return;
+    }
+    const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || Boolean((navigator as unknown as { standalone?: boolean }).standalone);
+    let dismissed = false;
+    let snoozed = false;
+    try {
+      dismissed = Boolean(localStorage.getItem('ntcgo_pwa_prompt_dismissed'));
+      snoozed = Boolean(sessionStorage.getItem('ntcgo_pwa_prompt_snoozed'));
+    } catch { /* private mode */ }
+    if (!isStandalone && !dismissed && !snoozed) {
+      const t = window.setTimeout(() => {
+        setModal((cur) => (cur === null ? 'pwa' : cur));
+      }, 450);
+      return () => window.clearTimeout(t);
+    }
+  }, [view, modal, showAdmin, hasUnreadNews]);
+
+  const markNewsSeen = () => {
+    if (siteData.news?.id) {
+      try { localStorage.setItem('ntcgo_seen_news_id', siteData.news.id); } catch { /* ignore */ }
+      setSeenNewsId(siteData.news.id);
+    }
+  };
   const openPvp = () => {
     if (!authUser) {
       setAuthPrompt('Sign in or create a free account to play Online PvP — Solo Duel is always open for guests.');
@@ -92,7 +136,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <div className="hm-cta">
           <div className="hm-cta-row">
             <button type="button" className="hm-solo" onClick={() => setModal('setup')}><Icon n="duel" /><span>Solo Duel</span><ChevronRightIcon className="hm-chev" /></button>
-            <button type="button" className="hm-pvp" onClick={openPvp}><GlobeIcon className="hm-ico" /><span>Online PvP</span><ChevronRightIcon className="hm-chev" /></button>
+            <button type="button" className="hm-pvp" onClick={openPvp}><PvpClashIcon className="hm-ico" /><span>Online PvP</span><ChevronRightIcon className="hm-chev" /></button>
           </div>
           {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
@@ -108,6 +152,25 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </nav>
         <footer className="hm-foot">
           {siteData.config.site_tagline && <p className="hm-tagline">{siteData.config.site_tagline}</p>}
+          <div className="hm-foot-acts">
+            {siteData.news && (
+              <button type="button" className={'hm-foot-btn' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>
+                <NewsIcon />News
+              </button>
+            )}
+            <button type="button" className="hm-foot-btn" onClick={() => setModal('bug')}>
+              <BugIcon />Report a Bug
+            </button>
+            {donationUrl ? (
+              <a className="hm-foot-btn support" href={donationUrl} target="_blank" rel="noopener noreferrer">
+                <HeartIcon />Support
+              </a>
+            ) : (
+              <button type="button" className="hm-foot-btn support" onClick={() => setModal('support')}>
+                <HeartIcon />Support
+              </button>
+            )}
+          </div>
           <div className="hm-socials">
             <a href={siteData.config.x_url || 'https://x.com/NarutoTCGOnline'} target="_blank" rel="noopener noreferrer" aria-label="Naruto TCG Online on X"><XLogoIcon />@NarutoTCGOnline</a>
             <a href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-sim'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub"><GitHubIcon />GitHub</a>
@@ -161,14 +224,44 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </div>
         </div>
       )}
-      {modal === 'settings' && <SettingsSheet authUser={authUser} onAuthUser={onAuthUser} onOpenAuth={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} onOpenAdmin={() => { setModal(null); setShowAdmin(true); }} onClose={() => setModal(null)} />}
+      {modal === 'settings' && (
+        <SettingsSheet
+          authUser={authUser}
+          onAuthUser={onAuthUser}
+          hasNews={Boolean(siteData.news)}
+          donationUrl={donationUrl}
+          onOpenAuth={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }}
+          onOpenAdmin={() => { setModal(null); setShowAdmin(true); }}
+          onOpenNews={() => setModal('news')}
+          onOpenPwa={() => setModal('pwa')}
+          onOpenBug={() => setModal('bug')}
+          onOpenSupport={() => setModal('support')}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'news' && siteData.news && (
+        <NewsModal news={siteData.news} onClose={() => { markNewsSeen(); setModal(null); }} />
+      )}
+      {modal === 'pwa' && (
+        <PwaInstallModal
+          installEvt={installEvt}
+          onSnooze={() => { try { sessionStorage.setItem('ntcgo_pwa_prompt_snoozed', '1'); } catch { /* ignore */ } setModal(null); }}
+          onDismissForever={() => { try { localStorage.setItem('ntcgo_pwa_prompt_dismissed', '1'); } catch { /* ignore */ } setModal(null); }}
+        />
+      )}
+      {modal === 'bug' && (
+        <BugReportModal authUser={authUser} screen={view} onClose={() => setModal(null)} />
+      )}
+      {modal === 'support' && (
+        <SupportModal isAdmin={authUser?.role === 'admin'} onOpenAdmin={() => { setModal(null); setShowAdmin(true); }} onClose={() => setModal(null)} />
+      )}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} onClose={() => setCoverFor(null)} />}
       {inspect && <CardInspector card={inspect.card} shown={inspect.art} onClose={() => setInspect(null)} />}
     </main></div>
   );
 }
 
-function SettingsSheet({ authUser, onAuthUser, onOpenAuth, onOpenAdmin, onClose }: { authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; onOpenAuth: () => void; onOpenAdmin: () => void; onClose: () => void }) {
+function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOpenAuth, onOpenAdmin, onOpenNews, onOpenPwa, onOpenBug, onOpenSupport, onClose }: { authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; hasNews: boolean; donationUrl: string; onOpenAuth: () => void; onOpenAdmin: () => void; onOpenNews: () => void; onOpenPwa: () => void; onOpenBug: () => void; onOpenSupport: () => void; onClose: () => void }) {
   const [, bump] = useState(0);
   const refresh = () => bump((n) => n + 1);
   const [name, setName] = useState(loadPlayerName);
@@ -253,7 +346,32 @@ function SettingsSheet({ authUser, onAuthUser, onOpenAuth, onOpenAdmin, onClose 
             )}
           </div></section>
 
+          <section className="set-sec"><h4>Community &amp; Support</h4><div className="set-group">
+            {hasNews && (
+              <div className="set-row">
+                <span className="set-label">Latest News<small>View the latest patch notes &amp; announcements</small></span>
+                <button type="button" className="hm-chip" onClick={onOpenNews}><NewsIcon />Read</button>
+              </div>
+            )}
+            <div className="set-row">
+              <span className="set-label">Report a Bug<small>Send an issue directly to the developer</small></span>
+              <button type="button" className="hm-chip" onClick={onOpenBug}><BugIcon />Report</button>
+            </div>
+            <div className="set-row">
+              <span className="set-label">Support the Project<small>Help cover hosting &amp; development</small></span>
+              {donationUrl ? (
+                <a className="hm-chip on set-support-link" href={donationUrl} target="_blank" rel="noopener noreferrer"><HeartIcon />Donate</a>
+              ) : (
+                <button type="button" className="hm-chip on" onClick={onOpenSupport}><HeartIcon />Donate</button>
+              )}
+            </div>
+          </div></section>
+
           <section className="set-sec"><h4>App &amp; Data</h4><div className="set-group">
+            <div className="set-row">
+              <span className="set-label">Install Web App<small>Add to Home Screen for fullscreen play &amp; smoother holo</small></span>
+              <button type="button" className="hm-chip" onClick={onOpenPwa}><PhoneAppIcon />Guide</button>
+            </div>
             <div className="set-row">
               <span className="set-label">Refresh Build<small>Force-reload the latest deploy on iPhone Home Screen</small></span>
               <button type="button" className="hm-chip hm-refresh" onClick={refreshBuild}><RefreshIcon />Refresh Build</button>
@@ -311,40 +429,70 @@ function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: S
 function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }: { decks: StarterDeck[]; setup: DuelSetup; cosmetics: Cosmetics; onStart: (o: DuelSetup) => void; onClose: () => void }) {
   const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff() }));
   const [mode, setMode] = useState<'auto' | 'standard' | 'classic'>('auto');
-  const fmtOf = (k: string) => STARTER_DECKS.find((d) => d.key === k)!.format;
-  const youFmt = fmtOf(o.you);
+  const deckOf = (k: string) => STARTER_DECKS.find((d) => d.key === k) ?? STARTER_DECKS[0];
+  const youDeck = deckOf(o.you);
+  const aiDeck = deckOf(o.ai);
+  const youFmt = youDeck.format;
   const match = mode === 'auto' ? youFmt : mode;
   const diff = o.aiDifficulty ?? 'standard';
-  const pickYou = (you: string) => setO({ ...o, you, ai: mode !== 'auto' || fmtOf(o.ai) === fmtOf(you) ? o.ai : STARTER_DECKS.find((d) => d.format === fmtOf(you) && d.key !== you)!.key });
+  const pickYou = (you: string) => {
+    const yf = deckOf(you).format;
+    setO({ ...o, you, ai: mode !== 'auto' || deckOf(o.ai).format === yf ? o.ai : (STARTER_DECKS.find((d) => d.format === yf && d.key !== you) ?? STARTER_DECKS[0]).key });
+  };
   const pickMode = (m: typeof mode) => {
     setMode(m);
     const f = m === 'auto' ? youFmt : m;
-    if (fmtOf(o.ai) !== f) setO({ ...o, ai: STARTER_DECKS.find((d) => d.format === f && d.key !== o.you)?.key ?? STARTER_DECKS.find((d) => d.format === f)!.key });
+    if (deckOf(o.ai).format !== f) setO({ ...o, ai: (STARTER_DECKS.find((d) => d.format === f && d.key !== o.you) ?? STARTER_DECKS.find((d) => d.format === f) ?? STARTER_DECKS[0]).key });
   };
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
-      <div className="hm-sheet tall" role="dialog" aria-label="Solo Duel setup" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title="Solo Duel Setup" onClose={onClose} />
-        <label>Your deck</label>
-        <DeckPicker decks={STARTER_DECKS} label="Your deck" value={o.you} cosmetics={cosmetics} onPick={pickYou} />
-        <label>Opponent deck (AI)</label>
-        <DeckPicker decks={STARTER_DECKS} label="Opponent deck" value={o.ai} cosmetics={cosmetics} onPick={(ai) => setO({ ...o, ai })} only={match} />
-        <label>Format</label>
-        <div className="hm-chips">
-          <button type="button" className={'hm-chip ' + (mode === 'auto' ? 'on' : '')} onClick={() => pickMode('auto')}>Auto ({youFmt})</button>
-          {(['standard', 'classic'] as const).map((f) => (
-            <button type="button" key={f} className={'hm-chip ' + (mode === f ? 'on' : '')} onClick={() => pickMode(f)}>{f}</button>
-          ))}
+      <div className="hm-sheet tall solo-sheet" role="dialog" aria-label="Solo Duel setup" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title"><SwordsIcon />Solo Duel Setup</span>} onClose={onClose} />
+        <div className="solo-vs" aria-label="Selected matchup">
+          <div className="solo-side">
+            <img src={deckCoverArt(youDeck.key, youDeck.leaderId, cosmetics)} alt="" />
+            <div><small>YOU · {youFmt.toUpperCase()}</small><b>{youDeck.name}</b></div>
+          </div>
+          <span className="solo-vs-badge">VS</span>
+          <div className="solo-side ai">
+            <div><small>AI · {diff.toUpperCase()}</small><b>{aiDeck.name}</b></div>
+            <img src={deckCoverArt(aiDeck.key, aiDeck.leaderId, cosmetics)} alt="" />
+          </div>
         </div>
-        <label>AI Difficulty</label>
-        <div className="hm-chips" role="radiogroup" aria-label="AI Difficulty">
-          {(['casual', 'standard', 'jonin'] as const).map((d) => (
-            <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => { saveAiDiff(d); setO({ ...o, aiDifficulty: d }); }}>{d[0].toUpperCase() + d.slice(1)}</button>
-          ))}
+        <div className="solo-body">
+          <section className="solo-sec">
+            <label>Your Deck</label>
+            <DeckPicker decks={STARTER_DECKS} label="Your deck" value={o.you} cosmetics={cosmetics} onPick={pickYou} />
+          </section>
+          <section className="solo-sec">
+            <label>Opponent Deck (AI)</label>
+            <DeckPicker decks={STARTER_DECKS} label="Opponent deck" value={o.ai} cosmetics={cosmetics} onPick={(ai) => setO({ ...o, ai })} only={match} />
+          </section>
+          <section className="solo-sec solo-rules">
+            <div className="solo-rule-row">
+              <label>Format</label>
+              <div className="hm-chips">
+                <button type="button" className={'hm-chip ' + (mode === 'auto' ? 'on' : '')} onClick={() => pickMode('auto')}>Auto</button>
+                {(['standard', 'classic'] as const).map((f) => (
+                  <button type="button" key={f} className={'hm-chip ' + (mode === f ? 'on' : '')} onClick={() => pickMode(f)}>{f}</button>
+                ))}
+              </div>
+            </div>
+            <div className="solo-rule-row">
+              <label>AI Difficulty</label>
+              <div className="hm-chips" role="radiogroup" aria-label="AI Difficulty">
+                {(['casual', 'standard', 'jonin'] as const).map((d) => (
+                  <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => { saveAiDiff(d); setO({ ...o, aiDifficulty: d }); }}>{d[0].toUpperCase() + d.slice(1)}</button>
+                ))}
+              </div>
+            </div>
+          </section>
+          {youFmt !== aiDeck.format && <p className="hm-note">Cross-format match: The duel runs under your deck's {youFmt} rules.</p>}
         </div>
-        {youFmt !== fmtOf(o.ai) && <p className="hm-note">Cross-format match: The duel runs under your deck's {youFmt} rules.</p>}
-        <button type="button" className="btn hm-start" onClick={() => onStart(o)}>Start Duel</button>
-        <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+        <div className="solo-acts">
+          <button type="button" className="btn hm-start" onClick={() => onStart(o)}><SwordsIcon />Start Duel</button>
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+        </div>
       </div>
     </div>
   );
@@ -748,6 +896,133 @@ function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, 
             </div>
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+function NewsModal({ news, onClose }: { news: NewsAnnouncement; onClose: () => void }) {
+  return (
+    <div className="scrim hm-scrim" onClick={onClose}>
+      <div className="hm-sheet news-sheet" role="dialog" aria-modal="true" aria-label="News Announcement" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title"><NewsIcon />News</span>} onClose={onClose} />
+        <div className="news-meta">
+          <span className="news-tag">{news.tag || 'NEWS'}</span>
+          <small>{new Date(news.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small>
+        </div>
+        <h4 className="news-title">{news.title}</h4>
+        <div className="news-body">{news.body}</div>
+        <button type="button" className="btn" onClick={onClose}>Got It</button>
+      </div>
+    </div>
+  );
+}
+
+function PwaInstallModal({ installEvt, onSnooze, onDismissForever }: { installEvt: { prompt: () => Promise<void> } | null; onSnooze: () => void; onDismissForever: () => void }) {
+  const isIos = /iPad|iPhone|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const handleInstall = async () => {
+    if (!installEvt) return;
+    try { await installEvt.prompt(); } catch { /* dismissed */ }
+    onSnooze();
+  };
+  return (
+    <div className="scrim hm-scrim" onClick={onSnooze}>
+      <div className="hm-sheet pwa-sheet" role="dialog" aria-modal="true" aria-label="Install as Web App" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title"><PhoneAppIcon />Play as a Web App</span>} onClose={onSnooze} />
+        <p className="pwa-lead">Naruto TCG Online runs best installed on your Home Screen — fullscreen duel arena, smoother holo tilt, and instant launch.</p>
+        {installEvt ? (
+          <button type="button" className="btn" onClick={() => void handleInstall()}><PhoneAppIcon />Install Web App</button>
+        ) : isIos ? (
+          <ol className="pwa-steps">
+            <li><span className="pwa-num">1</span><span>Tap the <b>Share</b> button <span className="pwa-ico-pill"><ShareIcon /></span> in Safari&apos;s toolbar</span></li>
+            <li><span className="pwa-num">2</span><span>Scroll down and tap <b>Add to Home Screen</b></span></li>
+          </ol>
+        ) : (
+          <ol className="pwa-steps">
+            <li><span className="pwa-num">1</span><span>Open your browser menu (<b>⋮</b> or <b>Share</b>)</span></li>
+            <li><span className="pwa-num">2</span><span>Tap <b>Install App</b> or <b>Add to Home Screen</b></span></li>
+          </ol>
+        )}
+        <div className="pwa-acts">
+          <button type="button" className="btn" onClick={onSnooze}>Got It</button>
+          <button type="button" className="btn ghost" onClick={onDismissForever}>Don&apos;t Show Again</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const BUG_CATS = ['Gameplay / Rules', 'Visual / Holo', 'Online PvP', 'Account / Deck', 'Other'] as const;
+
+function BugReportModal({ authUser, screen, onClose }: { authUser: AuthUser | null; screen: string; onClose: () => void }) {
+  const [category, setCategory] = useState<string>(BUG_CATS[0]);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || Boolean((navigator as unknown as { standalone?: boolean }).standalone);
+  const contextStr = `screen=${screen} · ${window.innerWidth}x${window.innerHeight} · ${isStandalone ? 'pwa' : 'browser'} · ${navigator.userAgent.slice(0, 140)}`;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (message.trim().length < 3) { setErr('Please describe what happened.'); return; }
+    setBusy(true); setErr(null);
+    try {
+      await apiFetch('/api/bugs', {
+        method: 'POST',
+        body: JSON.stringify({ category, message: message.trim(), context: contextStr }),
+      });
+      setSent(true);
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Could not send report');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="scrim hm-scrim" onClick={onClose}>
+      <div className="hm-sheet bug-sheet" role="dialog" aria-modal="true" aria-label="Report a Bug" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title"><BugIcon />Report a Bug</span>} onClose={onClose} />
+        {sent ? (
+          <div className="bug-done">
+            <span className="bug-check"><CheckIcon /></span>
+            <b>Report Sent!</b>
+            <p className="hm-note">Thanks for helping polish Naruto TCG Online. Your report has been routed directly to the admin dashboard.</p>
+            <button type="button" className="btn" onClick={onClose}>Done</button>
+          </div>
+        ) : (
+          <form className="bug-form" onSubmit={submit}>
+            <label>Category</label>
+            <div className="hm-chips">
+              {BUG_CATS.map((c) => (
+                <button key={c} type="button" className={'hm-chip ' + (category === c ? 'on' : '')} onClick={() => setCategory(c)}>{c}</button>
+              ))}
+            </div>
+            <label htmlFor="bug-msg">What happened?</label>
+            <textarea id="bug-msg" className="pvp-input adm-textarea" rows={4} maxLength={1500} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Describe the bug, which card or screen you were on, and how to reproduce it…" />
+            <p className="hm-note bug-ctx">Auto-attached: {authUser ? '@' + authUser.username : 'Guest'} · {window.innerWidth}×{window.innerHeight} · {isStandalone ? 'Web App' : 'Browser'}</p>
+            {err && <p className="pvp-err" role="alert">{err}</p>}
+            <button type="submit" className="btn" disabled={busy || message.trim().length < 3}>{busy ? 'Sending…' : 'Submit Bug Report'}</button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SupportModal({ isAdmin, onOpenAdmin, onClose }: { isAdmin: boolean; onOpenAdmin: () => void; onClose: () => void }) {
+  return (
+    <div className="scrim hm-scrim" onClick={onClose}>
+      <div className="hm-sheet support-sheet" role="dialog" aria-modal="true" aria-label="Support the Project" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title"><HeartIcon />Support the Project</span>} onClose={onClose} />
+        <p className="pwa-lead">Naruto TCG Online is a free, fan-made simulator with no paywalls. Support links are coming soon to help cover server hosting and ongoing updates.</p>
+        {isAdmin && (
+          <p className="auth-prompt">Admin tip: paste your Ko-fi, Buy Me a Coffee, or PayPal URL in <b>Admin Portal → Site</b> to activate direct donations globally.</p>
+        )}
+        <div className="pwa-acts">
+          {isAdmin && <button type="button" className="btn" onClick={onOpenAdmin}>Open Admin → Site</button>}
+          <button type="button" className={isAdmin ? 'btn ghost' : 'btn'} onClick={onClose}>Close</button>
+        </div>
       </div>
     </div>
   );

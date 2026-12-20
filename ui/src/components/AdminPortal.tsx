@@ -5,7 +5,17 @@ import { getSiteData, refreshSiteData, type PublicSiteData, type SiteConfig } fr
 import { HoloMaskEditor } from './HoloMaskEditor';
 import { CloseIcon, RefreshIcon, ShieldIcon, TrashIcon, UploadIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'masks' | 'site';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'masks' | 'news' | 'bugs' | 'site';
+
+interface AdminBugReport {
+  id: string;
+  username: string | null;
+  category: string;
+  message: string;
+  context: string | null;
+  status: 'open' | 'resolved';
+  createdAt: string;
+}
 
 interface AdminStats {
   totalUsers: number;
@@ -80,6 +90,16 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
   const [siteData, setSiteData] = useState<PublicSiteData>(getSiteData);
   const [cfg, setCfg] = useState<SiteConfig>(getSiteData().config);
 
+  // News broadcast
+  const [newsTag, setNewsTag] = useState('UPDATE');
+  const [newsTitle, setNewsTitle] = useState('');
+  const [newsBody, setNewsBody] = useState('');
+
+  // Bug reports
+  const [bugs, setBugs] = useState<AdminBugReport[]>([]);
+  const [bugFilter, setBugFilter] = useState<'open' | 'resolved' | 'all'>('open');
+  const [openBugCount, setOpenBugCount] = useState(0);
+
   // Add Asset form
   const [assetKind, setAssetKind] = useState<'sleeve' | 'summon' | 'chakra'>('sleeve');
   const [assetName, setAssetName] = useState('');
@@ -135,12 +155,31 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     finally { setBusy(false); }
   }, []);
 
+  const loadBugs = useCallback(async (filter: 'open' | 'resolved' | 'all' = bugFilter) => {
+    setBusy(true); setErr(null);
+    try {
+      const qs = filter === 'all' ? '' : '?status=' + filter;
+      const res = await apiFetch<{ bugs: AdminBugReport[]; openCount: number }>('/api/admin/bugs' + qs);
+      setBugs(res.bugs ?? []);
+      setOpenBugCount(res.openCount ?? 0);
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Failed to load bug reports'); }
+    finally { setBusy(false); }
+  }, [bugFilter]);
+
+  useEffect(() => {
+    // Load open bug count badge once on portal open
+    apiFetch<{ openCount: number }>('/api/admin/bugs?status=open')
+      .then((res) => setOpenBugCount(res.openCount ?? 0))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (tab === 'overview') void loadOverview();
     else if (tab === 'users') void loadUsers(userQuery);
     else if (tab === 'matches') void loadMatches();
-    else if (tab === 'assets' || tab === 'site' || tab === 'masks') void loadSite();
-  }, [tab, loadOverview, loadUsers, loadMatches, loadSite]);
+    else if (tab === 'bugs') void loadBugs(bugFilter);
+    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'news') void loadSite();
+  }, [tab, loadOverview, loadUsers, loadMatches, loadSite, loadBugs, bugFilter]);
 
   // Sync card override editor when selected card changes
   useEffect(() => {
@@ -290,12 +329,66 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     finally { setBusy(false); }
   };
 
+  const handlePublishNews = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newsTitle.trim() || !newsBody.trim()) { setErr('Title and message body are required.'); return; }
+    setBusy(true); setErr(null);
+    try {
+      await apiFetch('/api/admin/news', {
+        method: 'PUT',
+        body: JSON.stringify({ title: newsTitle.trim(), body: newsBody.trim(), tag: newsTag }),
+      });
+      const fresh = await refreshSiteData(true);
+      setSiteData(fresh);
+      setNewsTitle('');
+      setNewsBody('');
+      flash('News announcement published globally — players will see it on next load/login');
+    } catch (ex) { setErr(ex instanceof Error ? ex.message : 'Publish failed'); }
+    finally { setBusy(false); }
+  };
+
+  const handleClearNews = async () => {
+    setBusy(true); setErr(null);
+    try {
+      await apiFetch('/api/admin/news', { method: 'DELETE' });
+      const fresh = await refreshSiteData(true);
+      setSiteData(fresh);
+      flash('Active news announcement cleared');
+    } catch (ex) { setErr(ex instanceof Error ? ex.message : 'Clear failed'); }
+    finally { setBusy(false); }
+  };
+
+  const handleBugStatus = async (id: string, status: 'open' | 'resolved') => {
+    setBusy(true); setErr(null);
+    try {
+      await apiFetch('/api/admin/bugs/' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      await loadBugs(bugFilter);
+      flash(status === 'resolved' ? 'Marked bug as resolved' : 'Reopened bug report');
+    } catch (ex) { setErr(ex instanceof Error ? ex.message : 'Update failed'); }
+    finally { setBusy(false); }
+  };
+
+  const handleDeleteBug = async (id: string) => {
+    setBusy(true); setErr(null);
+    try {
+      await apiFetch('/api/admin/bugs/' + encodeURIComponent(id), { method: 'DELETE' });
+      await loadBugs(bugFilter);
+      flash('Deleted bug report');
+    } catch (ex) { setErr(ex instanceof Error ? ex.message : 'Delete failed'); }
+    finally { setBusy(false); }
+  };
+
   const TABS: readonly [Tab, string][] = [
     ['overview', 'Overview'],
     ['users', 'Users'],
     ['matches', 'Matches'],
     ['assets', 'Assets & Cards'],
     ['masks', 'Holo Masks'],
+    ['news', 'News'],
+    ['bugs', openBugCount > 0 ? `Bugs (${openBugCount})` : 'Bugs'],
     ['site', 'Site'],
   ];
 
@@ -524,9 +617,108 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                   <span>GitHub Repo URL</span>
                   <input className="pvp-input" type="url" value={cfg.github_url} onChange={(e) => setCfg({ ...cfg, github_url: e.target.value })} />
                 </label>
+                <label className="auth-field">
+                  <span>Donation / Support Link (optional)</span>
+                  <input className="pvp-input" type="url" value={cfg.donation_url} onChange={(e) => setCfg({ ...cfg, donation_url: e.target.value })} placeholder="https://ko-fi.com/yourname" />
+                  <small className="adm-hint">Ko-fi is 0% platform fee and supports Apple Pay, PayPal, and cards — paste your link here to activate the Support button globally.</small>
+                </label>
 
                 <button type="submit" className="btn" disabled={busy}>Save Site Settings</button>
               </form>
+            </section>
+          )}
+
+          {tab === 'news' && (
+            <section className="adm-sec">
+              <div className="adm-sec-head">
+                <h3>Global News Broadcast</h3>
+                <button type="button" className="hm-chip" disabled={busy} onClick={() => void loadSite()}><RefreshIcon /> Refresh</button>
+              </div>
+              {siteData.news ? (
+                <div className="adm-news-live">
+                  <div className="adm-news-live-top">
+                    <span className="news-tag">{siteData.news.tag || 'NEWS'}</span>
+                    <small>Live · {new Date(siteData.news.updatedAt).toLocaleString()}</small>
+                  </div>
+                  <b>{siteData.news.title}</b>
+                  <p className="adm-news-body">{siteData.news.body}</p>
+                  <button type="button" className="hm-chip set-danger" disabled={busy} onClick={() => void handleClearNews()}>Clear Active Announcement</button>
+                </div>
+              ) : (
+                <p className="hm-note">No active news pop-up right now. Publishing a message below will pop up once for every player on their next load or login.</p>
+              )}
+
+              <form className="adm-form" onSubmit={handlePublishNews}>
+                <h4>Publish New Announcement</h4>
+                <div className="hm-chips">
+                  {(['UPDATE', 'PATCH NOTES', 'EVENT', 'MAINTENANCE', 'NEWS'] as const).map((t) => (
+                    <button key={t} type="button" className={'hm-chip ' + (newsTag === t ? 'on' : '')} onClick={() => setNewsTag(t)}>{t}</button>
+                  ))}
+                </div>
+                <label className="auth-field">
+                  <span>Title</span>
+                  <input className="pvp-input" type="text" maxLength={100} value={newsTitle} onChange={(e) => setNewsTitle(e.target.value)} placeholder="e.g. Launch Day Update — Online PvP Live!" />
+                </label>
+                <label className="auth-field">
+                  <span>Message</span>
+                  <textarea className="pvp-input adm-textarea" rows={5} maxLength={2000} value={newsBody} onChange={(e) => setNewsBody(e.target.value)} placeholder="Write your patch notes or announcement here…" />
+                </label>
+                {(newsTitle.trim() || newsBody.trim()) && (
+                  <div className="adm-news-live preview">
+                    <div className="adm-news-live-top">
+                      <span className="news-tag">{newsTag}</span>
+                      <small>Preview</small>
+                    </div>
+                    <b>{newsTitle.trim() || 'Untitled Announcement'}</b>
+                    <p className="adm-news-body">{newsBody.trim() || '…'}</p>
+                  </div>
+                )}
+                <button type="submit" className="btn" disabled={busy || !newsTitle.trim() || !newsBody.trim()}>Publish Globally</button>
+              </form>
+            </section>
+          )}
+
+          {tab === 'bugs' && (
+            <section className="adm-sec">
+              <div className="adm-sec-head">
+                <h3>Player Bug Reports</h3>
+                <button type="button" className="hm-chip" disabled={busy} onClick={() => void loadBugs(bugFilter)}><RefreshIcon /> Refresh</button>
+              </div>
+              <div className="hm-chips">
+                {(['open', 'resolved', 'all'] as const).map((f) => (
+                  <button key={f} type="button" className={'hm-chip ' + (bugFilter === f ? 'on' : '')} onClick={() => setBugFilter(f)}>
+                    {f === 'open' ? `Open (${openBugCount})` : f === 'resolved' ? 'Resolved' : 'All'}
+                  </button>
+                ))}
+              </div>
+              {bugs.length === 0 ? (
+                <p className="hm-note">No {bugFilter === 'all' ? '' : bugFilter + ' '}bug reports.</p>
+              ) : (
+                <div className="adm-list">
+                  {bugs.map((b) => (
+                    <div key={b.id} className={'adm-row adm-bug' + (b.status === 'resolved' ? ' resolved' : '')}>
+                      <div className="adm-row-main">
+                        <div className="adm-bug-meta">
+                          <span className={'adm-tag' + (b.status === 'open' ? ' warn' : ' ok')}>{b.status.toUpperCase()}</span>
+                          <span className="adm-tag">{b.category}</span>
+                          <b>{b.username ? '@' + b.username : 'Guest'}</b>
+                          <small>{new Date(b.createdAt).toLocaleString()}</small>
+                        </div>
+                        <p className="adm-bug-msg">{b.message}</p>
+                        {b.context && <small className="adm-bug-ctx">{b.context}</small>}
+                      </div>
+                      <div className="adm-row-acts">
+                        <button type="button" className="hm-chip on" disabled={busy} onClick={() => void handleBugStatus(b.id, b.status === 'open' ? 'resolved' : 'open')}>
+                          {b.status === 'open' ? 'Resolve' : 'Reopen'}
+                        </button>
+                        <button type="button" className="hm-chip set-danger" aria-label="Delete bug report" disabled={busy} onClick={() => void handleDeleteBug(b.id)}>
+                          <TrashIcon />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           )}
         </div>

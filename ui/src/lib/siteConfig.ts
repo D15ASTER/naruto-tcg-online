@@ -2,6 +2,14 @@
 import { getApiBaseUrl } from './auth';
 import { setCustomAssets, setHoloGlossOverrides, setHoloSecondaryGlossOverrides, type CustomAssetItem } from './art';
 
+export interface NewsAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  tag?: string;
+  updatedAt: string;
+}
+
 export interface SiteConfig {
   announcement_text: string;
   announcement_type: 'info' | 'warning' | 'maintenance';
@@ -10,6 +18,7 @@ export interface SiteConfig {
   site_tagline: string;
   x_url: string;
   github_url: string;
+  donation_url: string;
 }
 
 export interface CardOverride {
@@ -24,6 +33,8 @@ export interface PublicSiteData {
   cardOverrides: Record<string, CardOverride>;
   holoGlossOverrides?: Record<string, string>;
   holoSecondaryGlossOverrides?: Record<string, string>;
+  news?: NewsAnnouncement | null;
+  donationUrl?: string;
 }
 
 export const DEFAULT_SITE_DATA: PublicSiteData = {
@@ -35,9 +46,12 @@ export const DEFAULT_SITE_DATA: PublicSiteData = {
     site_tagline: '',
     x_url: 'https://x.com/NarutoTCGOnline',
     github_url: 'https://github.com/D15ASTER/naruto-tcg-sim',
+    donation_url: '',
   },
   assets: [],
   cardOverrides: {},
+  news: null,
+  donationUrl: '',
 };
 
 let currentData: PublicSiteData = DEFAULT_SITE_DATA;
@@ -53,10 +67,13 @@ export function subscribeSiteData(fn: (d: PublicSiteData) => void): () => void {
 }
 
 export function applySiteData(next: PublicSiteData): void {
+  const cfg = { ...DEFAULT_SITE_DATA.config, ...(next.config ?? {}) };
   currentData = {
-    config: { ...DEFAULT_SITE_DATA.config, ...(next.config ?? {}) },
+    config: cfg,
     assets: Array.isArray(next.assets) ? next.assets : [],
     cardOverrides: next.cardOverrides ?? {},
+    news: next.news ?? null,
+    donationUrl: typeof next.donationUrl === 'string' ? next.donationUrl : (cfg.donation_url || ''),
   };
   setCustomAssets(currentData.assets);
   setHoloGlossOverrides(next.holoGlossOverrides);

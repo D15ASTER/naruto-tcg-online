@@ -7,6 +7,24 @@ import type { Seat } from './protocol';
 export type AnnouncementType = 'info' | 'warning' | 'maintenance';
 export type CustomAssetKind = 'sleeve' | 'summon' | 'chakra' | 'holo_mask';
 
+export interface NewsAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  tag?: string;
+  updatedAt: string;
+}
+
+export interface BugReport {
+  id: string;
+  username: string | null;
+  category: string;
+  message: string;
+  context: string | null;
+  status: 'open' | 'resolved';
+  createdAt: string;
+}
+
 export interface SiteConfig {
   announcement_text: string;
   announcement_type: AnnouncementType;
@@ -15,6 +33,7 @@ export interface SiteConfig {
   site_tagline: string;
   x_url: string;
   github_url: string;
+  donation_url: string;
 }
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
@@ -25,6 +44,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   site_tagline: '',
   x_url: 'https://x.com/NarutoTCGOnline',
   github_url: 'https://github.com/D15ASTER/naruto-tcg-sim',
+  donation_url: '',
 };
 
 export interface CompletedMatchInput {
@@ -89,6 +109,9 @@ export async function getSiteConfig(db: CfD1Database): Promise<SiteConfig> {
       case 'github_url':
         if (row.value) cfg.github_url = row.value;
         break;
+      case 'donation_url':
+        cfg.donation_url = row.value || '';
+        break;
     }
   }
   return cfg;
@@ -112,6 +135,89 @@ async function writeGlossMap(db: CfD1Database, key: string, map: Record<string, 
   await db.prepare(
     'INSERT INTO site_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
   ).bind(key, JSON.stringify(map), Date.now()).run();
+}
+
+async function readNewsAnnouncement(db: CfD1Database): Promise<NewsAnnouncement | null> {
+  try {
+    const row = await db.prepare("SELECT value FROM site_config WHERE key = 'news_announcement'").first<{ value: string }>();
+    if (!row?.value) return null;
+    const parsed = JSON.parse(row.value) as Partial<NewsAnnouncement>;
+    if (!parsed || typeof parsed.id !== 'string' || typeof parsed.title !== 'string' || typeof parsed.body !== 'string') {
+      return null;
+    }
+    return {
+      id: parsed.id,
+      title: parsed.title,
+      body: parsed.body,
+      ...(typeof parsed.tag === 'string' && parsed.tag ? { tag: parsed.tag } : {}),
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function ensureBugReportsTable(db: CfD1Database): Promise<void> {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS bug_reports (
+        id TEXT PRIMARY KEY,
+        username TEXT,
+        category TEXT NOT NULL,
+        message TEXT NOT NULL,
+        context TEXT,
+        status TEXT NOT NULL DEFAULT 'open',
+        created_at TEXT NOT NULL
+      )`,
+    )
+    .run();
+}
+
+const bugRateLimits = new Map<string, number[]>();
+const BUG_RATE_WINDOW_MS = 10 * 60 * 1000;
+const BUG_RATE_MAX = 5;
+
+export async function handleSubmitBug(request: Request, env: Env): Promise<{ status: number; body: Record<string, unknown> }> {
+  let payload: Record<string, unknown>;
+  try {
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return { status: 400, body: { error: 'Invalid JSON' } };
+  }
+
+  const category = typeof payload.category === 'string' ? payload.category.trim().slice(0, 40) : 'Other';
+  const message = typeof payload.message === 'string' ? payload.message.trim().slice(0, 1500) : '';
+  const context = typeof payload.context === 'string' ? payload.context.trim().slice(0, 400) || null : null;
+
+  if (message.length < 3) {
+    return { status: 400, body: { error: 'Please describe the bug (at least 3 characters).' } };
+  }
+
+  let username: string | null = null;
+  const auth = await authenticateRequest(env, request);
+  if (auth.ok) username = auth.user.username;
+
+  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() || 'anon';
+  const rateKey = username ? `u:${username}` : `ip:${ip}`;
+  const nowMs = Date.now();
+  const recent = (bugRateLimits.get(rateKey) ?? []).filter((t) => nowMs - t < BUG_RATE_WINDOW_MS);
+  if (recent.length >= BUG_RATE_MAX) {
+    return { status: 429, body: { error: 'Too many bug reports submitted recently. Please try again in a few minutes.' } };
+  }
+  recent.push(nowMs);
+  bugRateLimits.set(rateKey, recent);
+
+  await ensureBugReportsTable(env.DB);
+  const id = `bug_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  const createdAt = new Date().toISOString();
+
+  await env.DB.prepare(
+    'INSERT INTO bug_reports (id, username, category, message, context, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  )
+    .bind(id, username, category || 'Other', message, context, 'open', createdAt)
+    .run();
+
+  return { status: 201, body: { ok: true, id, createdAt } };
 }
 
 export async function handlePublicConfig(
@@ -153,9 +259,23 @@ export async function handlePublicConfig(
     if (row?.value) holoGlossOverrides = JSON.parse(row.value) as Record<string, string>;
   } catch { /* bad JSON -> no overrides */ }
 
-  const holoSecondaryGlossOverrides = await readGlossMap(env.DB, 'holo_secondary_gloss_overrides');
+  const [holoSecondaryGlossOverrides, news] = await Promise.all([
+    readGlossMap(env.DB, 'holo_secondary_gloss_overrides'),
+    readNewsAnnouncement(env.DB),
+  ]);
 
-  return { status: 200, body: { config, assets, cardOverrides, holoGlossOverrides, holoSecondaryGlossOverrides } };
+  return {
+    status: 200,
+    body: {
+      config,
+      assets,
+      cardOverrides,
+      holoGlossOverrides,
+      holoSecondaryGlossOverrides,
+      news,
+      donationUrl: config.donation_url || '',
+    },
+  };
 }
 
 export async function handleGetAsset(
@@ -489,6 +609,13 @@ export async function handleAdminRequest(
       const v = payload.github_url.trim();
       if (!v || /^https:\/\//i.test(v)) updates.push(['github_url', v.slice(0, 200)]);
     }
+    if (typeof payload.donation_url === 'string') {
+      const v = payload.donation_url.trim();
+      if (v && !/^https:\/\//i.test(v)) {
+        return { status: 400, body: { error: 'Donation link must start with https:// (or leave blank to clear)' } };
+      }
+      updates.push(['donation_url', v.slice(0, 200)]);
+    }
 
     if (updates.length > 0) {
       await env.DB.batch(
@@ -656,6 +783,93 @@ export async function handleAdminRequest(
     const cardId = decodeURIComponent(ovMatch[1]).trim();
     await env.DB.prepare('DELETE FROM card_overrides WHERE card_id = ?').bind(cardId).run();
     return { status: 200, body: { ok: true, cardId } };
+  }
+
+  // PUT /api/admin/news  { title, body, tag? }
+  if (method === 'PUT' && pathname === '/api/admin/news') {
+    let payload: Record<string, unknown>;
+    try { payload = (await request.json()) as Record<string, unknown>; }
+    catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+
+    const title = typeof payload.title === 'string' ? payload.title.trim().slice(0, 100) : '';
+    const bodyText = typeof payload.body === 'string' ? payload.body.trim().slice(0, 2000) : '';
+    const tag = typeof payload.tag === 'string' ? payload.tag.trim().slice(0, 24) : '';
+    if (!title || !bodyText) {
+      return { status: 400, body: { error: 'Title and message body are required' } };
+    }
+
+    const news: NewsAnnouncement = {
+      id: `news_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+      title,
+      body: bodyText,
+      ...(tag ? { tag } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    const now = Date.now();
+    await env.DB.prepare(
+      `INSERT INTO site_config (key, value, updated_at) VALUES ('news_announcement', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    )
+      .bind(JSON.stringify(news), now)
+      .run();
+
+    return { status: 200, body: { ok: true, news } };
+  }
+
+  // DELETE /api/admin/news
+  if (method === 'DELETE' && pathname === '/api/admin/news') {
+    await env.DB.prepare("DELETE FROM site_config WHERE key = 'news_announcement'").run();
+    return { status: 200, body: { ok: true, news: null } };
+  }
+
+  // GET /api/admin/bugs
+  if (method === 'GET' && pathname === '/api/admin/bugs') {
+    await ensureBugReportsTable(env.DB);
+    const statusFilter = url.searchParams.get('status');
+    const query =
+      statusFilter === 'open' || statusFilter === 'resolved'
+        ? env.DB.prepare(
+            'SELECT id, username, category, message, context, status, created_at FROM bug_reports WHERE status = ? ORDER BY created_at DESC LIMIT 100',
+          ).bind(statusFilter)
+        : env.DB.prepare(
+            'SELECT id, username, category, message, context, status, created_at FROM bug_reports ORDER BY created_at DESC LIMIT 100',
+          );
+    const [res, openRes] = await Promise.all([
+      query.all<{ id: string; username: string | null; category: string; message: string; context: string | null; status: 'open' | 'resolved'; created_at: string }>(),
+      env.DB.prepare("SELECT COUNT(*) AS c FROM bug_reports WHERE status = 'open'").first<{ c: number }>(),
+    ]);
+    const bugs: BugReport[] = (res.results ?? []).map((r) => ({
+      id: r.id,
+      username: r.username,
+      category: r.category,
+      message: r.message,
+      context: r.context,
+      status: r.status === 'resolved' ? 'resolved' : 'open',
+      createdAt: r.created_at,
+    }));
+    return { status: 200, body: { bugs, openCount: openRes?.c ?? 0 } };
+  }
+
+  // PATCH /api/admin/bugs/:id  { status: 'open' | 'resolved' }
+  const bugMatch = pathname.match(/^\/api\/admin\/bugs\/([^/]+)$/);
+  if (bugMatch && method === 'PATCH') {
+    await ensureBugReportsTable(env.DB);
+    const bugId = decodeURIComponent(bugMatch[1]);
+    let payload: Record<string, unknown>;
+    try { payload = (await request.json()) as Record<string, unknown>; }
+    catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+    const status = payload.status === 'resolved' ? 'resolved' : payload.status === 'open' ? 'open' : null;
+    if (!status) return { status: 400, body: { error: "status must be 'open' or 'resolved'" } };
+    await env.DB.prepare('UPDATE bug_reports SET status = ? WHERE id = ?').bind(status, bugId).run();
+    return { status: 200, body: { ok: true, id: bugId, status } };
+  }
+
+  // DELETE /api/admin/bugs/:id
+  if (bugMatch && method === 'DELETE') {
+    await ensureBugReportsTable(env.DB);
+    const bugId = decodeURIComponent(bugMatch[1]);
+    await env.DB.prepare('DELETE FROM bug_reports WHERE id = ?').bind(bugId).run();
+    return { status: 200, body: { ok: true, id: bugId } };
   }
 
   return { status: 404, body: { error: 'Admin endpoint not found' } };
