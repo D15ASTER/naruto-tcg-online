@@ -712,8 +712,8 @@ export async function handleAdminRequest(
     const body: Record<string, unknown> = { ok: true };
     if ('gloss' in payload) {
       const gloss = payload.gloss == null ? '' : String(payload.gloss);
-      if (gloss && !['common', 'rare', 'super-rare', 'secret-rare'].includes(gloss)) {
-        return { status: 400, body: { error: 'gloss must be common, rare, super-rare, secret-rare, or empty for Auto' } };
+      if (gloss && !['common', 'rare', 'super-rare', 'secret-rare', 'holospot-prism', 'holospot-sunburst', 'holospot-gold-shatter', 'holospot-silver-shatter', 'holospot-nebula', 'holospot-sparkle', 'holospot-vortex'].includes(gloss)) {
+        return { status: 400, body: { error: 'gloss must be common, rare, super-rare, secret-rare, a holospot finish, or empty for Auto' } };
       }
       const map = await readGlossMap(env.DB, 'holo_gloss_overrides');
       if (gloss) map[cardId] = gloss; else delete map[cardId];

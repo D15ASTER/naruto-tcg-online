@@ -153,3 +153,10 @@
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='rare'] { --shine-strength: .45; }
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='super-rare'] { --shine-strength: .5; }
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='secret-rare'] { --shine-strength: .45; }
+
+/* Holospot WebGL foil (hero cards only). Sits where the primary shine does; hidden until the lazy engine has drawn. */
+.holospot-foil { position: absolute; inset: 0; z-index: 2; border-radius: inherit; overflow: hidden; pointer-events: none;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.holospot-foil canvas { position: absolute; left: 0; top: 0; display: block; mix-blend-mode: color-dodge; opacity: .68; }
+.naruto-holo-card.holospot-live > .card__shine:not(.card__shine--secondary) { display: none; }
+.reduced-fx .holospot-foil { display: none; }

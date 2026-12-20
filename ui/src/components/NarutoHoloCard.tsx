@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
 import { getHoloMaskUrl, getHoloGlossOverride, getHoloSecondaryGlossOverride } from '../lib/art';
 import { subscribeSiteData } from '../lib/siteConfig';
+import { isHolospotFinish, type HolospotFinish } from './holospotFinishes';
+
+// three + holospot load only when a hero card with a holospot finish is opened.
+const HolospotFoilLayer = lazy(() => import('./HolospotFoilLayer'));
 
 export type HoloRarity = 'common' | 'rare' | 'super-rare' | 'secret-rare';
 
@@ -70,12 +74,14 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
 export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, glossOverride, secondaryGlossOverride }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; glossOverride?: HoloRarity | 'auto'; secondaryGlossOverride?: HoloRarity | null }) {
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; glossOverride?: HoloRarity | HolospotFinish | 'auto'; secondaryGlossOverride?: HoloRarity | null }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
   const adminGloss = glossOverride ?? getHoloGlossOverride(artId ?? card?.id ?? '');
-  const gloss = adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
+  // Holospot WebGL finishes render only on the active hero card; elsewhere they fall back to the CSS secret-rare shimmer.
+  const holospot = isHolospotFinish(adminGloss) ? adminGloss : undefined;
+  const gloss = holospot ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
   const ref = useRef<HTMLDivElement>(null);
   // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
   const maskUrl = maskOverrideUrl === undefined ? getHoloMaskUrl(artId ?? card?.id ?? '') : maskOverrideUrl ?? undefined;
@@ -142,6 +148,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
       {children}
+      {holospot && active && <Suspense fallback={null}><HolospotFoilLayer finish={holospot} maskUrl={maskUrl} /></Suspense>}
       <i className="card__shine" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />
       {secondary && invertedMaskUrl && <i className="card__shine card__shine--secondary" data-secondary-rarity={secondary} aria-hidden="true"
         style={{ maskImage: 'url("' + invertedMaskUrl + '")', WebkitMaskImage: 'url("' + invertedMaskUrl + '")', maskSize: '100% 100%', WebkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }} />}

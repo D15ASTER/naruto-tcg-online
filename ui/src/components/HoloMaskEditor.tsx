@@ -4,9 +4,10 @@ import { apiFetch } from '../lib/auth';
 import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloGlossOverride, getHoloSecondaryGlossOverride, useCustomCards } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
+import { HOLOSPOT_FINISH_OPTIONS, type HolospotFinish } from './holospotFinishes';
 
 const W = 354, H = 516; // 59:86 card ratio, crisp but fast on iPhone
-type Gloss = HoloRarity | 'auto';
+type Gloss = HoloRarity | HolospotFinish | 'auto';
 const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Matte / No Holo)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo']];
 const savedGloss = (artId: string): Gloss => (getHoloGlossOverride(artId) as HoloRarity | undefined) ?? 'auto';
 type SecondaryGloss = 'none' | 'rare' | 'super-rare' | 'secret-rare';
@@ -398,7 +399,8 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
       <div className="hme-tools" role="group" aria-label="Gloss / Holo Type">
         <label className="hme-slider"><span>Gloss / Holo Type</span>
           <select className="pvp-input" value={gloss} onChange={(e) => setGloss(e.target.value as Gloss)}>
-            {GLOSS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            <optgroup label="Classic Foil">{GLOSS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
+            <optgroup label="Holospot WebGL Foil">{HOLOSPOT_FINISH_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
           </select>
         </label>
         <label className="hme-slider"><span>Excluded Area Gloss</span>
