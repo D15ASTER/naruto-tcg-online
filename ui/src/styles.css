@@ -1236,3 +1236,13 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
 .frame.home.lobby .hm-privacy { font-size: 10.5px; padding: 2px 6px; }
 .frame.home.lobby .hm-socials a { min-height: 34px; background: #13151a; border-color: rgba(255,255,255,.08); box-shadow: none; }
 .frame.home.lobby .hm-legal { max-width: 360px; font-size: 10px; line-height: 1.35; }
+
+/* ---------- redesign-draft v5: art extends behind upper half of mode buttons to their midpoint, blurred transition ---------- */
+.frame.home.lobby .hm-hero { overflow: visible; clip-path: inset(0 0 -40px 0); }
+.frame.home.lobby .hm-hero-holo { bottom: -40px; }
+.frame.home.lobby .hm-hero::after { bottom: -40px;
+  background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 10%, rgba(11,13,16,0) 19%, rgba(11,13,16,0) 48%, rgba(11,13,16,.55) 76%, rgba(11,13,16,.9) 92%, #0b0d10 100%),
+    linear-gradient(90deg, rgba(11,13,16,.7) 0%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 84%, rgba(11,13,16,.55) 100%); }
+.frame.home.lobby .hm-cta { z-index: 2; }
+.frame.home.lobby .hm-cta-row .hm-solo, .frame.home.lobby .hm-pvp { background: rgba(20,22,27,.78);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
