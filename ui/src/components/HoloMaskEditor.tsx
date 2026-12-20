@@ -53,6 +53,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     if (e) { initialDone.current = true; setSel(e); }
   }, [initialArtId, entries]);
   const [tool, setTool] = useState<Tool>('cut');
+  const [dockTab, setDockTab] = useState<'mask' | 'gloss'>('mask');
   const [wandRestores, setWandRestores] = useState(false);
   const [brush, setBrush] = useState(24);
   const [brushOffset, setBrushOffset] = useState(32); // screen px the brush sits above the finger
@@ -389,30 +390,24 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     </section>
   );
 
-  return (
-    <section className="adm-sec hme">
-      <div className="adm-sec-head">
-        <button type="button" className="hm-chip" onClick={() => setSel(null)}>‹ Cards</button>
-        <h3>{sel.label} <small>{sel.artId}</small></h3>
-        <button type="button" className={'hm-chip' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Live Holo Preview'}</button>
-      </div>
+  const selectTool = (t: Tool) => { setTool(t); setDockTab('mask'); if (preview) setPreview(false); };
+  const showGloss = preview || dockTab === 'gloss';
 
-      <div className="hme-tools" role="group" aria-label="Gloss / Holo Type">
-        <label className="hme-slider"><span>Gloss / Holo Type</span>
-          <select className="pvp-input" value={gloss} onChange={(e) => setGloss(e.target.value as Gloss)}>
-            <optgroup label="Classic Foil">{GLOSS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
-            <optgroup label="Holospot WebGL Foil">{HOLOSPOT_FINISH_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
-          </select>
-        </label>
-        <label className="hme-slider"><span>Excluded Area Gloss</span>
-          <select className="pvp-input" value={secondary} onChange={(e) => setSecondary(e.target.value as SecondaryGloss)}>
-            {SECONDARY_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-          </select>
-        </label>
-        <button type="button" className="hm-chip" disabled={busy || !glossChanged} onClick={() => void saveGloss()}>Save Gloss</button>
-      </div>
+  return (
+    <section className="hme-ws" aria-label="Holo Mask Editor">
+      <header className="hme-bar">
+        <button type="button" className="hm-chip hme-btn-sm" onClick={() => setSel(null)}>‹ Cards</button>
+        <div className="hme-title">
+          <b>{sel.label}</b>
+          <small>{sel.artId}</small>
+        </div>
+        {!preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
+        <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Preview'}</button>
+      </header>
 
       <div className="hme-stage">
+        {loading && <div className="hme-toast">Loading card…</div>}
+        {!loading && msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
         {preview
           ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl} glossOverride={gloss} secondaryGlossOverride={secondary === 'none' ? null : secondary}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
           : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setCur(null)}>
@@ -425,43 +420,72 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
               <i className={'hme-reticle' + (tool === 'restore' ? ' restore' : '')} style={{ left: cur.x, top: cur.y, width: cur.d, height: cur.d }} />
             </>}
           </div>}
-      </div>
-      {!preview && <div className="hme-tools hme-zoom" role="group" aria-label="Zoom">
-        <button type="button" className="hm-chip" aria-label="Zoom out" disabled={view.s <= 1} onClick={() => stepZoom(-0.5)}>−</button>
-        <button type="button" className="hm-chip" aria-label="Reset view" onClick={resetView}>{Math.round(view.s * 100)}%</button>
-        <button type="button" className="hm-chip" aria-label="Zoom in" disabled={view.s >= 4} onClick={() => stepZoom(0.5)}>+</button>
-        <small className="hm-note">Pinch to zoom · 2 fingers to move</small>
-      </div>}
-      {loading && <p className="hm-note">Loading card…</p>}
-
-      {!preview && <>
-        <div className="hme-tools" role="group" aria-label="Mask tools">
-          <button type="button" className={'hm-chip' + (tool === 'cut' ? ' on' : '')} onClick={() => setTool('cut')}>Cut Out</button>
-          <button type="button" className={'hm-chip' + (tool === 'restore' ? ' on' : '')} onClick={() => setTool('restore')}>Restore</button>
-          <button type="button" className={'hm-chip' + (tool === 'wand' ? ' on' : '')} onClick={() => setTool('wand')}>Magic Wand</button>
-          <button type="button" className={'hm-chip' + (tool === 'pan' ? ' on' : '')} aria-pressed={tool === 'pan'} onClick={() => setTool('pan')}>Pan / Move</button>
-          <button type="button" className="hm-chip" onClick={invert}>Invert</button>
-        </div>
-        {tool === 'wand' && <div className="hme-tools" role="group" aria-label="Magic Wand mode">
-          <button type="button" className={'hm-chip' + (!wandRestores ? ' on' : '')} aria-pressed={!wandRestores} onClick={() => setWandRestores(false)}>Exclude (Cut Out)</button>
-          <button type="button" className={'hm-chip' + (wandRestores ? ' on' : '')} aria-pressed={wandRestores} onClick={() => setWandRestores(true)}>Deselect (Restore Holo)</button>
+        {!preview && <div className="hme-zoom-pill" role="group" aria-label="Zoom and tint">
+          <button type="button" aria-label="Zoom out" disabled={view.s <= 1} onClick={() => stepZoom(-0.5)}>−</button>
+          <button type="button" aria-label="Reset view" onClick={resetView}>{Math.round(view.s * 100)}%</button>
+          <button type="button" aria-label="Zoom in" disabled={view.s >= 4} onClick={() => stepZoom(0.5)}>+</button>
+          <i className="hme-pill-sep" aria-hidden="true" />
+          <button type="button" className={tint ? 'on' : ''} aria-pressed={tint} onClick={() => setTint((v) => !v)}>Tint</button>
         </div>}
-        <label className="hme-slider"><span>Brush Size <b>{brush}px</b></span><input type="range" min={2} max={64} value={brush} onChange={(e) => setBrush(+e.target.value)} /></label>
-        {(tool === 'cut' || tool === 'restore') && <label className="hme-slider"><span>Brush Offset <b>{brushOffset}px</b></span><input type="range" min={0} max={80} value={brushOffset} onChange={(e) => { setBrushOffset(+e.target.value); setCur(null); }} /></label>}
-        {tool === 'wand' && <label className="hme-slider"><span>Tolerance <b>{tol}</b></span><input type="range" min={10} max={90} value={tol} onChange={(e) => setTol(+e.target.value)} /></label>}
-        <div className="hme-tools">
-          <button type="button" className="hm-chip" disabled={!undoCount} onClick={undo}>Undo ({undoCount})</button>
-          <button type="button" className="hm-chip" onClick={reset}>Reset (All Holo)</button>
-          <button type="button" className={'hm-chip' + (tint ? ' on' : '')} aria-pressed={tint} onClick={() => setTint((v) => !v)}>Show Cutout Tint</button>
-        </div>
-      </>}
-      {preview && <p className="hm-note">Drag your finger across the card to tilt it and check the holo. This is the unsaved mask.</p>}
-
-      <div className="hme-tools">
-        <button type="button" className="btn" disabled={busy || !ready} onClick={() => void save()}>Save Mask</button>
-        <button type="button" className="hm-chip danger" disabled={busy || !savedMasks.has(sel.artId)} onClick={() => void remove()}>Remove Mask</button>
       </div>
-      {msg && <p className={msg.ok ? 'adm-ok adm-msg' : 'pvp-err adm-msg'} role="status">{msg.text}</p>}
+
+      <footer className="hme-dock">
+        <div className="hme-tool-row" role="group" aria-label="Mask tools">
+          <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>Cut</button>
+          <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>Restore</button>
+          <button type="button" className={'hm-chip' + (!showGloss && tool === 'wand' ? ' on' : '')} onClick={() => selectTool('wand')}>Wand</button>
+          <button type="button" className={'hm-chip' + (!showGloss && tool === 'pan' ? ' on' : '')} onClick={() => selectTool('pan')}>Pan</button>
+          <button type="button" className={'hm-chip' + (showGloss ? ' on' : '')} onClick={() => setDockTab((t) => (t === 'gloss' && !preview ? 'mask' : 'gloss'))}>Gloss</button>
+        </div>
+
+        {showGloss ? (
+          <div className="hme-ctx hme-ctx-2col" role="group" aria-label="Gloss / Holo Type">
+            <label className="hme-slider"><span>Gloss / Holo</span>
+              <select className="pvp-input hme-sel" value={gloss} onChange={(e) => setGloss(e.target.value as Gloss)}>
+                <optgroup label="Classic Foil">{GLOSS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
+                <optgroup label="Holospot WebGL Foil">{HOLOSPOT_FINISH_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
+              </select>
+            </label>
+            <label className="hme-slider"><span>Excluded Area</span>
+              <select className="pvp-input hme-sel" value={secondary} onChange={(e) => setSecondary(e.target.value as SecondaryGloss)}>
+                {SECONDARY_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+        ) : tool === 'wand' ? (
+          <div className="hme-ctx hme-ctx-wand">
+            <button type="button" className={'hm-chip hme-btn-sm' + (!wandRestores ? ' on' : '')} onClick={() => setWandRestores((v) => !v)}>{wandRestores ? 'Mode: Restore' : 'Mode: Cut Out'}</button>
+            <label className="hme-slider"><span>Tolerance <b>{tol}</b></span><input type="range" min={10} max={90} value={tol} onChange={(e) => setTol(+e.target.value)} /></label>
+          </div>
+        ) : tool === 'pan' ? (
+          <div className="hme-ctx hme-ctx-pan">
+            <small className="hm-note">Pinch to zoom · drag to move canvas</small>
+            <button type="button" className="hm-chip hme-btn-sm" onClick={resetView}>Reset View</button>
+          </div>
+        ) : (
+          <div className="hme-ctx hme-ctx-2col">
+            <label className="hme-slider"><span>Size <b>{brush}px</b></span><input type="range" min={2} max={64} value={brush} onChange={(e) => setBrush(+e.target.value)} /></label>
+            <label className="hme-slider"><span>Offset <b>{brushOffset}px</b></span><input type="range" min={0} max={80} value={brushOffset} onChange={(e) => { setBrushOffset(+e.target.value); setCur(null); }} /></label>
+          </div>
+        )}
+
+        <div className="hme-act-row">
+          {showGloss ? (
+            <>
+              <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || !savedMasks.has(sel.artId)} onClick={() => void remove()}>Remove</button>
+              <button type="button" className="btn hme-save" disabled={busy || !glossChanged} onClick={() => void saveGloss()}>Save Gloss</button>
+              <button type="button" className="hm-chip hme-btn-sm" disabled={busy || !ready} onClick={() => void save()}>Save Mask</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="hm-chip hme-btn-sm" onClick={invert}>Invert</button>
+              <button type="button" className="hm-chip hme-btn-sm" onClick={reset}>Reset</button>
+              {savedMasks.has(sel.artId) && <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy} onClick={() => void remove()}>Remove</button>}
+              <button type="button" className="btn hme-save" disabled={busy || !ready} onClick={() => void save()}>Save Mask</button>
+            </>
+          )}
+        </div>
+      </footer>
     </section>
   );
 }
