@@ -5,35 +5,46 @@ export const loadSfx = (): boolean => { try { return localStorage.getItem(KEY) !
 export const saveSfx = (on: boolean) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private mode */ } };
 let on = loadSfx();
 // Perceptual slider: square the 0..1 value, true silence at 0. Repeated cues get +/-4% pitch so they don't sound robotic.
-const amp = () => vol * vol;
+const amp = () => (vol <= 0 ? 0 : Math.pow(vol, 1.4));
 const vary = () => 1 + (Math.random() - 0.5) * 0.08;
-export const setSfx = (v: boolean) => { on = v; saveSfx(v); };
+export const setSfx = (v: boolean) => { on = v; saveSfx(v); if (v) ac(); };
 export const sfxOn = () => on;
 
 let ctx: AudioContext | null = null;
 let bus: AudioNode | null = null;
+function setPlaybackSession() {
+  try {
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav.audioSession && nav.audioSession.type !== 'playback') nav.audioSession.type = 'playback';
+  } catch { /* unsupported browser */ }
+}
 function ac(): AudioContext | null {
   try {
+    setPlaybackSession();
     ctx ??= new (window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
     if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') void ctx.resume().catch(() => {});
     if (!bus) {
-      // Master bus -> soft limiter keeps overlapping cues (attack + hit + clip) from stacking into harsh peaks.
+      // Master bus -> gentle safety limiter only on true peaks so phone speakers stay loud and clear.
       const g = ctx.createGain(), lim = ctx.createDynamicsCompressor();
-      g.gain.value = 0.9;
-      lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.12;
+      g.gain.value = 1.0;
+      lim.threshold.value = -3; lim.knee.value = 6; lim.ratio.value = 6; lim.attack.value = 0.002; lim.release.value = 0.1;
       g.connect(lim).connect(ctx.destination);
       bus = g;
     }
     return ctx;
   } catch { return null; }
 }
-// iOS unlocks audio only inside a user gesture; warm the context (and play a silent buffer) on every gesture while it isn't running.
+// iOS Safari unlocks Web Audio only inside a direct user gesture; use touchstart + touchend + click and set audioSession playback.
 if (typeof window !== 'undefined') {
+  setPlaybackSession();
   const unlock = () => {
-    const c = on ? ac() : null; if (!c) return;
+    if (!on) return;
+    const c = ac(); if (!c) return;
+    if (c.state === 'running') return;
+    void c.resume().catch(() => {});
     try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, c.sampleRate); s.connect(c.destination); s.start(0); } catch { /* ignore */ }
   };
-  for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, unlock, { passive: true });
+  for (const ev of ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') void ctx.resume().catch(() => {}); });
 }
 
@@ -102,34 +113,34 @@ function shimmer(freq: number, dur: number, gain: number, delay = 0) {
 
 // Support set face-down: crisp card-stock "tsk" + soft table contact.
 export const playSnap = () => {
-  nz({ dur: 0.035, gain: 0.22, from: 3200, to: 1800, q: 1.6 });
-  body({ freq: 240, to: 150, dur: 0.06, gain: 0.12 });
+  nz({ dur: 0.04, gain: 0.55, from: 3200, to: 1800, q: 1.4 });
+  body({ freq: 240, to: 150, dur: 0.065, gain: 0.38 });
 };
 // Summon: card laid onto the lacquered mat — paper slap, low wooden thock; chase cards add a restrained airy shimmer.
 export const playSummon = (chase?: 'manga' | 'alt') => {
-  nz({ dur: 0.05, gain: 0.26, from: 2600, to: 900, q: 1.1 });
-  body({ freq: 150, to: 70, dur: 0.16, gain: 0.3, lp: 700 });
-  body({ freq: 420, to: 300, dur: 0.05, gain: 0.07, delay: 0.004 });
+  nz({ dur: 0.055, gain: 0.65, from: 2600, to: 900, q: 1.0 });
+  body({ freq: 165, to: 75, dur: 0.16, gain: 0.72, lp: 850 });
+  body({ freq: 440, to: 300, dur: 0.055, gain: 0.24, delay: 0.004 });
   if (chase) {
-    nz({ dur: 0.18, gain: 0.07, from: 2500, to: 6000, q: 2, attack: 0.03, peak: 0.06, delay: 0.03 });
-    shimmer(chase === 'manga' ? 1245 : 988, 0.32, 0.035, 0.06);
-    shimmer(chase === 'manga' ? 1868 : 1480, 0.26, 0.02, 0.12);
+    nz({ dur: 0.18, gain: 0.22, from: 2500, to: 6000, q: 2, attack: 0.03, peak: 0.06, delay: 0.03 });
+    shimmer(chase === 'manga' ? 1245 : 988, 0.32, 0.12, 0.06);
+    shimmer(chase === 'manga' ? 1868 : 1480, 0.26, 0.08, 0.12);
   }
 };
 // Attack: blade/cloth whoosh — band-passed noise sweeping down, swelling then cutting.
-export const playAttack = () => nz({ dur: 0.16, gain: 0.22, from: 4500, to: 700, q: 1.4, attack: 0.025, peak: 0.05 });
+export const playAttack = () => nz({ dur: 0.16, gain: 0.62, from: 4500, to: 700, q: 1.2, attack: 0.025, peak: 0.05 });
 // Hit: dull impact — low thump with a short mid knock, no buzzy tone.
 export const playHit = () => {
-  body({ freq: 110, to: 45, dur: 0.18, gain: 0.38, lp: 500 });
-  nz({ dur: 0.06, gain: 0.2, type: 'lowpass', from: 1400, to: 300, q: 0.8 });
+  body({ freq: 125, to: 52, dur: 0.18, gain: 0.8, lp: 650 });
+  nz({ dur: 0.065, gain: 0.55, type: 'lowpass', from: 1600, to: 350, q: 0.8 });
 };
 // Fallback chakra cue (used only if the restore-chakra clip fails to load): warm rising breath + soft partials.
 export const playChakra = () => {
-  nz({ dur: 0.3, gain: 0.08, from: 600, to: 2400, q: 2, attack: 0.12, peak: 0.15 });
-  shimmer(659, 0.3, 0.05, 0.04); shimmer(988, 0.34, 0.035, 0.1);
+  nz({ dur: 0.3, gain: 0.28, from: 600, to: 2400, q: 1.8, attack: 0.12, peak: 0.15 });
+  shimmer(659, 0.3, 0.18, 0.04); shimmer(988, 0.34, 0.14, 0.1);
 };
 // Turn change: quiet paper slide across the mat.
-export const playTurn = () => nz({ dur: 0.2, gain: 0.09, from: 700, to: 2200, q: 0.9, attack: 0.06, peak: 0.09 });
+export const playTurn = () => nz({ dur: 0.2, gain: 0.34, from: 700, to: 2200, q: 0.9, attack: 0.06, peak: 0.09 });
 // Subtle UI tap: tiny lacquer tick (available for buttons; not wired globally to stay unobtrusive).
 export const playTap = () => { nz({ dur: 0.025, gain: 0.12, from: 2400, q: 3 }); body({ freq: 900, to: 600, dur: 0.02, gain: 0.04 }); };
 
@@ -153,7 +164,7 @@ function playClip(name: string, fallback: () => void) {
     if (!on || amp() <= 0 || !bus) return;
     try {
       const src = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
-      src.buffer = buf; g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.42 * amp(), t + 0.004);
+      src.buffer = buf; g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.85 * amp(), t + 0.004);
       src.connect(g).connect(bus); src.start(t);
       src.onended = () => { src.disconnect(); g.disconnect(); };
     } catch { /* ignore audio errors */ }
