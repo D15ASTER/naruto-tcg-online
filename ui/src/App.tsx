@@ -20,7 +20,6 @@ import { fetchCurrentUser, getSessionToken, logoutAccount, type AuthUser } from 
 import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
 import { getSiteData, refreshSiteData, subscribeSiteData, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
-const BADGE: Record<string, string> = { ex: 'EX', manga: 'Manga', alt: 'Alt Art', sr: 'SR', r: 'R', sb: 'SB' };
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
   : c.rarity === 'SR' ? 'sr' : c.rarity === 'R' ? 'r' : c.rarity === 'SB' ? 'sb' : 'base');
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
@@ -637,7 +636,6 @@ export function App() {
               <div className="peek-dismiss" onPointerDown={() => setPeek(null)} />
               <div className={'hand-peek peek pk-' + tier} role="toolbar" aria-label={c.name.en ?? ''}>
                 <div className="peek-head">
-                  {BADGE[tier] && <i className="peek-badge">{BADGE[tier]}</i>}
                   <b>{c.name.en}</b>
                   <small>{[c.stats.power != null && 'PWR ' + c.stats.power, c.stats.health != null && 'HP ' + c.stats.health, c.support && 'Support · ' + c.support.cost + ' Chakra'].filter(Boolean).join(' · ')}</small>
                 </div>

@@ -796,7 +796,6 @@ export function InspectorInfo({ card, tag, onClose, children }: { card: CardData
       <div className="insp-chips">
         {shownId(card.id) && <span className="insp-chip code">{card.id}</span>}
         <span className="insp-chip">{card.type.replace('_', ' ')}</span>
-        {card.rarity && <span className="insp-chip">{card.rarity}</span>}
         {tag && <span className="insp-chip alt">{tag}</span>}
         {card.color && <span className="insp-chip"><i className="insp-dot" style={{ background: 'var(--' + card.color + ')' }} />{card.color}</span>}
         {(['power', 'damage', 'health', 'life'] as const).map((k) => card.stats[k] != null && <span key={k} className="insp-chip stat"><small>{STAT_CHIP[k]}</small>{card.stats[k]}</span>)}
