@@ -1228,7 +1228,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .frame.home.lobby .hm-cta-row .hm-solo, .frame.home.lobby .hm-pvp { background: #14161b; } /* opaque: no backdrop blur over the hero art behind the buttons */
 
 /* ---------- Admin Portal: dedicated full-screen management window (opened from Settings) ---------- */
-.adm-overlay { z-index: 200; background: #070b14; backdrop-filter: none; padding: 0; }
+.adm-overlay { position: fixed; inset: 0; z-index: 9999; pointer-events: auto; background: #070b14; backdrop-filter: none; padding: 0; }
 .adm-shell { width: 100%; border: 0; }
 .adm-head { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
 

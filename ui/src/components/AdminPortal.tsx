@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { UNRELEASED_CARDS } from '../lib/art';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CARDS } from '../../../data/cards';
@@ -398,7 +399,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     ['site', 'Site'],
   ];
 
-  return (
+  return createPortal(
     <div className="adm-overlay" role="dialog" aria-label="Admin Portal">
       <div className="adm-shell">
         <header className="adm-head">
@@ -731,6 +732,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
