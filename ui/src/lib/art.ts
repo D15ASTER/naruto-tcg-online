@@ -46,11 +46,14 @@ const STATIC_HOLO_MASKS: Record<string, string> = { 'ST01-001': `${import.meta.e
 /** Holo shine mask for a displayed art id: an admin-saved 'holo_mask' asset (name = art id) wins over the static default. */
 export function getHoloMaskUrl(artId: string): string | undefined {
   if (!artId) return undefined;
-  if (isGoldHoloId(artId)) artId = artId.slice(0, -5);
-  let best: CustomAssetItem | undefined;
-  for (const a of customAssets) if (a.kind === 'holo_mask' && a.name === artId && (!best || (a.createdAt ?? 0) >= (best.createdAt ?? 0))) best = a;
-  const rel = best?.url ?? STATIC_HOLO_MASKS[artId];
-  return rel ? new URL(rel, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href : undefined;
+  const keys = isGoldHoloId(artId) ? [artId, artId.slice(0, -5)] : [artId];
+  for (const key of keys) {
+    let best: CustomAssetItem | undefined;
+    for (const a of customAssets) if (a.kind === 'holo_mask' && a.name === key && (!best || (a.createdAt ?? 0) >= (best.createdAt ?? 0))) best = a;
+    const rel = best?.url ?? STATIC_HOLO_MASKS[key];
+    if (rel) return new URL(rel, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href;
+  }
+  return undefined;
 }
 /** Admin-saved mask asset ids for an art id (used by the Mask Editor's Remove button). */
 /** Admin per-card Gloss/Holo overrides (art id -> holo tier), hydrated from /api/public/config. */
