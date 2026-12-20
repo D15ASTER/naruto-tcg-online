@@ -153,8 +153,8 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <div className="hm-front">
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
-            <h2>{getCardDisplayName(leader)}</h2>
-            <p>{deck.name} <em>· {fmt(deck.format)}</em></p>
+            <h2>{getCardDisplayName(leader)} <span className="hm-deck-inline">- {deck.name}</span></h2>
+            <p>{fmt(deck.format)}</p>
             <div className="hm-hero-acts">
               <button type="button" className="hm-swap" aria-label="Swap active deck" onClick={() => setModal('swap')}>Swap <ChevronRightIcon /></button>
               <button type="button" className="hm-swap hm-hero-edit" aria-label={'Customize deck ' + deck.name} onClick={() => setCoverFor(deck.key)}><PencilIcon />Customize</button>
