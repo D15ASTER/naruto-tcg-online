@@ -1385,8 +1385,9 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
     linear-gradient(90deg, rgba(11,13,16,.7) 0%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 84%, rgba(11,13,16,.55) 100%); } /* bottom fade moved to .hm-front so it scrolls with the menu */
 .frame.home.lobby > .hm-front:not(.hm-seal) { position: relative; z-index: 2; flex: 1 1 auto; min-height: 0; margin-top: calc(56px - var(--hh)); /* starts at the bottom of the top bar / banner */
   display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
-.frame.home.lobby .hm-front::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: -56px; height: 400vh; pointer-events: none;
+.frame.home.lobby .hm-front::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: -56px; height: calc(var(--hh) + 2px); pointer-events: none;
   background: linear-gradient(180deg, rgba(11,13,16,0) 0, rgba(11,13,16,0) calc(var(--hh) - 135px), rgba(11,13,16,.28) calc(var(--hh) - 95px), rgba(11,13,16,.65) calc(var(--hh) - 60px),
     rgba(11,13,16,.92) calc(var(--hh) - 34px), #0b0d10 calc(var(--hh) - 16px), #0b0d10 100%); }
+.frame.home.lobby .hm-front > :not(.hm-plate) { background: #0b0d10; }
 .frame.home.lobby .hm-front > .hm-plate { position: relative; left: auto; right: auto; bottom: auto; flex: none; height: calc(var(--hh) - 56px);
   display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 14px; }
