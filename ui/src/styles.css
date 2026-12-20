@@ -1180,7 +1180,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); }
   background: linear-gradient(180deg, rgba(11,13,16,.78) 0%, rgba(11,13,16,.25) 12%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 52%, rgba(11,13,16,.72) 80%, #0b0d10 100%),
     linear-gradient(90deg, rgba(11,13,16,.7) 0%, rgba(11,13,16,0) 22%, rgba(11,13,16,0) 84%, rgba(11,13,16,.55) 100%); }
 .frame.home.lobby .hm-hero-art { top: -34px; width: 150%; }
-.frame.home.lobby .hm-hero-art.cover { object-position: center 18%; }
+.frame.home.lobby .hm-hero-art.cover { inset: 0; left: 0; top: 0; width: 100%; height: 100%; transform: none; object-fit: cover; object-position: center 18%; } /* beat the 150%/-34px leader-card zoom above */
 .frame.home.lobby .hm-hero-holo { opacity: .5; }
 .frame.home.lobby .hm-plate { z-index: 3; left: 20px; right: 20px; bottom: 14px; }
 .frame.home.lobby .hm-plate small { gap: 9px; font-size: 10.5px; letter-spacing: .26em; color: #a7adb6; }
