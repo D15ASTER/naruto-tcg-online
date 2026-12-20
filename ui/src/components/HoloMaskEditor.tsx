@@ -312,6 +312,49 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     maskRef.current.getContext('2d')!.putImageData(snap, 0, 0);
     setUndoCount(undoRef.current.length); render();
   };
+  const autoCutout = async () => {
+    const art = artRef.current, mask = maskRef.current;
+    if (!art || !mask || busy) return;
+    setBusy(true);
+    setMsg({ ok: true, text: 'Loading AI cutout model…' });
+    try {
+      const artBlob = await new Promise<Blob>((ok, bad) => art.toBlob((b) => (b ? ok(b) : bad(new Error('No card image'))), 'image/png'));
+      const { removeBackground } = await import('@imgly/background-removal');
+      const fgBlob = await removeBackground(artBlob, {
+        model: 'isnet_fp16',
+        progress: (key: string, cur: number, tot: number) => {
+          if (tot > 0 && key.includes('fetch')) setMsg({ ok: true, text: 'Loading AI model ' + Math.round((cur / tot) * 100) + '%…' });
+          else if (key.includes('compute')) setMsg({ ok: true, text: 'Detecting character…' });
+        },
+      });
+      const url = URL.createObjectURL(fgBlob);
+      try {
+        const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('Could not read cutout')); i.src = url; });
+        const tmp = mk();
+        tmp.getContext('2d')!.drawImage(img, 0, 0, W, H);
+        const fg = tmp.getContext('2d')!.getImageData(0, 0, W, H).data;
+        snapshot();
+        const mctx = mask.getContext('2d')!;
+        const mimg = mctx.createImageData(W, H);
+        const md = mimg.data;
+        // Foreground subject (opaque) -> cut out (alpha 0); background (transparent) -> holo shines (alpha 255).
+        for (let i = 0; i < md.length; i += 4) {
+          md[i] = 255; md[i + 1] = 255; md[i + 2] = 255;
+          md[i + 3] = fg[i + 3] >= 128 ? 0 : 255;
+        }
+        mctx.putImageData(mimg, 0, 0);
+        render();
+        setMsg({ ok: true, text: 'Auto cutout done — touch up edges or tap Invert.' });
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Auto cutout failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const invert = () => {
     if (!ready) return;
     snapshot();
@@ -553,6 +596,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
             </>
           ) : (
             <>
+              <button type="button" className="hm-chip hme-btn-sm on" disabled={busy || !ready} onClick={() => void autoCutout()}>Auto</button>
               <button type="button" className="hm-chip hme-btn-sm" onClick={invert}>Invert</button>
               <button type="button" className="hm-chip hme-btn-sm" onClick={reset}>Reset</button>
               {savedMasks.has(sel.artId) && <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy} onClick={() => void remove()}>Remove</button>}
