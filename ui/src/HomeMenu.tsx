@@ -41,7 +41,6 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   const [seenNewsId, setSeenNewsId] = useState<string | null>(() => { try { return localStorage.getItem('ntcgo_seen_news_id'); } catch { return null; } });
   const [welcomeDismissedFor, setWelcomeDismissedFor] = useState<string | null>(null);
   const [refPromoDismissedFor, setRefPromoDismissedFor] = useState<string | null>(null);
-  const [headAway, setHeadAway] = useState(false);
   const needsRefPromo = Boolean(authUser && refPromoDismissedFor !== authUser.id && (() => { try { return !localStorage.getItem('ntcgo_ref_promo_seen_v1:' + authUser.id); } catch { return false; } })());
   const needsWelcome = Boolean(authUser && welcomeDismissedFor !== authUser.id && (() => { try { return !localStorage.getItem('ntcgo_welcome_seen_v1:' + authUser.id); } catch { return false; } })());
 
@@ -132,7 +131,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <circle cx="100" cy="100" r="30" /><path d="M100 4v192M4 100h192M32 32l136 136M168 32L32 168" opacity=".5" />
           <path d="M100 14l74 43v86l-74 43-74-43V57z" /><path d="M100 38l54 31v62l-54 31-54-31V69z" strokeDasharray="6 4" />
         </svg>
-        <header className={headAway ? "hm-head away" : "hm-head"}>
+        <header className="hm-head">
           <button type="button" className={'hm-acct' + (authUser ? ' on' : '')} onClick={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} aria-label={authUser ? 'Account ' + authUser.username : 'Sign In'}>
             <UserIcon />
             <span>{authUser ? '@' + authUser.username : 'Sign In'}</span>
@@ -151,7 +150,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <section className="hm-hero">
           <img className="hm-hero-art cover" src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
         </section>
-        <div className="hm-front" onScroll={(e) => { const el = e.currentTarget; const away = el.scrollTop > Math.max(80, el.clientHeight * 0.22); if (away !== headAway) setHeadAway(away); }}>
+        <div className="hm-front">
           <div className="hm-plate">
             <small><i className="hm-dot" />{leader.color} Leader</small>
             <h2>{getCardDisplayName(leader)}</h2>
