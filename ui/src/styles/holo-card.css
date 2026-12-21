@@ -248,23 +248,22 @@
   background-image:
     url('../assets/foil/rogue-monogram.png'),
     repeating-linear-gradient(118deg,
-      rgba(0,0,0,.40) 0% 14%,
-      rgba(218,154,20,.44) 20%,
-      rgba(255,216,74,.78) 25%,
-      rgba(255,248,204,.90) 27.5%,
-      rgba(246,192,42,.68) 30%,
-      rgba(0,0,0,.38) 36% 43%,
-      rgba(0,0,0,.34) 44% 60%,
-      rgba(255,218,86,.52) 66%,
-      rgba(255,248,204,.68) 68.5%,
-      rgba(242,184,34,.46) 71%,
-      rgba(186,120,10,.06) 78% 100%),
-    linear-gradient(62deg,
-      rgba(204,136,14,.08) 0%,
-      rgba(236,174,28,.24) 32%,
-      rgba(255,228,118,.52) 50%,
-      rgba(236,174,28,.24) 68%,
-      rgba(204,136,14,.08) 100%);
+      rgba(0,0,0,.58) 0% 15%,
+      rgba(196,158,72,.32) 21%,
+      rgba(255,232,162,.62) 25%,
+      rgba(255,250,232,.84) 27.5%,
+      rgba(244,212,126,.54) 30%,
+      rgba(0,0,0,.56) 36% 60%,
+      rgba(255,236,174,.56) 66%,
+      rgba(255,252,236,.80) 68.5%,
+      rgba(232,196,108,.44) 71%,
+      rgba(0,0,0,.58) 78% 100%),
+    linear-gradient(132deg,
+      rgba(0,0,0,.38) 0%,
+      rgba(255,240,192,.28) 32%,
+      rgba(255,252,240,.52) 50%,
+      rgba(232,198,118,.24) 68%,
+      rgba(0,0,0,.38) 100%);
   background-blend-mode: normal, screen, normal;
   background-size: 136px 136px, 320% 320%, 240% 240%;
   background-position:
@@ -272,30 +271,29 @@
     var(--background-x) var(--background-y),
     calc(100% - var(--background-y)) var(--background-x);
   mix-blend-mode: overlay;
-  filter: brightness(calc((var(--pointer-from-center) * .3) + .68)) contrast(1.42) saturate(1.28);
+  filter: brightness(calc((var(--pointer-from-center) * .28) + .58)) contrast(1.48) saturate(1.16);
   --shine-strength: .90;
 }
 .naruto-holo-card[data-foil='gold-holo'][data-swirl='gaara'] .card__shine:not(.card__shine--secondary) {
   background-image:
     url('../assets/foil/gaara-monogram.png'),
     repeating-linear-gradient(118deg,
-      rgba(0,0,0,.40) 0% 14%,
-      rgba(218,154,20,.44) 20%,
-      rgba(255,216,74,.78) 25%,
-      rgba(255,248,204,.90) 27.5%,
-      rgba(246,192,42,.68) 30%,
-      rgba(0,0,0,.38) 36% 43%,
-      rgba(0,0,0,.34) 44% 60%,
-      rgba(255,218,86,.52) 66%,
-      rgba(255,248,204,.68) 68.5%,
-      rgba(242,184,34,.46) 71%,
-      rgba(186,120,10,.06) 78% 100%),
-    linear-gradient(62deg,
-      rgba(204,136,14,.08) 0%,
-      rgba(236,174,28,.24) 32%,
-      rgba(255,228,118,.52) 50%,
-      rgba(236,174,28,.24) 68%,
-      rgba(204,136,14,.08) 100%);
+      rgba(0,0,0,.58) 0% 15%,
+      rgba(196,158,72,.32) 21%,
+      rgba(255,232,162,.62) 25%,
+      rgba(255,250,232,.84) 27.5%,
+      rgba(244,212,126,.54) 30%,
+      rgba(0,0,0,.56) 36% 60%,
+      rgba(255,236,174,.56) 66%,
+      rgba(255,252,236,.80) 68.5%,
+      rgba(232,196,108,.44) 71%,
+      rgba(0,0,0,.58) 78% 100%),
+    linear-gradient(132deg,
+      rgba(0,0,0,.38) 0%,
+      rgba(255,240,192,.28) 32%,
+      rgba(255,252,240,.52) 50%,
+      rgba(232,198,118,.24) 68%,
+      rgba(0,0,0,.38) 100%);
   background-blend-mode: normal, screen, normal;
   background-size: 118px 118px, 320% 320%, 240% 240%;
   background-position:
@@ -303,7 +301,7 @@
     var(--background-x) var(--background-y),
     calc(100% - var(--background-y)) var(--background-x);
   mix-blend-mode: overlay;
-  filter: brightness(calc((var(--pointer-from-center) * .3) + .68)) contrast(1.42) saturate(1.28);
+  filter: brightness(calc((var(--pointer-from-center) * .28) + .58)) contrast(1.48) saturate(1.16);
   --shine-strength: .90;
 }
 
