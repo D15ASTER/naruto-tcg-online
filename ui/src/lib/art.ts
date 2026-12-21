@@ -109,20 +109,21 @@ export function getHoloEmbossUrl(artId: string): string | undefined {
 export const getSavedHoloEmbossIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId + '__emboss').map((a) => a.id);
 /** Border Foil mask + color, stored as a holo_mask asset named `<artId>__frame__<hex>` (no Worker change; name max 48 chars). */
 const framePrefix = (artId: string) => artId + '__frame__';
-export function getSavedFrameFoil(artId: string): { ids: string[]; maskUrl: string; color: string } | undefined {
+export function getSavedFrameFoil(artId: string): { ids: string[]; maskUrl: string; color: string; darkText: boolean } | undefined {
   if (!artId) return undefined;
   for (const key of isGoldHoloId(artId) ? [artId, artId.slice(0, -5)] : [artId]) {
     const pre = framePrefix(key);
-    const mine = customAssets.filter((a) => a.kind === 'holo_mask' && a.name.startsWith(pre) && /^(?:[0-9a-f]{6}|none)$/i.test(a.name.slice(pre.length)));
+    const mine = customAssets.filter((a) => a.kind === 'holo_mask' && a.name.startsWith(pre) && /^(?:[0-9a-f]{6}k?|none)$/i.test(a.name.slice(pre.length)));
     const best = mine.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0];
     if (best?.url) {
       const suf = best.name.slice(pre.length).toLowerCase();
-      return { ids: mine.map((a) => a.id), maskUrl: new URL(best.url, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href, color: suf === 'none' ? 'none' : '#' + suf };
+      return { ids: mine.map((a) => a.id), maskUrl: new URL(best.url, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href, color: suf === 'none' ? 'none' : '#' + suf.slice(0, 6), darkText: suf.endsWith('k') };
     }
   }
   return undefined;
 }
-export const frameFoilName = (artId: string, color: string) => framePrefix(artId) + (color === 'none' ? 'none' : color.replace('#', '').toLowerCase());
+// Trailing "k" = Black Text mode; names without it (all existing saves) stay White Text.
+export const frameFoilName = (artId: string, color: string, darkText = false) => framePrefix(artId) + (color === 'none' ? 'none' : color.replace('#', '').toLowerCase() + (darkText ? 'k' : ''));
 /** Named mask templates, stored as holo_mask assets named `template__mask__<Name>` / BT template__border__<Name> BT (name max 48 chars). */
 export const maskTemplateName = (kind: 'mask' | 'border', name: string) => 'template__' + kind + '__' + name;
 export function getMaskTemplates(kind: 'mask' | 'border'): Array<{ id: string; name: string; url: string }> {

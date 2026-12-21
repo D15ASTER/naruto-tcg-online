@@ -136,6 +136,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
   const isBorder = mode === 'border';
   const [borderColor, setBorderColor] = useState('#2aa8ff');
+  const [borderDarkText, setBorderDarkText] = useState(false); // Border Foil text mode: false = White Text (screen), true = Black Text (multiply)
   const [borderPreviewUrl, setBorderPreviewUrl] = useState<string | null>(null);
   const [copyFrom, setCopyFrom] = useState('');
   const [tplSel, setTplSel] = useState('');
@@ -275,7 +276,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       } catch { /* keep placeholder */ }
       if (isBorder) { // Border Foil starts empty (or from its own saved frame mask), never from the foil mask
         const saved = getSavedFrameFoil(sel.artId);
-        setBorderColor(saved?.color ?? '#2aa8ff'); setTool('anchor'); setWandRestores(true); setCopyFrom('');
+        setBorderColor(saved?.color ?? '#2aa8ff'); setBorderDarkText(saved?.darkText ?? false); setTool('anchor'); setWandRestores(true); setCopyFrom('');
         if (saved) {
           try {
             mctx.drawImage(await loadImage(saved.maskUrl), 0, 0, W, H);
@@ -780,7 +781,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     setBusy(true); setMsg(null);
     try {
       // Upload first, then drop older frame assets, so a failed upload never loses the saved one.
-      const res = await apiFetch<{ asset?: { id: string } }>('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: frameFoilName(sel.artId, borderColor), dataUrl }) });
+      const res = await apiFetch<{ asset?: { id: string } }>('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: frameFoilName(sel.artId, borderColor, borderDarkText), dataUrl }) });
       for (const id of getSavedFrameFoil(sel.artId)?.ids ?? []) if (id !== res.asset?.id) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
       await refreshSiteData(true);
       bump((n) => n + 1);
@@ -857,7 +858,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       snapshot();
       const ctx = maskRef.current!.getContext('2d')!;
       ctx.clearRect(0, 0, W, H); ctx.drawImage(img, 0, 0, W, H);
-      setBorderColor(src.color); render();
+      setBorderColor(src.color); setBorderDarkText(src.darkText); render();
       setMsg({ ok: true, text: 'Copied the frame mask and color from ' + artId + '.' });
     } catch { setMsg({ ok: false, text: 'Could not load that frame mask.' }); }
   };
@@ -1024,7 +1025,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         {!loading && msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
         {preview
           ? <div className="hme-preview">
-              <NarutoHoloCard active={!customPlace} card={sel.card} artId={sel.artId} maskOverrideUrl={mode === 'mask' ? previewUrl : undefined} embossOverrideUrl={mode === 'emboss' ? embossUrl : undefined} borderFoilOverride={isBorder ? (borderPreviewUrl ? { maskUrl: borderPreviewUrl, color: borderColor } : null) : undefined} glossOverride={mode === 'holo' ? gloss : undefined} baseFinishOverride={mode === 'holo' ? baseFinish : undefined}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard>
+              <NarutoHoloCard active={!customPlace} card={sel.card} artId={sel.artId} maskOverrideUrl={mode === 'mask' ? previewUrl : undefined} embossOverrideUrl={mode === 'emboss' ? embossUrl : undefined} borderFoilOverride={isBorder ? (borderPreviewUrl ? { maskUrl: borderPreviewUrl, color: borderColor, darkText: borderDarkText } : null) : undefined} glossOverride={mode === 'holo' ? gloss : undefined} baseFinishOverride={mode === 'holo' ? baseFinish : undefined}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard>
               {showEmboss && customPlace && (
                 <div
                   className="hme-place-layer"
@@ -1109,6 +1110,10 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           <button type="button" className={'hme-swatch' + (borderColor === 'none' ? ' on' : '')} style={{ background: 'linear-gradient(135deg, #222 45%, #ff5252 46%, #ff5252 54%, #222 55%)' }} aria-label="No Glow (Remove Emboss Only)" aria-pressed={borderColor === 'none'} title="No Glow (Remove Emboss Only)" onClick={() => setBorderColor('none')} />
           {BORDER_COLORS.map(([name, hex]) => <button key={hex} type="button" className={'hme-swatch' + (borderColor === hex ? ' on' : '')} style={{ background: hex }} aria-label={name} aria-pressed={borderColor === hex} title={name} onClick={() => setBorderColor(hex)} />)}
           <input type="color" className="hme-swatch hme-swatch-custom" aria-label="Custom border color" value={borderColor === 'none' ? '#2aa8ff' : borderColor} onChange={(e) => setBorderColor(e.target.value)} />
+          {borderColor !== 'none' && <span role="group" aria-label="Border text mode" style={{ display: 'inline-flex', gap: 4 }}>
+            <button type="button" className={'hm-chip hme-btn-sm' + (!borderDarkText ? ' on' : '')} aria-pressed={!borderDarkText} onClick={() => setBorderDarkText(false)}>White Text</button>
+            <button type="button" className={'hm-chip hme-btn-sm' + (borderDarkText ? ' on' : '')} aria-pressed={borderDarkText} onClick={() => setBorderDarkText(true)}>Black Text</button>
+          </span>}
           <select className="pvp-input hme-sel" aria-label="Copy frame from card" value={copyFrom} onChange={(e) => void copyBorderFrom(e.target.value)}>
             <option value="">Copy frame from…</option>
             {entries.filter((e) => e.artId !== sel.artId && getSavedFrameFoil(e.artId)).map((e) => <option key={e.artId} value={e.artId}>{e.label} ({e.artId})</option>)}

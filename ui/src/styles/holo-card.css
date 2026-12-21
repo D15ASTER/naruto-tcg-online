@@ -810,5 +810,35 @@
   mix-blend-mode: color-dodge;
   opacity: calc(.08 + var(--card-opacity) * .4);
 }
+/* Black Text mode (saved per card): the b119811 multiply + overlay look, so black lettering/icons stay crisp black on white/light frames. */
+.naruto-holo-card .card__border-foil--dark-text {
+  background:
+    linear-gradient(122deg,
+      color-mix(in srgb, var(--border-foil-color) 68%, #1e293b) 0%,
+      var(--border-foil-color) 14%,
+      color-mix(in srgb, var(--border-foil-color) 18%, #fff) 27%,
+      #fff 30%,
+      color-mix(in srgb, var(--border-foil-color) 82%, #000) 40%,
+      var(--border-foil-color) 54%,
+      color-mix(in srgb, var(--border-foil-color) 18%, #fff) 67%,
+      #fff 70%,
+      color-mix(in srgb, var(--border-foil-color) 68%, #1e293b) 82%,
+      var(--border-foil-color) 100%);
+  mix-blend-mode: multiply;
+  opacity: calc(.58 + var(--card-opacity) * .38);
+}
+.naruto-holo-card .card__border-foil-glare--dark-text {
+  background:
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      rgba(255, 255, 255, .7) 0%, color-mix(in srgb, var(--border-foil-color) 45%, #fff) 8%, transparent 22%),
+    linear-gradient(118deg,
+      transparent 46%,
+      color-mix(in srgb, var(--border-foil-color) 45%, #fff) 49%,
+      #fff 50%,
+      color-mix(in srgb, var(--border-foil-color) 45%, #fff) 51%,
+      transparent 54%);
+  mix-blend-mode: overlay;
+  opacity: calc(.1 + var(--card-opacity) * .6);
+}
 .reduced-fx .card__border-foil,
 .reduced-fx .card__border-foil-glare { display: none; }

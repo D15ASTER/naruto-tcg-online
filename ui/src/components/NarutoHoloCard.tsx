@@ -102,7 +102,7 @@ export const CHROME_STORAGE_TO_COLORWAY: Record<string, ChromeColorway> = {
 };
 
 export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, chromeOverride, baseFinishOverride, borderFoilOverride }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | 'gold-holo' | string | 'auto'; chromeOverride?: ChromeColorway | null; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string } | null }) {
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | 'gold-holo' | string | 'auto'; chromeOverride?: ChromeColorway | null; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string; darkText?: boolean } | null }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
@@ -237,8 +237,8 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
         const bfStyle = { '--border-foil-color': borderFoil.color, WebkitMaskImage: `url("${borderFoil.maskUrl}")`, maskImage: `url("${borderFoil.maskUrl}")` } as CSSProperties;
         return (
           <>
-            <i className="card__border-foil" aria-hidden="true" style={bfStyle} />
-            <i className="card__border-foil-glare" aria-hidden="true" style={bfStyle} />
+            <i className={'card__border-foil' + (borderFoil.darkText ? ' card__border-foil--dark-text' : '')} aria-hidden="true" style={bfStyle} />
+            <i className={'card__border-foil-glare' + (borderFoil.darkText ? ' card__border-foil-glare--dark-text' : '')} aria-hidden="true" style={bfStyle} />
           </>
         );
       })()}
