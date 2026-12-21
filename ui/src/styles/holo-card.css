@@ -137,17 +137,35 @@
   filter: brightness(calc((var(--pointer-from-center) * .36) + .72)) contrast(1.64) saturate(1);
 }
 
-/* Secret Rare / Alt Art / Manga Alt Art / Promo: dual opposing etched micro-ridges + glitter, intense gold/prismatic dodge, hover glow */
-.naruto-holo-card[data-rarity='secret-rare'] { --shine-strength: .45; }
+/* Secret Rare / Alt Art / Manga Alt Art / Promo: universal color-preserving prismatic metallic foil + fine micro-etch & sparkle (no difference/exclusion color inversion on cool/light cards) */
+.naruto-holo-card[data-rarity='secret-rare'] { --shine-strength: .58; }
 .naruto-holo-card[data-rarity='secret-rare'] .card__shine,
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='secret-rare'] {
   background-image:
-    var(--holo-etch), var(--holo-etch-rev), var(--holo-sparkle),
-    repeating-linear-gradient(115deg, #ffd45c 0 1.8%, rgba(0,0,0,.42) 2.5% 4.5%, var(--holo-rainbow) 6.5% 11.5%, rgba(0,0,0,.42) 13% 15.5%),
-    repeating-linear-gradient(-65deg, rgba(255,216,106,.38) 0 2%, rgba(0,0,0,.32) 3% 5.5%, rgba(210,210,210,.26) 6.5% 8%, rgba(0,0,0,.28) 9% 12%);
-  background-blend-mode: difference, difference, overlay, exclusion, normal;
-  background-size: 6px 6px, 7px 7px, 72px 72px, 400% 400%, 300% 300%;
-  background-position: center, center, center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
+    var(--holo-sparkle),
+    var(--holo-etch),
+    repeating-linear-gradient(115deg,
+      rgba(0,0,0,.62) 0% 4%,
+      rgba(255,255,255,.88) 6.2%,
+      rgba(255,214,132,.46) 7.8%,
+      rgba(150,224,255,.42) 9.4%,
+      rgba(210,168,255,.40) 10.8%,
+      rgba(255,255,255,.84) 12.2%,
+      rgba(0,0,0,.62) 14.5% 19%),
+    repeating-linear-gradient(-65deg,
+      rgba(0,0,0,.38) 0% 3%,
+      rgba(255,255,255,.48) 5.5%,
+      rgba(255,232,176,.26) 7.2%,
+      rgba(0,0,0,.38) 9.5% 14%);
+  background-blend-mode: screen, overlay, screen, normal;
+  background-size: 72px 72px, 6px 6px, 340% 340%, 260% 260%;
+  background-position: center, center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
+}
+.naruto-holo-card[data-rarity='secret-rare']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine,
+.card:is(:hover, :focus-visible) > .naruto-holo-card[data-rarity='secret-rare'] .card__shine,
+.hm-pick:is(:hover, :focus-visible) .naruto-holo-card[data-rarity='secret-rare'] .card__shine,
+.naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine--secondary[data-secondary-rarity='secret-rare'] {
+  filter: brightness(calc((var(--pointer-from-center) * .34) + .74)) contrast(1.52) saturate(1.18);
 }
 .naruto-holo-card[data-rarity='secret-rare']:is(:hover, .is-interacting, .is-active), .hm-pick:hover .naruto-holo-card[data-rarity='secret-rare'] {
   box-shadow: 0 0 14px rgba(255,200,80,.55), 0 0 34px rgba(195,139,255,.35);
