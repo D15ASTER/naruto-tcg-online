@@ -124,6 +124,12 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [undoCount, setUndoCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Success notices (e.g. "Saved") fade out on their own; errors stay until tapped.
+  useEffect(() => {
+    if (!msg?.ok || /Loading|Detecting/.test(msg.text)) return;
+    const id = window.setTimeout(() => setMsg((m) => (m === msg ? null : m)), 1200);
+    return () => window.clearTimeout(id);
+  }, [msg]);
   const [loading, setLoading] = useState(false);
   const [gloss, setGloss] = useState<Gloss>('auto');
   const [baseFinish, setBaseFinish] = useState<BaseFinish>('matte');
@@ -657,7 +663,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId, dataUrl }) });
       await refreshSiteData(true);
       touchRecent(sel.artId);
-      setMsg({ ok: true, text: 'Mask saved for ' + sel.artId + '. The live site now uses it.' });
+      setMsg({ ok: true, text: 'Saved' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Save failed' }); }
     finally { setBusy(false); }
   };
@@ -670,7 +676,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       await refreshSiteData(true);
       bump((n) => n + 1);
       touchRecent(sel.artId);
-      setMsg({ ok: true, text: 'Holo effect saved for ' + sel.artId + '. Everyone sees it on their next load.' });
+      setMsg({ ok: true, text: 'Saved' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Gloss save failed' }); }
     finally { setBusy(false); }
   };
@@ -727,7 +733,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       setEmbossDirty(false);
       bump((n) => n + 1);
       touchRecent(sel.artId);
-      setMsg({ ok: true, text: 'Micro-emboss saved for ' + sel.artId + '.' });
+      setMsg({ ok: true, text: 'Saved' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Emboss save failed' }); }
     finally { setBusy(false); }
   };
@@ -759,7 +765,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       await refreshSiteData(true);
       bump((n) => n + 1);
       touchRecent(sel.artId);
-      setMsg({ ok: true, text: 'Border Foil saved for ' + sel.artId + '.' });
+      setMsg({ ok: true, text: 'Saved' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Border Foil save failed' }); }
     finally { setBusy(false); }
   };
@@ -805,7 +811,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       await refreshSiteData(true);
       bump((n) => n + 1);
       setTplModal(false);
-      setMsg({ ok: true, text: 'Template "' + name + '" saved.' });
+      setMsg({ ok: true, text: 'Saved' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Template save failed' }); }
     finally { setBusy(false); }
   };
