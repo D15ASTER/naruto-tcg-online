@@ -1574,3 +1574,4 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .hme-tpl-modal b { font-size: 14px; }
 .hme-tpl-modal small { font-size: 11px; color: #ffb36b; }
 .hme-tpl-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.hme-tool-row.hme-tool-row-5 { grid-template-columns: repeat(5, 1fr); }
