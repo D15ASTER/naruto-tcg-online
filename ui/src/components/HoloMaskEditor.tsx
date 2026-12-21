@@ -184,12 +184,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(art, 0, 0);
     if (!tint) return;
-    if (isBorder) { // Border Foil: paint the chosen color over the selected frame
-      const bc = document.createElement('canvas'); bc.width = W; bc.height = H; const bctx = bc.getContext('2d')!;
-      bctx.drawImage(mask, 0, 0); bctx.globalCompositeOperation = 'source-in'; bctx.fillStyle = borderColor === 'none' ? '#ff5252' : borderColor; bctx.fillRect(0, 0, W, H);
-      ctx.globalAlpha = 0.6; ctx.drawImage(bc, 0, 0); ctx.globalAlpha = 1;
-      return;
-    }
     // Invert colors where the mask is cut out (alpha 0) for high contrast on any card palette.
     const m = mask.getContext('2d')!.getImageData(0, 0, W, H).data;
     const rawAlpha = new Uint8ClampedArray(W * H);
@@ -198,7 +192,8 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     const t = ctx.getImageData(0, 0, W, H);
     const d = t.data;
     for (let p = 0; p < W * H; p++) {
-      const inv = (255 - alpha[p]) / 255;
+      // Masking: invert the cut-out area. Border Foil: invert the selected frame. Same negative overlay in every tool.
+      const inv = (isBorder ? alpha[p] : 255 - alpha[p]) / 255;
       if (inv <= 0.01) continue;
       const i = p * 4;
       d[i] = Math.round(d[i] * (1 - inv) + (255 - d[i]) * inv);
@@ -206,7 +201,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       d[i + 2] = Math.round(d[i + 2] * (1 - inv) + (255 - d[i + 2]) * inv);
     }
     ctx.putImageData(t, 0, 0);
-  }, [tint, feather, isBorder, borderColor]);
+  }, [tint, feather, isBorder]);
 
   const exportMask = useCallback((): string | null => {
     const mask = maskRef.current;
