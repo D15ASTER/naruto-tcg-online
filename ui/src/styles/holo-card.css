@@ -354,6 +354,22 @@
   -webkit-mask-position: 0 0;
   mask-position: 0 0;
 }
+.naruto-holo-card .card__emboss--cut-border {
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  -webkit-mask-composite: source-out;
+  mask-composite: subtract;
+}
+.naruto-holo-card .card__emboss--shadow.card__emboss--cut-border {
+  -webkit-mask-position: 1px 1.2px, 0 0;
+  mask-position: 1px 1.2px, 0 0;
+}
+.naruto-holo-card .card__emboss--ridge.card__emboss--cut-border {
+  -webkit-mask-position: 0 0, 0 0;
+  mask-position: 0 0, 0 0;
+}
 
 /* ---------- Base Card Finish (Matte / Satin / Gloss / None), independent of the foil overlay ----------
    Sits above the artwork (layer 1) and beneath every foil layer (z-index 2+).

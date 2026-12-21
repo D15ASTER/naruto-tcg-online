@@ -176,12 +176,17 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
         <i className="card__border-foil" aria-hidden="true" style={{ '--border-foil-color': borderFoil.color, WebkitMaskImage: `url("${borderFoil.maskUrl}")`, maskImage: `url("${borderFoil.maskUrl}")` } as CSSProperties} />
       )}
       {/* Layer 4 (top): emboss relief sculpts the colors/foil beneath it. */}
-      {embossUrl && (
-        <>
-          <i className="card__emboss card__emboss--shadow" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />
-          <i className="card__emboss card__emboss--ridge" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />
-        </>
-      )}
+      {embossUrl && (() => {
+        const emMask = borderFoil ? `url("${embossUrl}"), url("${borderFoil.maskUrl}")` : `url("${embossUrl}")`;
+        const emStyle = { WebkitMaskImage: emMask, maskImage: emMask };
+        const cut = borderFoil ? ' card__emboss--cut-border' : '';
+        return (
+          <>
+            <i className={'card__emboss card__emboss--shadow' + cut} aria-hidden="true" style={emStyle} />
+            <i className={'card__emboss card__emboss--ridge' + cut} aria-hidden="true" style={emStyle} />
+          </>
+        );
+      })()}
     </div>
   );
 }
