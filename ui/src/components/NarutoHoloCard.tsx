@@ -168,9 +168,10 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       )}
       {holospot && active && <Suspense fallback={null}><HolospotFoilLayer finish={holospot} maskUrl={maskUrl} /></Suspense>}
       {(() => {
-        const artCut = borderFoil ? ' card__cut-border' : '';
-        const artMask = borderFoil
-          ? `${maskUrl ? `url("${maskUrl}")` : 'linear-gradient(#fff, #fff)'}, url("${borderFoil.maskUrl}")`
+        const borderGlow = borderFoil && borderFoil.color !== 'none' ? borderFoil : null;
+        const artCut = borderGlow ? ' card__cut-border' : '';
+        const artMask = borderGlow
+          ? `${maskUrl ? `url("${maskUrl}")` : 'linear-gradient(#fff, #fff)'}, url("${borderGlow.maskUrl}")`
           : maskUrl ? `url("${maskUrl}")` : undefined;
         const artStyle = artMask ? { WebkitMaskImage: artMask, maskImage: artMask } : undefined;
         return (
@@ -181,7 +182,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
           </>
         );
       })()}
-      {borderFoil && (() => {
+      {borderFoil && borderFoil.color !== 'none' && (() => {
         const bfStyle = { '--border-foil-color': borderFoil.color, WebkitMaskImage: `url("${borderFoil.maskUrl}")`, maskImage: `url("${borderFoil.maskUrl}")` } as CSSProperties;
         return (
           <>

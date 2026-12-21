@@ -99,13 +99,16 @@ export function getSavedFrameFoil(artId: string): { ids: string[]; maskUrl: stri
   if (!artId) return undefined;
   for (const key of isGoldHoloId(artId) ? [artId, artId.slice(0, -5)] : [artId]) {
     const pre = framePrefix(key);
-    const mine = customAssets.filter((a) => a.kind === 'holo_mask' && a.name.startsWith(pre) && /^[0-9a-f]{6}$/i.test(a.name.slice(pre.length)));
+    const mine = customAssets.filter((a) => a.kind === 'holo_mask' && a.name.startsWith(pre) && /^(?:[0-9a-f]{6}|none)$/i.test(a.name.slice(pre.length)));
     const best = mine.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0];
-    if (best?.url) return { ids: mine.map((a) => a.id), maskUrl: new URL(best.url, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href, color: '#' + best.name.slice(pre.length).toLowerCase() };
+    if (best?.url) {
+      const suf = best.name.slice(pre.length).toLowerCase();
+      return { ids: mine.map((a) => a.id), maskUrl: new URL(best.url, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href, color: suf === 'none' ? 'none' : '#' + suf };
+    }
   }
   return undefined;
 }
-export const frameFoilName = (artId: string, color: string) => framePrefix(artId) + color.replace('#', '').toLowerCase();
+export const frameFoilName = (artId: string, color: string) => framePrefix(artId) + (color === 'none' ? 'none' : color.replace('#', '').toLowerCase());
 
 export const customAssetUrl = (id?: string): string | undefined => (id ? customById.get(id)?.url : undefined);
 /** Readable labels for full-art Extra Summon illustrations named by character. */

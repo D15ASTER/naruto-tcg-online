@@ -139,7 +139,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     if (!tint) return;
     if (isBorder) { // Border Foil: paint the chosen color over the selected frame
       const bc = document.createElement('canvas'); bc.width = W; bc.height = H; const bctx = bc.getContext('2d')!;
-      bctx.drawImage(mask, 0, 0); bctx.globalCompositeOperation = 'source-in'; bctx.fillStyle = borderColor; bctx.fillRect(0, 0, W, H);
+      bctx.drawImage(mask, 0, 0); bctx.globalCompositeOperation = 'source-in'; bctx.fillStyle = borderColor === 'none' ? '#ff5252' : borderColor; bctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 0.6; ctx.drawImage(bc, 0, 0); ctx.globalAlpha = 1;
       return;
     }
@@ -339,7 +339,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     }
     mctx.putImageData(mimg, 0, 0);
     // Auto-sample the exact average border color from the selected frame pixels so the foil matches the card's border identically.
-    if (isBorder && wandRestores && cnt > 0) {
+    if (isBorder && wandRestores && borderColor !== 'none' && cnt > 0) {
       const hex = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
       setBorderColor('#' + hex(sumR / cnt) + hex(sumG / cnt) + hex(sumB / cnt));
     }
@@ -663,8 +663,9 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
 
       <footer className="hme-dock">
         {isBorder && <div className="hme-ctx hme-border-colors" role="group" aria-label="Border color">
+          <button type="button" className={'hme-swatch' + (borderColor === 'none' ? ' on' : '')} style={{ background: 'linear-gradient(135deg, #222 45%, #ff5252 46%, #ff5252 54%, #222 55%)' }} aria-label="No Glow (Remove Emboss Only)" aria-pressed={borderColor === 'none'} title="No Glow (Remove Emboss Only)" onClick={() => setBorderColor('none')} />
           {BORDER_COLORS.map(([name, hex]) => <button key={hex} type="button" className={'hme-swatch' + (borderColor === hex ? ' on' : '')} style={{ background: hex }} aria-label={name} aria-pressed={borderColor === hex} title={name} onClick={() => setBorderColor(hex)} />)}
-          <input type="color" className="hme-swatch hme-swatch-custom" aria-label="Custom border color" value={borderColor} onChange={(e) => setBorderColor(e.target.value)} />
+          <input type="color" className="hme-swatch hme-swatch-custom" aria-label="Custom border color" value={borderColor === 'none' ? '#2aa8ff' : borderColor} onChange={(e) => setBorderColor(e.target.value)} />
           <select className="pvp-input hme-sel" aria-label="Copy frame from card" value={copyFrom} onChange={(e) => void copyBorderFrom(e.target.value)}>
             <option value="">Copy frame from…</option>
             {entries.filter((e) => e.artId !== sel.artId && getSavedFrameFoil(e.artId)).map((e) => <option key={e.artId} value={e.artId}>{e.label} ({e.artId})</option>)}
