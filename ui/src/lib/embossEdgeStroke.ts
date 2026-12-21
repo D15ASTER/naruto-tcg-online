@@ -1,10 +1,9 @@
 /**
- * Merges a card's emboss plate with a fine, micro-emboss-weight raised rim along:
- * - the excluded character artwork silhouette (cutout mask boundary)
- * - the card border boundary (painted border-foil boundary when present, else a tight outer frame rim)
+ * Merges a card's emboss plate with a fine, micro-emboss-weight raised rim hugging the
+ * excluded character artwork silhouette (cutout mask boundary).
  *
  * Output is ONE single unified white-on-transparent emboss plate so `.card__emboss--shadow` and
- * `.card__emboss--ridge` shade the pattern and edge rim together with zero double-stacking or haloing.
+ * `.card__emboss--ridge` shade the pattern and character edge rim together with zero double-stacking.
  */
 
 const cache = new Map<string, string>();
@@ -112,32 +111,7 @@ export async function buildUnifiedEmboss(embossUrl: string, maskUrl?: string, bo
     return embossUrl;
   }
 
-  // 2. If a border-foil mask exists, subtract its interior from the base emboss pattern first
-  //    (matching Layer 3 No-Emboss), then trace a single fine raised rim along its boundary.
-  let drewBorderFromMask = false;
-  if (borderMaskUrl) {
-    try {
-      const bImg = await loadImage(borderMaskUrl);
-      sctx.clearRect(0, 0, W, H);
-      sctx.drawImage(bImg, 0, 0, W, H);
-      const bd = sctx.getImageData(0, 0, W, H).data;
-      const bBin = new Uint8Array(W * H);
-      let hasZero = false;
-      let hasOne = false;
-      for (let i = 0, p = 0; i < bd.length; i += 4, p++) {
-        const a = bd[i + 3];
-        if (a > 0) alphaOut[p] = Math.round(alphaOut[p] * (1 - a / 255));
-        if (a >= 128) { bBin[p] = 1; hasOne = true; }
-        else { hasZero = true; }
-      }
-      if (hasZero && hasOne) {
-        stampBoundaryStroke(bBin, W, H, 1, radius, peakAlpha, alphaOut);
-        drewBorderFromMask = true;
-      }
-    } catch { /* fall back to tight outer rim */ }
-  }
-
-  // 3. Excluded character artwork hairline rim (max-blended into the exact same single emboss plate)
+  // 2. Excluded character artwork hairline rim (max-blended into the exact same single emboss plate)
   if (maskUrl) {
     try {
       const mImg = await loadImage(maskUrl);
@@ -157,6 +131,20 @@ export async function buildUnifiedEmboss(embossUrl: string, maskUrl?: string, bo
     } catch { /* ignore mask load error */ }
   }
 
+  // 3. If a border-foil mask exists, subtract its area cleanly so no emboss bleeds onto the card border
+  if (borderMaskUrl) {
+    try {
+      const bImg = await loadImage(borderMaskUrl);
+      sctx.clearRect(0, 0, W, H);
+      sctx.drawImage(bImg, 0, 0, W, H);
+      const bd = sctx.getImageData(0, 0, W, H).data;
+      for (let i = 0, p = 0; i < bd.length; i += 4, p++) {
+        const a = bd[i + 3];
+        if (a > 0) alphaOut[p] = Math.round(alphaOut[p] * (1 - a / 255));
+      }
+    } catch { /* ignore border mask load error */ }
+  }
+
   const out = document.createElement('canvas');
   out.width = W;
   out.height = H;
@@ -173,21 +161,6 @@ export async function buildUnifiedEmboss(embossUrl: string, maskUrl?: string, bo
     }
   }
   octx.putImageData(imgData, 0, 0);
-
-  // 4. If no painted border mask exists, add a subtle hairline rim right along the outer card edge
-  if (!drewBorderFromMask) {
-    const inset = 10;
-    const cornerR = 18;
-    octx.strokeStyle = 'rgba(255,255,255,0.85)';
-    octx.lineWidth = 2;
-    octx.beginPath();
-    if (typeof octx.roundRect === 'function') {
-      octx.roundRect(inset, inset, W - inset * 2, H - inset * 2, cornerR);
-    } else {
-      octx.rect(inset, inset, W - inset * 2, H - inset * 2);
-    }
-    octx.stroke();
-  }
 
   const webp = out.toDataURL('image/webp', 0.92);
   const url = webp.startsWith('data:image/webp') ? webp : out.toDataURL('image/png');
