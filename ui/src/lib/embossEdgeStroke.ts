@@ -131,16 +131,27 @@ export async function buildUnifiedEmboss(embossUrl: string, maskUrl?: string, bo
     } catch { /* ignore mask load error */ }
   }
 
-  // 3. If a border-foil mask exists, subtract its area cleanly so no emboss bleeds onto the card border
+  // 3. If a border-foil mask exists, subtract its area (dilated ~2px to cover the 1px offset shadow fringe)
+  //    so no emboss bleeds onto the card border, including in No Glow mode where no foil covers it.
   if (borderMaskUrl) {
     try {
       const bImg = await loadImage(borderMaskUrl);
       sctx.clearRect(0, 0, W, H);
       sctx.drawImage(bImg, 0, 0, W, H);
       const bd = sctx.getImageData(0, 0, W, H).data;
-      for (let i = 0, p = 0; i < bd.length; i += 4, p++) {
-        const a = bd[i + 3];
-        if (a > 0) alphaOut[p] = Math.round(alphaOut[p] * (1 - a / 255));
+      const cut = new Uint8Array(W * H);
+      for (let i = 0, p = 0; i < bd.length; i += 4, p++) cut[p] = bd[i + 3];
+      const R = 2;
+      const dil = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // separable max filter
+        let m = 0;
+        for (let k = -R; k <= R; k++) m = Math.max(m, cut[y * W + Math.max(0, Math.min(W - 1, x + k))]);
+        dil[y * W + x] = m;
+      }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        let m = 0;
+        for (let k = -R; k <= R; k++) m = Math.max(m, dil[Math.max(0, Math.min(H - 1, y + k)) * W + x]);
+        if (m > 0) alphaOut[y * W + x] = Math.round(alphaOut[y * W + x] * (1 - m / 255));
       }
     } catch { /* ignore border mask load error */ }
   }

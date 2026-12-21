@@ -211,16 +211,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
           </>
         );
       })()}
-      {borderFoil && borderFoil.color !== 'none' && (() => {
-        const bfStyle = { '--border-foil-color': borderFoil.color, WebkitMaskImage: `url("${borderFoil.maskUrl}")`, maskImage: `url("${borderFoil.maskUrl}")` } as CSSProperties;
-        return (
-          <>
-            <i className="card__border-foil" aria-hidden="true" style={bfStyle} />
-            <i className="card__border-foil-glare" aria-hidden="true" style={bfStyle} />
-          </>
-        );
-      })()}
-      {/* Layer 4 (top): single unified emboss relief (pattern + hairline cutout & border rim) so shadow/ridge lighting stays 100% consistent. */}
+      {/* Layer 4: single unified emboss relief (pattern + hairline cutout rim), beneath the Border Foil, so shadow/ridge lighting stays 100% consistent. */}
       {embossUrl && (() => {
         if (unifiedEmbossUrl) {
           const emStyle = { WebkitMaskImage: `url("${unifiedEmbossUrl}")`, maskImage: `url("${unifiedEmbossUrl}")` };
@@ -238,6 +229,16 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
           <>
             <i className={'card__emboss card__emboss--shadow' + cut} aria-hidden="true" style={emStyle} />
             <i className={'card__emboss card__emboss--ridge' + cut} aria-hidden="true" style={emStyle} />
+          </>
+        );
+      })()}
+      {/* Layer 5 (top): Border Foil sits above the emboss relief so no emboss shows over the border. */}
+      {borderFoil && borderFoil.color !== 'none' && (() => {
+        const bfStyle = { '--border-foil-color': borderFoil.color, WebkitMaskImage: `url("${borderFoil.maskUrl}")`, maskImage: `url("${borderFoil.maskUrl}")` } as CSSProperties;
+        return (
+          <>
+            <i className="card__border-foil" aria-hidden="true" style={bfStyle} />
+            <i className="card__border-foil-glare" aria-hidden="true" style={bfStyle} />
           </>
         );
       })()}

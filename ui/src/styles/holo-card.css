@@ -657,7 +657,7 @@
 .naruto-holo-card[data-foil='chrome'].is-interacting .card__gold-sweep::before { animation: none; }
 .reduced-fx .naruto-holo-card[data-foil='chrome'] .card__gold-sweep { display: none; }
 
-/* ---------- Micro-embossed relief layer (top of the stack: sculpts the colors/foil beneath it, Mew-style) ---------- */
+/* ---------- Micro-embossed relief layer (sculpts the colors/foil beneath it, Mew-style; Border Foil sits above it) ---------- */
 .naruto-holo-card .card__emboss {
   position: absolute;
   inset: 0;
@@ -758,10 +758,10 @@
 .reduced-fx .card__base-finish { display: none; }
 
 /* ---------- Layer 3: Border Foil (single-color glossy metallic shine on the admin-masked frame only) ----------
-   Above art foiling (z-index 2-3), below the emboss relief (z-index 5). No transforms on this layer (iOS blend safety). */
+   Above art foiling (z-index 2-3) and above the emboss relief (z-index 5). No transforms on this layer (iOS blend safety). */
 .naruto-holo-card .card__border-foil,
 .naruto-holo-card .card__border-foil-glare {
-  position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none;
+  position: absolute; inset: 0; z-index: 6; border-radius: inherit; pointer-events: none;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
 /* Subtract active border foil mask from art foil layers so rainbow holo never bleeds onto the frame. */
