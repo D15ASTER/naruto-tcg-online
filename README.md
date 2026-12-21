@@ -1,29 +1,42 @@
 <p align="center">
-  <img src="ui/public/naruto-logo.png" alt="Naruto Card Game" width="320" />
+  <img src="ui/public/assets/ntcgo-logo.png" alt="Naruto TCG Online (NTCGO)" width="340" />
 </p>
 
-<h1 align="center">Naruto TCG Simulator</h1>
+<h1 align="center">Naruto TCG Online (NTCGO) — Naruto TCG Simulator</h1>
 
 <p align="center">
-  An unofficial, fan-made simulator for the Naruto Card Game, built mobile-first with online PvP.
+  Free, mobile-first browser simulator for the Naruto Trading Card Game with Solo AI and Online PvP.
 </p>
 
 <p align="center">
-  <a href="https://narutotcgonline.com"><strong>Play Live</strong></a> &nbsp;·&nbsp;
+  <a href="https://narutotcgonline.com/"><strong>Play Free Now</strong></a> &nbsp;·&nbsp;
+  <a href="https://narutotcgonline.com/how-to-play/">How to Play &amp; Rules</a> &nbsp;·&nbsp;
+  <a href="https://narutotcgonline.com/cards/">Card List</a> &nbsp;·&nbsp;
+  <a href="https://narutotcgonline.com/faq/">FAQ</a> &nbsp;·&nbsp;
   <a href="https://x.com/NarutoTCGOnline">X: @NarutoTCGOnline</a> &nbsp;·&nbsp;
-  <a href="https://narutotcgonline.com/privacy">Privacy Policy</a> &nbsp;·&nbsp;
-  Unofficial Fan-Made Simulator
+  <a href="https://narutotcgonline.com/privacy/">Privacy Policy</a>
 </p>
 
 ---
 
+## Play Online
+
+Play directly in your browser on iPhone, Android, or desktop with no download required at **[narutotcgonline.com](https://narutotcgonline.com/)**.
+
 ## Features
 
-- **Online PvP** on Cloudflare Workers + Durable Objects: random Quick Match queue and 4-letter Private Room codes, with reconnect support and server-enforced hidden-info redaction (hands and decks stay private).
-- **Solo Duel vs AI** with three difficulty tiers (`Casual`, `Standard`, `Jonin`) and adjustable Duel Speed.
-- **Deck Builder & Per-Deck Cosmetics**: customizable deck covers, Summon/Chakra cards, official card sleeves, playmats, and holo/Alt Art card skins.
-- **Deterministic Rules Engine** backed by 89 automated unit and multiplayer tests.
-- **Mobile-first PWA** built for portrait play on iPhone and desktop browsers.
+- **Online PvP Multiplayer** powered by Cloudflare Workers + Durable Objects: random Quick Match queue and 4-letter Private Room codes, reconnect support, and server-enforced hidden-information redaction (hands and decks stay private).
+- **Solo Duel vs. AI** with three difficulty tiers (`Casual`, `Standard`, `Jonin`), Rock-Paper-Scissors turn order, and adjustable Duel Speed.
+- **Classic & Vanilla Formats**: build and play **30-card Classic** or **50-card Vanilla** decks with 20-Life Leaders.
+- **Deck Builder & Cosmetics**: per-deck covers, Summon and Chakra cards, official card sleeves, playmats, and interactive holo/Alt Art/Gold Holo foil cards.
+- **Deterministic Rules Engine** backed by 104 automated unit and multiplayer tests.
+- **Mobile-First PWA** designed for portrait play on iPhone and desktop browsers.
+
+## Guides & Resources
+
+- **[How to Play & Rules](https://narutotcgonline.com/how-to-play/)** — Turn structure, 20-Life Leaders, Chakra & Recovery, and Classic vs. Vanilla format rules.
+- **[Card Database](https://narutotcgonline.com/cards/)** — Released Leaders, Characters, EX, Chakra, and Summon cards with stats and effects.
+- **[Frequently Asked Questions](https://narutotcgonline.com/faq/)** — Mobile support, Online PvP, accounts, and deck customization.
 
 ## Project Structure
 
@@ -32,7 +45,7 @@
 | `data/` | Card catalog, starter decks, art manifest, design tokens, and card art |
 | `engine/` | Pure deterministic TypeScript rules engine and AI (no DOM/UI imports) |
 | `server/` | Cloudflare Workers + Durable Objects multiplayer server (matchmaking, rooms, redaction) |
-| `ui/` | React + Vite presentation layer and PWA assets |
+| `ui/` | React + Vite presentation layer, static SEO pages, and PWA assets |
 
 ## Local Development
 
