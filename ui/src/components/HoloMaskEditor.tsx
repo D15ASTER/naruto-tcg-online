@@ -628,14 +628,13 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   };
   const q = query.trim().toLowerCase();
   const list = entries.filter((e) => (!q || e.artId.toLowerCase().includes(q) || e.label.toLowerCase().includes(q) || e.tag.toLowerCase().includes(q)) && (!onlyMasked || !!getHoloMaskUrl(e.artId)));
-  const completedList = mode === 'emboss'
-    ? list.filter((e) => layerOf(e.artId).emboss).sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts)
-    : [];
+  const isCompleted = (artId: string) => {
+    const l = layerOf(artId);
+    return l.holo && l.mask && l.border && l.emboss;
+  };
+  const completedList = list.filter((e) => isCompleted(e.artId)).sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts);
   const recentList = list
-    .filter((e) => {
-      const l = layerOf(e.artId);
-      return mode === 'emboss' ? l.any && !l.emboss : l.any;
-    })
+    .filter((e) => layerOf(e.artId).any && !isCompleted(e.artId))
     .sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts);
   const todoList = list.filter((e) => !layerOf(e.artId).any);
 
@@ -675,19 +674,17 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
           {openSec.recent && <div className="hme-slider-row">{recentList.map((e) => renderPick(e, true))}</div>}
         </div>
       )}
-      {mode === 'emboss' && (
-        <div className="hme-sec">
-          <button type="button" className="hme-sec-head" aria-expanded={openSec.completed} onClick={() => toggleSec('completed')}>
-            <span><i className="hme-chev">{openSec.completed ? '▾' : '▸'}</i> Completed</span>
-            <b>{completedList.length}</b>
-          </button>
-          {openSec.completed && (
-            completedList.length > 0
-              ? <div className="hme-grid">{completedList.map((e) => renderPick(e, true))}</div>
-              : <p className="hm-note">No embossed cards yet.</p>
-          )}
-        </div>
-      )}
+      <div className="hme-sec">
+        <button type="button" className="hme-sec-head" aria-expanded={openSec.completed} onClick={() => toggleSec('completed')}>
+          <span><i className="hme-chev">{openSec.completed ? '▾' : '▸'}</i> Completed</span>
+          <b>{completedList.length}</b>
+        </button>
+        {openSec.completed && (
+          completedList.length > 0
+            ? <div className="hme-grid">{completedList.map((e) => renderPick(e, true))}</div>
+            : <p className="hm-note">No cards with all 4 layers yet.</p>
+        )}
+      </div>
       <div className="hme-sec">
         <button type="button" className="hme-sec-head" aria-expanded={openSec.todo} onClick={() => toggleSec('todo')}>
           <span><i className="hme-chev">{openSec.todo ? '▾' : '▸'}</i> No Custom Layering</span>
