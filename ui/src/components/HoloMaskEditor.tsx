@@ -99,6 +99,9 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   const [embossOpts, setEmbossOpts] = useState<EmbossOptions>({ style: 'mew-dual', density: 5, angle: 35, warp: 4, seed: 42, zone: 'both' });
   const [embossUrl, setEmbossUrl] = useState<string | null>(null);
   const [embossDirty, setEmbossDirty] = useState(false);
+  const [customPlace, setCustomPlace] = useState(false);
+  const [placePin, setPlacePin] = useState<{ x: number; y: number } | null>(null);
+  const placeDragRef = useRef(false);
   const [openSec, setOpenSec] = useState<{ recent: boolean; completed: boolean; todo: boolean }>({ recent: true, completed: true, todo: true });
   const toggleSec = (k: 'recent' | 'completed' | 'todo') => setOpenSec((s) => ({ ...s, [k]: !s[k] }));
   const embossFileRef = useRef<HTMLInputElement>(null);
@@ -230,7 +233,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     if (!sel) return;
     let alive = true;
     setLoading(true); setMsg(null); setPreview(mode !== 'mask' && mode !== 'border'); setFeather(0); resetView();
-    undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setBaseFinish(getBaseFinish(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false);
+    undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setBaseFinish(getBaseFinish(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false); setCustomPlace(false); setPlacePin(null);
     (async () => {
       const art = mk(), mask = mk();
       const actx = art.getContext('2d')!, mctx = mask.getContext('2d')!;
@@ -523,6 +526,14 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     setPreviewUrl(exportMask());
     setPreview(true);
   };
+
+  const placeAtEvent = (e: React.PointerEvent<HTMLDivElement>, commit: boolean) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(0.04, Math.min(0.96, (e.clientX - r.left) / r.width));
+    const y = Math.max(0.04, Math.min(0.96, (e.clientY - r.top) / r.height));
+    setPlacePin({ x, y });
+    if (commit) runEmboss({ ...embossOpts, centerX: x, centerY: y });
+  };
   const onEmbossUpload = (file: File | undefined) => {
     if (!file) return;
     const reader = new FileReader();
@@ -720,7 +731,27 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
         {loading && <div className="hme-toast">Loading card…</div>}
         {!loading && msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
         {preview
-          ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={mode === 'mask' ? previewUrl : undefined} embossOverrideUrl={mode === 'emboss' ? embossUrl : undefined} borderFoilOverride={isBorder ? (borderPreviewUrl ? { maskUrl: borderPreviewUrl, color: borderColor } : null) : undefined} glossOverride={mode === 'holo' ? gloss : undefined} baseFinishOverride={mode === 'holo' ? baseFinish : undefined}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
+          ? <div className="hme-preview">
+              <NarutoHoloCard active={!customPlace} card={sel.card} artId={sel.artId} maskOverrideUrl={mode === 'mask' ? previewUrl : undefined} embossOverrideUrl={mode === 'emboss' ? embossUrl : undefined} borderFoilOverride={isBorder ? (borderPreviewUrl ? { maskUrl: borderPreviewUrl, color: borderColor } : null) : undefined} glossOverride={mode === 'holo' ? gloss : undefined} baseFinishOverride={mode === 'holo' ? baseFinish : undefined}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard>
+              {showEmboss && customPlace && (
+                <div
+                  className="hme-place-layer"
+                  onPointerDown={(e) => { placeDragRef.current = true; e.currentTarget.setPointerCapture(e.pointerId); placeAtEvent(e, true); }}
+                  onPointerMove={(e) => { if (placeDragRef.current) placeAtEvent(e, false); }}
+                  onPointerUp={(e) => { if (placeDragRef.current) { placeDragRef.current = false; placeAtEvent(e, true); } }}
+                  onPointerCancel={() => { placeDragRef.current = false; }}
+                >
+                  <span className="hme-place-hint">Tap or drag to place emboss</span>
+                  <i
+                    className="hme-place-pin"
+                    style={{
+                      left: `${(placePin?.x ?? embossOpts.centerX ?? 0.5) * 100}%`,
+                      top: `${(placePin?.y ?? embossOpts.centerY ?? 0.46) * 100}%`,
+                    }}
+                  />
+                </div>
+              )}
+            </div>
           : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setCur(null)}>
             <canvas ref={viewRef} width={W} height={H} className="hme-canvas" style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')', cursor: tool === 'pan' ? 'grab' : undefined }} />
             {cur && <>
@@ -762,8 +793,31 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
             <select className="pvp-input hme-sel" aria-label="Emboss pattern" value={embossOpts.style} onChange={(e) => runEmboss({ ...embossOpts, style: e.target.value as EmbossStyle })}>
               {EMBOSS_STYLES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
-            <button type="button" className="hm-chip hme-btn-sm on" onClick={() => runEmboss(randomEmbossOptions(embossOpts))}>Random</button>
             <label className="hme-slider"><span>Lines <b>{embossOpts.density}</b></span><input type="range" min={1} max={10} value={embossOpts.density} onChange={(e) => runEmboss({ ...embossOpts, density: +e.target.value })} /></label>
+            <div className="hme-emboss-place-row">
+              <button
+                type="button"
+                className={'hm-chip hme-btn-sm' + (!customPlace ? ' on' : '')}
+                onClick={() => { setCustomPlace(false); setPlacePin(null); runEmboss(randomEmbossOptions(embossOpts)); }}
+              >Random</button>
+              <button
+                type="button"
+                className={'hm-chip hme-btn-sm' + (customPlace ? ' on' : '')}
+                aria-pressed={customPlace}
+                onClick={() => {
+                  setCustomPlace((v) => {
+                    const next = !v;
+                    if (next) {
+                      const cx = embossOpts.centerX ?? 0.5;
+                      const cy = embossOpts.centerY ?? 0.46;
+                      setPlacePin({ x: cx, y: cy });
+                      if (embossOpts.centerX == null) runEmboss({ ...embossOpts, centerX: cx, centerY: cy });
+                    }
+                    return next;
+                  });
+                }}
+              >{customPlace ? 'Done Placing' : 'Custom Place'}</button>
+            </div>
           </div>
         ) : showGloss ? (
           <div className="hme-ctx hme-ctx-2col" role="group" aria-label="Base Card Finish and Foil Overlay">
