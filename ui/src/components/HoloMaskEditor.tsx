@@ -97,7 +97,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   const embossBaseRef = useRef<string | null>(null); // unclipped generated/uploaded/saved plate
   const embossMaskRef = useRef<HTMLCanvasElement | null>(null); // separate emboss-only mask; never the foil mask
   const paintEmbossRef = useRef(false);
-  const embossEditedRef = useRef(false); // custom emboss mask has painted edits: keep them on re-entry
   const [wandRestores, setWandRestores] = useState(false);
   const [brush, setBrush] = useState(24);
   const [brushOffset, setBrushOffset] = useState(32); // screen px the brush sits above the finger
@@ -218,7 +217,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     let alive = true;
     setLoading(true); setMsg(null); setPreview(mode !== 'mask'); setFeather(0); resetView();
     undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setBaseFinish(getBaseFinish(sel.artId)); const savedEmboss = getHoloEmbossUrl(sel.artId) ?? null; setEmbossUrl(savedEmboss); embossBaseRef.current = savedEmboss; setEmbossDirty(false); setEmbossCustom(false);
-    const em = mk(); em.getContext('2d')!.fillStyle = '#fff'; em.getContext('2d')!.fillRect(0, 0, W, H); embossMaskRef.current = em; embossEditedRef.current = false;
+    const em = mk(); em.getContext('2d')!.fillStyle = '#fff'; em.getContext('2d')!.fillRect(0, 0, W, H); embossMaskRef.current = em;
     (async () => {
       const art = mk(), mask = mk();
       const actx = art.getContext('2d')!, mctx = mask.getContext('2d')!;
@@ -283,7 +282,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     ctx.beginPath(); ctx.arc(p.x, p.y, brush / 2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     stroke.current = p;
-    if (paintEmbossRef.current) embossEditedRef.current = true;
   };
 
   const wand = (p: { x: number; y: number }) => {
@@ -312,7 +310,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
       if (y < H - 1 && !seen[idx + W]) { seen[idx + W] = 1; stack.push(idx + W); }
     }
     mctx.putImageData(mimg, 0, 0);
-    if (paintEmbossRef.current) embossEditedRef.current = true;
   };
 
   const ready = !!sel && !loading && !!maskRef.current;
@@ -408,7 +405,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
           md[i + 3] = (fg[i + 3] >= 128) !== paintEmbossRef.current ? 0 : 255;
         }
         mctx.putImageData(mimg, 0, 0);
-        if (paintEmbossRef.current) embossEditedRef.current = true;
         render();
         setMsg({ ok: true, text: 'Auto cutout done — touch up edges or tap Invert.' });
       } finally {
@@ -423,7 +419,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
 
   const invert = () => {
     if (!ready) return;
-    if (paintEmbossRef.current) embossEditedRef.current = true;
     snapshot();
     const ctx = editMask()!.getContext('2d')!;
     const d = ctx.getImageData(0, 0, W, H);
@@ -433,7 +428,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   const reset = () => {
     if (!ready) return;
     snapshot();
-    if (paintEmbossRef.current) { seedEmbossMask(); embossEditedRef.current = false; render(); return; }
     const ctx = editMask()!.getContext('2d')!;
     ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     render();
@@ -511,40 +505,22 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     setEmbossUrl(custom ? await clipEmboss(base) : base);
     setEmbossDirty(true);
   };
-  const runEmboss = (next: EmbossOptions, custom = embossCustom) => {
+  const runEmboss = (next: EmbossOptions) => {
     setEmbossOpts(next);
     embossBaseRef.current = generateEmbossPlate(maskRef.current, next);
-    void showEmbossBase(custom);
+    void showEmbossBase();
     setPreviewUrl(exportMask());
     if (!embossCustom) setPreview(true);
   };
-  /** Copy the current zone's selection into the emboss-only mask (read-only on the foil mask). */
-  const seedEmbossMask = () => {
-    const em = embossMaskRef.current, foil = maskRef.current;
-    if (!em) return;
-    const ctx = em.getContext('2d')!;
-    ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
-    const zone = embossOpts.zone ?? 'both';
-    if (zone === 'both' || !foil) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); return; }
-    ctx.drawImage(foil, 0, 0, W, H);
-    const d = ctx.getImageData(0, 0, W, H);
-    for (let i = 0; i < d.data.length; i += 4) {
-      d.data[i] = 255; d.data[i + 1] = 255; d.data[i + 2] = 255;
-      const holo = d.data[i + 3] >= 128;
-      d.data[i + 3] = (zone === 'holo' ? holo : !holo) ? 255 : 0;
-    }
-    ctx.putImageData(d, 0, 0);
-  };
   const cycleZone = () => {
+    if (embossCustom) { setEmbossCustom(false); runEmboss({ ...embossOpts, zone: 'both' }); setPreview(true); return; }
     const order: EmbossZone[] = ['both', 'holo', 'cutout'];
-    const next = order[(order.indexOf(embossOpts.zone ?? 'both') + 1) % order.length];
-    setEmbossCustom(false); embossEditedRef.current = false; // switching zones reseeds the custom mask next time
-    runEmboss({ ...embossOpts, zone: next }, false); setPreview(true);
-  };
-  const editEmbossMask = () => {
-    if (embossCustom) { setEmbossCustom(false); setPreview(true); void showEmbossBase(false); return; }
-    if (!embossEditedRef.current) seedEmbossMask(); // start from the current zone's selection
-    setEmbossCustom(true); setPreview(false); setTool('cut'); setWandRestores(false); undoRef.current = []; setUndoCount(0);
+    const z = embossOpts.zone ?? 'both';
+    if (z === 'cutout') { // enter Custom Mask and paint it right away
+      setEmbossCustom(true); setPreview(false); setTool('cut'); setWandRestores(false); undoRef.current = []; setUndoCount(0);
+      return;
+    }
+    runEmboss({ ...embossOpts, zone: order[order.indexOf(z) + 1] });
   };
   const onEmbossUpload = (file: File | undefined) => {
     if (!file) return;
@@ -713,8 +689,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
           {showEmboss ? (
             <>
               <input ref={embossFileRef} type="file" accept="image/png,image/webp" hidden onChange={(e) => { onEmbossUpload(e.target.files?.[0]); e.target.value = ''; }} />
-              <button type="button" className={'hm-chip hme-btn-sm' + (embossCustom || (embossOpts.zone ?? 'both') !== 'both' ? ' on' : '')} onClick={cycleZone}>{embossOpts.zone === 'holo' ? 'Holo Only' : embossOpts.zone === 'cutout' ? 'Cutout Only' : 'Full Card'}</button>
-              <button type="button" className={'hm-chip hme-btn-sm' + (embossCustom ? ' on' : '')} aria-pressed={embossCustom} onClick={editEmbossMask}>{embossCustom ? 'Custom Mask' : 'Edit Mask'}</button>
+              <button type="button" className={'hm-chip hme-btn-sm' + (embossCustom || (embossOpts.zone ?? 'both') !== 'both' ? ' on' : '')} onClick={cycleZone}>{embossCustom ? 'Custom Mask' : embossOpts.zone === 'holo' ? 'Holo Only' : embossOpts.zone === 'cutout' ? 'Cutout Only' : 'Full Card'}</button>
               {paintEmboss ? (<>
                 <button type="button" className="hm-chip hme-btn-sm on" disabled={busy || !ready} onClick={() => void autoCutout()}>Auto</button>
                 <button type="button" className="hm-chip hme-btn-sm" onClick={invert}>Invert</button>
