@@ -53,6 +53,7 @@ function nameOfUid(s: GameState, uid: string): string {
     for (const c of [...p.characters, ...p.hand, ...p.trash]) if (c?.uid === uid) return getCard(c.cardId)?.name.en ?? uid;
   return uid;
 }
+type ExAction = Extract<Action, { type: 'SUMMON_EX' }>;
 type FxAction = Extract<Action, { type: 'ACTIVATE_SUPPORT' | 'ACTIVATE_SUPPORT_FROM_HAND' | 'ACTIVATE_CHARACTER' | 'LEADER_EFFECT' }>;
 const isFx = (a: Action): a is FxAction => a.type === 'ACTIVATE_SUPPORT' || a.type === 'ACTIVATE_SUPPORT_FROM_HAND' || a.type === 'ACTIVATE_CHARACTER' || a.type === 'LEADER_EFFECT';
 const fxTargets = (a: FxAction): string[] => ('targets' in a && a.targets) || [];
@@ -185,6 +186,7 @@ export function App() {
   const [drawer, setDrawer] = useState(false);
   const [tgt, setTgt] = useState<Sel | null>(null); // attacker in Attack Targeting Mode
   const [fxSel, setFxSel] = useState<{ acts: FxAction[]; picked: string[] } | null>(null); // effect-targeting mode: candidate actions + picked target uids
+  const [exSel, setExSel] = useState<{ acts: ExAction[]; cardId: string; picked: string[] } | null>(null); // EX Summon: tap the sacrifice(s) on your board
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [fx, setFx] = useState<{ kind: VfxKind; key: number } | null>(null);
   const [banner, setBanner] = useState<{ text: string; key: number } | null>(null);
@@ -274,7 +276,7 @@ export function App() {
   const decider = deciderOf(s);
   const legal = isPvp ? pvp.stateMsg!.legal : (decider === YOU ? getLegalActions(s, YOU) : []);
   const act = (a: Action) => {
-    setSel(null); setTgt(null); setPop(null); setPeek(null); setFxSel(null);
+    setSel(null); setTgt(null); setPop(null); setPeek(null); setFxSel(null); setExSel(null);
     if (isPvp) pvpRef.current?.sendAction(a);
     else setSoloS((cur) => applyAction(cur, a));
   };
@@ -343,14 +345,42 @@ export function App() {
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [fxOn]);
+  // EX Summon targeting: one "EX Summon" button, then tap the sacrifice Character(s) on your field (same UX as effect targeting).
+  const exActs = exSel ? exSel.acts.filter((a) => legal.some((l) => JSON.stringify(l) === JSON.stringify(a))) : [];
+  const exOn = exActs.length > 0; // auto-exits if the EX summon stops being legal (turn/phase change)
+  const exPicked = exSel?.picked ?? [];
+  const exSup = (pay: string[]) => exPicked.every((x) => pay.includes(x));
+  const exMore = exOn && exActs.some((a) => a.payment.length > exPicked.length && exSup(a.payment));
+  const exCanPick = (uid: string) => exOn && (exPicked.includes(uid) || exActs.some((a) => exSup(a.payment) && a.payment.includes(uid)));
+  const exName = exSel ? requireCard(exSel.cardId).name.en ?? '' : '';
+  const startEx = (acts: Action[], cardId: string) => {
+    const list = acts.filter((a): a is ExAction => a.type === 'SUMMON_EX');
+    setSel(null); setPop(null); setPeek(null); setTgt(null); setFxSel(null);
+    if (list.length) setExSel({ acts: list, cardId, picked: [] });
+  };
+  const pickEx = (uid: string) => {
+    if (!exCanPick(uid)) return setExSel(null); // tapping a non-sacrifice card cancels
+    const picked = exPicked.includes(uid) ? exPicked.filter((x) => x !== uid) : [...exPicked, uid];
+    const done = exActs.find((a) => a.payment.length === picked.length && picked.every((x) => a.payment.includes(x)));
+    const more = exActs.some((a) => a.payment.length > picked.length && picked.every((x) => a.payment.includes(x)));
+    if (done && !more) return act(done);
+    setExSel({ ...exSel!, picked });
+  };
+  useEffect(() => {
+    if (!exOn) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setExSel(null);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [exOn]);
   const isAttacker = (owner: PlayerId, zone: Zone, uid?: string) => targeting && owner === YOU && atkSel!.zone === zone && atkSel!.uid === uid;
   /** Board tap: execute the attack on a legal target, ignore everything else while targeting, else inspect. */
   /** Board tap: execute the attack on a legal target; your Leader / activatable field cards get a compact menu; else inspect. */
   const tap = (q: Sel, hit?: Action) => (e: { currentTarget: Element }) => {
     if (dragged.current) { dragged.current = false; return; }
     if (fxOn && !fxList) return q.zone === 'char' && q.uid ? pickFx(q.uid) : setFxSel(null);
+    if (exOn) return q.owner === YOU && q.zone === 'char' && q.uid ? pickEx(q.uid) : setExSel(null);
     if (hit) return act(hit);
-    if (targeting || fxOn) return;
+    if (targeting || fxOn || exOn) return;
     const acts = q.owner === YOU ? actionsFor(s, legal, q, YOU) : [];
     if (q.owner === YOU && (q.zone === 'leader' || ((q.zone === 'char' || q.zone === 'support') && acts.some((a) => a.type !== 'DECLARE_ATTACK')))) {
       const f = frameRef.current!.getBoundingClientRect(), r = e.currentTarget.getBoundingClientRect();
@@ -360,7 +390,7 @@ export function App() {
   };
 
   // Swipe-to-attack: press your standing Character/Leader, drag past 10px, release on a highlighted enemy.
-  const swipeable = (q: Sel) => q.owner === YOU && (q.zone === 'char' || q.zone === 'leader') && !targeting && !fxOn &&
+  const swipeable = (q: Sel) => q.owner === YOU && (q.zone === 'char' || q.zone === 'leader') && !targeting && !fxOn && !exOn &&
     actionsFor(s, legal, q, YOU).some((a) => a.type === 'DECLARE_ATTACK');
   const hoverAt = (x: number, y: number) =>
     document.elementsFromPoint(x, y).map((el) => el.closest('[data-atk-target]')?.getAttribute('data-atk-target')).find(Boolean) ?? null;
@@ -441,6 +471,7 @@ export function App() {
       const direct = mine.find((a) => a.type === (z === 'char' ? 'SUMMON' : 'SET_SUPPORT'));
       const opts = direct ? [direct] : mine.filter((a) => a.type === (z === 'char' ? 'SUMMON_EX' : 'ACTIVATE_SUPPORT_FROM_HAND'));
       if (opts.length === 1) act(opts[0]); // several EX payments / targets: let the player choose in the inspector
+      else if (opts[0]?.type === 'SUMMON_EX') setExSel({ acts: opts as ExAction[], cardId: handCardId(s, d.uid, YOU) ?? d.cardId, picked: [] }); // several EX payments: pick the sacrifice on the board
       else setSel({ owner: YOU, zone: 'hand', cardId: handCardId(s, d.uid, YOU) ?? d.cardId, uid: d.uid });
     };
     window.addEventListener('pointermove', move);
@@ -484,7 +515,7 @@ export function App() {
         <div className="chakra-strip" aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
           {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : oppCosmetics?.chakra ? artOf(oppCosmetics.chakra) : undefined} chromeOverride={p === YOU ? activeDevSkin : null} back={!c.faceUp} backSrc={cardBackArt('chakra')} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
         </div>
-        <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : oppCosmetics?.summon ? summonArt(oppCosmetics.summon) : undefined} chromeOverride={p === YOU ? activeDevSkin : null} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => fxOn ? setFxSel(null) : !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
+        <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : oppCosmetics?.summon ? summonArt(oppCosmetics.summon) : undefined} chromeOverride={p === YOU ? activeDevSkin : null} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => fxOn ? setFxSel(null) : exOn ? setExSel(null) : !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
         <div className="piles">
           {(() => {
             const sid = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
@@ -507,7 +538,7 @@ export function App() {
         const card = requireCard(c.cardId);
         const hp = characterHealth(c) - c.damage;
         return (
-          <div key={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) || fxCanPick(c.uid) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + (fxOn && fxPicked.includes(c.uid) ? 'fx-picked ' : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
+          <div key={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) || fxCanPick(c.uid) || (p === YOU && exCanPick(c.uid)) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + ((fxOn && fxPicked.includes(c.uid)) || (exOn && exPicked.includes(c.uid)) ? 'fx-picked ' : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
             <Card id={c.cardId} {...skinProps(c.cardId, p)} className={(c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={tap(q, targetAction(p, 'char', c.uid))} />
             <span className="pw">{characterPower(c, s.turn)}</span>
             <span className="dm">{characterDamage(c)}</span>
@@ -526,7 +557,7 @@ export function App() {
         const q: Sel = { owner: p, zone: 'support', cardId: x.cardId, slot };
         const backSleeve = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
         const oppSleeve = hidden ? cardBackArt('character', backSleeve) : undefined;
-        return <Card key={x.uid} id={x.cardId} back={hidden} backSrc={oppSleeve} {...(hidden ? {} : skinProps(x.cardId, p))} className={'set ' + (!x.revealed && hasSleeve(backSleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : fxOn && !fxList ? () => setFxSel(null) : tap(q)} />;
+        return <Card key={x.uid} id={x.cardId} back={hidden} backSrc={oppSleeve} {...(hidden ? {} : skinProps(x.cardId, p))} className={'set ' + (!x.revealed && hasSleeve(backSleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : fxOn && !fxList ? () => setFxSel(null) : exOn ? () => setExSel(null) : tap(q)} />;
       })}
     </div>
   );
@@ -537,7 +568,10 @@ export function App() {
 
   let prompt = isPvp ? 'Waiting for ' + oppName + '…' : 'AI is thinking…';
   let cta: ReactNode = null;
-  if (fxOn) {
+  if (exOn) {
+    prompt = (exMore && exPicked.length ? 'Tap another Character to sacrifice for ' : 'Tap a Character to sacrifice for ') + exName;
+    cta = <button type="button" className="btn ghost" onClick={() => setExSel(null)}>Cancel</button>;
+  } else if (fxOn) {
     prompt = fxList ? 'Choose targets for the effect' : fxPicked.length ? 'Tap more targets, or confirm' : 'Tap a target card';
     cta = <><button type="button" className="btn ghost" onClick={() => setFxSel(null)}>Cancel</button>
       {!fxList && fxExact && fxMore && <button type="button" className="btn" onClick={() => act(fxExact)}>Confirm ({fxPicked.length})</button>}</>;
@@ -598,15 +632,15 @@ export function App() {
     onPvpCancel={() => pvpRef.current?.disconnect()} /></>;
 
   return (<>{adminBar}
-    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'slash' || c.kind === 'hit') ? 'shake-md ' : '') + (targeting || (fxOn && !fxList) ? 'targeting' : '') + (fxOn && !fxList ? ' fx-targeting' : '')}>
-      <main className="frame" ref={frameRef} onClick={(e) => { if (fxOn && !(e.target as Element).closest('.card, .char, button, .hand-peek, .popover, .sheet')) setFxSel(null); }} data-playmat={cosmetics.playmat ?? 'leaf'}>
+    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'slash' || c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
+      <main className="frame" ref={frameRef} onClick={(e) => { if ((fxOn || exOn) && !(e.target as Element).closest('.card, .char, button, .hand-peek, .popover, .sheet')) fxOn ? setFxSel(null) : setExSel(null); }} data-playmat={cosmetics.playmat ?? 'leaf'}>
         <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')}>
-          <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting || fxOn} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button></div>
+          <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button></div>
           {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>
         </section>
 
         <section className={'center ' + (s.activePlayer === YOU ? 'mine' : 'theirs')} aria-live="polite">
-          {!targeting && !fxOn && (atk || s.chain.length > 0) ? (
+          {!targeting && !fxOn && !exOn && (atk || s.chain.length > 0) ? (
             <div className="chain">
               {atk && <span className="atk">{nameOfUid(s, atk.attackerUid)} → {atk.targetKind === 'leader' ? 'Leader' : nameOfUid(s, atk.targetUid!)}</span>}
               {s.chain.map((l, i) => <img key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
@@ -614,11 +648,11 @@ export function App() {
             </div>
           ) : <span className="phase-line">{oppLabel([
             'Turn ' + s.turn,
-            targeting || fxOn ? prompt : s.awaitingMulligan === YOU ? 'Keep this hand or draw a new one'
+            targeting || fxOn || exOn ? prompt : s.awaitingMulligan === YOU ? 'Keep this hand or draw a new one'
               : decider === YOU && s.step === 'counter' ? 'Response'
               : s.pendingChoice?.player === YOU ? 'Choose a card'
               : s.activePlayer === YOU ? 'Your turn' : oppName + "'s turn",
-            !targeting && !fxOn && s.phase,
+            !targeting && !fxOn && !exOn && s.phase,
           ].filter(Boolean).join(' · '))}</span>}
         </section>
 
@@ -628,9 +662,9 @@ export function App() {
           <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
-              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
+              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
                 style={{ left: i * step, rotate: off * 2.5 + 'deg', translate: '0 ' + off * off * 2.2 + 'px', zIndex: i } as CSSProperties}
-                onClick={() => { if (dragged.current) { dragged.current = false; return; } if (fxOn) setFxSel(null); else if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
+                onClick={() => { if (dragged.current) { dragged.current = false; return; } if (fxOn) setFxSel(null); else if (exOn) setExSel(null); else if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
             })}
           </div>
         </section>
@@ -701,7 +735,8 @@ export function App() {
                 </div>
                 {snip && <p>{snip}</p>}
                 <div className="peek-acts">
-                  {acts.filter((a) => !isFx(a)).map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
+                  {acts.filter((a) => !isFx(a) && a.type !== 'SUMMON_EX').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
+                  {acts.some((a) => a.type === 'SUMMON_EX') && <button type="button" className="btn" onClick={() => startEx(acts, h.cardId)}>EX Summon</button>}
                   {acts.some(isFx) && <button type="button" className="btn" onClick={() => startFx(acts)}>Activate Effect</button>}
                   <button type="button" className="btn ghost" onClick={() => { setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); setPeek(null); }}>Inspect</button>
                 </div>
@@ -759,7 +794,8 @@ export function App() {
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>
                 {selActs.length > 0 && <div className="actions">
                   {selActs.some((a) => a.type === 'DECLARE_ATTACK') && <button type="button" className="btn" onClick={() => { setTgt(sel); setSel(null); }}>Attack</button>}
-                  {selActs.filter((a) => a.type !== 'DECLARE_ATTACK' && !isFx(a)).map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
+                  {selActs.filter((a) => a.type !== 'DECLARE_ATTACK' && !isFx(a) && a.type !== 'SUMMON_EX').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
+                  {selActs.some((a) => a.type === 'SUMMON_EX') && <button type="button" className="btn" onClick={() => startEx(selActs, sel!.cardId)}>EX Summon</button>}
                   {selActs.some(isFx) && <button type="button" className="btn" onClick={() => startFx(selActs)}>Activate Effect</button>}
                 </div>}
               </InspectorInfo>
