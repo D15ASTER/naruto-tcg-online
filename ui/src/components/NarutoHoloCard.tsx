@@ -157,8 +157,13 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
       {children}
+      {embossUrl && (
+        <>
+          <i className="card__emboss card__emboss--shadow" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />
+          <i className="card__emboss card__emboss--ridge" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />
+        </>
+      )}
       {holospot && active && <Suspense fallback={null}><HolospotFoilLayer finish={holospot} maskUrl={maskUrl} /></Suspense>}
-      {embossUrl && <i className="card__emboss" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />}
       <i className="card__shine" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />
       {gold && <i className="card__gold-sweep" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />}
       {secondary && invertedMaskUrl && <i className="card__shine card__shine--secondary" data-secondary-rarity={secondary} aria-hidden="true"
