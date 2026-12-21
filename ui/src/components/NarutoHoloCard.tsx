@@ -1,12 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
 import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, type BaseFinish } from '../lib/art';
 import { subscribeSiteData } from '../lib/siteConfig';
-import { isHolospotFinish, type HolospotFinish } from './holospotFinishes';
-
-// three + holospot load only when a hero card with a holospot finish is opened.
-const HolospotFoilLayer = lazy(() => import('./HolospotFoilLayer'));
 
 export type HoloRarity = 'common' | 'rare' | 'super-rare' | 'secret-rare';
 
@@ -74,14 +70,12 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
 export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, baseFinishOverride, borderFoilOverride }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | HolospotFinish | 'gold-holo' | 'auto'; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string } | null }) {
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | 'gold-holo' | 'auto'; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string } | null }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
   const adminGloss = glossOverride ?? getHoloGlossOverride(artId ?? card?.id ?? '');
-  // Holospot WebGL finishes render only on the active hero card; elsewhere they fall back to the CSS secret-rare shimmer.
-  const holospot = isHolospotFinish(adminGloss) ? adminGloss : undefined;
-  const gold = !holospot && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId)));
+  const gold = adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId));
   const effId = (artId ?? card?.id ?? '').toUpperCase();
   const lowName = (card?.name?.en ?? '').toLowerCase();
   const swirlKind = gold
@@ -89,7 +83,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       : effId.startsWith('ST02-001') || effId.includes('SASUKE') || lowName.includes('sasuke') ? 'rogue'
       : undefined)
     : undefined;
-  const gloss = holospot || gold ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
+  const gloss = gold ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
   const ref = useRef<HTMLDivElement>(null);
   // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
   const maskUrl = maskOverrideUrl === undefined ? getHoloMaskUrl(artId ?? card?.id ?? '') : maskOverrideUrl ?? undefined;
@@ -100,7 +94,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   // finish paints only the excluded (cut-out) part via an inverted mask; otherwise it covers the whole base card.
   const baseFinish = baseFinishOverride ?? getBaseFinish(artId ?? card?.id ?? '');
   const tier = gloss ?? rarity ?? resolveHoloRarity(card, artId);
-  const foilOn = !!holospot || gold || tier !== 'common';
+  const foilOn = gold || tier !== 'common';
   const finishExcludedOnly = !!maskUrl && foilOn;
   const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl);
   const rect = useRef<DOMRect | null>(null);
@@ -166,7 +160,6 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
         <i className={'card__base-finish card__base-finish--' + baseFinish} aria-hidden="true"
           style={finishExcludedOnly ? { WebkitMaskImage: `url("${invertedMaskUrl}")`, maskImage: `url("${invertedMaskUrl}")` } : undefined} />
       )}
-      {holospot && active && <Suspense fallback={null}><HolospotFoilLayer finish={holospot} maskUrl={maskUrl} /></Suspense>}
       {(() => {
         const borderGlow = borderFoil && borderFoil.color !== 'none' ? borderFoil : null;
         const artCut = borderGlow ? ' card__cut-border' : '';

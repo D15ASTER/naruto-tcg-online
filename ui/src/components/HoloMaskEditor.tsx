@@ -4,7 +4,6 @@ import { apiFetch } from '../lib/auth';
 import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getSavedFrameFoil, frameFoilName, getHoloGlossOverride, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
-import { HOLOSPOT_FINISH_OPTIONS, type HolospotFinish } from './holospotFinishes';
 import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, type EmbossOptions, type EmbossStyle, type EmbossZone } from '../lib/embossGenerator';
 
 const W = 360, H = 503; // 63:88 card ratio matching actual Naruto TCG art 1:1
@@ -43,9 +42,9 @@ function featherAlpha(src: Uint8ClampedArray, w: number, h: number, r: number): 
   for (let i = 0; i < n; i++) out[i] = Math.max(0, Math.min(255, Math.round(a[i])));
   return out;
 }
-type Gloss = HoloRarity | HolospotFinish | 'gold-holo' | 'auto';
+type Gloss = HoloRarity | 'gold-holo' | 'auto';
 const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Base Only)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo']];
-const savedGloss = (artId: string): Gloss => (getHoloGlossOverride(artId) as HoloRarity | undefined) ?? 'auto';
+const savedGloss = (artId: string): Gloss => { const v = getHoloGlossOverride(artId); return v && ['common', 'rare', 'super-rare', 'secret-rare', 'gold-holo'].includes(v) ? (v as Gloss) : 'auto'; };
 const BASE_FINISH_OPTIONS: Array<[BaseFinish, string]> = [['matte', 'Matte'], ['satin', 'Satin'], ['gloss', 'Gloss'], ['none', 'None (Flat Raw Art)']];
 type Tool = 'cut' | 'restore' | 'wand' | 'pan';
 type Pt = { x: number; y: number };
@@ -747,8 +746,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
             </label>
             <label className="hme-slider"><span>Foil Overlay</span>
               <select className="pvp-input hme-sel" value={gloss} onChange={(e) => setGloss(e.target.value as Gloss)}>
-                <optgroup label="Classic Foil">{GLOSS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
-                <optgroup label="Holospot WebGL Foil">{HOLOSPOT_FINISH_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
+                {GLOSS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
             </label>
           </div>
