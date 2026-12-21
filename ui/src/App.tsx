@@ -3,7 +3,7 @@ import {
   applyAction, characterDamage, characterHealth, characterPower, chooseAction, createGame, deciderOf, getLegalActions,
   type Action, type CharacterState, type GameEvent, type GameEventType, type GameState, type PlayerId, type RpsChoice,
 } from '../../engine';
-import { getCard, requireCard, type CardData } from '../../data/cards';
+import { getCard, getCardForRuleset, requireCard, requireCardForRuleset, type CardData, type Ruleset } from '../../data/cards';
 import { expandCounts, type StarterDeck } from '../../data/starter-decks';
 import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck } from './lib/decks';
 import { onCardActionVfx, battleCues, type VfxKind, type BattleCue } from './vfx/hooks';
@@ -15,7 +15,7 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
-import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
+import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession } from './lib/pvp';
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
@@ -30,7 +30,7 @@ const SOLO_AI: PlayerId = 'p2';
 
 type Zone = 'hand' | 'char' | 'support' | 'leader' | 'summon' | 'trash'; // 'trash': view-only inspect
 interface Sel { owner: PlayerId; zone: Zone; cardId: string; uid?: string; slot?: number }
-interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDifficulty; turnOrder?: 'rps' | 'first' | 'second' }
+interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDifficulty; turnOrder?: 'rps' | 'first' | 'second'; ruleset?: Ruleset }
 
 const params = new URLSearchParams(location.search);
 const randomSeed = () => Math.floor(Math.random() * 0x7fffffff);
@@ -43,7 +43,7 @@ const deckList = (key: string) => {
 const sameFormat = (key: string) => DECKS.filter((d) => d.format === (findDeck(key) ?? DECKS[0]).format);
 function newGame(o: Setup): GameState {
   const order = o.turnOrder ?? 'rps';
-  return createGame({ seed: o.seed, format: (findDeck(o.you) ?? DECKS[0]).format,
+  return createGame({ seed: o.seed, format: (findDeck(o.you) ?? DECKS[0]).format, ruleset: o.ruleset ?? 'gencon26',
     ...(order === 'rps' ? { rps: true } : { first: order === 'second' ? 'p2' : 'p1' }),
     decks: { p1: deckList(o.you), p2: deckList(o.ai) }, names: { p1: 'You', p2: 'AI' } });
 }
@@ -96,7 +96,7 @@ function label(s: GameState, a: Action, you: PlayerId): string {
 const VERB: Partial<Record<GameEventType, string>> = {
   summon: 'summoned', ex_summon: 'EX summoned', set_support: 'set a Support', support_activated: 'activated', negate: 'negated with',
   attack_declared: 'attacked with', ko: 'lost', leader_effect: 'used', character_ability: 'activated', recovery: 'used Recovery',
-  mulligan: 'redrew the hand', keep_hand: 'kept the hand', rps_tie: 'tied Rock-Paper-Scissors', rps_win: 'won Rock-Paper-Scissors', turn_order_chosen: 'chose turn order', exclude: 'excluded', win: 'won the match',
+  mulligan: 'redrew the hand', keep_hand: 'kept the hand', rps_tie: 'tied Rock-Paper-Scissors', rps_win: 'won Rock-Paper-Scissors', turn_order_chosen: 'chose turn order', scry: 'checked top of deck', exclude: 'excluded', win: 'won the match',
 };
 function aiCallout(e: GameEvent, s: GameState, you: PlayerId, oppName: string): string | null {
   const name = e.characterName ?? (e.cardId ? getCard(e.cardId)?.name.en : undefined) ?? '';
@@ -218,11 +218,12 @@ export function App() {
     }
   }, [pvp.status, pvp.stateMsg, mode]);
   const oppCosmetics: Cosmetics | null = isPvp && pvp.stateMsg ? { ...DEFAULT_COSMETICS, ...pvp.stateMsg.opponentCosmetics, cardSkins: pvp.stateMsg.opponentCosmetics.cardSkins ?? {} } : null;
-  const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics) : oppCosmetics && owner === AI ? cardDisplayId(id, oppCosmetics) : id);
+  const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics, s.ruleset) : oppCosmetics && owner === AI ? cardDisplayId(id, oppCosmetics, s.ruleset) : rulesetArtId(id, s.ruleset));
   const skinProps = (id: string, owner: PlayerId) => {
     const c = owner === YOU ? cosmetics : owner === AI ? oppCosmetics : null;
     const chrome = owner === YOU ? activeDevSkin : null;
-    if (c?.cardSkins?.[id]) return { src: cardArtFor(id, c), skin: cardDisplayId(id, c), chromeOverride: chrome };
+    const shown = c ? cardDisplayId(id, c, s.ruleset) : rulesetArtId(id, s.ruleset);
+    if (shown !== id) return { src: artOf(shown) ?? artOf(id), skin: shown, chromeOverride: chrome };
     return chrome ? { chromeOverride: chrome } : {};
   };
   const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
@@ -537,12 +538,12 @@ export function App() {
         if (!c) return <div key={'e' + i} className="slot" />;
         const q: Sel = { owner: p, zone: 'char', cardId: c.cardId, uid: c.uid };
         const card = requireCard(c.cardId);
-        const hp = characterHealth(c) - c.damage;
+        const hp = characterHealth(c, s.ruleset) - c.damage;
         return (
           <div key={c.uid} data-instance-id={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) || fxCanPick(c.uid) || (p === YOU && exCanPick(c.uid)) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + ((fxOn && fxPicked.includes(c.uid)) || (exOn && exPicked.includes(c.uid)) ? 'fx-picked ' : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
             <Card id={c.cardId} {...skinProps(c.cardId, p)} className={(c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={tap(q, targetAction(p, 'char', c.uid))} />
-            <span className="pw">{characterPower(c, s.turn)}</span>
-            <span className="dm">{characterDamage(c)}</span>
+            <span className="pw">{characterPower(c, s.turn, s.ruleset)}</span>
+            <span className="dm">{characterDamage(c, s.ruleset)}</span>
             <span key={c.damage} className={'hp ' + (c.damage ? 'hurt' : '')}>{hp}</span>
           </div>
         );
@@ -593,12 +594,12 @@ export function App() {
     cta = <button type="button" className="btn" onClick={() => act({ type: 'END_TURN', player: YOU })}>End Turn</button>;
   }
 
-  const selCard = sel && requireCard(sel.cardId);
+  const selCard = sel && requireCardForRuleset(sel.cardId, s.ruleset);
   const selActs = sel ? actionsFor(s, legal, sel, YOU) : [];
 
-  const pvpDeckOpts = (name: string) => {
+  const pvpDeckOpts = (name: string, ruleset: Ruleset = 'gencon26') => {
     const active = findDeck(setup.you) ?? DECKS[0];
-    return { name, deck: deckToPayload(active), cosmetics: cosmeticsToPayload(deckCosmetics(active.key, shownCosmeticsAll)) };
+    return { name, deck: deckToPayload(active, ruleset), cosmetics: cosmeticsToPayload(deckCosmetics(active.key, shownCosmeticsAll)) };
   };
   if (maint && !isAdmin) {
     if (!authReady) return <div className="app mnt" aria-busy="true" />; // hold until the session check settles
@@ -628,8 +629,8 @@ export function App() {
     onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))}
     pvp={pvp} initialRoomCode={initialRoomCode}
-    onPvpQuickMatch={(name) => pvpRef.current?.joinQueue(pvpDeckOpts(name))}
-    onPvpJoinRoom={(code, name) => pvpRef.current?.joinRoom(code, pvpDeckOpts(name))}
+    onPvpQuickMatch={(name, ruleset) => pvpRef.current?.joinQueue(pvpDeckOpts(name, ruleset))}
+    onPvpJoinRoom={(code, name, ruleset) => pvpRef.current?.joinRoom(code, pvpDeckOpts(name, ruleset))}
     onPvpCancel={() => pvpRef.current?.disconnect()} /></>;
 
   return (<>{adminBar}
@@ -724,7 +725,7 @@ export function App() {
           if (!h) return null;
           const c = requireCard(h.cardId);
           const acts = actionsFor(s, legal, { owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }, YOU);
-          const tier = peekTier(cardDisplayId(h.cardId, cosmetics), c);
+          const tier = peekTier(cardDisplayId(h.cardId, cosmetics, s.ruleset), c);
           const snip = [c.support?.text.en, ...c.skills.map((sk) => sk.text.en)].filter(Boolean).join(' '); // full effect, not just the first skill line
           return (
             <>
@@ -790,9 +791,18 @@ export function App() {
         {sel && selCard && (
           <div className="scrim" onClick={() => setSel(null)}>
             <div className="inspector" role="dialog" aria-label={getCardDisplayName(selCard)} onClick={(e) => e.stopPropagation()}>
-              <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : selCard.id) + ' el-' + (selCard.color ?? 'red')} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
-                <NarutoHoloCard active card={selCard} chromeOverride={sel.owner === YOU ? activeDevSkin : null} artId={sel.zone === 'summon' ? (sel.owner === YOU ? cosmetics.summon : oppCosmetics?.summon ?? selCard.id) : sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : oppCosmetics ? cardDisplayId(selCard.id, oppCosmetics) : selCard.id}><img src={sel.owner === YOU ? (sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)) : oppCosmetics ? (sel.zone === 'summon' ? summonArt(oppCosmetics.summon) : cardArtFor(selCard.id, oppCosmetics)) : artOf(selCard.id)} alt={getCardDisplayName(selCard)} /></NarutoHoloCard>
-              </div>
+              {(() => {
+                const shownId = sel.zone === 'summon'
+                  ? (sel.owner === YOU ? cosmetics.summon : oppCosmetics?.summon ?? selCard.id)
+                  : sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics, s.ruleset)
+                  : oppCosmetics ? cardDisplayId(selCard.id, oppCosmetics, s.ruleset) : rulesetArtId(selCard.id, s.ruleset);
+                const shownSrc = sel.zone === 'summon' ? summonArt(shownId) : (artOf(shownId) ?? artOf(selCard.id));
+                return (
+                  <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(shownId) + ' el-' + (selCard.color ?? 'red')} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
+                    <NarutoHoloCard active card={selCard} chromeOverride={sel.owner === YOU ? activeDevSkin : null} artId={shownId}><img src={shownSrc} alt={getCardDisplayName(selCard)} /></NarutoHoloCard>
+                  </div>
+                );
+              })()}
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>
                 {selActs.length > 0 && <div className="actions">
                   {selActs.some((a) => a.type === 'DECLARE_ATTACK') && <button type="button" className="btn" onClick={() => { setTgt(sel); setSel(null); }}>Attack</button>}
@@ -870,15 +880,35 @@ export function App() {
         {s.pendingChoice?.player === YOU && (
           <div className="scrim">
             <div className="sheet">
-              <h3>{requireCard(s.pendingChoice.source).name.en}: choose</h3>
-              <div className="choices">
-                {s.pendingChoice.options.map((o) => (
-                  <button type="button" key={o.key} className="choice" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: o.key })}>
-                    <img src={artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppLabel(oppName)} {o.zone}</small></span>
-                  </button>
-                ))}
-              </div>
-              {s.pendingChoice.cancellable && <button type="button" className="btn ghost" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: null })}>Skip</button>}
+              {s.pendingChoice.effect === 'scryTop' && s.pendingChoice.options[0] ? (() => {
+                const topId = s.pendingChoice.options[0].cardId;
+                const topCard = getCardForRuleset(topId, s.ruleset) ?? requireCard(topId);
+                return (
+                  <>
+                    <h3>{requireCard(s.pendingChoice.source).name.en}: Top of Deck</h3>
+                    <div className="scry-preview">
+                      <img src={artOf(rulesetArtId(topId, s.ruleset)) ?? artOf(topId)} alt={topCard.name.en ?? topId} />
+                      <b>{topCard.name.en}</b>
+                    </div>
+                    <div className="actions">
+                      <button type="button" className="btn" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: 'top' })}>Place on Top of Deck</button>
+                      <button type="button" className="btn ghost" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: 'bottom' })}>Place on Bottom of Deck</button>
+                    </div>
+                  </>
+                );
+              })() : (
+                <>
+                  <h3>{requireCard(s.pendingChoice.source).name.en}: choose</h3>
+                  <div className="choices">
+                    {s.pendingChoice.options.map((o) => (
+                      <button type="button" key={o.key} className="choice" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: o.key })}>
+                        <img src={artOf(rulesetArtId(o.cardId, s.ruleset)) ?? artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppLabel(oppName)} {o.zone}</small></span>
+                      </button>
+                    ))}
+                  </div>
+                  {s.pendingChoice.cancellable && <button type="button" className="btn ghost" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: null })}>Skip</button>}
+                </>
+              )}
             </div>
           </div>
         )}

@@ -1,5 +1,5 @@
 // Headless deterministic rules engine. Zero DOM/UI imports. Mirrors the simulator's applyAction/legalActions.
-import { getCard, requireCard, type CardData } from '../data/cards';
+import { getCard, requireCardForRuleset, type CardData, type Ruleset } from '../data/cards';
 import { RULES, FORMATS } from './rules';
 import { random, shuffle } from './rng';
 import { effectsOf, type SummonRequirement, type TargetSpec } from './effects';
@@ -14,7 +14,7 @@ export type BlockReason = 'noTarget' | 'noChakra' | 'noSlot' | 'alreadyUsed' | '
 // ---------- helpers ----------
 export const opponentOf = (p: PlayerId): PlayerId => (p === 'p1' ? 'p2' : 'p1');
 const PLAYERS: PlayerId[] = ['p1', 'p2'];
-const cardOf = (x: { cardId: string }): CardData => requireCard(x.cardId);
+const cardOf = (x: { cardId: string }, ruleset: Ruleset = 'gencon26'): CardData => requireCardForRuleset(x.cardId, ruleset);
 const leaderKey = (p: PlayerId) => 'leader:' + p;
 
 function newCharacter(uid: string, cardId: string, turn: number): CharacterState {
@@ -23,13 +23,13 @@ function newCharacter(uid: string, cardId: string, turn: number): CharacterState
     supportImmuneUntilTurn: 0, supportImmuneFrom: null, effectsNegated: false };
 }
 
-export function characterPower(ch: CharacterState, turn: number = Number.MAX_SAFE_INTEGER): number {
-  const base = cardOf(ch).stats.power ?? 0;
+export function characterPower(ch: CharacterState, turn: number = Number.MAX_SAFE_INTEGER, ruleset: Ruleset = 'gencon26'): number {
+  const base = cardOf(ch, ruleset).stats.power ?? 0;
   if (ch.powerDoubledUntilTurn >= turn) return RULES.doublePowerUsesPrintedPower ? 2 * base + ch.powerBonus : (base + ch.powerBonus) * 2;
   return base + ch.powerBonus;
 }
-export const characterDamage = (ch: CharacterState) => (cardOf(ch).stats.damage ?? 0) + ch.damageBonus;
-export const characterHealth = (ch: CharacterState) => cardOf(ch).stats.health ?? 0;
+export const characterDamage = (ch: CharacterState, ruleset: Ruleset = 'gencon26') => (cardOf(ch, ruleset).stats.damage ?? 0) + ch.damageBonus;
+export const characterHealth = (ch: CharacterState, ruleset: Ruleset = 'gencon26') => cardOf(ch, ruleset).stats.health ?? 0;
 export const faceUpChakra = (p: PlayerState) => p.chakra.filter((c) => c.faceUp).length;
 
 function emit(s: GameState, type: GameEventType, player: PlayerId | 'system', extra: Partial<GameEvent> = {}) {
@@ -93,14 +93,14 @@ function isImmune(s: GameState, ch: CharacterState, acting: PlayerId, owner: Pla
 function targetableBySupport(s: GameState, acting: PlayerId, spec?: Partial<TargetSpec>): ChoiceOption[] {
   return boardOptions(s, PLAYERS).filter((o) => {
     const ch = findCharacter(s, o.key)!.ch;
-    return !isImmune(s, ch, acting, o.owner) && (!spec?.restedOnly || ch.rested) && (!spec?.nonEx || cardOf(ch).type !== 'ex_character');
+    return !isImmune(s, ch, acting, o.owner) && (!spec?.restedOnly || ch.rested) && (!spec?.nonEx || cardOf(ch, s.ruleset).type !== 'ex_character');
   });
 }
 /** Activation-time target list (ignores immunity, like the simulator's lock-target step). */
 export function supportTargetOptions(s: GameState, spec: TargetSpec): ChoiceOption[] {
   return boardOptions(s, PLAYERS).filter((o) => {
     const ch = findCharacter(s, o.key)!.ch;
-    return (!spec.restedOnly || ch.rested) && (!spec.nonEx || cardOf(ch).type !== 'ex_character');
+    return (!spec.restedOnly || ch.rested) && (!spec.nonEx || cardOf(ch, s.ruleset).type !== 'ex_character');
   });
 }
 
@@ -128,7 +128,7 @@ export function validateDeck(deck: DeckList, format: Format = 'standard'): { ok:
 
 // ---------- setup ----------
 export interface CreateGameOptions {
-  seed?: number; decks: Record<PlayerId, DeckList>; format?: Format; first?: PlayerId; rps?: boolean;
+  seed?: number; decks: Record<PlayerId, DeckList>; format?: Format; ruleset?: Ruleset; first?: PlayerId; rps?: boolean;
   names?: Record<PlayerId, string>; skipValidation?: boolean;
 }
 function createPlayer(id: PlayerId, name: string, deck: DeckList, seed: number): { player: PlayerState; seed: number } {
@@ -148,6 +148,7 @@ function createPlayer(id: PlayerId, name: string, deck: DeckList, seed: number):
 
 export function createGame(o: CreateGameOptions): GameState {
   const format = o.format ?? 'standard';
+  const ruleset: Ruleset = o.ruleset ?? 'gencon26';
   if (!o.skipValidation) for (const p of PLAYERS) {
     const v = validateDeck(o.decks[p], format);
     if (!v.ok) throw new Error('Invalid deck for ' + p + ': ' + v.errors.join('; '));
@@ -159,7 +160,7 @@ export function createGame(o: CreateGameOptions): GameState {
   const h = random(seed); seed = h.seed;
   const useRps = Boolean(o.rps);
   const first: PlayerId = o.first ?? (h.value < 0.5 ? 'p1' : 'p2');
-  const s: GameState = { format, turn: 1, activePlayer: first, phase: 'refresh', step: 'normal', players: { p1: a.player, p2: b.player },
+  const s: GameState = { format, ruleset, turn: 1, activePlayer: first, phase: 'refresh', step: 'normal', players: { p1: a.player, p2: b.player },
     pendingAttack: null, pendingChoice: null, queuedChoices: [], owedSummonWindow: null, chain: [], resolvingSupport: null,
     priority: null, consecutivePasses: 0,
     rps: useRps ? { round: 1, picks: {}, lastPicks: null, winner: null } : null,
@@ -216,7 +217,7 @@ function checkState(s: GameState) {
   for (const p of PLAYERS) {
     const pl = s.players[p];
     pl.characters.forEach((c, i) => {
-      if (c && c.damage >= characterHealth(c)) {
+      if (c && c.damage >= characterHealth(c, s.ruleset)) {
         pl.characters[i] = null; pl.trash.push({ uid: c.uid, cardId: c.cardId });
         emit(s, 'ko', p, { cardId: c.cardId, detail: 'damage' });
       }
@@ -310,9 +311,12 @@ function applyChoice(s: GameState, c: PendingChoice, opt: ChoiceOption) {
       return;
     }
     case 'freezeTarget': {
-      const top = s.players[p].deck[0];
-      emit(s, 'reveal', p, { cardId: top?.cardId });
-      if (!top || !cardOf(top).traits.includes('Uchiha Clan')) { emit(s, 'support_no_effect', p, { cardId: c.source, detail: 'revealNoMatch' }); return; }
+      const fx = effectsOf(c.source, s.ruleset).onSummon;
+      if (fx?.kind === 'freezeTarget' && fx.trait) {
+        const top = s.players[p].deck[0];
+        emit(s, 'reveal', p, { cardId: top?.cardId });
+        if (!top || !cardOf(top, s.ruleset).traits.includes(fx.trait)) { emit(s, 'support_no_effect', p, { cardId: c.source, detail: 'revealNoMatch' }); return; }
+      }
       if (opt.zone === 'leader') {
         const owner = s.players[opt.owner]; owner.leaderCannotAttackUntilTurn = s.turn + 1;
         emit(s, 'freeze', p, { cardId: c.source, targetCardId: owner.leaderId });
@@ -338,9 +342,22 @@ function applyChoice(s: GameState, c: PendingChoice, opt: ChoiceOption) {
       const i = zone.findIndex((x) => x.uid === opt.key);
       if (i < 0) return;
       const [card] = zone.splice(i, 1);
-      const ch = newCharacter(card.uid, card.cardId, s.turn); ch.effectsNegated = true;
+      const ch = newCharacter(card.uid, card.cardId, s.turn);
+      const onSummon = effectsOf(c.source, s.ruleset).onSummon;
+      const negated = onSummon?.kind === 'searchSummonNegated';
+      if (negated) ch.effectsNegated = true;
       pl.characters[slot] = ch;
-      emit(s, 'summon', p, { cardId: card.cardId, detail: 'negated:' + opt.zone });
+      emit(s, 'summon', p, { cardId: card.cardId, detail: (negated ? 'negated:' : 'from:') + opt.zone });
+      if (!negated) runOnSummon(s, p, slot);
+      return;
+    }
+    case 'scryTop': {
+      const pl = s.players[p];
+      if (opt.key === 'bottom' && pl.deck.length > 1) {
+        const [card] = pl.deck.splice(0, 1);
+        pl.deck.push(card);
+      }
+      emit(s, 'scry', p, { cardId: opt.cardId, detail: opt.key === 'bottom' ? 'bottom' : 'top' });
       return;
     }
   }
@@ -381,7 +398,7 @@ function bounce(s: GameState, acting: PlayerId, uid: string) {
 function revealSummon(s: GameState, p: PlayerId, source: string, pred: (c: CardData) => boolean) {
   const pl = s.players[p]; const top = pl.deck[0];
   emit(s, 'reveal', p, { cardId: top?.cardId, detail: source });
-  if (!top || !pred(cardOf(top))) { emit(s, 'support_no_effect', p, { cardId: source, detail: 'revealNoMatch' }); return; }
+  if (!top || !pred(cardOf(top, s.ruleset))) { emit(s, 'support_no_effect', p, { cardId: source, detail: 'revealNoMatch' }); return; }
   const slot = nextSlot(s, p);
   if (slot === null || pl.characters[slot]) return;
   const card = pl.deck.shift()!;
@@ -393,7 +410,7 @@ function revealSummon(s: GameState, p: PlayerId, source: string, pred: (c: CardD
 function runOnSummon(s: GameState, p: PlayerId, slot: number) {
   const pl = s.players[p]; const ch = pl.characters[slot];
   if (!ch || ch.effectsNegated) return;
-  const fx = effectsOf(ch.cardId).onSummon;
+  const fx = effectsOf(ch.cardId, s.ruleset).onSummon;
   if (!fx) return;
   const src = ch.cardId;
   switch (fx.kind) {
@@ -404,7 +421,7 @@ function runOnSummon(s: GameState, p: PlayerId, slot: number) {
     }
     case 'reviveFromTrash': {
       if (!hasCharacterRoom(s, p)) return;
-      const opts = pl.trash.filter((t) => { const c = cardOf(t); return c.type === 'character' && fx.names.includes(c.name.en ?? ''); })
+      const opts = pl.trash.filter((t) => { const c = cardOf(t, s.ruleset); return c.type === 'character' && fx.names.includes(c.name.en ?? ''); })
         .map((t): ChoiceOption => ({ key: t.uid, zone: 'trash', owner: p, cardId: t.cardId }));
       queueChoice(s, choice('reviveFromTrash', src, p, opts, false));
       return;
@@ -415,7 +432,25 @@ function runOnSummon(s: GameState, p: PlayerId, slot: number) {
     }
     case 'searchSummonNegated': {
       if (!hasCharacterRoom(s, p)) return;
-      const ok = (x: CardInstance) => { const c = cardOf(x); return (c.type === 'character' || c.type === 'ex_character') && fx.names.includes(c.name.en ?? ''); };
+      const ok = (x: CardInstance) => {
+        const c = cardOf(x, s.ruleset);
+        if (c.type !== 'character' && c.type !== 'ex_character') return false;
+        if (fx.cardIds) return fx.cardIds.includes(c.id);
+        return !!fx.names && fx.names.includes(c.name.en ?? '');
+      };
+      const opts: ChoiceOption[] = [
+        ...pl.deck.filter(ok).map((x): ChoiceOption => ({ key: x.uid, zone: 'deck', owner: p, cardId: x.cardId })),
+        ...pl.trash.filter(ok).map((x): ChoiceOption => ({ key: x.uid, zone: 'trash', owner: p, cardId: x.cardId })),
+      ];
+      queueChoice(s, choice('searchSummon', src, p, opts, true));
+      return;
+    }
+    case 'searchSummon': {
+      if (!hasCharacterRoom(s, p)) return;
+      const ok = (x: CardInstance) => {
+        const c = cardOf(x, s.ruleset);
+        return c.type === 'character' && fx.names.includes(c.name.en ?? '');
+      };
       const opts: ChoiceOption[] = [
         ...pl.deck.filter(ok).map((x): ChoiceOption => ({ key: x.uid, zone: 'deck', owner: p, cardId: x.cardId })),
         ...pl.trash.filter(ok).map((x): ChoiceOption => ({ key: x.uid, zone: 'trash', owner: p, cardId: x.cardId })),
@@ -432,14 +467,14 @@ function runOnSummon(s: GameState, p: PlayerId, slot: number) {
 function runWhenAttacking(s: GameState, p: PlayerId, uid: string) {
   const ch = s.players[p].characters.find((c) => c?.uid === uid);
   if (!ch || ch.effectsNegated) return;
-  const fx = effectsOf(ch.cardId).whenAttacking;
+  const fx = effectsOf(ch.cardId, s.ruleset).whenAttacking;
   if (!fx) return;
   revealSummon(s, p, ch.cardId, (c) => c.type === 'character' && (fx.names.includes(c.name.en ?? '') || fx.traits.some((t) => c.traits.includes(t))));
 }
 
 // ---------- Support: timing, activation, chain ----------
 export function supportBlock(s: GameState, p: PlayerId, inst: CardInstance, ignorePriority = false): BlockReason | null {
-  const card = cardOf(inst); const fx = effectsOf(inst.cardId).support;
+  const card = cardOf(inst, s.ruleset); const fx = effectsOf(inst.cardId, s.ruleset).support;
   if (!card.support || !fx) return 'conditionUnmet';
   const kind = card.support.timingKind;
   const attackPending = s.step === 'counter' && s.pendingAttack !== null;
@@ -464,7 +499,7 @@ export function slotSupportBlock(s: GameState, p: PlayerId, slot: number, ignore
 export function handSupportBlock(s: GameState, p: PlayerId, handUid: string, ignorePriority = false): BlockReason | null {
   if (!RULES.supportFromHandOnYourTurn) return 'timing';
   const inst = s.players[p].hand.find((h) => h.uid === handUid);
-  if (!inst || !cardOf(inst).support) return 'conditionUnmet';
+  if (!inst || !cardOf(inst, s.ruleset).support) return 'conditionUnmet';
   if (s.activePlayer !== p) return 'timing';
   if (RULES.supportFromHandNeedsSlot && freeSupportSlot(s, p) === null) return 'noSlot';
   return supportBlock(s, p, inst, ignorePriority);
@@ -476,7 +511,7 @@ function hasActivatableSupport(s: GameState, p: PlayerId): boolean {
 function hasResponseSupport(s: GameState, p: PlayerId): boolean {
   if (s.chain.length === 0) return false;
   const pl = s.players[p];
-  const isResp = (x: CardInstance) => cardOf(x).support?.timingKind === 'response';
+  const isResp = (x: CardInstance) => cardOf(x, s.ruleset).support?.timingKind === 'response';
   return pl.supports.some((x, i) => x !== null && isResp(x) && slotSupportBlock(s, p, i, true) === null)
     || pl.hand.some((h) => isResp(h) && handSupportBlock(s, p, h.uid, true) === null);
 }
@@ -528,9 +563,9 @@ function summonSelf(s: GameState, p: PlayerId, link: ChainLink): boolean {
 }
 
 function runSupport(s: GameState, a: PlayerId, link: ChainLink): { keepsCard: boolean } {
-  const fx = effectsOf(link.cardId).support;
+  const fx = effectsOf(link.cardId, s.ruleset).support;
   if (!fx) return { keepsCard: false };
-  emit(s, 'chain_resolve', a, { cardId: link.cardId, detail: cardOf(link).support?.name.en ?? '' });
+  emit(s, 'chain_resolve', a, { cardId: link.cardId, detail: cardOf(link, s.ruleset).support?.name.en ?? '' });
   let keepsCard = false;
   for (const op of fx.ops) {
     switch (op.op) {
@@ -583,6 +618,16 @@ function runSupport(s: GameState, a: PlayerId, link: ChainLink): { keepsCard: bo
       case 'summonSelf':
         keepsCard = summonSelf(s, a, link);
         break;
+      case 'scryTop': {
+        const top = s.players[a].deck[0];
+        if (!top) break;
+        const opts: ChoiceOption[] = [
+          { key: 'top', zone: 'deck', owner: a, cardId: top.cardId },
+          { key: 'bottom', zone: 'deck', owner: a, cardId: top.cardId },
+        ];
+        queueChoice(s, choice('scryTop', link.cardId, a, opts, false, true));
+        break;
+      }
       case 'koAll':
         for (const p of PLAYERS) s.players[p].characters.forEach((c, i) => {
           if (!c || isImmune(s, c, a, p)) return;
@@ -638,11 +683,11 @@ function flushOwedWindow(s: GameState) {
 }
 
 // ---------- combat ----------
-function hasRush(ch: CharacterState, turn: number): boolean {
+function hasRush(ch: CharacterState, turn: number, ruleset: Ruleset = 'gencon26'): boolean {
   if (ch.rushUntilTurn >= turn) return true;
   if (ch.effectsNegated) return false;
-  const fx = effectsOf(ch.cardId);
-  return !!fx.rush || (fx.rushIfPowerAtLeast !== undefined && characterPower(ch, turn) >= fx.rushIfPowerAtLeast);
+  const fx = effectsOf(ch.cardId, ruleset);
+  return !!fx.rush || (fx.rushIfPowerAtLeast !== undefined && characterPower(ch, turn, ruleset) >= fx.rushIfPowerAtLeast);
 }
 export function characterAttackBlock(s: GameState, p: PlayerId, uid: string): BlockReason | null {
   if (!canAct(s, p) || s.step === 'counter' || s.activePlayer !== p) return 'notYourTurn';
@@ -651,7 +696,7 @@ export function characterAttackBlock(s: GameState, p: PlayerId, uid: string): Bl
   if (!f || f.owner !== p) return 'notYourTurn';
   const ch = f.ch;
   if (ch.rested) return 'rested';
-  if (ch.summonedOnTurn === s.turn && !hasRush(ch, s.turn)) return 'summoningSickness';
+  if (ch.summonedOnTurn === s.turn && !hasRush(ch, s.turn, s.ruleset)) return 'summoningSickness';
   if (ch.attacksUsed >= RULES.attacksPerCharacter) return 'noAttackLeft';
   if (s.turn <= ch.cannotAttackUntilTurn) return 'frozen';
   return null;
@@ -677,12 +722,12 @@ function resolveAttack(s: GameState) {
   s.pendingAttack = null;
   let dmg = 0, pow = 0, src = '';
   if (a.attackerKind === 'leader') {
-    const l = requireCard(s.players[a.attacker].leaderId);
+    const l = requireCardForRuleset(s.players[a.attacker].leaderId, s.ruleset);
     dmg = l.stats.damage ?? 0; pow = l.stats.power ?? 0; src = l.id;
   } else {
     const f = findCharacter(s, a.attackerUid);
     if (!f) return; // attacker left the field: attack fizzles
-    dmg = characterDamage(f.ch); pow = characterPower(f.ch, s.turn); src = f.ch.cardId;
+    dmg = characterDamage(f.ch, s.ruleset); pow = characterPower(f.ch, s.turn, s.ruleset); src = f.ch.cardId;
   }
   if (a.targetKind === 'leader') {
     const d = opponentOf(a.attacker); const def = s.players[d];
@@ -704,7 +749,7 @@ function resolveAttack(s: GameState) {
 // ---------- leader / character abilities ----------
 export function leaderEffectBlock(s: GameState, p: PlayerId): BlockReason | null {
   const pl = s.players[p];
-  const fx = effectsOf(pl.leaderId).leader;
+  const fx = effectsOf(pl.leaderId, s.ruleset).leader;
   if (!fx) return 'conditionUnmet';
   if (fx.oncePerTurn && pl.leaderUsedThisTurn) return 'alreadyUsed';
   if (fx.kind === 'chakraBoost') {
@@ -716,7 +761,7 @@ export function leaderEffectBlock(s: GameState, p: PlayerId): BlockReason | null
 }
 function runLeaderEffect(s: GameState, p: PlayerId): boolean {
   if (leaderEffectBlock(s, p) !== null) return false;
-  const pl = s.players[p]; const fx = effectsOf(pl.leaderId).leader!;
+  const pl = s.players[p]; const fx = effectsOf(pl.leaderId, s.ruleset).leader!;
   if (fx.kind === 'chakraBoost') {
     const c = pl.chakra.find((x) => x.faceUp)!;
     c.faceUp = false; pl.leaderUsedThisTurn = true;
@@ -746,20 +791,20 @@ function runLeaderEffect(s: GameState, p: PlayerId): boolean {
 export function characterAbilityBlock(s: GameState, p: PlayerId, uid: string): BlockReason | null {
   const pl = s.players[p];
   const ch = pl.characters.find((c) => c?.uid === uid);
-  const fx = ch ? effectsOf(ch.cardId).activateMain : undefined;
+  const fx = ch ? effectsOf(ch.cardId, s.ruleset).activateMain : undefined;
   if (!ch || ch.effectsNegated || !fx) return 'conditionUnmet';
   if (fx.oncePerTurn && ch.activatedThisTurn) return 'alreadyUsed';
-  const names = pl.characters.filter(Boolean).map((c) => cardOf(c!).name.en ?? '');
+  const names = pl.characters.filter(Boolean).map((c) => cardOf(c!, s.ruleset).name.en ?? '');
   return fx.requires.every((n) => names.includes(n)) ? null : 'conditionUnmet';
 }
 function runCharacterAbility(s: GameState, p: PlayerId, uid: string) {
   const pl = s.players[p];
   const ch = pl.characters.find((c) => c?.uid === uid)!;
-  const fx = effectsOf(ch.cardId).activateMain!;
+  const fx = effectsOf(ch.cardId, s.ruleset).activateMain!;
   ch.activatedThisTurn = true;
   emit(s, 'character_ability', p, { cardId: ch.cardId, detail: fx.kind });
   for (const c of pl.characters) {
-    if (!c || !fx.names.includes(cardOf(c).name.en ?? '')) continue;
+    if (!c || !fx.names.includes(cardOf(c, s.ruleset).name.en ?? '')) continue;
     c.powerBonus += fx.power; c.damageBonus += fx.damage; c.rushUntilTurn = s.turn;
     emit(s, 'power_change', p, { cardId: c.cardId, amount: fx.power, detail: 'teamBoost' });
   }
@@ -767,7 +812,7 @@ function runCharacterAbility(s: GameState, p: PlayerId, uid: string) {
 
 export function recoveryBlock(s: GameState, p: PlayerId): BlockReason | null {
   if (!canAct(s, p) || s.step === 'counter' || s.activePlayer !== p) return 'notYourTurn';
-  if (!effectsOf(s.players[p].leaderId).recovery) return 'conditionUnmet';
+  if (!effectsOf(s.players[p].leaderId, s.ruleset).recovery) return 'conditionUnmet';
   if (s.turn < RULES.recoveryFromTurn) return 'tooEarly';
   if (s.players[p].leaderRested) return 'rested';
   if (s.turn < s.players[p].chakraLockedUntilTurn) return 'chakraLocked';
@@ -776,8 +821,8 @@ export function recoveryBlock(s: GameState, p: PlayerId): BlockReason | null {
 
 // ---------- EX summon requirements ----------
 function meets(s: GameState, ch: CharacterState, r: SummonRequirement): boolean {
-  if (r.minPower !== undefined && characterPower(ch, s.turn) < r.minPower) return false;
-  if (r.trait !== undefined && !cardOf(ch).traits.includes(r.trait)) return false;
+  if (r.minPower !== undefined && characterPower(ch, s.turn, s.ruleset) < r.minPower) return false;
+  if (r.trait !== undefined && !cardOf(ch, s.ruleset).traits.includes(r.trait)) return false;
   return true;
 }
 /** Exact-match check: each requirement gets a distinct payment Character (backtracking). */
@@ -803,7 +848,7 @@ function combinations<T>(arr: T[], k: number): T[][] {
   return out;
 }
 export function exPaymentOptions(s: GameState, p: PlayerId, cardId: string): string[][] {
-  const reqs = effectsOf(cardId).summonRequirements;
+  const reqs = effectsOf(cardId, s.ruleset).summonRequirements;
   if (!reqs || reqs.length === 0) return [];
   const uids = s.players[p].characters.filter(Boolean).map((c) => c!.uid);
   return combinations(uids, reqs.length).filter((pay) => paymentSatisfies(s, p, reqs, pay));
@@ -877,8 +922,8 @@ export function applyAction(state: GameState, action: Action): GameState {
       if (!mainGate(s, p)) return state;
       const i = pl.hand.findIndex((h) => h.uid === action.handUid);
       if (i < 0) return state;
-      const inst = pl.hand[i]; const card = cardOf(inst);
-      if (card.type !== 'character' || effectsOf(card.id).cannotNormalSummon) return state;
+      const inst = pl.hand[i]; const card = cardOf(inst, s.ruleset);
+      if (card.type !== 'character' || effectsOf(card.id, s.ruleset).cannotNormalSummon) return state;
       if (pl.summonsUsedThisTurn >= RULES.normalSummonsPerTurn) return state;
       const slot = nextSlot(s, p);
       if (slot === null) return state;
@@ -892,7 +937,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       if (!mainGate(s, p)) return state;
       const i = pl.hand.findIndex((h) => h.uid === action.handUid);
       if (i < 0) return state;
-      const inst = pl.hand[i]; const card = cardOf(inst); const reqs = effectsOf(card.id).summonRequirements;
+      const inst = pl.hand[i]; const card = cardOf(inst, s.ruleset); const reqs = effectsOf(card.id, s.ruleset).summonRequirements;
       if (card.type !== 'ex_character' || !reqs || !paymentSatisfies(s, p, reqs, action.payment)) return state;
       for (const uid of action.payment) {
         const f = findCharacter(s, uid)!;
@@ -910,7 +955,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     case 'SET_SUPPORT': {
       if (!mainGate(s, p)) return state;
       const i = pl.hand.findIndex((h) => h.uid === action.handUid);
-      if (i < 0 || !cardOf(pl.hand[i]).support) return state;
+      if (i < 0 || !cardOf(pl.hand[i], s.ruleset).support) return state;
       const slot = freeSupportSlot(s, p);
       if (slot === null) return state;
       const [inst] = pl.hand.splice(i, 1);
@@ -929,7 +974,7 @@ export function applyAction(state: GameState, action: Action): GameState {
         if (handSupportBlock(s, p, action.handUid) !== null) return state;
         inst = pl.hand.find((h) => h.uid === action.handUid)!;
       }
-      const card = cardOf(inst); const fx = effectsOf(card.id).support!;
+      const card = cardOf(inst, s.ruleset); const fx = effectsOf(card.id, s.ruleset).support!;
       if (!validTargets(s, fx.target, action.targets)) return state;
       if (!payChakra(pl, card.support!.cost)) return state;
       if (action.type === 'ACTIVATE_SUPPORT') pl.supports[action.slot] = { ...inst, revealed: true };
@@ -1054,13 +1099,13 @@ export function getLegalActions(s: GameState, p: PlayerId): Action[] {
   const supportActions = () => {
     pl.supports.forEach((x, slot) => {
       if (x && slotSupportBlock(s, p, slot) === null)
-        for (const targets of targetSets(s, effectsOf(x.cardId).support?.target)) out.push({ type: 'ACTIVATE_SUPPORT', player: p, slot, ...(targets ? { targets } : {}) });
+        for (const targets of targetSets(s, effectsOf(x.cardId, s.ruleset).support?.target)) out.push({ type: 'ACTIVATE_SUPPORT', player: p, slot, ...(targets ? { targets } : {}) });
     });
   };
   const seenHand = new Set<string>();
   const handSupport = (h: CardInstance) => {
     if (handSupportBlock(s, p, h.uid) !== null) return;
-    for (const targets of targetSets(s, effectsOf(h.cardId).support?.target)) out.push({ type: 'ACTIVATE_SUPPORT_FROM_HAND', player: p, handUid: h.uid, ...(targets ? { targets } : {}) });
+    for (const targets of targetSets(s, effectsOf(h.cardId, s.ruleset).support?.target)) out.push({ type: 'ACTIVATE_SUPPORT_FROM_HAND', player: p, handUid: h.uid, ...(targets ? { targets } : {}) });
   };
   if (s.step === 'counter') {
     supportActions();
@@ -1072,9 +1117,9 @@ export function getLegalActions(s: GameState, p: PlayerId): Action[] {
   for (const h of pl.hand) {
     if (seenHand.has(h.cardId)) continue; // identical copies produce identical actions
     seenHand.add(h.cardId);
-    const c = cardOf(h);
+    const c = cardOf(h, s.ruleset);
     if (hasCharacterRoom(s, p)) {
-      if (c.type === 'character' && !effectsOf(c.id).cannotNormalSummon && pl.summonsUsedThisTurn < RULES.normalSummonsPerTurn)
+      if (c.type === 'character' && !effectsOf(c.id, s.ruleset).cannotNormalSummon && pl.summonsUsedThisTurn < RULES.normalSummonsPerTurn)
         out.push({ type: 'SUMMON', player: p, handUid: h.uid });
       if (c.type === 'ex_character') for (const payment of exPaymentOptions(s, p, c.id)) out.push({ type: 'SUMMON_EX', player: p, handUid: h.uid, payment });
     }

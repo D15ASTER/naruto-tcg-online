@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { CARDS, DECK_CARDS, LEADERS, requireCard, type CardData } from '../../data/cards';
+import { CARDS, DECK_CARDS, LEADERS, getCardForRuleset, requireCard, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET, type CardData, type Ruleset } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
 import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
@@ -12,10 +12,13 @@ import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
+import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
-export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref }
+export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref; ruleset?: Ruleset }
+const RULESET_KEY = 'naruto_tcg_ruleset_v1';
+const loadRuleset = (): Ruleset => { try { return localStorage.getItem(RULESET_KEY) === 'jumpfesta27' ? 'jumpfesta27' : 'gencon26'; } catch { return 'gencon26'; } };
+const saveRuleset = (r: Ruleset) => { try { localStorage.setItem(RULESET_KEY, r); } catch { /* ignore */ } };
 type View = 'main' | 'decks' | 'gallery' | 'rules';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const fmt = (f: string) => (f === 'standard' ? 'Vanilla · 50' : 'Classic · 30');
@@ -30,7 +33,7 @@ const TileIcon = ({ v }: { v: 'decks' | 'gallery' | 'rules' }) => {
 
 export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel, authUser, onAuthUser, siteData }:
   { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void;
-    pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string) => void; onPvpJoinRoom: (code: string, name: string) => void; onPvpCancel: () => void;
+    pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
   const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | null>(initialRoomCode ? (authUser ? 'pvp' : 'auth') : null);
@@ -487,7 +490,7 @@ function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: S
 }
 
 function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }: { decks: StarterDeck[]; setup: DuelSetup; cosmetics: Cosmetics; onStart: (o: DuelSetup) => void; onClose: () => void }) {
-  const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff(), turnOrder: 'rps' as TurnOrderPref }));
+  const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff(), turnOrder: 'rps' as TurnOrderPref, ruleset: setup.ruleset ?? loadRuleset() }));
   const [sub, setSub] = useState<'you' | 'ai' | null>(null);
   const deckOf = (k: string) => STARTER_DECKS.find((d) => d.key === k) ?? STARTER_DECKS[0];
   const youDeck = deckOf(o.you);
@@ -522,8 +525,18 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
               <em>Tap to change</em>
             </button>
           </div>
+          <div className="rs-picker">
+            <div className="rs-head">
+              <span className="rs-label">RULING SYSTEM</span>
+              <small className="rs-sub">{(o.ruleset ?? 'gencon26') === 'jumpfesta27' ? 'Updated Demo Rulings & HQ Scans' : 'Original Demo Rulings'}</small>
+            </div>
+            <div className="rs-seg" role="radiogroup" aria-label="Ruling system">
+              <button type="button" role="radio" aria-checked={(o.ruleset ?? 'gencon26') === 'gencon26'} className={'rs-btn' + ((o.ruleset ?? 'gencon26') === 'gencon26' ? ' on' : '')} onClick={() => { saveRuleset('gencon26'); setO({ ...o, ruleset: 'gencon26' }); }}>GenCon '26</button>
+              <button type="button" role="radio" aria-checked={o.ruleset === 'jumpfesta27'} className={'rs-btn' + (o.ruleset === 'jumpfesta27' ? ' on' : '')} onClick={() => { saveRuleset('jumpfesta27'); setO({ ...o, ruleset: 'jumpfesta27' }); }}>Jump Festa '27</button>
+            </div>
+          </div>
           <div className="solo-acts">
-            <button type="button" className="btn hm-start" onClick={() => onStart({ ...o, turnOrder: 'rps' })}><SwordsIcon />Start Duel</button>
+            <button type="button" className="btn hm-start" onClick={() => onStart({ ...o, turnOrder: 'rps', ruleset: o.ruleset ?? 'gencon26' })}><SwordsIcon />Start Duel</button>
           </div>
         </div>
       </div>
@@ -816,6 +829,7 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [openSec, setOpenSec] = useState<Record<string, boolean>>({});
+  const [jfCards, setJfCards] = useState<Record<string, boolean>>({});
   const toggleSec = (k: string) => setOpenSec((s) => ({ ...s, [k]: s[k] === false }));
   const activeType = !isAdmin && (type === 'unreleased' || type === 'custom') ? 'all' : type;
   const q = query.trim().toLowerCase();
@@ -846,12 +860,25 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
       ? [{ id: activeType, label: tabs.find(([k]) => k === activeType)?.[1] ?? activeType, items: list }]
       : [];
   const renderCard = ({ key, card, base, art }: GalleryEntry) => {
+    const hasJf = art === base.id && JUMP_FESTA_27_SCAN_SET.has(base.id);
+    const isJf = hasJf && !!jfCards[base.id];
+    const shownCard = isJf ? (getCardForRuleset(base.id, 'jumpfesta27') ?? card) : card;
+    const shownArt = isJf ? rulesetArtId(base.id, 'jumpfesta27') : art;
     const tier = art !== base.id ? chaseTier(art) : null;
     const holo = tier;
-    return (
-      <button type="button" key={key} className={'card ' + (isFoil(card) ? 'foil' : '') + (holo ? chaseFoil(art) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(card, art)} aria-label={(getCardDisplayName(card) ?? key) + (tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
-        <NarutoHoloCard card={card} artId={art}><img src={summonArt(art)} alt="" loading="lazy" /></NarutoHoloCard>
+    const btn = (
+      <button type="button" key={hasJf ? undefined : key} className={'card ' + (isFoil(shownCard) ? 'foil' : '') + (holo ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(shownCard, shownArt)} aria-label={(getCardDisplayName(shownCard) ?? key) + (isJf ? " Jump Festa '27" : tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
+        <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" loading="lazy" /></NarutoHoloCard>
       </button>
+    );
+    if (!hasJf) return btn;
+    return (
+      <div key={key} className="gal-card-wrap">
+        <button type="button" className={'gal-ver-btn' + (isJf ? ' jf' : '')} onClick={() => setJfCards((m) => ({ ...m, [base.id]: !m[base.id] }))} aria-pressed={isJf} aria-label={'Switch ' + (getCardDisplayName(base) ?? base.id) + ' version'}>
+          {isJf ? "JF '27" : "GC '26"}
+        </button>
+        {btn}
+      </div>
     );
   };
   return (
@@ -953,8 +980,12 @@ function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authU
 function CardInspector({ card: rawCard, shown, isAdmin, onClose }: { card: CardData; shown: string; isAdmin?: boolean; onClose: () => void }) {
   const [, bump] = useState(0);
   useEffect(() => subscribeSiteData(() => bump((n) => n + 1)), []);
+  const canToggleRuleset = JUMP_FESTA_27_CHANGED_SET.has(rawCard.id) && (shown === rawCard.id || shown === rawCard.id + '-JF27');
+  const [ver, setVer] = useState<Ruleset>(() => (shown.endsWith('-JF27') ? 'jumpfesta27' : 'gencon26'));
+  const displayCard = canToggleRuleset ? (getCardForRuleset(rawCard.id, ver) ?? rawCard) : rawCard;
+  const displayArt = canToggleRuleset ? rulesetArtId(rawCard.id, ver) : shown;
   const isUnreleased = rawCard.id.startsWith('UNRELEASED-');
-  const card = isUnreleased ? resolveUnreleasedCard(rawCard) : rawCard;
+  const card = isUnreleased ? resolveUnreleasedCard(displayCard) : displayCard;
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(card.name.en || '');
   const [type, setType] = useState<CardData['type']>(card.type);
@@ -1016,8 +1047,14 @@ function CardInspector({ card: rawCard, shown, isAdmin, onClose }: { card: CardD
   return (
     <div className="scrim hm-full" onClick={onClose}>
       <div className="inspector" role="dialog" aria-label={getCardDisplayName(card) ?? ''} onClick={(e) => e.stopPropagation()}>
-        <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(shown)) ? 'foil' : '') + chaseFoil(shown) + ' el-' + (card.color ?? 'red')}>
-          <NarutoHoloCard card={card} artId={shown} active><img src={summonArt(shown)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
+        {canToggleRuleset && (
+          <div className="rs-seg insp-ver-seg" role="radiogroup" aria-label="Card version">
+            <button type="button" role="radio" aria-checked={ver === 'gencon26'} className={'rs-btn' + (ver === 'gencon26' ? ' on' : '')} onClick={() => setVer('gencon26')}>GenCon '26</button>
+            <button type="button" role="radio" aria-checked={ver === 'jumpfesta27'} className={'rs-btn' + (ver === 'jumpfesta27' ? ' on' : '')} onClick={() => setVer('jumpfesta27')}>Jump Festa '27</button>
+          </div>
+        )}
+        <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(displayArt)) ? 'foil' : '') + chaseFoil(displayArt) + ' el-' + (card.color ?? 'red')}>
+          <NarutoHoloCard card={card} artId={displayArt} active><img src={summonArt(displayArt)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
         </div>
         {editing ? (
           <div className="insp-body insp-edit">
@@ -1125,9 +1162,10 @@ export function InspectorInfo({ card, onClose, onEdit, showStats, children }: { 
 }
 
 function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, onCancel, onClose }:
-  { deck: StarterDeck; pvp: PvpSession; authUser: AuthUser | null; initialCode?: string | null; onQuickMatch: (name: string) => void; onJoinRoom: (code: string, name: string) => void; onCancel: () => void; onClose: () => void }) {
+  { deck: StarterDeck; pvp: PvpSession; authUser: AuthUser | null; initialCode?: string | null; onQuickMatch: (name: string, ruleset: Ruleset) => void; onJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onCancel: () => void; onClose: () => void }) {
   const name = authUser?.username ?? loadPlayerName();
   const [code, setCode] = useState(() => initialCode ?? '');
+  const [ruleset, setRuleset] = useState<Ruleset>(loadRuleset);
   const [creating, setCreating] = useState(false);
   const [localErr, setLocalErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<'link' | 'code' | null>(null);
@@ -1144,7 +1182,7 @@ function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, 
     setCreating(true);
     try {
       const roomCode = await createPrivateRoom();
-      onJoinRoom(roomCode, name);
+      onJoinRoom(roomCode, name, ruleset);
     } catch (e) {
       setLocalErr(e instanceof Error ? e.message : 'Could not create room');
     } finally {
@@ -1155,7 +1193,7 @@ function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, 
     setLocalErr(null);
     const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (clean.length !== 4) { setLocalErr('Enter a 4-character room code'); return; }
-    onJoinRoom(clean, name);
+    onJoinRoom(clean, name, ruleset);
   };
 
   return (
@@ -1179,7 +1217,7 @@ function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, 
         {pvp.status === 'queuing' ? (
           <div className="pvp-card pvp-active">
             <b>Searching for opponent…</b>
-            <small>{fmt(deck.format)} · {pvp.waiting} in queue</small>
+            <small>{fmt(deck.format)} · {ruleset === 'jumpfesta27' ? "Jump Festa '27" : "GenCon '26"} · {pvp.waiting} in queue</small>
             <button type="button" className="btn ghost" onClick={onCancel}>Cancel Search</button>
           </div>
         ) : pvp.status === 'waiting_room' && pvp.roomCode ? (
@@ -1197,9 +1235,19 @@ function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, 
           </div>
         ) : (
           <>
+            <div className="rs-picker pvp-rs">
+              <div className="rs-head">
+                <span className="rs-label">RULING SYSTEM</span>
+                <small className="rs-sub">{ruleset === 'jumpfesta27' ? 'Updated Demo Rulings & HQ Scans' : 'Original Demo Rulings'}</small>
+              </div>
+              <div className="rs-seg" role="radiogroup" aria-label="Online ruling system">
+                <button type="button" role="radio" aria-checked={ruleset === 'gencon26'} className={'rs-btn' + (ruleset === 'gencon26' ? ' on' : '')} onClick={() => { saveRuleset('gencon26'); setRuleset('gencon26'); }}>GenCon '26</button>
+                <button type="button" role="radio" aria-checked={ruleset === 'jumpfesta27'} className={'rs-btn' + (ruleset === 'jumpfesta27' ? ' on' : '')} onClick={() => { saveRuleset('jumpfesta27'); setRuleset('jumpfesta27'); }}>Jump Festa '27</button>
+              </div>
+            </div>
             <div className="pvp-card">
-              <div className="pvp-card-head"><b>Random Battle</b><small>Quick Match · {fmt(deck.format)}</small></div>
-              <button type="button" className="btn" disabled={!configured || busy} onClick={() => { setLocalErr(null); onQuickMatch(name); }}>
+              <div className="pvp-card-head"><b>Random Battle</b><small>Quick Match · {fmt(deck.format)} · {ruleset === 'jumpfesta27' ? "JF '27" : "GC '26"}</small></div>
+              <button type="button" className="btn" disabled={!configured || busy} onClick={() => { setLocalErr(null); onQuickMatch(name, ruleset); }}>
                 <GlobeIcon /> {pvp.status === 'connecting' ? 'Connecting…' : 'Find Match'}
               </button>
             </div>

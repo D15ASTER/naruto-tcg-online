@@ -2,7 +2,8 @@
 export * from './types';
 export { RULES, FORMATS } from './rules';
 export { random, shuffle } from './rng';
-export { CARD_EFFECTS, effectsOf } from './effects';
+export { CARD_EFFECTS, JUMP_FESTA_27_EFFECTS, effectsOf } from './effects';
+export { getCardForRuleset, requireCardForRuleset, JUMP_FESTA_27_SCAN_IDS, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET } from '../data/cards';
 export {
   applyAction, step, createGame, replay, getLegalActions, deciderOf, canAct, validateDeck, opponentOf, excludeCard,
   characterPower, characterDamage, characterHealth, faceUpChakra, exPaymentOptions, supportTargetOptions,

@@ -1,5 +1,5 @@
 // Shared wire protocol between the Cloudflare Workers PvP server and ui/.
-import type { Action, Format, GameState, PlayerId } from '../../engine/types';
+import type { Action, Format, GameState, PlayerId, Ruleset } from '../../engine/types';
 
 export type Seat = 0 | 1;
 export const REDACTED_CARD_ID = 'HIDDEN';
@@ -9,6 +9,7 @@ export const playerToSeat = (player: PlayerId): Seat => (player === 'p1' ? 0 : 1
 
 export interface DeckPayload {
   format?: Format;
+  ruleset?: Ruleset;
   starterKey?: string;
   leaderId?: string;
   cardIds?: string[];

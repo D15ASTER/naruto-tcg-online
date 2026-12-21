@@ -1,6 +1,6 @@
 // Authoritative PvP Room engine (pure, testable) + thin Cloudflare Durable Object wrapper.
 import { applyAction, createGame, deciderOf, getLegalActions, opponentOf } from '../../engine/engine';
-import type { Action, DeckList, Format, GameState, PlayerId } from '../../engine/types';
+import type { Action, DeckList, Format, GameState, PlayerId, Ruleset } from '../../engine/types';
 import { recordCompletedMatch, type CompletedMatchInput } from './admin';
 import { createWebSocketPair, webSocketResponse, type CfDurableObjectState, type CfWebSocket, type Env } from './cf-types';
 import { resolveAndValidateDeck, sanitizeCosmetics, sanitizeName } from './deck';
@@ -18,6 +18,7 @@ export interface SeatRecord {
   isDev?: boolean;
   deck: DeckList;
   format: Format;
+  ruleset: Ruleset;
   cosmetics: PlayerCosmetics;
   connected: boolean;
   disconnectedAt: number | null;
@@ -164,6 +165,7 @@ export class RoomEngine {
         isDev: input.isDev === true,
         deck: validated.deck,
         format: validated.format,
+        ruleset: validated.ruleset,
         cosmetics: sanitizeCosmetics(input.cosmetics),
         connected: true,
         disconnectedAt: null,
@@ -180,6 +182,12 @@ export class RoomEngine {
         input.send({ type: 'error', message: msg });
         return { ok: false, error: msg };
       }
+      if (validated.ruleset !== this.seats[0].ruleset) {
+        const expected = this.seats[0].ruleset === 'jumpfesta27' ? "Jump Festa '27" : "GenCon '26";
+        const msg = 'Ruling system mismatch — this room is ' + expected;
+        input.send({ type: 'error', message: msg });
+        return { ok: false, error: msg };
+      }
       this.seats[1] = {
         seat: 1,
         clientId,
@@ -188,6 +196,7 @@ export class RoomEngine {
         isDev: input.isDev === true,
         deck: validated.deck,
         format: validated.format,
+        ruleset: validated.ruleset,
         cosmetics: sanitizeCosmetics(input.cosmetics),
         connected: true,
         disconnectedAt: null,
@@ -211,6 +220,7 @@ export class RoomEngine {
     this.state = createGame({
       seed: this.seedFn(),
       format: s0.format,
+      ruleset: s0.ruleset,
       ...(this.useRps ? { rps: true } : { first: this.firstFn() }),
       decks: { p1: s0.deck, p2: s1.deck },
       names: { p1: s0.name, p2: s1.name },

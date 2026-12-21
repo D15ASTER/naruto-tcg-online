@@ -1,5 +1,5 @@
 // Online PvP WebSocket client for Cloudflare Workers + Durable Objects.
-import type { Action } from '../../../engine';
+import type { Action, Ruleset } from '../../../engine';
 import type { StarterDeck } from '../../../data/starter-decks';
 import type { ClientMessage, DeckPayload, PlayerCosmetics, Seat, ServerMessage } from '../../../server/src/protocol';
 import { REDACTED_CARD_ID, seatToPlayer } from '../../../server/src/protocol';
@@ -65,8 +65,8 @@ export function savePlayerName(name: string): void {
   try { localStorage.setItem(NAME_KEY, name.trim().slice(0, 24) || 'Shinobi'); } catch { /* private mode */ }
 }
 
-export function deckToPayload(d: StarterDeck): DeckPayload {
-  return { format: d.format, leaderId: d.leaderId, counts: d.counts, summonCardId: d.summonCardId, chakraIds: d.chakraIds };
+export function deckToPayload(d: StarterDeck, ruleset: Ruleset = 'gencon26'): DeckPayload {
+  return { format: d.format, ruleset, leaderId: d.leaderId, counts: d.counts, summonCardId: d.summonCardId, chakraIds: d.chakraIds };
 }
 
 export function cosmeticsToPayload(c: Cosmetics): PlayerCosmetics {

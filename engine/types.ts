@@ -1,5 +1,7 @@
 // Engine types. Pure data shapes, no DOM/UI.
 export type PlayerId = 'p1' | 'p2';
+import type { Ruleset } from '../data/cards';
+export type { Ruleset };
 export type Format = 'standard' | 'classic';
 export type Phase = 'refresh' | 'draw' | 'main' | 'end';
 export type Step = 'normal' | 'counter';
@@ -36,7 +38,7 @@ export interface PendingAttack {
   targetKind: 'leader' | 'character'; targetUid: string | null;
 }
 
-export type ChoiceEffect = 'leaderBoost' | 'leaderPutBack' | 'reviveFromTrash' | 'freezeTarget' | 'koTarget' | 'searchSummon';
+export type ChoiceEffect = 'leaderBoost' | 'leaderPutBack' | 'reviveFromTrash' | 'freezeTarget' | 'koTarget' | 'searchSummon' | 'scryTop';
 export interface ChoiceOption { key: string; zone: 'leader' | 'character' | 'hand' | 'deck' | 'trash'; owner: PlayerId; cardId: string }
 export interface PendingChoice {
   effect: ChoiceEffect; source: string; player: PlayerId; options: ChoiceOption[];
@@ -46,7 +48,7 @@ export interface PendingChoice {
 export type WinReason = 'life' | 'deck_out' | 'self_damage';
 
 export interface GameState {
-  format: Format; turn: number; activePlayer: PlayerId; phase: Phase; step: Step;
+  format: Format; ruleset: Ruleset; turn: number; activePlayer: PlayerId; phase: Phase; step: Step;
   players: Record<PlayerId, PlayerState>;
   pendingAttack: PendingAttack | null; pendingChoice: PendingChoice | null; queuedChoices: PendingChoice[];
   owedSummonWindow: PlayerId | null; chain: ChainLink[];
@@ -61,7 +63,7 @@ export type GameEventType =
   | 'game_start' | 'rps_tie' | 'rps_win' | 'turn_order_chosen' | 'mulligan' | 'keep_hand' | 'turn_start' | 'phase' | 'draw' | 'summon' | 'ex_summon'
   | 'summon_requirement_paid' | 'set_support' | 'support_activated' | 'chain_resolve' | 'negate' | 'pass'
   | 'leader_effect' | 'character_ability' | 'power_change' | 'recovery' | 'attack_declared' | 'attack_interrupted'
-  | 'damage' | 'life_change' | 'ko' | 'bounce' | 'reveal' | 'freeze' | 'choice_requested' | 'choice_cancelled'
+  | 'damage' | 'life_change' | 'ko' | 'bounce' | 'reveal' | 'scry' | 'freeze' | 'choice_requested' | 'choice_cancelled'
   | 'support_no_effect' | 'support_immune' | 'chakra_lock' | 'exclude' | 'deck_out' | 'win';
 
 export interface GameEvent {

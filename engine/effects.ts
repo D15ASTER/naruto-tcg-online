@@ -1,20 +1,22 @@
 // Effect registry keyed by official card ID. Mirrors the simulator's hardcoded-by-ID effect logic
 // (engine bundle 36esooa5r9w-_.js) — see SPEC.md §7 for flagged interpretations.
 // Cards with no entry (SAMPLE-1..12) are vanilla: stats only.
+import type { Ruleset } from '../data/cards';
 
 export interface TargetSpec { count: number; upTo: boolean; restedOnly: boolean; nonEx: boolean }
 export type SupportOp =
   | { op: 'negateTop' } | { op: 'loseLife'; amount: number } | { op: 'chakraLock' }
   | { op: 'interruptAttack' } | { op: 'gainLife'; amount: number } | { op: 'doublePower' }
-  | { op: 'supportImmune' } | { op: 'summonSelf' } | { op: 'koAll' } | { op: 'koTargets' } | { op: 'bounceTarget' };
+  | { op: 'supportImmune' } | { op: 'summonSelf' } | { op: 'scryTop' } | { op: 'koAll' } | { op: 'koTargets' } | { op: 'bounceTarget' };
 export interface SupportEffect { target?: TargetSpec; ops: SupportOp[] }
 export interface SummonRequirement { minPower?: number; trait?: string }
 
 export type OnSummonEffect =
-  | { kind: 'freezeTarget'; trait: string }
+  | { kind: 'freezeTarget'; trait?: string }
   | { kind: 'reviveFromTrash'; names: string[] }
   | { kind: 'koTarget' }
-  | { kind: 'searchSummonNegated'; names: string[] }
+  | { kind: 'searchSummonNegated'; names?: string[]; cardIds?: string[] }
+  | { kind: 'searchSummon'; names: string[] }
   | { kind: 'revealSummon'; nonExCharacterOnly: true };
 export interface WhenAttackingEffect { kind: 'revealSummon'; names: string[]; traits: string[] }
 export interface ActivateMainEffect { kind: 'teamBoost'; requires: string[]; names: string[]; power: number; damage: number; oncePerTurn: boolean }
@@ -70,4 +72,24 @@ export const CARD_EFFECTS: Readonly<Record<string, CardEffects>> = {
   'N-022': { cannotNormalSummon: true, summonRequirements: [{}], onSummon: { kind: 'revealSummon', nonExCharacterOnly: true } },
 };
 
-export function effectsOf(cardId: string): CardEffects { return CARD_EFFECTS[cardId] ?? {}; }
+/** Jump Festa 2027 demo ruleset effect overrides (cards not listed inherit CARD_EFFECTS). */
+export const JUMP_FESTA_27_EFFECTS: Readonly<Record<string, CardEffects>> = {
+  'N-003': { cannotNormalSummon: true, summonRequirements: [{ minPower: 10 }, { minPower: 10 }], rush: true,
+             onSummon: { kind: 'searchSummonNegated', cardIds: ['N-003'] } },
+  'N-005': { cannotNormalSummon: true, summonRequirements: [{ minPower: 10 }],
+             onSummon: { kind: 'searchSummon', names: ['Jiraiya'] } },
+  'N-009': { support: { ops: [{ op: 'negateTop' }, { op: 'loseLife', amount: 1 }] } },
+  'N-011': {},
+  'N-014': { cannotNormalSummon: true, summonRequirements: [{}, {}], rush: true,
+             onSummon: { kind: 'freezeTarget' } },
+  'N-016': { support: { ops: [{ op: 'negateTop' }, { op: 'loseLife', amount: 1 }] } },
+  'N-019': {},
+  'N-021': { support: { ops: [{ op: 'summonSelf' }, { op: 'scryTop' }] } },
+};
+
+export function effectsOf(cardId: string, ruleset: Ruleset = 'gencon26'): CardEffects {
+  if (ruleset === 'jumpfesta27' && Object.prototype.hasOwnProperty.call(JUMP_FESTA_27_EFFECTS, cardId)) {
+    return JUMP_FESTA_27_EFFECTS[cardId];
+  }
+  return CARD_EFFECTS[cardId] ?? {};
+}

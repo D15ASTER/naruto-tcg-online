@@ -1,9 +1,19 @@
+import jfN003 from '../assets/cards/N-003-JF27.webp';
+import jfN014 from '../assets/cards/N-014-JF27.webp';
+import jfN005 from '../assets/cards/N-005-JF27.webp';
+import jfN022 from '../assets/cards/N-022-JF27.webp';
+import jfN009 from '../assets/cards/N-009-JF27.webp';
+import jfN016 from '../assets/cards/N-016-JF27.webp';
+import jfN011 from '../assets/cards/N-011-JF27.webp';
+import jfN019 from '../assets/cards/N-019-JF27.webp';
+import jfN021 from '../assets/cards/N-021-JF27.webp';
+import jfN020 from '../assets/cards/N-020-JF27.webp';
 import gaaraBaseArt from '../assets/cards/ST03-001-BASE.webp';
 import sasukeSpiralArt from '../assets/cards/ST02-001-SPIRAL.webp';
 import narutoSpiralArt from '../assets/cards/ST01-001-SPIRAL.webp';
 import gaaraSpiralArt from '../assets/cards/ST03-001-SPIRAL.webp';
 import { useEffect, useState } from 'react';
-import { getCard, requireCard, type CardData } from '../../../data/cards';
+import { getCard, requireCard, JUMP_FESTA_27_SCAN_SET, type CardData, type Ruleset } from '../../../data/cards';
 import { getCardOverride } from './siteConfig';
 
 export interface CustomAssetItem {
@@ -222,7 +232,24 @@ export const UNRELEASED_CARDS: CardData[] = [
     traits: ['Taijutsu', 'Hidden Leaf Village'], keywords: [], skills: [], support: null, art: '',
   },
 ];
+/** Jump Festa 2027 HQ card scans, keyed by their independent -JF27 art IDs. */
+export const JF27_ART: Record<string, string> = {
+  'N-003-JF27': jfN003,
+  'N-014-JF27': jfN014,
+  'N-005-JF27': jfN005,
+  'N-022-JF27': jfN022,
+  'N-009-JF27': jfN009,
+  'N-016-JF27': jfN016,
+  'N-011-JF27': jfN011,
+  'N-019-JF27': jfN019,
+  'N-021-JF27': jfN021,
+  'N-020-JF27': jfN020,
+};
+export const rulesetArtId = (cardId: string, ruleset: Ruleset = 'gencon26'): string =>
+  ruleset === 'jumpfesta27' && JUMP_FESTA_27_SCAN_SET.has(cardId) ? cardId + '-JF27' : cardId;
+
 export const artOf = (id: string) => {
+  if (JF27_ART[id]) return JF27_ART[id];
   if (id === 'ST02-001-CUSTOM') return sasukeSpiralArt; // Dev-only Sasuke Blue Spiral Alt Art Leader
   if (id === 'ST01-001-CUSTOM') return narutoSpiralArt;
   if (id === 'ST03-001-CUSTOM') return gaaraSpiralArt;
@@ -365,8 +392,8 @@ export function withoutGoldLeaders(c: Cosmetics, keepAlt: boolean): Cosmetics {
     byDeck = Object.fromEntries(Object.entries(byDeck).map(([k, d]) => [k, { ...d, cardSkins: fix(d.cardSkins) }]));
   return cardSkins === c.cardSkins && byDeck === c.byDeck ? c : { ...c, cardSkins, byDeck };
 }
-export const cardDisplayId = (cardId: string, c: Cosmetics) => c.cardSkins?.[cardId] ?? cardId;
-export const cardArtFor = (cardId: string, c: Cosmetics) => artOf(cardDisplayId(cardId, c)) ?? artOf(cardId);
+export const cardDisplayId = (cardId: string, c: Cosmetics, ruleset: Ruleset = 'gencon26') => c.cardSkins?.[cardId] ?? rulesetArtId(cardId, ruleset);
+export const cardArtFor = (cardId: string, c: Cosmetics, ruleset: Ruleset = 'gencon26') => artOf(cardDisplayId(cardId, c, ruleset)) ?? artOf(cardId);
 /** Equipped Leader Alt Art skin for a Leader id (null when Default or not a Leader with skins). */
 export const leaderSkin = (leaderId: string, c: Cosmetics) => (getCard(leaderId)?.type === 'leader' && c.cardSkins?.[leaderId]) || null;
 

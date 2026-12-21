@@ -1,5 +1,5 @@
 // Solo AI: greedy 1-ply search with chain/choice rollout and a material evaluation. Deterministic.
-import { requireCard } from '../data/cards';
+import { requireCardForRuleset } from '../data/cards';
 import { applyAction, characterHealth, deciderOf, faceUpChakra, getLegalActions, opponentOf } from './engine';
 import type { Action, GameState, PlayerId } from './types';
 
@@ -16,8 +16,8 @@ export function evaluate(s: GameState, me: PlayerId): number {
     let v = pl.life * 4 + pl.hand.length * 1.2 + pl.supports.filter(Boolean).length * 2 + faceUpChakra(pl) * 0.9;
     for (const c of pl.characters) {
       if (!c) continue;
-      const card = requireCard(c.cardId);
-      const hp = Math.max(0, characterHealth(c) - c.damage);
+      const card = requireCardForRuleset(c.cardId, s.ruleset);
+      const hp = Math.max(0, characterHealth(c, s.ruleset) - c.damage);
       v += 2 + (card.stats.power ?? 0) * 0.6 + (card.stats.damage ?? 0) * 3 + hp * 0.4 - (c.rested ? 0.5 : 0);
     }
     if (pl.deck.length < 6) v -= (6 - pl.deck.length) * 2; // avoid decking out

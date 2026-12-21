@@ -3,11 +3,11 @@ import { getCard } from '../../data/cards';
 import { STARTER_DECKS, expandCounts } from '../../data/starter-decks';
 import { validateDeck } from '../../engine/engine';
 import { RULES } from '../../engine/rules';
-import type { DeckList, Format } from '../../engine/types';
+import type { DeckList, Format, Ruleset } from '../../engine/types';
 import type { DeckPayload, PlayerCosmetics } from './protocol';
 
 export type DeckValidationResult =
-  | { ok: true; format: Format; deck: DeckList }
+  | { ok: true; format: Format; ruleset: Ruleset; deck: DeckList }
   | { ok: false; errors: string[] };
 
 const DEFAULT_SUMMON_ID = 'S-001';
@@ -19,6 +19,10 @@ export function resolveAndValidateDeck(payload: DeckPayload | undefined | null):
   }
 
   let format: Format = payload.format === 'classic' ? 'classic' : 'standard';
+  if (payload.ruleset !== undefined && payload.ruleset !== 'gencon26' && payload.ruleset !== 'jumpfesta27') {
+    return { ok: false, errors: ['Invalid ruleset: ' + String(payload.ruleset)] };
+  }
+  const ruleset: Ruleset = payload.ruleset === 'jumpfesta27' ? 'jumpfesta27' : 'gencon26';
   let deck: DeckList;
 
   if (typeof payload.starterKey === 'string' && payload.starterKey.length > 0 && !payload.cardIds && !payload.counts) {
@@ -90,7 +94,7 @@ export function resolveAndValidateDeck(payload: DeckPayload | undefined | null):
 
   const check = validateDeck(deck, format);
   if (!check.ok) return { ok: false, errors: check.errors };
-  return { ok: true, format, deck };
+  return { ok: true, format, ruleset, deck };
 }
 
 export function sanitizeName(name: unknown, fallback: string): string {

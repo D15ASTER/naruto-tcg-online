@@ -1,5 +1,5 @@
 // FIFO Quick Match queue (pure, testable) + thin Cloudflare Durable Object wrapper.
-import type { Format } from '../../engine/types';
+import type { Format, Ruleset } from '../../engine/types';
 import { createWebSocketPair, webSocketResponse, type CfDurableObjectState, type CfWebSocket, type Env } from './cf-types';
 import { resolveAndValidateDeck } from './deck';
 import type { ClientMessage, ServerMessage } from './protocol';
@@ -25,50 +25,61 @@ export interface QueueEntry {
   id: string;
   clientId: string;
   format: Format;
+  ruleset?: Ruleset;
   send: (msg: ServerMessage) => void;
 }
 
+type QueueKey = `${Format}:${Ruleset}`;
+const QUEUE_KEYS: readonly QueueKey[] = ['standard:gencon26', 'classic:gencon26', 'standard:jumpfesta27', 'classic:jumpfesta27'];
+
 export class MatchmakerQueue {
-  private queues: Record<Format, QueueEntry[]> = { standard: [], classic: [] };
+  private queues: Record<QueueKey, QueueEntry[]> = {
+    'standard:gencon26': [], 'classic:gencon26': [], 'standard:jumpfesta27': [], 'classic:jumpfesta27': [],
+  };
   private readonly codeFn: () => string;
 
   constructor(codeFn: () => string = generateRoomCode) {
     this.codeFn = codeFn;
   }
 
-  waitingCount(format: Format): number {
-    return this.queues[format].length;
+  private keyOf(format: Format, ruleset: Ruleset = 'gencon26'): QueueKey {
+    return `${format}:${ruleset}`;
+  }
+
+  waitingCount(format: Format, ruleset: Ruleset = 'gencon26'): number {
+    return this.queues[this.keyOf(format, ruleset)].length;
   }
 
   enqueue(entry: QueueEntry): { matched: true; roomCode: string } | { matched: false; waiting: number } {
     // Remove any stale entry for the same socket id or clientId so a player never matches themselves.
     this.remove(entry.id, false);
-    for (const f of ['standard', 'classic'] as const) {
-      const idx = this.queues[f].findIndex((e) => e.clientId === entry.clientId);
-      if (idx >= 0) this.queues[f].splice(idx, 1);
+    for (const k of QUEUE_KEYS) {
+      const idx = this.queues[k].findIndex((e) => e.clientId === entry.clientId);
+      if (idx >= 0) this.queues[k].splice(idx, 1);
     }
 
-    const q = this.queues[entry.format];
+    const key = this.keyOf(entry.format, entry.ruleset ?? 'gencon26');
+    const q = this.queues[key];
     if (q.length > 0) {
       const opp = q.shift()!;
       const roomCode = this.codeFn();
       opp.send({ type: 'matched', roomCode });
       entry.send({ type: 'matched', roomCode });
-      this.broadcastWaiting(entry.format);
+      this.broadcastWaiting(key);
       return { matched: true, roomCode };
     }
 
     q.push(entry);
-    this.broadcastWaiting(entry.format);
+    this.broadcastWaiting(key);
     return { matched: false, waiting: q.length };
   }
 
   remove(id: string, notify = true): boolean {
-    for (const f of ['standard', 'classic'] as const) {
-      const idx = this.queues[f].findIndex((e) => e.id === id);
+    for (const k of QUEUE_KEYS) {
+      const idx = this.queues[k].findIndex((e) => e.id === id);
       if (idx >= 0) {
-        this.queues[f].splice(idx, 1);
-        if (notify) this.broadcastWaiting(f);
+        this.queues[k].splice(idx, 1);
+        if (notify) this.broadcastWaiting(k);
         return true;
       }
     }
@@ -76,11 +87,11 @@ export class MatchmakerQueue {
   }
 
   getWaitingCount(): number {
-    return this.queues.standard.length + this.queues.classic.length;
+    return QUEUE_KEYS.reduce((n, k) => n + this.queues[k].length, 0);
   }
 
-  private broadcastWaiting(format: Format): void {
-    const q = this.queues[format];
+  private broadcastWaiting(key: QueueKey): void {
+    const q = this.queues[key];
     for (const e of q) e.send({ type: 'queued', waiting: q.length });
   }
 }
@@ -124,7 +135,7 @@ export class MatchmakerDO {
         if (!clientId) { send({ type: 'error', message: 'Missing clientId' }); return; }
         const check = resolveAndValidateDeck(msg.deck);
         if (!check.ok) { send({ type: 'error', message: 'Invalid deck: ' + check.errors[0] }); return; }
-        this.queue.enqueue({ id, clientId, format: check.format, send });
+        this.queue.enqueue({ id, clientId, format: check.format, ruleset: check.ruleset, send });
       }
     });
 

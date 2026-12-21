@@ -66,7 +66,7 @@ export function redactStateForSeat(state: GameState, seat: Seat): GameState {
     chain: state.chain.map((l) => ({ ...l, targets: l.targets ? [...l.targets] : undefined })),
     resolvingSupport: state.resolvingSupport ? { ...state.resolvingSupport } : null,
     events: state.events.map((e) => {
-      if (e.player === opp && (e.type === 'set_support' || e.type === 'draw' || e.type === 'mulligan')) {
+      if (e.player === opp && (e.type === 'set_support' || e.type === 'draw' || e.type === 'mulligan' || e.type === 'scry')) {
         const { cardId: _c, characterName: _n, ...rest } = e;
         return rest;
       }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { CARDS, getCard, type CardData } from '../../../data/cards';
+import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
 import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getSavedFrameFoil, frameFoilName, getHoloGlossOverride, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
@@ -59,6 +59,11 @@ function buildEntries(): Entry[] {
     const card = getCard(v) ?? getCard(base);
     if (card) out.set(v, { artId: v, card, label: card.name.en || base, tag: 'Alt Art' });
   }
+  for (const id of JUMP_FESTA_27_SCAN_IDS) {
+    const card = getCardForRuleset(id, 'jumpfesta27');
+    const artId = id + '-JF27';
+    if (card) out.set(artId, { artId, card, label: card.name.en || id, tag: "Jump Festa '27" });
+  }
   return [...out.values()];
 }
 
@@ -102,8 +107,8 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [customPlace, setCustomPlace] = useState(false);
   const [placePin, setPlacePin] = useState<{ x: number; y: number } | null>(null);
   const placeDragRef = useRef(false);
-  const [openSec, setOpenSec] = useState<{ recent: boolean; completed: boolean; todo: boolean }>({ recent: true, completed: true, todo: true });
-  const toggleSec = (k: 'recent' | 'completed' | 'todo') => setOpenSec((s) => ({ ...s, [k]: !s[k] }));
+  const [openSec, setOpenSec] = useState<{ recent: boolean; completed: boolean; todo: boolean; jf27: boolean }>({ recent: true, completed: true, todo: true, jf27: true });
+  const toggleSec = (k: 'recent' | 'completed' | 'todo' | 'jf27') => setOpenSec((s) => ({ ...s, [k]: !s[k] }));
   const embossFileRef = useRef<HTMLInputElement>(null);
   const [wandRestores, setWandRestores] = useState(false);
   const [brush, setBrush] = useState(24);
@@ -643,11 +648,14 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     const l = layerOf(artId);
     return l.holo && l.mask && l.border && l.emboss;
   };
-  const completedList = list.filter((e) => isCompleted(e.artId)).sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts);
-  const recentList = list
+  const isJf27 = (artId: string) => artId.endsWith('-JF27');
+  const jf27List = list.filter((e) => isJf27(e.artId));
+  const gcList = list.filter((e) => !isJf27(e.artId));
+  const completedList = gcList.filter((e) => isCompleted(e.artId)).sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts);
+  const recentList = gcList
     .filter((e) => layerOf(e.artId).any && !isCompleted(e.artId))
     .sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts);
-  const todoList = list.filter((e) => !layerOf(e.artId).any);
+  const todoList = gcList.filter((e) => !layerOf(e.artId).any);
 
   const renderPick = (e: Entry, showLayers: boolean) => {
     const l = layerOf(e.artId);
@@ -691,6 +699,18 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         <input className="pvp-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search card name or ID…" />
         <button type="button" className={'hm-chip' + (onlyMasked ? ' on' : '')} aria-pressed={onlyMasked} onClick={() => setOnlyMasked((v) => !v)}>Masked</button>
       </div>
+      <div className="hme-sec">
+        <button type="button" className="hme-sec-head" aria-expanded={openSec.jf27} onClick={() => toggleSec('jf27')}>
+          <span><i className="hme-chev">{openSec.jf27 ? '▾' : '▸'}</i> Jump Festa '27 Scans</span>
+          <b>{jf27List.length}</b>
+        </button>
+        {openSec.jf27 && (
+          <div className="hme-grid">
+            {jf27List.map((e) => renderPick(e, true))}
+            {jf27List.length === 0 && <p className="hm-note">No Jump Festa '27 cards match.</p>}
+          </div>
+        )}
+      </div>
       {recentList.length > 0 && (
         <div className="hme-sec">
           <button type="button" className="hme-sec-head" aria-expanded={openSec.recent} onClick={() => toggleSec('recent')}>
@@ -713,7 +733,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       </div>
       <div className="hme-sec">
         <button type="button" className="hme-sec-head" aria-expanded={openSec.todo} onClick={() => toggleSec('todo')}>
-          <span><i className="hme-chev">{openSec.todo ? '▾' : '▸'}</i> No Custom Layering</span>
+          <span><i className="hme-chev">{openSec.todo ? '▾' : '▸'}</i> GenCon '26 — No Custom Layering</span>
           <b>{todoList.length}</b>
         </button>
         {openSec.todo && (
