@@ -69,28 +69,13 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
 
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
-export type SpecialFoil = 'gold-holo' | 'anodized-titanium' | 'black-chrome' | 'damascus-steel';
-/** Maps stored server-whitelisted gloss keys to special foil shaders (zero worker redeploy needed). */
-export const FOIL_STORAGE_TO_SHADER: Record<string, SpecialFoil> = {
-  'gold-holo': 'gold-holo',
-  'holospot-prism': 'anodized-titanium',
-  'holospot-silver-shatter': 'black-chrome',
-  'holospot-vortex': 'damascus-steel',
-  'anodized-titanium': 'anodized-titanium',
-  'black-chrome': 'black-chrome',
-  'damascus-steel': 'damascus-steel',
-};
-
 export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, baseFinishOverride, borderFoilOverride }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | SpecialFoil | string | 'auto'; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string } | null }) {
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | 'gold-holo' | 'auto'; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string } | null }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
   const adminGloss = glossOverride ?? getHoloGlossOverride(artId ?? card?.id ?? '');
-  const mappedFoil: SpecialFoil | undefined = adminGloss && adminGloss !== 'auto'
-    ? FOIL_STORAGE_TO_SHADER[adminGloss]
-    : (isGoldHoloId(artId) ? 'gold-holo' : undefined);
-  const gold = mappedFoil === 'gold-holo';
+  const gold = adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId));
   const effId = (artId ?? card?.id ?? '').toUpperCase();
   const lowName = (card?.name?.en ?? '').toLowerCase();
   const swirlKind = gold
@@ -99,7 +84,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       : effId.startsWith('ST03-001') || effId.includes('GAARA') || lowName.includes('gaara') ? 'gaara'
       : undefined)
     : undefined;
-  const gloss = mappedFoil ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
+  const gloss = gold ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
   const ref = useRef<HTMLDivElement>(null);
   // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
   const maskUrl = maskOverrideUrl === undefined ? getHoloMaskUrl(artId ?? card?.id ?? '') : maskOverrideUrl ?? undefined;
@@ -110,7 +95,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   // finish paints only the excluded (cut-out) part via an inverted mask; otherwise it covers the whole base card.
   const baseFinish = baseFinishOverride ?? getBaseFinish(artId ?? card?.id ?? '');
   const tier = gloss ?? rarity ?? resolveHoloRarity(card, artId);
-  const foilOn = !!mappedFoil || tier !== 'common';
+  const foilOn = gold || tier !== 'common';
   const finishExcludedOnly = !!maskUrl && foilOn;
   const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl);
   const rect = useRef<DOMRect | null>(null);
@@ -167,7 +152,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
 
   return (
     <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (maskUrl ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={style}
-      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={mappedFoil} data-base-finish={baseFinish} data-swirl={swirlKind}
+      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={gold ? 'gold-holo' : undefined} data-base-finish={baseFinish} data-swirl={swirlKind}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
