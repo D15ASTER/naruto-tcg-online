@@ -71,6 +71,15 @@ export function setHoloSecondaryGlossOverrides(m: unknown): void {
 }
 export const getHoloSecondaryGlossOverride = (artId: string): string | undefined => holoSecondaryGloss[artId];
 
+/** Base Card Finish is stored in the existing secondaryGloss field, whose server whitelist is rare/super-rare/secret-rare/gold-holo.
+ *  Unset and legacy secondary 'rare' read as the default Matte. Legacy super-rare/secret-rare excluded foils now read as Gloss/None. */
+export type BaseFinish = 'matte' | 'satin' | 'gloss' | 'none';
+export const BASE_FINISH_STORED: Record<BaseFinish, string> = { matte: '', satin: 'gold-holo', gloss: 'super-rare', none: 'secret-rare' };
+export function getBaseFinish(artId: string): BaseFinish {
+  const v = holoSecondaryGloss[artId];
+  return v === 'gold-holo' ? 'satin' : v === 'super-rare' ? 'gloss' : v === 'secret-rare' ? 'none' : 'matte';
+}
+
 export const getSavedHoloMaskIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId).map((a) => a.id);
 /** Micro-embossed foil plate asset for a displayed art id (stored under holo_mask with __emboss suffix). */
 export function getHoloEmbossUrl(artId: string): string | undefined {

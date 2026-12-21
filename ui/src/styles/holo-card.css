@@ -354,3 +354,46 @@
   -webkit-mask-position: 0 0;
   mask-position: 0 0;
 }
+
+/* ---------- Base Card Finish (Matte / Satin / Gloss / None), independent of the foil overlay ----------
+   Sits above the artwork + emboss relief (z-index 1, later in DOM) and beneath every foil layer (z-index 2+).
+   Masked cards with a foil: clipped to the excluded (cut-out) area via an inverted mask set inline. No transforms (iOS blend safety). */
+.naruto-holo-card .card__base-finish {
+  position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
+  visibility: hidden; opacity: 0;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.naruto-holo-card .card__base-finish--none { display: none; }
+/* Matte: same soft finish the excluded area / common cards already had. */
+.naruto-holo-card .card__base-finish--matte {
+  background: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.36) 0%, rgba(255,255,255,.12) 18%, rgba(0,0,0,.28) 82%);
+}
+/* Satin: subtle soft sheen. */
+.naruto-holo-card .card__base-finish--satin {
+  background:
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.55) 0%, rgba(255,255,255,.18) 20%, transparent 55%),
+    linear-gradient(122deg, transparent 30%, rgba(255,255,255,.2) 50%, transparent 70%);
+  background-size: 100% 100%, 240% 240%;
+  background-position: 50% 50%, var(--background-x) var(--background-y);
+}
+/* Gloss: crisp specular highlight + moving light band. */
+.naruto-holo-card .card__base-finish--gloss {
+  background:
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.88) 0%, rgba(255,255,255,.32) 16%, transparent 48%),
+    linear-gradient(122deg, transparent 32%, rgba(255,255,255,.28) 47%, rgba(255,255,255,.62) 50%, rgba(255,255,255,.22) 53%, transparent 68%);
+  background-size: 100% 100%, 240% 240%;
+  background-position: 50% 50%, var(--background-x) var(--background-y);
+}
+.naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__base-finish,
+.card:is(:hover, :focus-visible) > .naruto-holo-card .card__base-finish,
+.hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__base-finish { visibility: visible; }
+.naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__base-finish--matte,
+.card:is(:hover, :focus-visible) > .naruto-holo-card .card__base-finish--matte,
+.hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__base-finish--matte { mix-blend-mode: overlay; opacity: calc(var(--card-opacity) * .45); }
+.naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__base-finish--satin,
+.card:is(:hover, :focus-visible) > .naruto-holo-card .card__base-finish--satin,
+.hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__base-finish--satin { mix-blend-mode: soft-light; opacity: calc(var(--card-opacity) * .8); }
+.naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__base-finish--gloss,
+.card:is(:hover, :focus-visible) > .naruto-holo-card .card__base-finish--gloss,
+.hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__base-finish--gloss { mix-blend-mode: screen; opacity: calc(var(--card-opacity) * .72); }
+.reduced-fx .card__base-finish { display: none; }

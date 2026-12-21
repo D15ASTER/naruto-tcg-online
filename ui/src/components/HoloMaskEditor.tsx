@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CARDS, getCard, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getHoloGlossOverride, getHoloSecondaryGlossOverride, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getHoloGlossOverride, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { HOLOSPOT_FINISH_OPTIONS, type HolospotFinish } from './holospotFinishes';
@@ -44,11 +44,9 @@ function featherAlpha(src: Uint8ClampedArray, w: number, h: number, r: number): 
   return out;
 }
 type Gloss = HoloRarity | HolospotFinish | 'gold-holo' | 'auto';
-const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Matte / No Holo)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo']];
+const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Base Only)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo']];
 const savedGloss = (artId: string): Gloss => (getHoloGlossOverride(artId) as HoloRarity | undefined) ?? 'auto';
-type SecondaryGloss = 'none' | 'rare' | 'super-rare' | 'secret-rare';
-const SECONDARY_OPTIONS: Array<[SecondaryGloss, string]> = [['none', 'None (Matte / No Holo)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo']];
-const savedSecondary = (artId: string): SecondaryGloss => (getHoloSecondaryGlossOverride(artId) as SecondaryGloss | undefined) ?? 'none';
+const BASE_FINISH_OPTIONS: Array<[BaseFinish, string]> = [['matte', 'Matte'], ['satin', 'Satin'], ['gloss', 'Gloss'], ['none', 'None (Flat Raw Art)']];
 type Tool = 'cut' | 'restore' | 'wand' | 'pan';
 type Pt = { x: number; y: number };
 interface Entry { artId: string; card: CardData; label: string; tag: string }
@@ -109,7 +107,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [gloss, setGloss] = useState<Gloss>('auto');
-  const [secondary, setSecondary] = useState<SecondaryGloss>('none');
+  const [baseFinish, setBaseFinish] = useState<BaseFinish>('matte');
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
 
   const viewRef = useRef<HTMLCanvasElement>(null);
@@ -213,7 +211,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     if (!sel) return;
     let alive = true;
     setLoading(true); setMsg(null); setPreview(mode !== 'mask'); setFeather(0); resetView();
-    undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setSecondary(savedSecondary(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false);
+    undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setBaseFinish(getBaseFinish(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false);
     (async () => {
       const art = mk(), mask = mk();
       const actx = art.getContext('2d')!, mctx = mask.getContext('2d')!;
@@ -436,12 +434,12 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Save failed' }); }
     finally { setBusy(false); }
   };
-  const glossChanged = !!sel && (gloss !== savedGloss(sel.artId) || secondary !== savedSecondary(sel.artId));
-  const saveGloss = async (g: Gloss = gloss, sec: SecondaryGloss = secondary) => {
+  const glossChanged = !!sel && (gloss !== savedGloss(sel.artId) || baseFinish !== getBaseFinish(sel.artId));
+  const saveGloss = async (g: Gloss = gloss, bf: BaseFinish = baseFinish) => {
     if (!sel) return;
     setBusy(true); setMsg(null);
     try {
-      await apiFetch('/api/admin/holo-gloss', { method: 'PUT', body: JSON.stringify({ cardId: sel.artId, gloss: g === 'auto' ? '' : g, secondaryGloss: sec === 'none' ? '' : sec }) });
+      await apiFetch('/api/admin/holo-gloss', { method: 'PUT', body: JSON.stringify({ cardId: sel.artId, gloss: g === 'auto' ? '' : g, secondaryGloss: BASE_FINISH_STORED[bf] }) });
       await refreshSiteData(true);
       bump((n) => n + 1);
       setMsg({ ok: true, text: 'Holo effect saved for ' + sel.artId + '. Everyone sees it on their next load.' });
@@ -557,7 +555,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
         {loading && <div className="hme-toast">Loading card…</div>}
         {!loading && msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
         {preview
-          ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl} embossOverrideUrl={embossUrl} glossOverride={gloss} secondaryGlossOverride={secondary === 'none' ? null : secondary}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
+          ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl} embossOverrideUrl={embossUrl} glossOverride={gloss} baseFinishOverride={baseFinish}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
           : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setCur(null)}>
             <canvas ref={viewRef} width={W} height={H} className="hme-canvas" style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')', cursor: tool === 'pan' ? 'grab' : undefined }} />
             {cur && <>
@@ -594,16 +592,16 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
             <label className="hme-slider"><span>Lines <b>{embossOpts.density}</b></span><input type="range" min={1} max={10} value={embossOpts.density} onChange={(e) => runEmboss({ ...embossOpts, density: +e.target.value })} /></label>
           </div>
         ) : showGloss ? (
-          <div className="hme-ctx hme-ctx-2col" role="group" aria-label="Gloss / Holo Type">
-            <label className="hme-slider"><span>Gloss / Holo</span>
+          <div className="hme-ctx hme-ctx-2col" role="group" aria-label="Base Card Finish and Foil Overlay">
+            <label className="hme-slider"><span>Base Card Finish</span>
+              <select className="pvp-input hme-sel" value={baseFinish} onChange={(e) => setBaseFinish(e.target.value as BaseFinish)}>
+                {BASE_FINISH_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+            </label>
+            <label className="hme-slider"><span>Foil Overlay</span>
               <select className="pvp-input hme-sel" value={gloss} onChange={(e) => setGloss(e.target.value as Gloss)}>
                 <optgroup label="Classic Foil">{GLOSS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
                 <optgroup label="Holospot WebGL Foil">{HOLOSPOT_FINISH_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>
-              </select>
-            </label>
-            <label className="hme-slider"><span>Excluded Area</span>
-              <select className="pvp-input hme-sel" value={secondary} onChange={(e) => setSecondary(e.target.value as SecondaryGloss)}>
-                {SECONDARY_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
             </label>
           </div>
@@ -641,7 +639,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
             </>
           ) : showGloss ? (
             <>
-              <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || (savedGloss(sel.artId) === 'auto' && savedSecondary(sel.artId) === 'none')} onClick={() => { setGloss('auto'); setSecondary('none'); void saveGloss('auto', 'none'); }}>Reset</button>
+              <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || (savedGloss(sel.artId) === 'auto' && getBaseFinish(sel.artId) === 'matte')} onClick={() => { setGloss('auto'); setBaseFinish('matte'); void saveGloss('auto', 'matte'); }}>Reset</button>
               <button type="button" className="btn hme-save" disabled={busy || !glossChanged} onClick={() => void saveGloss()}>Save Holo</button>
             </>
           ) : (

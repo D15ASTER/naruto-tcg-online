@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
-import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getHoloSecondaryGlossOverride, isGoldHoloId } from '../lib/art';
+import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getBaseFinish, isGoldHoloId, type BaseFinish } from '../lib/art';
 import { subscribeSiteData } from '../lib/siteConfig';
 import { isHolospotFinish, type HolospotFinish } from './holospotFinishes';
 
@@ -73,8 +73,8 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
 
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
-export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, secondaryGlossOverride }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | HolospotFinish | 'gold-holo' | 'auto'; secondaryGlossOverride?: HoloRarity | null }) {
+export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, baseFinishOverride }:
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | HolospotFinish | 'gold-holo' | 'auto'; baseFinishOverride?: BaseFinish }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
@@ -94,9 +94,12 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
   const maskUrl = maskOverrideUrl === undefined ? getHoloMaskUrl(artId ?? card?.id ?? '') : maskOverrideUrl ?? undefined;
   const embossUrl = embossOverrideUrl === undefined ? getHoloEmbossUrl(artId ?? card?.id ?? '') : embossOverrideUrl ?? undefined;
-  // Secondary gloss paints only the excluded (transparent) part of the mask, via an inverted two-layer mask.
-  const secRaw = secondaryGlossOverride === undefined ? getHoloSecondaryGlossOverride(artId ?? card?.id ?? '') : secondaryGlossOverride;
-  const secondary = maskUrl && secRaw && ['rare', 'super-rare', 'secret-rare'].includes(secRaw) ? secRaw : undefined;
+  // Base Card Finish: independent of the foil. Masked cards with a foil keep the foiled region crisp/glossy, so the
+  // finish paints only the excluded (cut-out) part via an inverted mask; otherwise it covers the whole base card.
+  const baseFinish = baseFinishOverride ?? getBaseFinish(artId ?? card?.id ?? '');
+  const tier = gloss ?? rarity ?? resolveHoloRarity(card, artId);
+  const foilOn = !!holospot || gold || tier !== 'common';
+  const finishExcludedOnly = !!maskUrl && foilOn;
   const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl);
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
@@ -152,7 +155,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
 
   return (
     <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (maskUrl ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={style}
-      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={gold ? 'gold-holo' : undefined} data-swirl={swirlKind}
+      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={gold ? 'gold-holo' : undefined} data-base-finish={baseFinish} data-swirl={swirlKind}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
@@ -163,19 +166,16 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
           <i className="card__emboss card__emboss--ridge" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />
         </>
       )}
+      {(!finishExcludedOnly || invertedMaskUrl) && (
+        <i className={'card__base-finish card__base-finish--' + baseFinish} aria-hidden="true"
+          style={finishExcludedOnly ? { WebkitMaskImage: `url("${invertedMaskUrl}")`, maskImage: `url("${invertedMaskUrl}")` } : undefined} />
+      )}
       {holospot && active && <Suspense fallback={null}><HolospotFoilLayer finish={holospot} maskUrl={maskUrl} /></Suspense>}
       <i className="card__shine" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />
       {gold && <i className="card__gold-sweep" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />}
-      {secondary && invertedMaskUrl && <i className="card__shine card__shine--secondary" data-secondary-rarity={secondary} aria-hidden="true"
-        style={{ maskImage: 'url("' + invertedMaskUrl + '")', WebkitMaskImage: 'url("' + invertedMaskUrl + '")', maskSize: '100% 100%', WebkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }} />}
-      {maskUrl ? (
-        <>
-          <i className="card__glare card__glare--gloss" aria-hidden="true" style={{ WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` }} />
-          {invertedMaskUrl && <i className="card__glare card__glare--matte" aria-hidden="true" style={{ WebkitMaskImage: `url("${invertedMaskUrl}")`, maskImage: `url("${invertedMaskUrl}")` }} />}
-        </>
-      ) : (
-        <i className="card__glare" aria-hidden="true" />
-      )}
+      {foilOn && (maskUrl
+        ? <i className="card__glare card__glare--gloss" aria-hidden="true" style={{ WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` }} />
+        : <i className="card__glare" aria-hidden="true" />)}
     </div>
   );
 }
