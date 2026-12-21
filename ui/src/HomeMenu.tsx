@@ -829,7 +829,7 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [openSec, setOpenSec] = useState<Record<string, boolean>>({});
-  const [jfCards, setJfCards] = useState<Record<string, boolean>>({});
+  const [galleryRuleset, setGalleryRuleset] = useState<Ruleset>('gencon26');
   const toggleSec = (k: string) => setOpenSec((s) => ({ ...s, [k]: s[k] === false }));
   const activeType = !isAdmin && (type === 'unreleased' || type === 'custom') ? 'all' : type;
   const q = query.trim().toLowerCase();
@@ -860,29 +860,23 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
       ? [{ id: activeType, label: tabs.find(([k]) => k === activeType)?.[1] ?? activeType, items: list }]
       : [];
   const renderCard = ({ key, card, base, art }: GalleryEntry) => {
-    const hasJf = art === base.id && JUMP_FESTA_27_SCAN_SET.has(base.id);
-    const isJf = hasJf && !!jfCards[base.id];
-    const shownCard = isJf ? (getCardForRuleset(base.id, 'jumpfesta27') ?? card) : card;
+    const isJf = galleryRuleset === 'jumpfesta27' && art === base.id && JUMP_FESTA_27_SCAN_SET.has(base.id);
+    const shownCard = galleryRuleset === 'jumpfesta27' ? (getCardForRuleset(base.id, 'jumpfesta27') ?? card) : card;
     const shownArt = isJf ? rulesetArtId(base.id, 'jumpfesta27') : art;
     const tier = art !== base.id ? chaseTier(art) : null;
     const holo = tier;
-    const btn = (
-      <button type="button" key={hasJf ? undefined : key} className={'card ' + (isFoil(shownCard) ? 'foil' : '') + (holo ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(shownCard, shownArt)} aria-label={(getCardDisplayName(shownCard) ?? key) + (isJf ? " Jump Festa '27" : tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
+    return (
+      <button type="button" key={key} className={'card ' + (isFoil(shownCard) ? 'foil' : '') + (holo ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(shownCard, shownArt)} aria-label={(getCardDisplayName(shownCard) ?? key) + (isJf ? " Jump Festa '27" : tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
         <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" loading="lazy" /></NarutoHoloCard>
       </button>
-    );
-    if (!hasJf) return btn;
-    return (
-      <div key={key} className="gal-card-wrap">
-        <button type="button" className={'gal-ver-btn' + (isJf ? ' jf' : '')} onClick={() => setJfCards((m) => ({ ...m, [base.id]: !m[base.id] }))} aria-pressed={isJf} aria-label={'Switch ' + (getCardDisplayName(base) ?? base.id) + ' version'}>
-          {isJf ? "JF '27" : "GC '26"}
-        </button>
-        {btn}
-      </div>
     );
   };
   return (
     <>
+      <div className="rs-seg gal-ver-seg" role="tablist" aria-label="Card Gallery Version">
+        <button type="button" role="tab" aria-selected={galleryRuleset === 'gencon26'} className={'rs-btn' + (galleryRuleset === 'gencon26' ? ' on' : '')} onClick={() => setGalleryRuleset('gencon26')}>GenCon '26</button>
+        <button type="button" role="tab" aria-selected={galleryRuleset === 'jumpfesta27'} className={'rs-btn' + (galleryRuleset === 'jumpfesta27' ? ' on' : '')} onClick={() => setGalleryRuleset('jumpfesta27')}>Jump Festa '27</button>
+      </div>
       <div className="hm-sfs">
         <button type="button" className={'hm-sfs-toggle' + (menuOpen ? ' open' : '')} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
           <span className="hm-sfs-left"><i className="hme-chev">{menuOpen ? '▾' : '▸'}</i> Sort / Filter / Search</span>
