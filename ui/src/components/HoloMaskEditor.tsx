@@ -72,6 +72,13 @@ const loadImage = async (src: string): Promise<HTMLImageElement> => {
 
 export type HoloEditorMode = 'mask' | 'holo' | 'emboss' | 'border';
 const BORDER_COLORS: Array<[string, string]> = [['Blue', '#2aa8ff'], ['Red', '#e53935'], ['Green', '#2ecc71'], ['Yellow', '#f5c400'], ['Purple', '#9b59b6'], ['Orange', '#e86a0c'], ['Gold', '#f2b705'], ['Silver', '#d4dce6']];
+const RECENT_KEY = 'ntcgo_card_studio_recent_v1';
+function readRecent(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '{}') as Record<string, number>; } catch { return {}; }
+}
+function touchRecent(artId: string): void {
+  try { const m = readRecent(); m[artId] = Date.now(); localStorage.setItem(RECENT_KEY, JSON.stringify(m)); } catch { /* ignore */ }
+}
 /** One editor, three focused Admin Portal tabs: Masking, Holo Effects, Embossing. */
 export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?: string; mode?: HoloEditorMode } = {}) {
   const customCards = useCustomCards();
@@ -474,6 +481,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     try {
       await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId, dataUrl }) });
       await refreshSiteData(true);
+      touchRecent(sel.artId);
       setMsg({ ok: true, text: 'Mask saved for ' + sel.artId + '. The live site now uses it.' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Save failed' }); }
     finally { setBusy(false); }
@@ -486,6 +494,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
       await apiFetch('/api/admin/holo-gloss', { method: 'PUT', body: JSON.stringify({ cardId: sel.artId, gloss: g === 'auto' ? '' : g, secondaryGloss: BASE_FINISH_STORED[bf] }) });
       await refreshSiteData(true);
       bump((n) => n + 1);
+      touchRecent(sel.artId);
       setMsg({ ok: true, text: 'Holo effect saved for ' + sel.artId + '. Everyone sees it on their next load.' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Gloss save failed' }); }
     finally { setBusy(false); }
@@ -534,6 +543,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
       await refreshSiteData(true);
       setEmbossDirty(false);
       bump((n) => n + 1);
+      touchRecent(sel.artId);
       setMsg({ ok: true, text: 'Micro-emboss saved for ' + sel.artId + '.' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Emboss save failed' }); }
     finally { setBusy(false); }
@@ -565,6 +575,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
       for (const id of getSavedFrameFoil(sel.artId)?.ids ?? []) if (id !== res.asset?.id) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
       await refreshSiteData(true);
       bump((n) => n + 1);
+      touchRecent(sel.artId);
       setMsg({ ok: true, text: 'Border Foil saved for ' + sel.artId + '.' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Border Foil save failed' }); }
     finally { setBusy(false); }
@@ -595,9 +606,48 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     } catch { setMsg({ ok: false, text: 'Could not load that frame mask.' }); }
   };
 
-  const savedMasks = new Set(getCustomAssets('holo_mask').map((a) => a.name));
+  const holoAssets = getCustomAssets('holo_mask');
+  const savedMasks = new Set(holoAssets.map((a) => a.name));
+  const serverTs = new Map<string, number>();
+  for (const a of holoAssets) {
+    const raw = a.createdAt ?? 0;
+    const ts = raw > 0 && raw < 1e12 ? raw * 1000 : raw;
+    const base = a.name.includes('__frame__') ? a.name.split('__frame__')[0] : a.name.endsWith('__emboss') ? a.name.slice(0, -8) : a.name;
+    if (ts > (serverTs.get(base) ?? 0)) serverTs.set(base, ts);
+  }
+  const localTs = readRecent();
+  const layerOf = (artId: string) => {
+    const holo = savedGloss(artId) !== 'auto' || getBaseFinish(artId) !== 'matte';
+    const mask = !!getHoloMaskUrl(artId);
+    const border = !!getSavedFrameFoil(artId);
+    const emboss = !!getHoloEmbossUrl(artId);
+    const any = holo || mask || border || emboss;
+    const ts = Math.max(localTs[artId] ?? 0, serverTs.get(artId) ?? 0, any ? 1 : 0);
+    return { holo, mask, border, emboss, any, ts };
+  };
   const q = query.trim().toLowerCase();
   const list = entries.filter((e) => (!q || e.artId.toLowerCase().includes(q) || e.label.toLowerCase().includes(q) || e.tag.toLowerCase().includes(q)) && (!onlyMasked || !!getHoloMaskUrl(e.artId)));
+  const recentList = list.filter((e) => layerOf(e.artId).any).sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts);
+  const todoList = list.filter((e) => !layerOf(e.artId).any);
+
+  const renderPick = (e: Entry, showLayers: boolean) => {
+    const l = layerOf(e.artId);
+    return (
+      <button type="button" key={e.artId} className="hme-pick" onClick={() => setSel(e)}>
+        <img src={artOf(e.artId) ?? summonArt(e.artId)} alt="" loading="lazy" />
+        <b>{e.label}</b>
+        <small>{e.artId}{e.tag ? ' · ' + e.tag : ''}</small>
+        {showLayers && (
+          <span className="hme-layers" aria-label="Completed layers">
+            <i className={l.holo ? 'on' : ''} title="Holo">H</i>
+            <i className={l.mask ? 'on' : ''} title="Mask">M</i>
+            <i className={l.border ? 'on' : ''} title="Border">B</i>
+            <i className={l.emboss ? 'on' : ''} title="Emboss">E</i>
+          </span>
+        )}
+      </button>
+    );
+  };
 
   if (!sel) return (
     <section className="adm-sec hme">
@@ -607,16 +657,18 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
         <input className="pvp-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search card name or ID…" />
         <button type="button" className={'hm-chip' + (onlyMasked ? ' on' : '')} aria-pressed={onlyMasked} onClick={() => setOnlyMasked((v) => !v)}>Masked</button>
       </div>
-      <div className="hme-grid">
-        {list.map((e) => (
-          <button type="button" key={e.artId} className="hme-pick" onClick={() => setSel(e)}>
-            <img src={artOf(e.artId) ?? summonArt(e.artId)} alt="" loading="lazy" />
-            <b>{e.label}</b>
-            <small>{e.artId}{e.tag ? ' · ' + e.tag : ''}</small>
-            {getHoloMaskUrl(e.artId) && <span className="hme-badge">{savedMasks.has(e.artId) ? 'Masked' : 'Masked · default'}</span>}
-          </button>
-        ))}
-        {list.length === 0 && <p className="hm-note">No cards match.</p>}
+      {recentList.length > 0 && (
+        <div className="hme-sec">
+          <div className="hme-sec-head"><span>Recently Edited</span><b>{recentList.length}</b></div>
+          <div className="hme-slider-row">{recentList.map((e) => renderPick(e, true))}</div>
+        </div>
+      )}
+      <div className="hme-sec">
+        <div className="hme-sec-head"><span>No Custom Layering</span><b>{todoList.length}</b></div>
+        <div className="hme-grid">
+          {todoList.map((e) => renderPick(e, false))}
+          {todoList.length === 0 && <p className="hm-note">{recentList.length > 0 ? 'All matching cards have custom layering.' : 'No cards match.'}</p>}
+        </div>
       </div>
     </section>
   );

@@ -1240,6 +1240,14 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .hme-pick b { font-size: 12px; line-height: 1.2; }
 .hme-pick small { font-size: 10px; opacity: .7; }
 .hme-badge { position: absolute; top: 10px; left: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(232,106,12,.9); color: #fff; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.hme-sec { display: flex; flex-direction: column; gap: 8px; }
+.hme-sec-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,.72); padding-top: 2px; }
+.hme-sec-head b { padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.85); font-size: 10px; }
+.hme-slider-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.hme-slider-row .hme-pick { flex: 0 0 104px; scroll-snap-align: start; }
+.hme-layers { position: absolute; top: 9px; left: 9px; display: flex; gap: 3px; }
+.hme-layers i { font-style: normal; width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font-size: 9px; font-weight: 800; background: rgba(10,12,18,.78); color: rgba(255,255,255,.35); border: 1px solid rgba(255,255,255,.14); }
+.hme-layers i.on { background: rgba(232,106,12,.94); color: #fff; border-color: rgba(255,255,255,.35); }
 
 /* Full-screen single-view mask workspace (zero scroll on iPhone portrait) */
 .hme-ws { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; background: #0b0d10; color: var(--surface-textPrimary, #fff); overflow: hidden;
