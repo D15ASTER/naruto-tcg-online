@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0e14" />
+  <meta name="robots" content="index, follow" />
+  <title>Naruto TCG Card List — Leaders, Characters, EX, Chakra &amp; Summons | Naruto TCG Simulator</title>
+  <meta name="description" content="Full Naruto TCG card list with 35 released cards: Leaders, Characters, EX Characters, Chakra, and Summon cards with colors, stats, traits, and effect text." />
+  <link rel="canonical" href="https://narutotcgonline.com/cards/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Naruto TCG Simulator" />
+  <meta property="og:url" content="https://narutotcgonline.com/cards/" />
+  <meta property="og:title" content="Naruto TCG Card List — Leaders, Characters, EX, Chakra &amp; Summons | Naruto TCG Simulator" />
+  <meta property="og:description" content="Full Naruto TCG card list with 35 released cards: Leaders, Characters, EX Characters, Chakra, and Summon cards with colors, stats, traits, and effect text." />
+  <meta property="og:image" content="https://narutotcgonline.com/icon-512.png?v=4" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Naruto TCG Card List — Leaders, Characters, EX, Chakra &amp; Summons | Naruto TCG Simulator" />
+  <meta name="twitter:description" content="Full Naruto TCG card list with 35 released cards: Leaders, Characters, EX Characters, Chakra, and Summon cards with colors, stats, traits, and effect text." />
+  <meta name="twitter:image" content="https://narutotcgonline.com/icon-512.png?v=4" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=4" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "Naruto TCG Card List",
+  "url": "https://narutotcgonline.com/cards/",
+  "description": "List of 35 released Naruto TCG cards in the Naruto TCG Simulator."
+}
+  </script>
+  <style>
+    :root { --bg: #0b0e14; --card: #121722; --border: rgba(255,255,255,.08); --accent: #e86a0c; --accent-2: #ff9a4d; --text: #eef1f6; --muted: #a3abbb; --faint: rgba(255,255,255,.45); }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 400 15px/1.65 Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    a { color: var(--accent-2); }
+    .nav { position: sticky; top: 0; z-index: 5; background: rgba(11,14,20,.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); padding-top: env(safe-area-inset-top); }
+    .nav-in { max-width: 760px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+    .nav-in::-webkit-scrollbar { display: none; }
+    .nav a { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 10px; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600; border: 1px solid transparent; }
+    .nav a[aria-current="page"] { color: var(--text); border-color: var(--border); background: var(--card); }
+    .nav a.play { margin-left: auto; background: var(--accent); color: #fff; font-weight: 700; }
+    main { max-width: 760px; margin: 0 auto; padding: 22px 18px max(32px, env(safe-area-inset-bottom)); }
+    .eyebrow { margin: 0 0 6px; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    h1 { margin: 0 0 14px; font-size: 30px; line-height: 1.15; letter-spacing: -.01em; }
+    h2 { margin: 34px 0 10px; font-size: 21px; line-height: 1.3; }
+    h3 { margin: 20px 0 6px; font-size: 16px; line-height: 1.35; }
+    p, li, td, dd { color: #cfd5e0; }
+    p b, li b, td b, dd b { color: var(--text); }
+    ul, ol { padding-left: 22px; margin: 8px 0; }
+    li { margin: 6px 0; }
+    .lead, .qa, .card, .step { padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+    .lead p, .qa p { margin: 0; }
+    .step { margin: 12px 0; }
+    .step h3 { margin-top: 0; color: var(--text); }
+    .step h3 .n { color: var(--accent); margin-right: 8px; font-variant-numeric: tabular-nums; }
+    .step ul { margin-bottom: 0; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 420px; }
+    th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+    th { color: var(--text); font-weight: 700; background: rgba(232,106,12,.10); }
+    tr:last-child td { border-bottom: 0; }
+    td:first-child { color: var(--text); font-weight: 600; white-space: nowrap; }
+    .cta { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; margin: 26px 0 6px; padding: 0 26px; border-radius: 14px; background: var(--accent); color: #fff; font-weight: 800; font-size: 16px; text-decoration: none; box-shadow: 0 8px 24px rgba(232,106,12,.28); }
+    .cta:active { transform: scale(.98); }
+    .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+    .toc a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); text-decoration: none; font-size: 13px; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 620px) { .grid { grid-template-columns: 1fr 1fr; } }
+    .card h3 { margin: 0 0 4px; }
+    .meta { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+    .pill { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--border); }
+    .red { color: #ff7a6b; border-color: rgba(255,122,107,.35); } .blue { color: #6fb1ff; border-color: rgba(111,177,255,.35); } .green { color: #6fdc9a; border-color: rgba(111,220,154,.35); }
+    .stats { margin: 0 0 6px; font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .stats span { margin-right: 12px; } .stats small { color: var(--muted); font-weight: 600; margin-right: 3px; }
+    .traits { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+    .fx { margin: 4px 0 0; font-size: 14px; }
+    .fx b { color: var(--accent-2); font-weight: 600; }
+    .qa { margin: 12px 0; }
+    .qa h2 { margin: 0 0 6px; font-size: 17px; }
+    footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border); }
+    footer p { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--faint); }
+    footer nav a { margin-right: 14px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header class="nav"><nav class="nav-in" aria-label="Site"><a href="/" class="play">Play Free Now</a><a href="/how-to-play/" class="">How to Play</a><a href="/cards/" class="" aria-current="page">Cards</a><a href="/faq/" class="">FAQ</a></nav></header>
+  <main>
+    <p class="eyebrow">Naruto TCG Card List</p>
+    <h1>Naruto TCG Cards</h1>
+    <section class="lead">
+      <p>The Naruto TCG Simulator currently includes <b>35 released cards</b>: 3 Leaders, 16 Characters, 4 EX Characters, 9 Chakra cards, and 3 Summon cards. Each entry below lists the card's color, type, stats (DMG, POW, HP or LIFE), traits, and effect text.</p>
+    </section>
+    <ul class="toc"><li><a href="#leaders">Leaders (3)</a></li><li><a href="#characters">Characters (16)</a></li><li><a href="#ex">EX Characters (4)</a></li><li><a href="#chakra">Chakra Cards (9)</a></li><li><a href="#summon">Summon Cards (3)</a></li></ul>
+
+    <section id="leaders">
+      <h2>Leaders (3)</h2>
+      
+      <div class="grid">
+      <article class="card">
+        <h3>Naruto Uzumaki</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">Leader</span><span class="pill">Leader</span></p>
+        <p class="stats"><span><small>LIFE</small>20</span><span><small>DMG</small>1</span><span><small>POW</small>3</span></p>
+        <p class="traits">Traits: Wind, Jinchuriki, Hidden Leaf Village, Team 7</p>
+        <p class="fx"><b>[Activate: Main]</b> Flip 1 of your CHAKRA face-down and choose 1 Character: The chosen card gets +3 power during this turn.</p>
+        <p class="fx"><b>[Recovery]</b> If it is the second turn or later, rest this card and flip all of your CHAKRA face-up.</p>
+      </article>
+      <article class="card">
+        <h3>Sasuke Uchiha</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">Leader</span><span class="pill">Leader</span></p>
+        <p class="stats"><span><small>LIFE</small>20</span><span><small>DMG</small>1</span><span><small>POW</small>3</span></p>
+        <p class="traits">Traits: Fire, Lightning, Uchiha Clan, The Taka</p>
+        <p class="fx"><b>[Activate: Main / Once Per Turn]</b> Draw 1 card and place 1 card from your hand on top of your deck.</p>
+        <p class="fx"><b>[Recovery]</b> If it is the second turn or later, rest this card and flip all of your CHAKRA face-up.</p>
+      </article>
+      <article class="card">
+        <h3>Gaara</h3>
+        <p class="meta"><span class="pill green">Green</span><span class="pill">Leader</span><span class="pill">Leader</span></p>
+        <p class="stats"><span><small>LIFE</small>20</span><span><small>DMG</small>1</span><span><small>POW</small>3</span></p>
+        <p class="traits">Traits: Wind, Earth, Hidden Sand Village, The Five Kage</p>
+        <p class="fx"><b>[Activate: Main / Once Per Turn]</b> Flip 1 of your CHAKRA cards face-down: If you have 1 or fewer Characters, set your Summon card as active.</p>
+        <p class="fx"><b>[Recovery]</b> From your second turn or later, rest this card and flip all of your CHAKRA cards face-up.</p>
+      </article>
+      </div>
+    </section>
+
+    <section id="characters">
+      <h2>Characters (16)</h2>
+      
+      <div class="grid">
+      <article class="card">
+        <h3>Choji Akimichi</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">Character</span><span class="pill">Rare</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>7</span><span><small>HP</small>3</span></p>
+        <p class="traits">Traits: Taijutsu, Hidden Leaf Village, Team 10</p>
+        <p class="fx"><b>[Support · Cost 1] Expansion Jutsu</b> (Quick): Choose 1 Character: Summon this card, and the chosen card&#x27;s power is doubled during this turn.</p>
+      </article>
+      <article class="card">
+        <h3>Naruto Uzumaki</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">Character</span><span class="pill">Rare</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>5</span><span><small>HP</small>4</span></p>
+        <p class="traits">Traits: Special, Jinchuriki, Hidden Leaf Village, Team 7</p>
+        <p class="fx"><b>[Support · Cost 2] Rasengan</b> (During Your Main): K.O. all Characters.</p>
+      </article>
+      <article class="card">
+        <h3>Jiraiya</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">Character</span><span class="pill">Special</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>7</span><span><small>HP</small>4</span></p>
+        <p class="traits">Traits: Fire, The Legendary Sannin, Hidden Leaf Village</p>
+        <p class="fx"><b>[Support · Cost 2] Fire Style: Toad Flame Bombs</b> (During Your Opponent&#x27;s Attack): Choose up to 2 rested Characters: K.O. the chosen cards.</p>
+      </article>
+      <article class="card">
+        <h3>Minato Namikaze</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">Character</span><span class="pill">Super Rare</span></p>
+        <p class="stats"><span><small>DMG</small>2</span><span><small>POW</small>8</span><span><small>HP</small>8</span></p>
+        <p class="traits">Traits: Wind, Lightning, The Five Kage, Hidden Leaf Village</p>
+        <p class="fx"><b>[Your Turn]</b> If this Character has 10 or more power, this Character gains [Rush]. (This card can attack on the turn in which it is summoned.)</p>
+      </article>
+      <article class="card">
+        <h3>Shikamaru Nara</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">Character</span><span class="pill">Common</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>6</span><span><small>HP</small>4</span></p>
+        <p class="traits">Traits: Special, Hidden Leaf Village, Team 10</p>
+        <p class="fx"><b>[Support · Cost 1] Shadow Possession Jutsu</b> (During Your Opponent&#x27;s Attack): Summon this card and interrupt that attack.</p>
+      </article>
+      <article class="card">
+        <h3>Kakashi Hatake</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">Character</span><span class="pill">Rare</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>7</span><span><small>HP</small>4</span></p>
+        <p class="traits">Traits: Lightning, Hidden Leaf Village, Team 7</p>
+        <p class="fx"><b>[Support · Cost 1] Lightning Blade</b> (Support Activated): Negate that card. Then, reduce your life by 2.</p>
+      </article>
+      <article class="card">
+        <h3>Karin</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">Character</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>4</span><span><small>HP</small>6</span></p>
+        <p class="traits">Traits: Special, The Taka</p>
+        <p class="fx"><b>[Support · Cost 1] Hurry up and bite me!</b> (During Your Opponent&#x27;s Attack): Summon this card and you gain 2 Life.</p>
+      </article>
+      <article class="card">
+        <h3>Ino Yamanaka</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">Character</span><span class="pill">Common</span></p>
+        <p class="stats"><span><small>DMG</small>2</span><span><small>POW</small>5</span><span><small>HP</small>8</span></p>
+        <p class="traits">Traits: Special, Hidden Leaf Village, Team 10</p>
+        <p class="fx"><b>[Activate: Main / Once Per Turn]</b> If you have [Shikamaru Nara] and [Choji Akimichi] on the field, your [Ino Yamanaka], [Shikamaru Nara], and [Choji Akimichi] all gain [Rush] and +5 power/+1 damage during this turn. (This card can attack on the turn in which it is summoned.)</p>
+      </article>
+      <article class="card">
+        <h3>Itachi Uchiha</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">Character</span><span class="pill">Super Rare</span></p>
+        <p class="stats"><span><small>DMG</small>2</span><span><small>POW</small>8</span><span><small>HP</small>8</span></p>
+        <p class="traits">Traits: Fire, Illusion, Uchiha Clan, Akatsuki</p>
+        <p class="fx"><b>[On Summon]</b> Choose 1 Leader or Character: Reveal the top card of your deck, and if the revealed card has the {Uchiha Clan} type, the selected card cannot attack during your opponent&#x27;s next turn.</p>
+      </article>
+      <article class="card">
+        <h3>Sasuke Uchiha</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">Character</span><span class="pill">Rare</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>4</span><span><small>HP</small>5</span></p>
+        <p class="traits">Traits: Lightning, Uchiha Clan</p>
+        <p class="fx"><b>[Support · Cost 2] Chidori: One Thousand Birds</b> (During Your Main): K.O. all Characters.</p>
+      </article>
+      <article class="card">
+        <h3>Shisui Uchiha</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">Character</span><span class="pill">Rare</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>5</span><span><small>HP</small>6</span></p>
+        <p class="traits">Traits: Illusion, Uchiha Clan, Hidden Leaf Village</p>
+        <p class="fx"><b>[Support · Cost 1] Koto Amatsukami</b> (Support Activated): Negate that card. Then, from this turn until the end of your next turn&#x27;s End Phase, you cannot turn your CHAKRA face-up.</p>
+      </article>
+      <article class="card">
+        <h3>Orochimaru</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">Character</span><span class="pill">Super Rare</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>4</span><span><small>HP</small>7</span></p>
+        <p class="traits">Traits: Special, The Legendary Sannin, Village Hidden in the Sound</p>
+        <p class="fx"><b>[Support · Cost 2] Striking Shadow Snake</b> (During Your Opponent&#x27;s Attack): Choose up to 2 rested Characters: K.O. the chosen cards.</p>
+      </article>
+      <article class="card">
+        <h3>Hinata Hyuga</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">Character</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>5</span><span><small>HP</small>5</span></p>
+        <p class="traits">Traits: Hyuga Clan, Hidden Leaf Village, Team 8</p>
+        <p class="fx"><b>[Support · Cost 1] [8-TRIGRAM] Air Palm</b> (During Opponents Attack): Choose 1 non-EX Character: K.O. the chosen card.</p>
+      </article>
+      <article class="card">
+        <h3>Jugo</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">Character</span><span class="pill">Common</span></p>
+        <p class="stats"><span><small>DMG</small>2</span><span><small>POW</small>9</span><span><small>HP</small>7</span></p>
+        <p class="traits">Traits: Special, The Taka</p>
+        <p class="fx"><b>[When Attacking]</b> Reveal the top card of your deck, and if the revealed card is a [Sasuke Uchiha] or {The Taka} type card other than an EX Character, summon that card.</p>
+      </article>
+      <article class="card">
+        <h3>Sakura Haruno</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">Character</span><span class="pill">Rare</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>6</span><span><small>HP</small>4</span></p>
+        <p class="traits">Traits: Taijutsu, Hidden Leaf Village, Team 7</p>
+        <p class="fx"><b>[Support · Cost 1] Cha!</b> (During Your Opponent&#x27;s Attack): Choose 1 Character: Return the chosen card to the owner&#x27;s hand.</p>
+      </article>
+      <article class="card">
+        <h3>Suigetsu Hozuki</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">Character</span></p>
+        <p class="stats"><span><small>DMG</small>1</span><span><small>POW</small>5</span><span><small>HP</small>5</span></p>
+        <p class="traits">Traits: Water, The Taka</p>
+        <p class="fx"><b>[Support · Cost 1] Water Transformation Jutsu</b> (Quick): Choose 1 Character: Summon this card, and the chosen card will not be affected by your opponent&#x27;s Support effects during this turn.</p>
+      </article>
+      </div>
+    </section>
+
+    <section id="ex">
+      <h2>EX Characters (4)</h2>
+      
+      <div class="grid">
+      <article class="card">
+        <h3>Naruto Uzumaki</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">EX Character</span><span class="pill">Super Rare</span></p>
+        <p class="stats"><span><small>DMG</small>3</span><span><small>POW</small>11</span><span><small>HP</small>10</span></p>
+        <p class="traits">Traits: Wind, Jinchuriki, Hidden Leaf Village, Team 7</p>
+        <p class="fx">Cannot be summoned normally.</p>
+        <p class="fx"><b>[Summon Requirements]</b> Place 1 of your Characters and 1 of your Characters with 10 or more power in your trash.</p>
+        <p class="fx"><b>[Rush]</b> (This card can attack on the turn in which it is played.)</p>
+        <p class="fx"><b>[On Summon]</b> Summon up to 1 [Naruto Uzumaki] from your deck or trash with its effects negated.</p>
+      </article>
+      <article class="card">
+        <h3>Gamabunta</h3>
+        <p class="meta"><span class="pill red">Red</span><span class="pill">EX Character</span><span class="pill">Common</span></p>
+        <p class="stats"><span><small>DMG</small>2</span><span><small>POW</small>10</span><span><small>HP</small>8</span></p>
+        <p class="traits">Traits: Water, Toad, Mount Myoboku</p>
+        <p class="fx">Cannot be summoned normally.</p>
+        <p class="fx"><b>[Summon Requirements]</b> Place 1 of your Characters with 10 or more power in your trash.</p>
+        <p class="fx"><b>[On Summon]</b> Summon 1 non-EX [Naruto Uzumaki], [Jiraiya], or [Minato Namikaze] Character from your trash.</p>
+      </article>
+      <article class="card">
+        <h3>Sasuke Uchiha</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">EX Character</span><span class="pill">Super Rare</span></p>
+        <p class="stats"><span><small>DMG</small>3</span><span><small>POW</small>10</span><span><small>HP</small>11</span></p>
+        <p class="traits">Traits: Fire, Lightning, Uchiha Clan, The Taka</p>
+        <p class="fx">Cannot be summoned normally.</p>
+        <p class="fx"><b>[Summon Requirements]</b> Place 1 of your Characters and 1 of your {The Taka} type Characters in your trash.</p>
+        <p class="fx"><b>[Rush]</b> (This card can attack on the turn in which it is summoned.)</p>
+        <p class="fx"><b>[On Summon]</b> Choose 1 Character: K.O. the chosen card.</p>
+      </article>
+      <article class="card">
+        <h3>Manda</h3>
+        <p class="meta"><span class="pill blue">Blue</span><span class="pill">EX Character</span><span class="pill">Rare</span></p>
+        <p class="stats"><span><small>DMG</small>2</span><span><small>POW</small>8</span><span><small>HP</small>10</span></p>
+        <p class="traits">Traits: Special, Snake</p>
+        <p class="fx">Cannot be summoned normally.</p>
+        <p class="fx"><b>[Summon Requirements]</b> Place 1 of your Characters in your trash.</p>
+        <p class="fx"><b>[On Summon]</b> Reveal the top card of your deck, and if the revealed card is a non-EX Character, summon that card.</p>
+      </article>
+      </div>
+    </section>
+
+    <section id="chakra">
+      <h2>Chakra Cards (9)</h2>
+      <p>Includes promo and alternate-art versions. These are resources kept outside your deck.</p>
+      <div class="grid">
+      <article class="card">
+        <h3>Chakra Card</h3>
+        <p class="traits">Card No. C-001</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Chakra</span></p>
+        
+        
+        <p class="fx">When using Chakra, turn this card face-down.</p>
+      </article>
+      <article class="card">
+        <h3>Chakra Card (Promo)</h3>
+        <p class="traits">Card No. CP-001</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Chakra</span></p>
+        
+        
+        <p class="fx">When using Chakra, turn this card face-down.</p>
+      </article>
+      <article class="card">
+        <h3>Chakra Card (Promo Alt Art 1)</h3>
+        <p class="traits">Card No. CP-001-CON</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Chakra</span></p>
+        
+        
+        <p class="fx">When using Chakra, turn this card face-down.</p>
+      </article>
+      <article class="card">
+        <h3>Chakra Card (Promo Alt Art 2)</h3>
+        <p class="traits">Card No. CP-001-YANKEES</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Chakra</span></p>
+        
+        
+        <p class="fx">When using Chakra, turn this card face-down.</p>
+      </article>
+      <article class="card">
+        <h3>Chakra Card (Naruto Uzumaki)</h3>
+        <p class="traits">Card No. PCC0-C-001</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Chakra</span><span class="pill">Promo</span></p>
+        
+        
+        <p class="fx">When using Chakra, turn this card face-down.</p>
+      </article>
+      <article class="card">
+        <h3>Chakra Card (Promo)</h3>
+        <p class="traits">Card No. PCC0-C-002</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Chakra</span><span class="pill">Promo</span></p>
+        
+        
+        <p class="fx">When using Chakra, turn this card face-down.</p>
+      </article>
+      <article class="card">
+        <h3>Chakra Card (Promo)</h3>
+        <p class="traits">Card No. PCC0-C-003</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Chakra</span><span class="pill">Promo</span></p>
+        
+        
+        <p class="fx">When using Chakra, turn this card face-down.</p>
+      </article>
+      <article class="card">
+        <h3>Chakra Card (Promo)</h3>
+        <p class="traits">Card No. PCC0-C-004</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Chakra</span><span class="pill">Promo</span></p>
+        
+        
+        <p class="fx">When using Chakra, turn this card face-down.</p>
+      </article>
+      <article class="card">
+        <h3>Chakra Card (Promo)</h3>
+        <p class="traits">Card No. PCC0-C-005</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Chakra</span><span class="pill">Promo</span></p>
+        
+        
+        <p class="fx">When using Chakra, turn this card face-down.</p>
+      </article>
+      </div>
+    </section>
+
+    <section id="summon">
+      <h2>Summon Cards (3)</h2>
+      <p>Includes promo and alternate-art versions. These are resources kept outside your deck.</p>
+      <div class="grid">
+      <article class="card">
+        <h3>Summon Card (Promo)</h3>
+        <p class="traits">Card No. PCC0-S-001</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Summon</span><span class="pill">Promo</span></p>
+        
+        
+        <p class="fx">You may rest this card to summon a Character card.</p>
+      </article>
+      <article class="card">
+        <h3>Summon Card</h3>
+        <p class="traits">Card No. S-001</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Summon</span></p>
+        
+        
+        <p class="fx">You may rest this card to summon a Character card.</p>
+      </article>
+      <article class="card">
+        <h3>Summon Card -Jump Festa 2027 Ver.-</h3>
+        <p class="traits">Card No. SP-001</p>
+        <p class="meta"><span class="pill ">Colorless</span><span class="pill">Summon</span></p>
+        
+        
+        <p class="fx">You may rest this card to summon a Character card.</p>
+      </article>
+      </div>
+    </section>
+
+    <p>New to the game? Read <a href="/how-to-play/">how to play the Naruto TCG</a>.</p>
+    <a class="cta" href="/">Open Interactive Card Gallery</a>
+    <footer>
+      <nav aria-label="Footer"><a href="/">Play</a><a href="/how-to-play/">How to Play</a><a href="/cards/">Cards</a><a href="/faq/">FAQ</a><a href="/privacy/">Privacy Policy</a></nav>
+      <p>Unofficial, non-commercial fan-made simulator. Not affiliated with, endorsed, or sponsored by Bandai Co., Ltd., Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All Naruto characters, card artwork, names, and trademarks belong to their respective owners.</p>
+      <p><a href="https://narutotcgonline.com/">narutotcgonline.com</a></p>
+    </footer>
+  </main>
+</body>
+</html>

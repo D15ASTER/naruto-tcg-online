@@ -1,0 +1,5 @@
+# narutotcgonline.com — open to all search engines and AI discovery crawlers
+User-agent: *
+Allow: /
+
+Sitemap: https://narutotcgonline.com/sitemap.xml
