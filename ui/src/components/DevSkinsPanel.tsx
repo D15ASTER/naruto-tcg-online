@@ -28,6 +28,7 @@ export function DevSkinsPanel() {
 
   const items = useMemo<PreviewItem[]>(() => {
     const out: PreviewItem[] = [];
+    const customLeaderEntries: typeof out = [];
     for (const c of CARDS) {
       const src = c.type === 'summon' ? summonArt(c.id) : artOf(c.id);
       if (!src) continue;
@@ -43,15 +44,22 @@ export function DevSkinsPanel() {
         if (isGoldHoloId(skinId)) continue;
         const skinSrc = artOf(skinId);
         if (!skinSrc) continue;
-        out.push({
+        const entry = {
           id: skinId,
-          name: `${baseName} (Alt Art)`,
+          name: CUSTOM_ALT_LEADER_SKINS.has(skinId) ? `${baseName} (Custom)` : `${baseName} (Alt Art)`,
           src: skinSrc,
           card: c,
           cat,
           color: c.color ?? undefined,
-        });
+        };
+        if (CUSTOM_ALT_LEADER_SKINS.has(skinId)) customLeaderEntries.push(entry);
+        else out.push(entry);
       }
+    }
+    if (customLeaderEntries.length) {
+      const lastLeaderIdx = out.reduce((idx, x, i) => (x.cat === 'LEADERS' ? i : idx), -1);
+      if (lastLeaderIdx >= 0) out.splice(lastLeaderIdx + 1, 0, ...customLeaderEntries);
+      else out.push(...customLeaderEntries);
     }
     const seen = new Set(out.map((x) => x.id));
     for (const u of UNRELEASED_CARDS) {

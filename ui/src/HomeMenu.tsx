@@ -782,10 +782,18 @@ const idPrefix = (id: string) => (shownId(id) ? id + ' · ' : '');
 const ALT_OF = Object.fromEntries(Object.entries(CARD_SKIN_OPTIONS).flatMap(([base, alts]) => alts.map((a) => [a, base])));
 /** Gallery entries: each card followed immediately by its Alt Art / Manga Alt Art variants (moved, never duplicated). */
 type GalleryEntry = { key: string; card: CardData; base: CardData; art: string };
-const GALLERY: GalleryEntry[] = CARDS.filter((c) => !ALT_OF[c.id]).flatMap((c) => [
-  { key: c.id, card: c, base: c, art: c.id },
-  ...(CARD_SKIN_OPTIONS[c.id] ?? []).map((v) => ({ key: v, card: CARDS.find((x) => x.id === v) ?? c, base: c, art: v })),
-]);
+const GALLERY: GalleryEntry[] = (() => {
+  const customLeaders: GalleryEntry[] = [];
+  const entries = CARDS.filter((c) => !ALT_OF[c.id]).flatMap((c) => {
+    const skins = (CARD_SKIN_OPTIONS[c.id] ?? []).map((v) => ({ key: v, card: CARDS.find((x) => x.id === v) ?? c, base: c, art: v }));
+    customLeaders.push(...skins.filter((s) => CUSTOM_ALT_LEADER_SKINS.has(s.art)));
+    return [{ key: c.id, card: c, base: c, art: c.id }, ...skins.filter((s) => !CUSTOM_ALT_LEADER_SKINS.has(s.art))];
+  });
+  const lastLeaderIdx = entries.reduce((idx, e, i) => (e.base.type === 'leader' ? i : idx), -1);
+  if (lastLeaderIdx >= 0 && customLeaders.length) entries.splice(lastLeaderIdx + 1, 0, ...customLeaders);
+  else entries.push(...customLeaders);
+  return entries;
+})();
 /** Full-art Extra Summon illustrations (not in cards.json) shown under Summon Cards, presented as the base Summon card. */
 const SUMMON_ALT_GALLERY: GalleryEntry[] = SUMMON_ALTS.map((id) => {
   const card = { ...requireCard('S-001'), id, name: { en: assetDisplayName(id), fr: null, ja: null } };
