@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { CARDS, type CardData } from '../../../data/cards';
-import { artOf, summonArt, SUMMON_ALTS } from '../lib/art';
+import { artOf, summonArt, SUMMON_ALTS, UNRELEASED_CARDS, useCustomCards } from '../lib/art';
 import { getCardDisplayName } from '../lib/siteConfig';
 import { DEV_SKIN_OPTIONS, getActiveDevSkin, setActiveDevSkin, subscribeDevSkin, type DevSkinId } from '../lib/devSkins';
 import { NarutoHoloCard } from './NarutoHoloCard';
 import { CloseIcon } from './Icons';
 
-type FilterTab = 'ALL' | 'LEADERS' | 'CHARACTERS' | 'EX' | 'CHAKRA' | 'SUMMON';
+type FilterTab = 'ALL' | 'LEADERS' | 'UNRELEASED' | 'CHARACTERS' | 'EX' | 'CHAKRA' | 'SUMMON';
 
 interface PreviewItem {
   id: string;
@@ -22,6 +22,7 @@ export function DevSkinsPanel() {
   const [tab, setTab] = useState<FilterTab>('ALL');
   const [query, setQuery] = useState('');
   const [sel, setSel] = useState<PreviewItem | null>(null);
+  const customCards = useCustomCards();
 
   useEffect(() => subscribeDevSkin(() => setSkin(getActiveDevSkin())), []);
 
@@ -38,12 +39,28 @@ export function DevSkinsPanel() {
         : 'EX';
       out.push({ id: c.id, name: getCardDisplayName(c), src, card: c, cat, color: c.color ?? undefined });
     }
+    const seen = new Set(out.map((x) => x.id));
+    for (const u of UNRELEASED_CARDS) {
+      if (seen.has(u.id)) continue;
+      const src = artOf(u.id) ?? summonArt(u.id);
+      if (!src) continue;
+      seen.add(u.id);
+      out.push({ id: u.id, name: getCardDisplayName(u), src, card: u, cat: 'UNRELEASED', color: u.color ?? undefined });
+    }
+    for (const cc of customCards) {
+      if (seen.has(cc.id)) continue;
+      const src = artOf(cc.id) ?? summonArt(cc.id);
+      if (!src) continue;
+      seen.add(cc.id);
+      out.push({ id: cc.id, name: cc.name, src, cat: 'UNRELEASED' });
+    }
     for (const sId of SUMMON_ALTS) {
+      if (seen.has(sId)) continue;
       const src = summonArt(sId);
       if (src) out.push({ id: sId, name: sId.replace(/-/g, ' '), src, cat: 'SUMMON' });
     }
     return out;
-  }, []);
+  }, [customCards]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -84,7 +101,7 @@ export function DevSkinsPanel() {
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-        {(['ALL', 'LEADERS', 'CHARACTERS', 'EX', 'CHAKRA', 'SUMMON'] as const).map((t) => (
+        {(['ALL', 'LEADERS', 'UNRELEASED', 'CHARACTERS', 'EX', 'CHAKRA', 'SUMMON'] as const).map((t) => (
           <button
             key={t}
             type="button"
