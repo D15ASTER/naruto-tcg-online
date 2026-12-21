@@ -1016,9 +1016,6 @@ button:not(.card):not(:disabled):active { transform: scale(.97); }
 .adm-title svg { width: 22px; height: 22px; color: var(--brand-primary); }
 .adm-title h2 { margin: 0; font: 800 17px/1.1 'Poppins', sans-serif; letter-spacing: .02em; }
 .adm-title small { font-size: 11.5px; color: var(--surface-textMuted); }
-.adm-tabs { display: flex; gap: 4px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.07); overflow-x: auto; scrollbar-width: none; }
-.adm-tabs button { flex: none; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: var(--surface-textSecondary); font: 700 12px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .07em; text-transform: uppercase; cursor: pointer; }
-.adm-tabs button.on { background: rgba(232,106,12,.18); border-color: rgba(232,106,12,.5); color: #ffb36b; }
 .adm-msg { margin: 10px 16px 0; }
 .adm-ok { padding: 8px 12px; border-radius: 10px; background: rgba(34,197,94,.14); border: 1px solid rgba(34,197,94,.4); color: #86efac; font-size: 12.5px; }
 .adm-body { flex: 1; overflow-y: auto; padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 16px; }
@@ -1533,3 +1530,15 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .frame.home.lobby .hm-admin-ico svg { width: 20px; height: 20px; }
 /* Masking tab: 4 brush tools (Gloss/Emboss moved to their own tabs). */
 .hme-tool-row { grid-template-columns: repeat(4, 1fr); }
+
+/* ---------- Admin Portal: full menu landing + section header ---------- */
+.adm-head { position: relative; }
+.adm-back { display: inline-flex; align-items: center; gap: 2px; min-height: 38px; padding: 0 12px 0 8px; border-radius: var(--r-md); border: 1px solid rgba(232,106,12,.5); background: rgba(232,106,12,.14); color: #ffb36b; font: 700 13px/1 'Poppins', sans-serif; cursor: pointer; }
+.adm-back svg { width: 18px; height: 18px; }
+.adm-sec-title { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; font: 800 17px/1.1 'Poppins', sans-serif; letter-spacing: .02em; white-space: nowrap; }
+.adm-menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adm-menu-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; min-height: 92px; padding: 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.035); color: var(--surface-textPrimary); text-align: left; cursor: pointer; position: relative; }
+.adm-menu-tile:active { border-color: rgba(232,106,12,.6); background: rgba(232,106,12,.1); }
+.adm-menu-tile svg { width: 26px; height: 26px; color: #e86a0c; }
+.adm-menu-tile span { font: 800 15px/1.15 'Poppins', sans-serif; letter-spacing: .01em; }
+.adm-menu-badge { position: absolute; top: 12px; right: 12px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; background: #e86a0c; color: #fff; font: 800 11px/1 'Poppins', sans-serif; }

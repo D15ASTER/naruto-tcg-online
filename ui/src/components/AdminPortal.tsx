@@ -6,7 +6,7 @@ import { apiFetch, type AuthUser, type UserRole } from '../lib/auth';
 import { getSiteData, refreshSiteData, type PublicSiteData, type SiteConfig } from '../lib/siteConfig';
 import { HoloMaskEditor } from './HoloMaskEditor';
 import { CustomCardCreator } from './CustomCardCreator';
-import { CloseIcon, RefreshIcon, ShieldIcon, TrashIcon, UploadIcon } from './Icons';
+import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
 type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'news' | 'bugs' | 'site';
 
@@ -76,7 +76,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 }
 
 export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; onClose: () => void }) {
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab | null>(null); // null = menu
   const [maskArtId, setMaskArtId] = useState<string | undefined>();
   const failMsg = useCallback((m: string) => { setErr(m); setNotice(null); }, []);
   const [busy, setBusy] = useState(false);
@@ -387,46 +387,57 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     finally { setBusy(false); }
   };
 
-  const TABS: readonly [Tab, string][] = [
-    ['overview', 'Overview'],
-    ['users', 'Users'],
-    ['matches', 'Matches'],
-    ['assets', 'Assets & Cards'],
-    ['cards', 'Custom Cards'],
-    ['holo', 'Holo Effects'],
-    ['masks', 'Masking'],
-    ['emboss', 'Embossing'],
-    ['news', 'News'],
-    ['bugs', openBugCount > 0 ? `Bugs (${openBugCount})` : 'Bugs'],
-    ['site', 'Site'],
+  const GROUPS: readonly [string, readonly [Tab, string, typeof ShieldIcon][]][] = [
+    ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['cards', 'Custom Cards', ScrollIcon]]],
+    ['Management', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
   ];
+  const sectionName = GROUPS.flatMap(([, items]) => items).find(([k]) => k === tab)?.[1];
 
   return createPortal(
     <div className="adm-overlay" role="dialog" aria-label="Admin Portal">
       <div className="adm-shell">
         <header className="adm-head">
-          <div className="adm-title">
-            <ShieldIcon />
-            <div>
-              <h2>Site Management / Admin Portal</h2>
-              <small>@{currentUser.username} · narutotcgonline.com</small>
+          {tab === null ? (
+            <div className="adm-title">
+              <ShieldIcon />
+              <div>
+                <h2>Admin Portal</h2>
+                <small>@{currentUser.username} · narutotcgonline.com</small>
+              </div>
             </div>
-          </div>
+          ) : (
+            <>
+              <button type="button" className="adm-back" onClick={() => { setMaskArtId(undefined); setTab(null); setErr(null); setNotice(null); }}><ChevronLeftIcon /> Menu</button>
+              <h2 className="adm-sec-title">{sectionName}</h2>
+            </>
+          )}
           <button type="button" className="sheet-x" aria-label="Close Admin Portal" onClick={onClose}><CloseIcon /></button>
         </header>
 
-        <nav className="adm-tabs" role="tablist">
-          {TABS.map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { if (k !== 'masks') setMaskArtId(undefined); setTab(k); }}>
-              {label}
-            </button>
-          ))}
-        </nav>
+        {tab === null && (
+          <div className="adm-body adm-menu">
+            {GROUPS.map(([group, items]) => (
+              <section key={group} className="adm-sec">
+                <h3>{group}</h3>
+                <div className="adm-menu-grid">
+                  {items.map(([k, label, Icon]) => (
+                    <button key={k} type="button" className="adm-menu-tile" onClick={() => setTab(k)}>
+                      <Icon />
+                      <span>{label}</span>
+                      {k === 'bugs' && openBugCount > 0 && <b className="adm-menu-badge">{openBugCount}</b>}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+
 
         {err && <p className="pvp-err adm-msg" role="alert">{err}</p>}
         {notice && <p className="adm-ok adm-msg" role="status">{notice}</p>}
 
-        <div className="adm-body">
+        {tab !== null && <div className="adm-body">
           {tab === 'overview' && (
             <section className="adm-sec">
               <div className="adm-sec-head">
@@ -734,7 +745,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
               )}
             </section>
           )}
-        </div>
+        </div>}
       </div>
     </div>,
     document.body
