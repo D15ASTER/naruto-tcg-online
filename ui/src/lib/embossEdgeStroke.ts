@@ -1,9 +1,10 @@
 /**
- * Generates a crisp, uniform white-on-transparent raised edge stroke mask for cards with embossing:
- * - Hugs the silhouette of the excluded character artwork (cutout mask boundary)
- * - Traces the card's border frame (either the painted border-foil boundary or a standard inset frame)
- * Rendered through the same `.card__emboss--shadow` + `.card__emboss--ridge` layers so lighting and
- * tilt sheen match the rest of the micro-emboss relief identically.
+ * Merges a card's emboss plate with a fine, micro-emboss-weight raised rim along:
+ * - the excluded character artwork silhouette (cutout mask boundary)
+ * - the card border boundary (painted border-foil boundary when present, else a tight outer frame rim)
+ *
+ * Output is ONE single unified white-on-transparent emboss plate so `.card__emboss--shadow` and
+ * `.card__emboss--ridge` shade the pattern and edge rim together with zero double-stacking or haloing.
  */
 
 const cache = new Map<string, string>();
@@ -23,7 +24,7 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
     return await new Promise<HTMLImageElement>((ok, bad) => {
       const i = new Image();
       i.onload = () => ok(i);
-      i.onerror = () => bad(new Error('mask load failed'));
+      i.onerror = () => bad(new Error('image load failed'));
       i.src = src;
     });
   } finally {
@@ -31,13 +32,14 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
   }
 }
 
-/** Stamp a smooth anti-aliased stroke of radius `r` along every boundary pixel where `bin === targetVal` meets `!targetVal`. */
+/** Stamp a fine anti-aliased hairline ridge of radius `r` along boundary pixels where `bin === targetVal` meets `!targetVal`. */
 function stampBoundaryStroke(
   bin: Uint8Array,
   w: number,
   h: number,
   targetVal: 0 | 1,
   radius: number,
+  peakAlpha: number,
   alphaOut: Uint8Array,
 ) {
   const ir = Math.ceil(radius + 0.5);
@@ -46,7 +48,7 @@ function stampBoundaryStroke(
   for (let dy = -ir; dy <= ir; dy++) {
     for (let dx = -ir; dx <= ir; dx++) {
       const d = Math.hypot(dx, dy);
-      const a = Math.max(0, Math.min(1, (radius + 0.45 - d) * 1.15));
+      const a = Math.max(0, Math.min(1, (radius + 0.35 - d) * 1.25)) * peakAlpha;
       ker[(dy + ir) * kerSize + (dx + ir)] = Math.round(a * 255);
     }
   }
@@ -79,65 +81,80 @@ function stampBoundaryStroke(
   }
 }
 
-export function getCachedEmbossEdgeStroke(maskUrl?: string, borderMaskUrl?: string): string | undefined {
-  return cache.get(`${maskUrl ?? ''}|${borderMaskUrl ?? ''}`);
+export function getCachedUnifiedEmboss(embossUrl: string, maskUrl?: string, borderMaskUrl?: string): string | undefined {
+  return cache.get(`${embossUrl}|${maskUrl ?? ''}|${borderMaskUrl ?? ''}`);
 }
 
-export async function buildEmbossEdgeStroke(maskUrl?: string, borderMaskUrl?: string): Promise<string> {
-  const key = `${maskUrl ?? ''}|${borderMaskUrl ?? ''}`;
+export async function buildUnifiedEmboss(embossUrl: string, maskUrl?: string, borderMaskUrl?: string): Promise<string> {
+  const key = `${embossUrl}|${maskUrl ?? ''}|${borderMaskUrl ?? ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
 
   const W = 630;
   const H = 880;
-  const radius = 2.25; // ~3.6px smooth raised bevel at 630x880 card resolution
-  const alphaOut = new Uint8Array(W * H);
+  const radius = 1.1; // fine ~2px hairline ridge matching the micro-emboss line weight
+  const peakAlpha = 0.88;
 
   const scratch = document.createElement('canvas');
   scratch.width = W;
   scratch.height = H;
   const sctx = scratch.getContext('2d', { willReadFrequently: true })!;
 
-  // 1. Excluded character artwork outline (boundary of cutout where alpha < 128 meets holo alpha >= 128)
-  if (maskUrl) {
-    try {
-      const img = await loadImage(maskUrl);
-      sctx.clearRect(0, 0, W, H);
-      sctx.drawImage(img, 0, 0, W, H);
-      const d = sctx.getImageData(0, 0, W, H).data;
-      const bin = new Uint8Array(W * H);
-      let hasZero = false;
-      let hasOne = false;
-      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-        if (d[i + 3] >= 128) { bin[p] = 1; hasOne = true; }
-        else { hasZero = true; }
-      }
-      if (hasZero && hasOne) {
-        stampBoundaryStroke(bin, W, H, 0, radius, alphaOut);
-      }
-    } catch { /* ignore mask load errors */ }
+  // 1. Start from the card's existing emboss plate alpha
+  const alphaOut = new Uint8Array(W * H);
+  try {
+    const embImg = await loadImage(embossUrl);
+    sctx.clearRect(0, 0, W, H);
+    sctx.drawImage(embImg, 0, 0, W, H);
+    const ed = sctx.getImageData(0, 0, W, H).data;
+    for (let i = 0, p = 0; i < ed.length; i += 4, p++) alphaOut[p] = ed[i + 3];
+  } catch {
+    return embossUrl;
   }
 
-  // 2. Card border raised stroke: use the painted border foil mask's boundary if present, else a clean inset frame
+  // 2. If a border-foil mask exists, subtract its interior from the base emboss pattern first
+  //    (matching Layer 3 No-Emboss), then trace a single fine raised rim along its boundary.
   let drewBorderFromMask = false;
   if (borderMaskUrl) {
     try {
-      const img = await loadImage(borderMaskUrl);
+      const bImg = await loadImage(borderMaskUrl);
       sctx.clearRect(0, 0, W, H);
-      sctx.drawImage(img, 0, 0, W, H);
-      const d = sctx.getImageData(0, 0, W, H).data;
-      const bin = new Uint8Array(W * H);
+      sctx.drawImage(bImg, 0, 0, W, H);
+      const bd = sctx.getImageData(0, 0, W, H).data;
+      const bBin = new Uint8Array(W * H);
       let hasZero = false;
       let hasOne = false;
-      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-        if (d[i + 3] >= 128) { bin[p] = 1; hasOne = true; }
+      for (let i = 0, p = 0; i < bd.length; i += 4, p++) {
+        const a = bd[i + 3];
+        if (a > 0) alphaOut[p] = Math.round(alphaOut[p] * (1 - a / 255));
+        if (a >= 128) { bBin[p] = 1; hasOne = true; }
         else { hasZero = true; }
       }
       if (hasZero && hasOne) {
-        stampBoundaryStroke(bin, W, H, 1, radius, alphaOut);
+        stampBoundaryStroke(bBin, W, H, 1, radius, peakAlpha, alphaOut);
         drewBorderFromMask = true;
       }
-    } catch { /* fall back to standard inset border frame */ }
+    } catch { /* fall back to tight outer rim */ }
+  }
+
+  // 3. Excluded character artwork hairline rim (max-blended into the exact same single emboss plate)
+  if (maskUrl) {
+    try {
+      const mImg = await loadImage(maskUrl);
+      sctx.clearRect(0, 0, W, H);
+      sctx.drawImage(mImg, 0, 0, W, H);
+      const md = sctx.getImageData(0, 0, W, H).data;
+      const mBin = new Uint8Array(W * H);
+      let hasZero = false;
+      let hasOne = false;
+      for (let i = 0, p = 0; i < md.length; i += 4, p++) {
+        if (md[i + 3] >= 128) { mBin[p] = 1; hasOne = true; }
+        else { hasZero = true; }
+      }
+      if (hasZero && hasOne) {
+        stampBoundaryStroke(mBin, W, H, 0, radius, peakAlpha, alphaOut);
+      }
+    } catch { /* ignore mask load error */ }
   }
 
   const out = document.createElement('canvas');
@@ -157,22 +174,23 @@ export async function buildEmbossEdgeStroke(maskUrl?: string, borderMaskUrl?: st
   }
   octx.putImageData(imgData, 0, 0);
 
+  // 4. If no painted border mask exists, add a subtle hairline rim right along the outer card edge
   if (!drewBorderFromMask) {
-    const insetX = Math.round(W * 0.032);
-    const insetY = Math.round(H * 0.024);
-    const cornerR = Math.round(W * 0.034);
-    octx.strokeStyle = 'rgba(255,255,255,0.92)';
-    octx.lineWidth = radius * 1.55;
+    const inset = 10;
+    const cornerR = 18;
+    octx.strokeStyle = 'rgba(255,255,255,0.85)';
+    octx.lineWidth = 2;
     octx.beginPath();
     if (typeof octx.roundRect === 'function') {
-      octx.roundRect(insetX, insetY, W - insetX * 2, H - insetY * 2, cornerR);
+      octx.roundRect(inset, inset, W - inset * 2, H - inset * 2, cornerR);
     } else {
-      octx.rect(insetX, insetY, W - insetX * 2, H - insetY * 2);
+      octx.rect(inset, inset, W - inset * 2, H - inset * 2);
     }
     octx.stroke();
   }
 
-  const url = out.toDataURL('image/png');
+  const webp = out.toDataURL('image/webp', 0.92);
+  const url = webp.startsWith('data:image/webp') ? webp : out.toDataURL('image/png');
   if (cache.size >= MAX_CACHE) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
