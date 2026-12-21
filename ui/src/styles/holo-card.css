@@ -101,17 +101,31 @@
   background-position: center, var(--background-x) var(--background-y), var(--background-x) var(--background-y);
 }
 
-/* Super Rare: chakra-gold + rainbow diagonal diffraction with sparkle */
-.naruto-holo-card[data-rarity='super-rare'] { --shine-strength: .5; }
+/* Super Rare: clean metallic silver-pearl & champagne-gold diagonal foil beams (no heavy rainbow or glitter) */
+.naruto-holo-card[data-rarity='super-rare'] { --shine-strength: .54; }
 .naruto-holo-card[data-rarity='super-rare'] .card__shine,
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='super-rare'] {
   background-image:
-    var(--holo-sparkle),
-    repeating-linear-gradient(110deg, #ffd45c 0 2.5%, rgba(0,0,0,.38) 3.5% 5.5%, var(--holo-rainbow) 8% 13.5%, rgba(0,0,0,.38) 15% 17.5%),
-    linear-gradient(110deg, transparent 20%, rgba(255,200,80,.7) 40%, rgba(255,240,190,.8) 50%, rgba(255,200,80,.7) 60%, transparent 80%);
-  background-blend-mode: overlay, exclusion, normal;
-  background-size: 72px 72px, 300% 300%, 200% 200%;
-  background-position: center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
+    repeating-linear-gradient(116deg,
+      rgba(0,0,0,.46) 0% 10%,
+      rgba(195,212,230,.38) 16%,
+      rgba(255,252,244,.86) 20%,
+      rgba(255,228,158,.68) 23.5%,
+      rgba(182,198,216,.30) 28%,
+      rgba(0,0,0,.48) 34% 48%,
+      rgba(255,232,170,.42) 54%,
+      rgba(255,255,255,.82) 57.5%,
+      rgba(200,220,240,.44) 61.5%,
+      rgba(0,0,0,.46) 68% 100%),
+    linear-gradient(132deg,
+      rgba(0,0,0,.32) 0%,
+      rgba(220,234,250,.28) 34%,
+      rgba(255,250,236,.64) 50%,
+      rgba(255,224,148,.30) 66%,
+      rgba(0,0,0,.32) 100%);
+  background-blend-mode: screen, normal;
+  background-size: 280% 280%, 220% 220%;
+  background-position: var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
 }
 
 /* Secret Rare / Alt Art / Manga Alt Art / Promo: dual opposing etched micro-ridges + glitter, intense gold/prismatic dodge, hover glow */
