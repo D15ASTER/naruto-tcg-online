@@ -215,7 +215,7 @@ export function App() {
   const skinProps = (id: string, owner: PlayerId) => {
     const c = owner === YOU ? cosmetics : owner === AI ? oppCosmetics : null;
     if (c?.cardSkins?.[id]) return { src: cardArtFor(id, c), skin: cardDisplayId(id, c) };
-    return id === 'ST03-001' ? { skin: id } : {};
+    return {};
   };
   const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
   useEffect(() => {

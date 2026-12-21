@@ -621,7 +621,7 @@ function DeckEditor({ deck, onSave, onCancel }: { deck: CustomDeck; onSave: (d: 
       <div className="db-leaders" role="radiogroup" aria-label="Leader">
         {LEADERS.map((l) => (
           <button type="button" role="radio" aria-checked={d.leaderId === l.id} key={l.id} className={'db-leader ' + (d.leaderId === l.id ? 'on' : '')} onClick={() => setD({ ...d, leaderId: l.id })}>
-            <span className={'db-leader-art' + (l.id === 'ST03-001' ? ' chase foil-alt el-green' : '')}><img src={artOf(l.id)} alt="" /></span><span>{getCardDisplayName(l)}<small>{l.color} Leader</small></span>
+            <span className="db-leader-art"><img src={artOf(l.id)} alt="" /></span><span>{getCardDisplayName(l)}<small>{l.color} Leader</small></span>
           </button>
         ))}
       </div>
@@ -816,7 +816,7 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
       <div className="hm-gallery">
         {list.map(({ key, card, base, art }) => {
           const tier = art !== base.id ? chaseTier(art) : null;
-          const holo = tier ?? (art === 'ST03-001' ? 'alt' : null);
+          const holo = tier;
           return (
             <button type="button" key={key} className={'card ' + (isFoil(card) ? 'foil' : '') + (holo ? chaseFoil(art) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(card, art)} aria-label={(getCardDisplayName(card) ?? key) + (tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
               <NarutoHoloCard card={card} artId={art}><img src={summonArt(art)} alt="" loading="lazy" /></NarutoHoloCard>
