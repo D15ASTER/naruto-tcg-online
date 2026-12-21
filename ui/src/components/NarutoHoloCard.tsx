@@ -89,14 +89,14 @@ export const CHROME_STORAGE_TO_COLORWAY: Record<string, ChromeColorway> = {
   'holospot-gold-shatter': 'obsidian-black',
 };
 
-export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, baseFinishOverride, borderFoilOverride }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | 'gold-holo' | string | 'auto'; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string } | null }) {
+export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, chromeOverride, baseFinishOverride, borderFoilOverride }:
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | 'gold-holo' | string | 'auto'; chromeOverride?: ChromeColorway | null; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string } | null }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
   const adminGloss = glossOverride ?? getHoloGlossOverride(artId ?? card?.id ?? '');
-  const chromeColorway: ChromeColorway | undefined = adminGloss && adminGloss !== 'auto' ? CHROME_STORAGE_TO_COLORWAY[adminGloss] : undefined;
-  const gold = adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId));
+  const chromeColorway: ChromeColorway | undefined = chromeOverride ?? (adminGloss && adminGloss !== 'auto' ? CHROME_STORAGE_TO_COLORWAY[adminGloss] : undefined);
+  const gold = !chromeOverride && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId)));
   const effId = (artId ?? card?.id ?? '').toUpperCase();
   const lowName = (card?.name?.en ?? '').toLowerCase();
   const swirlKind = gold

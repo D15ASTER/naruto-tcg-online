@@ -8,7 +8,8 @@ import { expandCounts, type StarterDeck } from '../../data/starter-decks';
 import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck } from './lib/decks';
 import { onCardActionVfx, battleCues, type VfxKind, type BattleCue } from './vfx/hooks';
 import { chaseFoil, chaseTier } from './RarityDemo';
-import { NarutoHoloCard } from './components/NarutoHoloCard';
+import { NarutoHoloCard, type ChromeColorway } from './components/NarutoHoloCard';
+import { getActiveDevSkin, subscribeDevSkin, type DevSkinId } from './lib/devSkins';
 import * as sfx from './lib/sfx';
 import type { AiDifficulty } from '../../engine';
 
@@ -128,14 +129,14 @@ function eventText(e: GameEvent | undefined, you: PlayerId, oppName: string): st
   return [who, verb, name].filter(Boolean).join(' ');
 }
 
-function Card({ id, className = '', onClick, style, back, backSrc, src, skin, children }:
-  { id: string; className?: string; onClick?: (e: { currentTarget: Element }) => void; style?: CSSProperties; back?: boolean; backSrc?: string; src?: string; skin?: string; children?: ReactNode }) {
+function Card({ id, className = '', onClick, style, back, backSrc, src, skin, chromeOverride, children }:
+  { id: string; className?: string; onClick?: (e: { currentTarget: Element }) => void; style?: CSSProperties; back?: boolean; backSrc?: string; src?: string; skin?: string; chromeOverride?: ChromeColorway | null; children?: ReactNode }) {
   const isHidden = back || id === REDACTED_CARD_ID;
   const c = isHidden ? undefined : getCard(id);
   return (
     <button type="button" className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') + ' ' : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
       onClick={onClick} aria-label={isHidden ? 'Face-down card' : c?.name.en ?? id}>
-      {isHidden ? <span className="back" style={{ backgroundImage: 'url(' + (backSrc ?? cardBackArt('character')) + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} /> : <NarutoHoloCard card={c} artId={skin ?? id}><img src={src ?? artOf(id)} alt="" draggable={false} /></NarutoHoloCard>}
+      {isHidden ? <span className="back" style={{ backgroundImage: 'url(' + (backSrc ?? cardBackArt('character')) + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} /> : <NarutoHoloCard card={c} artId={skin ?? id} chromeOverride={chromeOverride}><img src={src ?? artOf(id)} alt="" draggable={false} /></NarutoHoloCard>}
       {children}
     </button>
   );
@@ -150,6 +151,9 @@ export function App() {
   const [mode, setMode] = useState<'solo' | 'pvp'>('solo');
   const [pvp, setPvp] = useState<PvpSession>(INITIAL_PVP_SESSION);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [devSkin, setDevSkin] = useState<DevSkinId | null>(getActiveDevSkin);
+  useEffect(() => subscribeDevSkin(() => setDevSkin(getActiveDevSkin())), []);
+  const activeDevSkin: ChromeColorway | null = authUser?.role === 'admin' ? devSkin : null;
   const [siteData, setSiteData] = useState<PublicSiteData>(getSiteData);
   const [authReady, setAuthReady] = useState(() => !getSessionToken()); // guests resolve instantly
   const [lockAuth, setLockAuth] = useState(false);
@@ -214,8 +218,9 @@ export function App() {
   const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics) : oppCosmetics && owner === AI ? cardDisplayId(id, oppCosmetics) : id);
   const skinProps = (id: string, owner: PlayerId) => {
     const c = owner === YOU ? cosmetics : owner === AI ? oppCosmetics : null;
-    if (c?.cardSkins?.[id]) return { src: cardArtFor(id, c), skin: cardDisplayId(id, c) };
-    return {};
+    const chrome = owner === YOU ? activeDevSkin : null;
+    if (c?.cardSkins?.[id]) return { src: cardArtFor(id, c), skin: cardDisplayId(id, c), chromeOverride: chrome };
+    return chrome ? { chromeOverride: chrome } : {};
   };
   const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
   useEffect(() => {
@@ -477,9 +482,9 @@ export function App() {
     return (
       <div className={'resbar ' + p + (s.activePlayer === p ? ' active' : '') + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')}>
         <div className="chakra-strip" aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
-          {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : oppCosmetics?.chakra ? artOf(oppCosmetics.chakra) : undefined} back={!c.faceUp} backSrc={cardBackArt('chakra')} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
+          {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : oppCosmetics?.chakra ? artOf(oppCosmetics.chakra) : undefined} chromeOverride={p === YOU ? activeDevSkin : null} back={!c.faceUp} backSrc={cardBackArt('chakra')} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
         </div>
-        <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : oppCosmetics?.summon ? summonArt(oppCosmetics.summon) : undefined} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => fxOn ? setFxSel(null) : !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
+        <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : oppCosmetics?.summon ? summonArt(oppCosmetics.summon) : undefined} chromeOverride={p === YOU ? activeDevSkin : null} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => fxOn ? setFxSel(null) : !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
         <div className="piles">
           {(() => {
             const sid = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
@@ -749,7 +754,7 @@ export function App() {
           <div className="scrim" onClick={() => setSel(null)}>
             <div className="inspector" role="dialog" aria-label={getCardDisplayName(selCard)} onClick={(e) => e.stopPropagation()}>
               <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : selCard.id) + ' el-' + (selCard.color ?? 'red')} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
-                <NarutoHoloCard active card={selCard} artId={sel.zone === 'summon' ? (sel.owner === YOU ? cosmetics.summon : oppCosmetics?.summon ?? selCard.id) : sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : oppCosmetics ? cardDisplayId(selCard.id, oppCosmetics) : selCard.id}><img src={sel.owner === YOU ? (sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)) : oppCosmetics ? (sel.zone === 'summon' ? summonArt(oppCosmetics.summon) : cardArtFor(selCard.id, oppCosmetics)) : artOf(selCard.id)} alt={getCardDisplayName(selCard)} /></NarutoHoloCard>
+                <NarutoHoloCard active card={selCard} chromeOverride={sel.owner === YOU ? activeDevSkin : null} artId={sel.zone === 'summon' ? (sel.owner === YOU ? cosmetics.summon : oppCosmetics?.summon ?? selCard.id) : sel.owner === YOU ? cardDisplayId(selCard.id, cosmetics) : oppCosmetics ? cardDisplayId(selCard.id, oppCosmetics) : selCard.id}><img src={sel.owner === YOU ? (sel.zone === 'summon' ? summonArt(cosmetics.summon) : cardArtFor(selCard.id, cosmetics)) : oppCosmetics ? (sel.zone === 'summon' ? summonArt(oppCosmetics.summon) : cardArtFor(selCard.id, oppCosmetics)) : artOf(selCard.id)} alt={getCardDisplayName(selCard)} /></NarutoHoloCard>
               </div>
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>
                 {selActs.length > 0 && <div className="actions">

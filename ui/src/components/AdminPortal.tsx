@@ -6,9 +6,10 @@ import { apiFetch, type AuthUser, type UserRole } from '../lib/auth';
 import { getSiteData, refreshSiteData, type PublicSiteData, type SiteConfig } from '../lib/siteConfig';
 import { HoloMaskEditor } from './HoloMaskEditor';
 import { CustomCardCreator } from './CustomCardCreator';
+import { DevSkinsPanel } from './DevSkinsPanel';
 import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'news' | 'bugs' | 'site';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'news' | 'bugs' | 'site';
 
 interface AdminBugReport {
   id: string;
@@ -388,7 +389,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
   };
 
   const GROUPS: readonly [string, readonly [Tab, string, typeof ShieldIcon][]][] = [
-    ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['cards', 'Custom Cards', ScrollIcon]]],
+    ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['devskins', 'Dev Skins', SparklesIcon], ['cards', 'Custom Cards', ScrollIcon]]],
     ['Management', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
   ];
   const sectionName = GROUPS.flatMap(([, items]) => items).find(([k]) => k === tab)?.[1];
@@ -438,6 +439,8 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
         {notice && <p className="adm-ok adm-msg" role="status">{notice}</p>}
 
         {tab !== null && <div className="adm-body">
+          {tab === 'devskins' && <DevSkinsPanel />}
+
           {tab === 'overview' && (
             <section className="adm-sec">
               <div className="adm-sec-head">
