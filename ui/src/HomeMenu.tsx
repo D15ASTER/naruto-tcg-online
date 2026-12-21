@@ -800,10 +800,20 @@ const SUMMON_ALT_GALLERY: GalleryEntry[] = SUMMON_ALTS.map((id) => {
   return { key: id, card, base: card, art: id };
 });
 const UNRELEASED_GALLERY: GalleryEntry[] = UNRELEASED_CARDS.map((c) => ({ key: c.id, card: c, base: c, art: c.id }));
+const GALLERY_SECTIONS: readonly (readonly [string, string])[] = [
+  ['leader', 'Leaders'],
+  ['character', 'Characters'],
+  ['ex_character', 'EX'],
+  ['support', 'Support'],
+  ['chakra', 'Chakra'],
+  ['summon', 'Summon Cards'],
+];
 function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: CardData, art: string) => void }) {
   const customCards = useCustomCards();
   const [type, setType] = useState<(typeof TYPES)[number][0] | 'unreleased' | 'custom'>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
+  const [openSec, setOpenSec] = useState<Record<string, boolean>>({});
+  const toggleSec = (k: string) => setOpenSec((s) => ({ ...s, [k]: s[k] === false }));
   const activeType = !isAdmin && (type === 'unreleased' || type === 'custom') ? 'all' : type;
   // Admin-published custom Chakra / Summon cards, presented as their base card type.
   const customGallery: GalleryEntry[] = customCards.map((cc) => {
@@ -816,19 +826,36 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
       (color === 'all' || c.color === color) &&
       (activeType === 'all' || (activeType === 'custom' ? CUSTOM_ALT_LEADER_SKINS.has(art) : activeType === 'ex' ? c.type === 'ex_character' : c.type === activeType)));
   const tabs: readonly (readonly [typeof type, string])[] = isAdmin ? [...TYPES, ['unreleased', 'Unreleased'] as const, ['custom', 'Custom'] as const] : TYPES;
+  const sections: { id: string; label: string; items: GalleryEntry[] }[] = activeType === 'all'
+    ? GALLERY_SECTIONS.map(([id, label]) => ({ id, label, items: list.filter(({ base }) => base.type === id) })).filter((s) => s.items.length > 0)
+    : list.length > 0
+      ? [{ id: activeType, label: tabs.find(([k]) => k === activeType)?.[1] ?? activeType, items: list }]
+      : [];
+  const renderCard = ({ key, card, base, art }: GalleryEntry) => {
+    const tier = art !== base.id ? chaseTier(art) : null;
+    const holo = tier;
+    return (
+      <button type="button" key={key} className={'card ' + (isFoil(card) ? 'foil' : '') + (holo ? chaseFoil(art) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(card, art)} aria-label={(getCardDisplayName(card) ?? key) + (tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
+        <NarutoHoloCard card={card} artId={art}><img src={summonArt(art)} alt="" loading="lazy" /></NarutoHoloCard>
+      </button>
+    );
+  };
   return (
     <>
       <div className="hm-chips">{tabs.map(([k, t]) => <button type="button" key={k} className={'hm-chip ' + (activeType === k ? 'on' : '')} onClick={() => setType(k)}>{t}</button>)}</div>
       <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
       <p className="hm-count">{list.length} cards</p>
-      <div className="hm-gallery">
-        {list.map(({ key, card, base, art }) => {
-          const tier = art !== base.id ? chaseTier(art) : null;
-          const holo = tier;
+      <div className="hm-gallery-sections">
+        {sections.map((sec) => {
+          const open = openSec[sec.id] !== false;
           return (
-            <button type="button" key={key} className={'card ' + (isFoil(card) ? 'foil' : '') + (holo ? chaseFoil(art) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(card, art)} aria-label={(getCardDisplayName(card) ?? key) + (tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
-              <NarutoHoloCard card={card} artId={art}><img src={summonArt(art)} alt="" loading="lazy" /></NarutoHoloCard>
-            </button>
+            <div key={sec.id} className="hme-sec">
+              <button type="button" className="hme-sec-head" aria-expanded={open} onClick={() => toggleSec(sec.id)}>
+                <span><i className="hme-chev">{open ? '▾' : '▸'}</i> {sec.label}</span>
+                <b>{sec.items.length}</b>
+              </button>
+              {open && <div className="hm-gallery">{sec.items.map(renderCard)}</div>}
+            </div>
           );
         })}
       </div>
