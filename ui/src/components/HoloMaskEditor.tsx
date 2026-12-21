@@ -42,9 +42,20 @@ function featherAlpha(src: Uint8ClampedArray, w: number, h: number, r: number): 
   for (let i = 0; i < n; i++) out[i] = Math.max(0, Math.min(255, Math.round(a[i])));
   return out;
 }
-type Gloss = HoloRarity | 'gold-holo' | 'auto';
-const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Base Only)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo']];
-const savedGloss = (artId: string): Gloss => { const v = getHoloGlossOverride(artId); return v && ['common', 'rare', 'super-rare', 'secret-rare', 'gold-holo'].includes(v) ? (v as Gloss) : 'auto'; };
+type Gloss = HoloRarity | 'gold-holo' | 'holospot-prism' | 'holospot-silver-shatter' | 'holospot-vortex' | 'auto';
+const GLOSS_OPTIONS: Array<[Gloss, string]> = [
+  ['auto', 'Auto (Default)'],
+  ['common', 'None (Base Only)'],
+  ['rare', 'Rare Holo'],
+  ['super-rare', 'Super Rare Holo'],
+  ['secret-rare', 'Secret Rare Holo'],
+  ['gold-holo', 'Gold Holo'],
+  ['holospot-prism', 'Heat-Blued Titanium'],
+  ['holospot-silver-shatter', 'Black Chrome'],
+  ['holospot-vortex', 'Damascus Steel'],
+];
+const VALID_GLOSS: string[] = ['common', 'rare', 'super-rare', 'secret-rare', 'gold-holo', 'holospot-prism', 'holospot-silver-shatter', 'holospot-vortex'];
+const savedGloss = (artId: string): Gloss => { const v = getHoloGlossOverride(artId); return v && VALID_GLOSS.includes(v) ? (v as Gloss) : 'auto'; };
 const BASE_FINISH_OPTIONS: Array<[BaseFinish, string]> = [['matte', 'Matte'], ['satin', 'Satin'], ['gloss', 'Gloss'], ['none', 'None (Flat Raw Art)']];
 type Tool = 'cut' | 'restore' | 'wand' | 'pan';
 type Pt = { x: number; y: number };
