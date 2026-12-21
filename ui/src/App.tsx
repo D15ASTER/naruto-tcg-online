@@ -14,7 +14,7 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
-import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
+import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession } from './lib/pvp';
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
@@ -195,7 +195,9 @@ export function App() {
   // Referral lock: Leader Alt Arts (ST01-001 / ST02-001) only render for unlocked accounts; saved picks are kept for when they unlock.
   const altLeadersOk = canUseAltLeaders(authUser) || (!authReady && Boolean(getSessionToken())); // keep saved skins while the session check is pending
   const goldLeadersOk = canUseGoldLeaders(authUser) || (!authReady && Boolean(getSessionToken()));
-  const shownCosmeticsAll = goldLeadersOk ? cosmeticsAll : withoutGoldLeaders(altLeadersOk ? cosmeticsAll : withoutAltLeaders(cosmeticsAll), altLeadersOk);
+  const devOk = authUser?.role === 'admin' || (!authReady && Boolean(getSessionToken()));
+  const baseShownCosmetics = goldLeadersOk ? cosmeticsAll : withoutGoldLeaders(altLeadersOk ? cosmeticsAll : withoutAltLeaders(cosmeticsAll), altLeadersOk);
+  const shownCosmeticsAll = devOk ? baseShownCosmetics : withoutDevSkins(baseShownCosmetics);
   const cosmetics = deckCosmetics(setup.you, shownCosmeticsAll); // the active deck's cosmetics
   const [customDecks, setCustomDecksState] = useState(loadCustomDecks);
   DECKS = allDecks(customDecks.filter((d) => validateDeck(d).ok)); // only legal custom decks are playable

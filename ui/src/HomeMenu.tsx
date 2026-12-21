@@ -12,7 +12,7 @@ import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, type Cosmetics } from './lib/art';
+import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref }
@@ -683,7 +683,8 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
       ))}
     </div>
   );
-  const skinBases = Object.keys(CARD_SKIN_OPTIONS).filter((b) => b === cd.leaderId || cd.counts[b]);
+  const isAdminUser = authUser?.role === 'admin';
+  const skinBases = Object.keys(CARD_SKIN_OPTIONS).filter((b) => (b === cd.leaderId || cd.counts[b]) && CARD_SKIN_OPTIONS[b].some((id) => isAdminUser || !isDevOnlySkin(id)));
   return (<>
   <div className="scrim hm-scrim" onClick={onClose}>
     <div className="hm-sheet tall dc-sheet" role="dialog" aria-label={'Deck cosmetics for ' + cd.name} onClick={(e) => e.stopPropagation()}>
@@ -761,7 +762,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
               <b>{getCardDisplayName(requireCard(base))} <small>{idPrefix(base)}{requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
               <div className="cs-opts">
                 {opt(base, 'Default')}
-                {CARD_SKIN_OPTIONS[base].map((id) => opt(id, (isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
+                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id)).map((id) => opt(id, (isDevOnlySkin(id) ? 'Gold Holo · Dev' : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
               </div>
             </div>
           );
@@ -803,7 +804,7 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   });
   const list = activeType === 'unreleased'
     ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter(({ base: c }) => color === 'all' || c.color === color)
-    : [...GALLERY, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter(({ base: c }) =>
+    : [...GALLERY, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter(({ base: c, art }) => (isAdmin || !isDevOnlySkin(art)) &&
       (color === 'all' || c.color === color) &&
       (activeType === 'all' || (activeType === 'ex' ? c.type === 'ex_character' : c.type === activeType)));
   const tabs: readonly (readonly [typeof type, string])[] = isAdmin ? [...TYPES, ['unreleased', 'Unreleased'] as const] : TYPES;

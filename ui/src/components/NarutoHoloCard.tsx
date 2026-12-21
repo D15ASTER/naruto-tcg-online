@@ -81,6 +81,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   const swirlKind = gold
     ? (effId.startsWith('ST01-001') || effId.includes('NARUTO') || lowName.includes('naruto') ? 'konoha'
       : effId.startsWith('ST02-001') || effId.includes('SASUKE') || lowName.includes('sasuke') ? 'rogue'
+      : effId.startsWith('ST03-001') || effId.includes('GAARA') || lowName.includes('gaara') ? 'gaara'
       : undefined)
     : undefined;
   const gloss = gold ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;

@@ -305,12 +305,28 @@ export const CARD_SKIN_OPTIONS: Record<string, string[]> = {
   'SAMPLE-11': ['SAMPLE-7', 'SAMPLE-3'],
   'N-001': ['ST01-001', 'ST01-001-GOLD'],
   'N-012': ['ST02-001', 'ST02-001-GOLD'],
+  'ST03-001': ['ST03-001-GOLD'],
 };
 /** Referral-locked Leader Alt Arts (ST01-001 Naruto, ST02-001 Sasuke). Character SAMPLE-* skins are never locked. */
 export const ALT_LEADER_SKINS = ['ST01-001', 'ST02-001'];
-/** 5-referral Gold Holo Leader variants of the Alt Art Leaders. */
-export const GOLD_LEADER_SKINS = new Set(['ST01-001-GOLD', 'ST02-001-GOLD']);
+/** 5-referral Gold Holo Leader variants (+ dev-only Gold Gaara). */
+export const GOLD_LEADER_SKINS = new Set(['ST01-001-GOLD', 'ST02-001-GOLD', 'ST03-001-GOLD']);
 export const isGoldHoloId = (id?: string): boolean => !!id && GOLD_LEADER_SKINS.has(id);
+/** Dev/admin-only Leader variants (never shown or unlockable for regular accounts). */
+export const DEV_ONLY_SKINS = new Set(['ST03-001-GOLD']);
+export const isDevOnlySkin = (id?: string): boolean => !!id && DEV_ONLY_SKINS.has(id);
+/** Copy of cosmetics with dev-only skins stripped for non-admin accounts. */
+export function withoutDevSkins(c: Cosmetics): Cosmetics {
+  const strip = (skins?: Record<string, string>) => {
+    if (!skins || !Object.values(skins).some(isDevOnlySkin)) return skins;
+    return Object.fromEntries(Object.entries(skins).filter(([, v]) => !isDevOnlySkin(v)));
+  };
+  const cardSkins = strip(c.cardSkins);
+  let byDeck = c.byDeck;
+  if (byDeck && Object.values(byDeck).some((d) => strip(d.cardSkins) !== d.cardSkins))
+    byDeck = Object.fromEntries(Object.entries(byDeck).map(([k, d]) => [k, { ...d, cardSkins: strip(d.cardSkins) }]));
+  return cardSkins === c.cardSkins && byDeck === c.byDeck ? c : { ...c, cardSkins, byDeck };
+}
 /** Copy of cosmetics with locked Leader Alt Art skins unequipped (global + every per-deck entry). Returns the same object when nothing is locked. */
 export function withoutAltLeaders(c: Cosmetics): Cosmetics {
   const strip = (skins?: Record<string, string>) => {
