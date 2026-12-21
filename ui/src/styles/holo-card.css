@@ -393,6 +393,213 @@
 }
 .reduced-fx .naruto-holo-card[data-foil='gold-holo'] .card__gold-sweep { display: none; }
 
+
+/* ---------- Colored Chrome Colorways (built on the exact 24k Gold Holo liquid-metallic architecture) ---------- */
+.naruto-holo-card[data-foil='chrome'] {
+  --shine-strength: .86;
+  --chrome-shadow: rgba(43, 52, 68, .22);
+  --chrome-mid: rgba(141, 155, 176, .58);
+  --chrome-bright: rgba(226, 232, 240, .96);
+  --chrome-core: rgba(255, 255, 255, 1);
+  --chrome-rim: #e2e8f0;
+  --chrome-rim-dark: rgba(43, 52, 68, .88);
+  --chrome-glow-a: rgba(226, 232, 240, .68);
+  --chrome-glow-b: rgba(148, 163, 184, .42);
+  --chrome-sweep-zero: rgba(203, 213, 225, 0);
+  --chrome-sweep-mid: rgba(226, 232, 240, .36);
+  --chrome-sweep-peak: rgba(255, 255, 255, .68);
+  --chrome-glare-mid: rgba(226, 232, 240, .46);
+  --chrome-glare-soft: rgba(148, 163, 184, .16);
+}
+
+/* 1. Platinum / Sterling Silver Chrome */
+.naruto-holo-card[data-chrome='platinum'] {
+  --chrome-shadow: rgba(43, 52, 68, .24);
+  --chrome-mid: rgba(148, 163, 184, .58);
+  --chrome-bright: rgba(226, 232, 240, .96);
+  --chrome-core: rgba(255, 255, 255, 1);
+  --chrome-rim: #e2e8f0;
+  --chrome-rim-dark: rgba(43, 52, 68, .9);
+  --chrome-glow-a: rgba(226, 232, 240, .68);
+  --chrome-glow-b: rgba(148, 163, 184, .42);
+  --chrome-sweep-zero: rgba(203, 213, 225, 0);
+  --chrome-sweep-mid: rgba(226, 232, 240, .36);
+  --chrome-sweep-peak: rgba(255, 255, 255, .72);
+  --chrome-glare-mid: rgba(226, 232, 240, .48);
+  --chrome-glare-soft: rgba(148, 163, 184, .16);
+}
+
+/* 2. Rose Gold Chrome */
+.naruto-holo-card[data-chrome='rose-gold'] {
+  --chrome-shadow: rgba(94, 33, 48, .24);
+  --chrome-mid: rgba(201, 116, 130, .58);
+  --chrome-bright: rgba(247, 181, 190, .96);
+  --chrome-core: rgba(255, 248, 248, 1);
+  --chrome-rim: #f4a6b2;
+  --chrome-rim-dark: rgba(94, 33, 48, .88);
+  --chrome-glow-a: rgba(244, 166, 178, .68);
+  --chrome-glow-b: rgba(201, 116, 130, .44);
+  --chrome-sweep-zero: rgba(201, 116, 130, 0);
+  --chrome-sweep-mid: rgba(244, 166, 178, .36);
+  --chrome-sweep-peak: rgba(255, 224, 228, .68);
+  --chrome-glare-mid: rgba(247, 181, 190, .46);
+  --chrome-glare-soft: rgba(201, 116, 130, .16);
+}
+
+/* 3. Crimson / Blood Ruby Chrome */
+.naruto-holo-card[data-chrome='crimson-ruby'] {
+  --chrome-shadow: rgba(66, 7, 16, .28);
+  --chrome-mid: rgba(185, 28, 44, .60);
+  --chrome-bright: rgba(255, 86, 102, .95);
+  --chrome-core: rgba(255, 236, 238, 1);
+  --chrome-rim: #ff5c6c;
+  --chrome-rim-dark: rgba(74, 8, 18, .92);
+  --chrome-glow-a: rgba(255, 77, 94, .70);
+  --chrome-glow-b: rgba(185, 28, 44, .46);
+  --chrome-sweep-zero: rgba(185, 28, 44, 0);
+  --chrome-sweep-mid: rgba(255, 86, 102, .36);
+  --chrome-sweep-peak: rgba(255, 210, 216, .66);
+  --chrome-glare-mid: rgba(255, 110, 124, .46);
+  --chrome-glare-soft: rgba(185, 28, 44, .18);
+}
+
+/* 4. Amethyst / Rinnegan Violet Chrome */
+.naruto-holo-card[data-chrome='rinnegan-violet'] {
+  --chrome-shadow: rgba(36, 13, 66, .28);
+  --chrome-mid: rgba(126, 58, 242, .58);
+  --chrome-bright: rgba(196, 138, 255, .96);
+  --chrome-core: rgba(250, 245, 255, 1);
+  --chrome-rim: #c084fc;
+  --chrome-rim-dark: rgba(42, 16, 72, .92);
+  --chrome-glow-a: rgba(192, 132, 252, .70);
+  --chrome-glow-b: rgba(126, 58, 242, .46);
+  --chrome-sweep-zero: rgba(126, 58, 242, 0);
+  --chrome-sweep-mid: rgba(192, 132, 252, .36);
+  --chrome-sweep-peak: rgba(240, 224, 255, .68);
+  --chrome-glare-mid: rgba(204, 152, 255, .46);
+  --chrome-glare-soft: rgba(126, 58, 242, .18);
+}
+
+/* 5. Cobalt / Chidori Sapphire Chrome */
+.naruto-holo-card[data-chrome='chidori-sapphire'] {
+  --chrome-shadow: rgba(10, 29, 74, .28);
+  --chrome-mid: rgba(37, 99, 235, .60);
+  --chrome-bright: rgba(108, 174, 255, .96);
+  --chrome-core: rgba(240, 248, 255, 1);
+  --chrome-rim: #60a5fa;
+  --chrome-rim-dark: rgba(11, 30, 74, .92);
+  --chrome-glow-a: rgba(96, 165, 250, .70);
+  --chrome-glow-b: rgba(37, 99, 235, .46);
+  --chrome-sweep-zero: rgba(37, 99, 235, 0);
+  --chrome-sweep-mid: rgba(96, 165, 250, .36);
+  --chrome-sweep-peak: rgba(224, 242, 255, .68);
+  --chrome-glare-mid: rgba(120, 184, 255, .46);
+  --chrome-glare-soft: rgba(37, 99, 235, .18);
+}
+
+/* 6. Imperial Jade / Emerald Chrome */
+.naruto-holo-card[data-chrome='imperial-jade'] {
+  --chrome-shadow: rgba(5, 51, 37, .28);
+  --chrome-mid: rgba(5, 150, 105, .58);
+  --chrome-bright: rgba(68, 224, 168, .95);
+  --chrome-core: rgba(236, 253, 245, 1);
+  --chrome-rim: #34d399;
+  --chrome-rim-dark: rgba(6, 59, 42, .92);
+  --chrome-glow-a: rgba(52, 211, 153, .66);
+  --chrome-glow-b: rgba(5, 150, 105, .44);
+  --chrome-sweep-zero: rgba(5, 150, 105, 0);
+  --chrome-sweep-mid: rgba(52, 211, 153, .36);
+  --chrome-sweep-peak: rgba(209, 250, 229, .68);
+  --chrome-glare-mid: rgba(86, 228, 176, .46);
+  --chrome-glare-soft: rgba(5, 150, 105, .18);
+}
+
+/* 7. Obsidian / Black Pearl Chrome */
+.naruto-holo-card[data-chrome='obsidian-black'] {
+  --chrome-shadow: rgba(6, 8, 12, .56);
+  --chrome-mid: rgba(48, 56, 72, .62);
+  --chrome-bright: rgba(196, 206, 220, .94);
+  --chrome-core: rgba(255, 255, 255, 1);
+  --chrome-rim: #cbd5e1;
+  --chrome-rim-dark: rgba(6, 8, 12, .96);
+  --chrome-glow-a: rgba(203, 213, 225, .46);
+  --chrome-glow-b: rgba(30, 41, 59, .58);
+  --chrome-sweep-zero: rgba(30, 41, 59, 0);
+  --chrome-sweep-mid: rgba(148, 163, 184, .34);
+  --chrome-sweep-peak: rgba(248, 250, 252, .70);
+  --chrome-glare-mid: rgba(203, 213, 225, .42);
+  --chrome-glare-soft: rgba(15, 23, 42, .26);
+}
+
+/* Shared Gold-Holo-grade colored chrome shader */
+.naruto-holo-card[data-foil='chrome'] .card__shine:not(.card__shine--secondary) {
+  display: block;
+  background-image:
+    repeating-linear-gradient(118deg,
+      var(--chrome-shadow) 0% 14%,
+      var(--chrome-mid) 20%,
+      var(--chrome-bright) 24%,
+      var(--chrome-core) 27%,
+      var(--chrome-bright) 30%,
+      var(--chrome-mid) 35%,
+      var(--chrome-shadow) 42% 60%,
+      var(--chrome-bright) 66%,
+      var(--chrome-core) 68.5%,
+      var(--chrome-bright) 71%,
+      var(--chrome-shadow) 78% 100%),
+    linear-gradient(62deg,
+      var(--chrome-shadow) 0%,
+      var(--chrome-mid) 30%,
+      var(--chrome-bright) 50%,
+      var(--chrome-mid) 70%,
+      var(--chrome-shadow) 100%);
+  background-blend-mode: screen, normal;
+  background-size: 320% 320%, 240% 240%;
+  background-position:
+    var(--background-x) var(--background-y),
+    calc(100% - var(--background-y)) var(--background-x);
+  mix-blend-mode: overlay;
+  filter: brightness(calc((var(--pointer-from-center) * .28) + .64)) contrast(1.56) saturate(1.22);
+}
+.naruto-holo-card[data-foil='chrome']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine:not(.card__shine--secondary) {
+  opacity: calc(var(--card-opacity) * var(--shine-strength, .86) * (0.68 + 0.32 * min(1, var(--pointer-from-center) * 1.8)));
+}
+.naruto-holo-card[data-foil='chrome'] .card__glare:not(.card__glare--matte) {
+  background:
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      var(--chrome-core) 0%,
+      var(--chrome-glare-mid) 15%,
+      var(--chrome-glare-soft) 32%,
+      transparent 52%),
+    linear-gradient(122deg, transparent 34%, var(--chrome-glare-mid) 47%, var(--chrome-core) 50%, var(--chrome-glare-mid) 53%, transparent 66%);
+  background-size: 100% 100%, 240% 240%;
+  background-position: 50% 50%, var(--background-x) var(--background-y);
+  mix-blend-mode: overlay;
+}
+.naruto-holo-card[data-foil='chrome']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare:not(.card__glare--matte) {
+  opacity: calc(var(--card-opacity) * .72 * (0.45 + 0.55 * min(1, var(--pointer-from-center) * 1.75)));
+}
+.card > .naruto-holo-card[data-foil='chrome'], .insp-art > .naruto-holo-card[data-foil='chrome'],
+.foil-alt > .naruto-holo-card[data-foil='chrome'], .insp-art.foil-alt > .naruto-holo-card[data-foil='chrome'] {
+  animation: none;
+  box-shadow: 0 0 0 2px var(--chrome-rim), 0 0 0 3.5px var(--chrome-rim-dark), 0 0 14px var(--chrome-glow-a), 0 0 32px var(--chrome-glow-b), 0 14px 32px rgba(0,0,0,.72);
+}
+.naruto-holo-card[data-foil='chrome'] .card__gold-sweep {
+  position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; overflow: hidden;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  transition: opacity .25s ease;
+}
+.naruto-holo-card[data-foil='chrome'] .card__gold-sweep::before {
+  content: ''; position: absolute; top: -40%; bottom: -40%; left: -60%; width: 55%;
+  background: linear-gradient(90deg, var(--chrome-sweep-zero) 0%, var(--chrome-sweep-mid) 26%, var(--chrome-sweep-peak) 50%, var(--chrome-sweep-mid) 74%, var(--chrome-sweep-zero) 100%);
+  transform: translate3d(-120%, 0, 0) skewX(-24deg);
+  animation: gold-holo-sweep 5.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.naruto-holo-card[data-foil='chrome'].is-interacting .card__gold-sweep { opacity: 0; }
+.naruto-holo-card[data-foil='chrome'].is-interacting .card__gold-sweep::before { animation: none; }
+.reduced-fx .naruto-holo-card[data-foil='chrome'] .card__gold-sweep { display: none; }
+
 /* ---------- Micro-embossed relief layer (top of the stack: sculpts the colors/foil beneath it, Mew-style) ---------- */
 .naruto-holo-card .card__emboss {
   position: absolute;
