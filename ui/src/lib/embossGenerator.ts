@@ -4,7 +4,24 @@
  * catch iridescent metallic light via `.card__emboss` in holo-card.css.
  */
 
-export type EmbossStyle = 'mew-dual' | 'contours' | 'guilloche' | 'sunburst' | 'diagonal' | 'hex';
+export type EmbossStyle =
+  | 'mew-dual'
+  | 'contours'
+  | 'guilloche'
+  | 'sunburst'
+  | 'diagonal'
+  | 'hex'
+  | 'dashed-radial'
+  | 'crystal'
+  | 'speedlines'
+  | 'linen'
+  | 'lightning'
+  | 'vortex'
+  | 'sand'
+  | 'flames'
+  | 'seigaiha'
+  | 'asanoha';
+
 export type EmbossZone = 'both' | 'holo' | 'cutout';
 
 export const EMBOSS_STYLES: Array<[EmbossStyle, string]> = [
@@ -14,6 +31,16 @@ export const EMBOSS_STYLES: Array<[EmbossStyle, string]> = [
   ['sunburst', 'Radial Etch'],
   ['diagonal', 'Micro-Ribs'],
   ['hex', 'Filigree Grid'],
+  ['dashed-radial', 'Micro-Dashed Radial'],
+  ['crystal', 'Shattered Crystal Facets'],
+  ['speedlines', 'Manga Speedlines'],
+  ['linen', 'Brushed Cross-Linen'],
+  ['lightning', 'Lightning Crackle'],
+  ['vortex', 'Chakra Vortex'],
+  ['sand', 'Sand Dunes & Wind'],
+  ['flames', 'Flame Ribbons'],
+  ['seigaiha', 'Seigaiha Scales'],
+  ['asanoha', 'Asanoha Star Lattice'],
 ];
 
 export interface EmbossOptions {
@@ -37,6 +64,14 @@ export function randomEmbossOptions(current: EmbossOptions): EmbossOptions {
 const EW = 630;
 const EH = 880;
 
+/** Fast deterministic hash in [0, 1) for integer grid cells. */
+function hash2(ix: number, iy: number, seed: number): number {
+  let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+  h = (h ^ (h >>> 13)) >>> 0;
+  h = Math.imul(h, 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 /** Fast 2-pass Chamfer distance transform (returns pixel distance to nearest boundary for every pixel). */
 function computeSignedDistance(mask: Uint8Array, w: number, h: number): { dist: Float32Array; hasCutout: boolean } {
   const n = w * h;
@@ -44,7 +79,6 @@ function computeSignedDistance(mask: Uint8Array, w: number, h: number): { dist: 
   const INF = 1e6;
   let cutCount = 0;
 
-  // Detect boundary pixels where mask value flips between 0 and 1.
   for (let y = 0; y < h; y++) {
     const row = y * w;
     for (let x = 0; x < w; x++) {
@@ -63,7 +97,6 @@ function computeSignedDistance(mask: Uint8Array, w: number, h: number): { dist: 
   const hasCutout = cutCount > 40 && cutCount < n - 40;
   if (!hasCutout) return { dist, hasCutout: false };
 
-  // Forward pass
   for (let y = 0; y < h; y++) {
     const row = y * w;
     for (let x = 0; x < w; x++) {
@@ -78,7 +111,6 @@ function computeSignedDistance(mask: Uint8Array, w: number, h: number): { dist: 
       dist[i] = d;
     }
   }
-  // Backward pass
   for (let y = h - 1; y >= 0; y--) {
     const row = y * w;
     for (let x = w - 1; x >= 0; x--) {
@@ -94,6 +126,106 @@ function computeSignedDistance(mask: Uint8Array, w: number, h: number): { dist: 
     }
   }
   return { dist, hasCutout: true };
+}
+
+/** Draw crisp branching lightning bolts + parallel shockwave ticks directly on Canvas 2D. */
+function drawLightningPlate(
+  ctx: CanvasRenderingContext2D,
+  maskBin: Uint8Array,
+  opts: EmbossOptions,
+  rng: () => number,
+) {
+  ctx.clearRect(0, 0, EW, EH);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#ffffff';
+
+  const boltCount = 5 + Math.round(opts.density * 1.4);
+  const jag = 10 + opts.warp * 3.8;
+  const rad = (opts.angle * Math.PI) / 180;
+  const dirX = Math.cos(rad);
+  const dirY = Math.sin(rad);
+
+  const traceBolt = (
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    width: number,
+    depth: number,
+  ) => {
+    const steps = depth === 0 ? 18 : 9;
+    const pts: Array<[number, number]> = [[x0, y0]];
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const offset = (rng() - 0.5) * jag * (depth === 0 ? 1.4 : 0.75);
+      pts.push([x0 + dx * t + nx * offset, y0 + dy * t + ny * offset]);
+    }
+    pts.push([x1, y1]);
+
+    // Primary bolt
+    ctx.globalAlpha = depth === 0 ? 0.96 : 0.72;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.stroke();
+
+    // Fine parallel electric echo ridge
+    if (depth === 0) {
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = Math.max(1, width * 0.45);
+      const shift = 4.5 + rng() * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0] + nx * shift, pts[0][1] + ny * shift);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] + nx * shift, pts[i][1] + ny * shift);
+      ctx.stroke();
+
+      // Secondary branches
+      for (let i = 2; i < pts.length - 2; i += 3) {
+        if (rng() < 0.65) {
+          const [bx, by] = pts[i];
+          const bAng = Math.atan2(dy, dx) + (rng() < 0.5 ? 1 : -1) * (0.45 + rng() * 0.65);
+          const bLen = 55 + rng() * 145;
+          traceBolt(bx, by, bx + Math.cos(bAng) * bLen, by + Math.sin(bAng) * bLen, Math.max(1.1, width * 0.55), 1);
+        }
+      }
+    }
+  };
+
+  for (let b = 0; b < boltCount; b++) {
+    const startEdge = b % 2 === 0;
+    const x0 = startEdge ? rng() * EW : (rng() < 0.5 ? -20 : EW + 20);
+    const y0 = startEdge ? (rng() < 0.5 ? -20 : EH + 20) : rng() * EH;
+    const span = 520 + rng() * 480;
+    const spread = (rng() - 0.5) * 1.1;
+    const bx = Math.cos(rad + spread) * dirX + (rng() - 0.5) * 0.8;
+    const by = Math.sin(rad + spread) * dirY + (rng() - 0.5) * 0.8;
+    const norm = Math.hypot(bx, by) || 1;
+    const x1 = x0 + (bx / norm) * span * (x0 > EW * 0.5 ? -1 : 1);
+    const y1 = y0 + (by / norm) * span * (y0 > EH * 0.5 ? -1 : 1);
+    traceBolt(x0, y0, x1, y1, 2.2 + rng() * 1.6, 0);
+  }
+  ctx.globalAlpha = 1;
+
+  // Apply zone mask (holo / cutout / both)
+  const zone = opts.zone ?? 'both';
+  if (zone !== 'both') {
+    const img = ctx.getImageData(0, 0, EW, EH);
+    const out = img.data;
+    for (let p = 0; p < EW * EH; p++) {
+      const inHolo = maskBin[p] === 1;
+      if ((zone === 'holo' && !inHolo) || (zone === 'cutout' && inHolo)) {
+        out[p * 4 + 3] = 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
 }
 
 /** Generate a 630x880 white-on-transparent micro-embossed foil plate data URL. */
@@ -113,6 +245,16 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
     maskBin.fill(1);
   }
 
+  // Deterministic PRNG from seed so each tap of Random creates a distinct engraved design within the same style
+  let st = (opts.seed + 1337) >>> 0;
+  const rng = () => { st = (Math.imul(st, 1664525) + 1013904223) >>> 0; return st / 4294967296; };
+
+  if (opts.style === 'lightning') {
+    drawLightningPlate(ctx, maskBin, opts, rng);
+    const webp = c.toDataURL('image/webp', 0.92);
+    return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png');
+  }
+
   const needDist = opts.style === 'mew-dual' || opts.style === 'contours';
   const { dist, hasCutout } = needDist ? computeSignedDistance(maskBin, EW, EH) : { dist: null, hasCutout: false };
 
@@ -126,9 +268,7 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
   const ca = Math.cos(rad);
   const sa = Math.sin(rad);
   const warpAmp = opts.warp * 0.65;
-  // Deterministic PRNG from seed so each tap of Random creates a distinct engraved design within the same style
-  let st = (opts.seed + 1337) >>> 0;
-  const rng = () => { st = (Math.imul(st, 1664525) + 1013904223) >>> 0; return st / 4294967296; };
+
   const ph1 = rng() * Math.PI * 2;
   const ph2 = rng() * Math.PI * 2;
   const ph3 = rng() * Math.PI * 2;
@@ -144,25 +284,35 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
   const cy = EH * (0.18 + rng() * 0.64);
   const rayMult = 0.6 + rng() * 0.9;
   const contourRipple = (0.3 + rng() * 1.1) * (warpAmp * 0.35);
+  const seedInt = (opts.seed + 7919) | 0;
+  const zone = opts.zone ?? 'both';
+
+  // Style-specific constants hoisted outside pixel loop
+  const dashedRays = Math.round(28 + opts.density * 6); // density 6 -> 64 rays
+  const dashedRingFreq = (Math.PI * 2) / (3.4 + (10 - opts.warp) * 0.32);
+  const crystalCell = 128 - opts.warp * 7.5; // larger warp -> smaller, denser shards
+  const speedRays = 42 + opts.density * 14;
+  const speedClear = 0.20 + opts.warp * 0.034;
+  const vortexArms = 3 + Math.round(opts.density * 0.7);
+  const vortexTwist = 0.014 + opts.warp * 0.0042;
+  const seigaihaR = pitch * (2.6 + (opts.angle / 180) * 1.8);
+  const asanohaS = pitch * 3.1;
 
   for (let y = 0; y < EH; y++) {
     const row = y * EW;
     for (let x = 0; x < EW; x++) {
       const p = row + x;
       const inHolo = maskBin[p] === 1;
-      const zone = opts.zone ?? 'both';
       if ((zone === 'holo' && !inHolo) || (zone === 'cutout' && inHolo)) continue;
       let v = 0; // -1..1 ridge wave
 
       if (opts.style === 'mew-dual') {
         if (hasCutout && !inHolo) {
-          // Inside character silhouette: concentric ridges hugging outline with subtle seed variation
           const d = dist![p];
           const rip = Math.sin(x * fC + ph3) * Math.cos(y * fC + ph2) * contourRipple;
           v = Math.sin((d + rip) * freq * 1.12 + ph1 * 0.35);
           if (d < 2.5) v = 0.85;
         } else {
-          // Background: randomized engraved guilloché wave + swirl pocket interference
           const rx = x * ca - y * sa;
           const ry = x * sa + y * ca;
           const sdx = x - swirlX, sdy = y - swirlY;
@@ -200,8 +350,7 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
         const ry = x * sa + y * ca;
         const shimmer = Math.sin(ry * fA + ph1) * (warpAmp * 1.1) + Math.cos(rx * fB + ph2) * (warpAmp * 0.6);
         v = Math.sin((rx + shimmer) * freq * 1.15);
-      } else {
-        // hex / geometric filigree with seed-varied scale, rotation, and wave warp
+      } else if (opts.style === 'hex') {
         const s = pitch * (1.7 + crossMix * 0.9);
         const wx = Math.sin(y * fA + ph1) * (warpAmp * 0.4);
         const wy = Math.cos(x * fB + ph2) * (warpAmp * 0.4);
@@ -212,6 +361,138 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
         const g3 = Math.abs(Math.sin((rx * 0.5 - ry * 0.866) * Math.PI + ph3 * 0.2));
         const edge = Math.min(g1, Math.min(g2, g3));
         v = edge < 0.18 ? 1 - edge * 5.5 : -0.6;
+      } else if (opts.style === 'dashed-radial') {
+        // 1:1 Leader signature micro-dashed radial plate (crisp rays sliced by concentric rings)
+        const dx = x - EW * 0.5;
+        const dy = y - EH * 0.48;
+        const r = Math.hypot(dx, dy);
+        const th = Math.atan2(dy, dx);
+        const ray = Math.sin(th * dashedRays + rad);
+        const ring = Math.sin(r * dashedRingFreq);
+        v = Math.min(ray, ring);
+      } else if (opts.style === 'crystal') {
+        // 3x3 jittered Voronoi crystal shards, each with its own micro-hatch angle
+        const gx = Math.floor(x / crystalCell);
+        const gy = Math.floor(y / crystalCell);
+        let d1 = 1e9;
+        let d2 = 1e9;
+        let bestX = 0;
+        let bestY = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const nx = gx + ox;
+            const ny = gy + oy;
+            const px = (nx + 0.12 + hash2(nx, ny, seedInt) * 0.76) * crystalCell;
+            const py = (ny + 0.12 + hash2(nx, ny, seedInt + 97) * 0.76) * crystalCell;
+            const dd = Math.hypot(x - px, y - py);
+            if (dd < d1) {
+              d2 = d1;
+              d1 = dd;
+              bestX = nx;
+              bestY = ny;
+            } else if (dd < d2) {
+              d2 = dd;
+            }
+          }
+        }
+        if (d2 - d1 < 2.2) {
+          v = 0.92;
+        } else {
+          const shardAng = hash2(bestX, bestY, seedInt + 211) * Math.PI + rad;
+          const proj = x * Math.cos(shardAng) - y * Math.sin(shardAng);
+          v = Math.sin(proj * freq * 1.15);
+        }
+      } else if (opts.style === 'speedlines') {
+        // Manga action speedlines: dense around outer border, clean focus clear around center
+        const dx = (x - EW * 0.5) / (EW * 0.5);
+        const dy = (y - EH * 0.44) / (EH * 0.5);
+        const rNorm = Math.hypot(dx, dy);
+        const th = Math.atan2(dy, dx);
+        const primary = Math.sin(th * speedRays + rad);
+        const vary = Math.sin(th * (speedRays * 0.37) + ph1) * 0.35 + Math.cos(th * 13 + ph2) * 0.25;
+        const edgeFade = Math.max(0, Math.min(1, (rNorm - speedClear) * 2.2));
+        v = (primary + vary) * edgeFade - (1 - edgeFade) * 0.8;
+      } else if (opts.style === 'linen') {
+        // Fine woven cross-linen collector finish
+        const rx = x * ca - y * sa;
+        const ry = x * sa + y * ca;
+        const lf = freq * 1.35;
+        const hThread = Math.sin(ry * lf) * (0.65 + 0.35 * Math.cos(rx * lf * 0.5));
+        const vThread = Math.sin(rx * lf) * (0.65 + 0.35 * Math.cos(ry * lf * 0.5 + Math.PI * 0.5));
+        v = Math.max(hThread, vThread) * 0.9;
+      } else if (opts.style === 'vortex') {
+        // Spinning Chakra / Rasengan spiral arms broken into orbiting micro-dashes
+        const dx = x - EW * 0.5;
+        const dy = y - EH * 0.46;
+        const r = Math.hypot(dx, dy);
+        const th = Math.atan2(dy, dx);
+        const spiral = Math.sin(th * vortexArms + r * vortexTwist + rad);
+        const dash = Math.sin(r * freq * 0.88 + ph1);
+        v = Math.min(spiral, dash) * 0.85 + spiral * 0.25;
+      } else if (opts.style === 'sand') {
+        // Sweeping wind-blown desert dunes with subtle directional grain
+        const rx = x * ca - y * sa;
+        const ry = x * sa + y * ca;
+        const dune =
+          Math.sin(rx * 0.015 + ph1) * (10 + warpAmp * 3.6) +
+          Math.cos(rx * 0.007 + ry * 0.009 + ph2) * (6 + warpAmp * 2.0);
+        const ridge = Math.sin((ry + dune) * freq * 0.92);
+        const grain = Math.sin((rx * 0.55 + ry * 0.15) * freq * 0.6 + ph3) * 0.22;
+        v = ridge * 0.88 + grain;
+      } else if (opts.style === 'flames') {
+        // Rising flickering fire tongues with nested contour shimmer
+        const rise = y * 0.019 + ph1;
+        const curl =
+          Math.sin(rise) * (12 + warpAmp * 2.8) +
+          Math.sin(y * 0.043 + x * 0.018 + ph2) * (5 + warpAmp * 1.3);
+        const tongue = Math.sin((x + curl) * freq * 0.72);
+        const flicker = Math.sin((x + curl * 0.65) * freq * 1.45 - y * 0.03 + ph3) * 0.35;
+        v = tongue * 0.78 + flicker;
+      } else if (opts.style === 'seigaiha') {
+        // Traditional Japanese overlapping concentric wave arcs (Seigaiha)
+        const R = seigaihaR;
+        const rowH = R * 0.52;
+        const colW = R * 2.0;
+        const baseRow = Math.floor(y / rowH);
+        let bestDist = -1;
+        // Painter's order: check lower rows first so foreground waves overlap background waves
+        for (let rIdx = baseRow + 2; rIdx >= baseRow - 1; rIdx--) {
+          const cyW = rIdx * rowH;
+          const shift = (rIdx & 1) ? R : 0;
+          const colIdx = Math.round((x - shift) / colW);
+          const cxW = colIdx * colW + shift;
+          const d = Math.hypot(x - cxW, y - cyW);
+          if (d <= R && y <= cyW + 1) {
+            bestDist = d;
+            break;
+          }
+        }
+        v = bestDist >= 0 ? Math.sin(bestDist * freq * 1.12) : -0.8;
+      } else {
+        // asanoha: Traditional Japanese hemp-leaf 6-point origami star lattice
+        const rx = (x * ca - y * sa) / asanohaS;
+        const ry = (x * sa + y * ca) / asanohaS;
+        // Convert to equilateral triangle barycentric coordinates
+        const invSqrt3 = 0.57735027;
+        const u = rx - ry * invSqrt3;
+        const w = ry * 2 * invSqrt3;
+        let fu = u - Math.floor(u);
+        let fw = w - Math.floor(w);
+        if (fu + fw > 1) {
+          fu = 1 - fu;
+          fw = 1 - fw;
+        }
+        const fv = 1 - fu - fw;
+        // Outer triangle edges
+        const edge = Math.min(fu, Math.min(fw, fv));
+        // Internal 3 spokes from centroid (1/3, 1/3, 1/3) to each vertex
+        const sp1 = Math.abs(fu - fw);
+        const sp2 = Math.abs(fw - fv);
+        const sp3 = Math.abs(fv - fu);
+        const spoke = Math.min(sp1, Math.min(sp2, sp3)) * 0.577;
+        const dLine = Math.min(edge, spoke);
+        const thresh = 0.055 + (10 - opts.density) * 0.005;
+        v = dLine < thresh ? 1 - (dLine / thresh) * 0.85 : -0.7;
       }
 
       // Sharpen into crisp embossed ridges (alpha 0..255, white RGB)
