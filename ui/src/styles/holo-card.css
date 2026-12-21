@@ -775,40 +775,40 @@
   -webkit-mask-composite: source-out;
   mask-composite: subtract;
 }
-/* Multiply: black lettering/icons on the frame stay pitch black; white/light borders take the chosen metallic color, with dark troughs + bright bands sweeping on tilt. */
+/* Screen: white letters/numbers on the frame stay pure white (screen(white, anything) = white); dark/mid frame areas pick up a sweeping metallic sheen in the chosen color. */
 .naruto-holo-card .card__border-foil {
   background:
     linear-gradient(122deg,
-      color-mix(in srgb, var(--border-foil-color) 68%, #1e293b) 0%,
-      var(--border-foil-color) 14%,
-      color-mix(in srgb, var(--border-foil-color) 18%, #fff) 27%,
-      #fff 30%,
-      color-mix(in srgb, var(--border-foil-color) 82%, #000) 40%,
-      var(--border-foil-color) 54%,
-      color-mix(in srgb, var(--border-foil-color) 18%, #fff) 67%,
-      #fff 70%,
-      color-mix(in srgb, var(--border-foil-color) 68%, #1e293b) 82%,
-      var(--border-foil-color) 100%);
+      color-mix(in srgb, var(--border-foil-color) 55%, #000) 0%,
+      color-mix(in srgb, var(--border-foil-color) 80%, #000) 14%,
+      var(--border-foil-color) 28%,
+      color-mix(in srgb, var(--border-foil-color) 60%, #fff) 32%,
+      var(--border-foil-color) 38%,
+      color-mix(in srgb, var(--border-foil-color) 60%, #000) 52%,
+      var(--border-foil-color) 68%,
+      color-mix(in srgb, var(--border-foil-color) 55%, #fff) 72%,
+      color-mix(in srgb, var(--border-foil-color) 75%, #000) 86%,
+      color-mix(in srgb, var(--border-foil-color) 55%, #000) 100%);
   background-size: 260% 260%;
   background-position: var(--background-x) var(--background-y);
-  mix-blend-mode: multiply;
-  opacity: calc(.58 + var(--card-opacity) * .38);
+  mix-blend-mode: screen;
+  opacity: calc(.62 + var(--card-opacity) * .3);
 }
-/* Overlay catchlight: overlay leaves pure black at 0, so black lettering never washes out; adds a moving colored-white glint, mainly on darker/mid-tone borders. */
+/* Color-dodge catchlight: keeps pure white white and pure black black; adds a moving colored-white glint on tilt. */
 .naruto-holo-card .card__border-foil-glare {
   background:
     radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
-      rgba(255, 255, 255, .7) 0%, color-mix(in srgb, var(--border-foil-color) 45%, #fff) 8%, transparent 22%),
+      color-mix(in srgb, var(--border-foil-color) 35%, #fff) 0%, color-mix(in srgb, var(--border-foil-color) 60%, #fff) 8%, transparent 22%),
     linear-gradient(118deg,
       transparent 46%,
       color-mix(in srgb, var(--border-foil-color) 45%, #fff) 49%,
-      #fff 50%,
+      color-mix(in srgb, var(--border-foil-color) 25%, #fff) 50%,
       color-mix(in srgb, var(--border-foil-color) 45%, #fff) 51%,
       transparent 54%);
   background-size: 100% 100%, 260% 260%;
   background-position: 50% 50%, var(--background-x) var(--background-y);
-  mix-blend-mode: overlay;
-  opacity: calc(.1 + var(--card-opacity) * .6);
+  mix-blend-mode: color-dodge;
+  opacity: calc(.08 + var(--card-opacity) * .4);
 }
 .reduced-fx .card__border-foil,
 .reduced-fx .card__border-foil-glare { display: none; }
