@@ -775,39 +775,40 @@
   -webkit-mask-composite: source-out;
   mask-composite: subtract;
 }
-/* Rich metallic contrast sheen: deep dark-tinted reflections + bright border-color bands, keeping white frame text crisp and legible. */
+/* Multiply: black lettering/icons on the frame stay pitch black; white/light borders take the chosen metallic color, with dark troughs + bright bands sweeping on tilt. */
 .naruto-holo-card .card__border-foil {
   background:
     linear-gradient(122deg,
-      color-mix(in srgb, var(--border-foil-color) 55%, #000) 0%,
-      transparent 16%,
-      color-mix(in srgb, var(--border-foil-color) 52%, #fff) 28%,
-      color-mix(in srgb, var(--border-foil-color) 30%, #fff) 31%,
-      color-mix(in srgb, var(--border-foil-color) 58%, #000) 40%,
-      transparent 52%,
-      color-mix(in srgb, var(--border-foil-color) 48%, #fff) 66%,
-      color-mix(in srgb, var(--border-foil-color) 60%, #000) 76%,
-      transparent 90%);
+      color-mix(in srgb, var(--border-foil-color) 68%, #1e293b) 0%,
+      var(--border-foil-color) 14%,
+      color-mix(in srgb, var(--border-foil-color) 18%, #fff) 27%,
+      #fff 30%,
+      color-mix(in srgb, var(--border-foil-color) 82%, #000) 40%,
+      var(--border-foil-color) 54%,
+      color-mix(in srgb, var(--border-foil-color) 18%, #fff) 67%,
+      #fff 70%,
+      color-mix(in srgb, var(--border-foil-color) 68%, #1e293b) 82%,
+      var(--border-foil-color) 100%);
   background-size: 260% 260%;
   background-position: var(--background-x) var(--background-y);
-  mix-blend-mode: overlay;
-  opacity: calc(.18 + var(--card-opacity) * .64);
+  mix-blend-mode: multiply;
+  opacity: calc(.58 + var(--card-opacity) * .38);
 }
-/* Narrow glossy specular ribbon: crisp moving catchlight on tilt without blowing out light borders or white text. */
+/* Overlay catchlight: overlay leaves pure black at 0, so black lettering never washes out; adds a moving colored-white glint, mainly on darker/mid-tone borders. */
 .naruto-holo-card .card__border-foil-glare {
   background:
     radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
-      rgba(255, 255, 255, .42) 0%, color-mix(in srgb, var(--border-foil-color) 65%, #fff) 10%, transparent 28%),
+      rgba(255, 255, 255, .7) 0%, color-mix(in srgb, var(--border-foil-color) 45%, #fff) 8%, transparent 22%),
     linear-gradient(118deg,
-      transparent 45%,
-      rgba(255, 255, 255, .42) 48.5%,
-      rgba(255, 255, 255, .82) 50%,
-      rgba(255, 255, 255, .42) 51.5%,
-      transparent 55%);
+      transparent 46%,
+      color-mix(in srgb, var(--border-foil-color) 45%, #fff) 49%,
+      #fff 50%,
+      color-mix(in srgb, var(--border-foil-color) 45%, #fff) 51%,
+      transparent 54%);
   background-size: 100% 100%, 260% 260%;
   background-position: 50% 50%, var(--background-x) var(--background-y);
-  mix-blend-mode: soft-light;
-  opacity: calc(.06 + var(--card-opacity) * .62);
+  mix-blend-mode: overlay;
+  opacity: calc(.1 + var(--card-opacity) * .6);
 }
 .reduced-fx .card__border-foil,
 .reduced-fx .card__border-foil-glare { display: none; }
