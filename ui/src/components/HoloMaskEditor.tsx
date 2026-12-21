@@ -98,7 +98,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   const [brush, setBrush] = useState(24);
   const [brushOffset, setBrushOffset] = useState(32); // screen px the brush sits above the finger
   const [cur, setCur] = useState<{ x: number; y: number; fx: number; fy: number; d: number; touch: boolean } | null>(null);
-  const [tol, setTol] = useState(32);
+  const [tol, setTol] = useState(mode === 'border' ? 14 : 32);
   const [feather, setFeather] = useState(0);
   const [tint, setTint] = useState(true);
   const [preview, setPreview] = useState(false);
@@ -306,24 +306,43 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     const sx = Math.max(0, Math.min(W - 1, Math.floor(p.x))), sy = Math.max(0, Math.min(H - 1, Math.floor(p.y)));
     const s = (sy * W + sx) * 4;
     const r0 = art[s], g0 = art[s + 1], b0 = art[s + 2];
-    const limit = tol * 4.41; // tol 10..90 -> distance ~44..397
+    // Border Foil wand uses tighter color radius + local edge-stop so it snaps cleanly to crisp card frames without bleeding into art.
+    const limit = isBorder ? tol * 2.4 : tol * 4.41;
+    const stepLimit = isBorder ? Math.max(22, limit * 0.8) : 999;
     const seen = new Uint8Array(W * H);
     const stack = [sy * W + sx];
     seen[sy * W + sx] = 1;
     const alpha = wandRestores ? 255 : 0;
+    let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
+    const tryPush = (nIdx: number, pi: number) => {
+      if (seen[nIdx]) return;
+      if (isBorder) {
+        const ni = nIdx * 4;
+        const sr = art[ni] - art[pi], sg = art[ni + 1] - art[pi + 1], sb = art[ni + 2] - art[pi + 2];
+        if (Math.sqrt(sr * sr + sg * sg + sb * sb) > stepLimit) return;
+      }
+      seen[nIdx] = 1;
+      stack.push(nIdx);
+    };
     while (stack.length) {
       const idx = stack.pop()!;
       const i = idx * 4;
       const dr = art[i] - r0, dg = art[i + 1] - g0, db = art[i + 2] - b0;
       if (Math.sqrt(dr * dr + dg * dg + db * db) > limit) continue;
       m[i] = 255; m[i + 1] = 255; m[i + 2] = 255; m[i + 3] = alpha;
+      sumR += art[i]; sumG += art[i + 1]; sumB += art[i + 2]; cnt++;
       const x = idx % W, y = (idx - x) / W;
-      if (x > 0 && !seen[idx - 1]) { seen[idx - 1] = 1; stack.push(idx - 1); }
-      if (x < W - 1 && !seen[idx + 1]) { seen[idx + 1] = 1; stack.push(idx + 1); }
-      if (y > 0 && !seen[idx - W]) { seen[idx - W] = 1; stack.push(idx - W); }
-      if (y < H - 1 && !seen[idx + W]) { seen[idx + W] = 1; stack.push(idx + W); }
+      if (x > 0) tryPush(idx - 1, i);
+      if (x < W - 1) tryPush(idx + 1, i);
+      if (y > 0) tryPush(idx - W, i);
+      if (y < H - 1) tryPush(idx + W, i);
     }
     mctx.putImageData(mimg, 0, 0);
+    // Auto-sample the exact average border color from the selected frame pixels so the foil matches the card's border identically.
+    if (isBorder && wandRestores && cnt > 0) {
+      const hex = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+      setBorderColor('#' + hex(sumR / cnt) + hex(sumG / cnt) + hex(sumB / cnt));
+    }
   };
 
   const ready = !!sel && !loading && !!maskRef.current;
@@ -683,7 +702,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
         ) : tool === 'wand' ? (
           <div className="hme-ctx hme-ctx-3col">
             <button type="button" className={'hm-chip hme-btn-sm' + (!wandRestores ? ' on' : '')} onClick={() => setWandRestores((v) => !v)}>{wandRestores ? (isBorder ? 'Add to Frame' : 'Restore') : (isBorder ? 'Cut from Frame' : 'Cut Out')}</button>
-            <label className="hme-slider"><span>Tol <b>{tol}</b></span><input type="range" min={10} max={90} value={tol} onChange={(e) => setTol(+e.target.value)} /></label>
+            <label className="hme-slider"><span>Tol <b>{tol}</b></span><input type="range" min={4} max={90} value={tol} onChange={(e) => setTol(+e.target.value)} /></label>
             <label className="hme-slider"><span>Feather <b>{feather}px</b></span><input type="range" min={0} max={12} value={feather} onChange={(e) => setFeather(+e.target.value)} /></label>
           </div>
         ) : tool === 'pan' ? (

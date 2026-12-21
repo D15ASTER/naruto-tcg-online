@@ -416,18 +416,46 @@
 
 /* ---------- Layer 3: Border Foil (single-color glossy metallic shine on the admin-masked frame only) ----------
    Above art foiling (z-index 2-3), below the emboss relief (z-index 5). No transforms on this layer (iOS blend safety). */
-.naruto-holo-card .card__border-foil {
+.naruto-holo-card .card__border-foil,
+.naruto-holo-card .card__border-foil-glare {
   position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  /* Tinted metallic base keeps the frame reading as its own color; specular spot + crisp diagonal sweep follow the tilt. */
+}
+/* Metallic color-dodge sheen: preserves the card's exact border color at rest and makes it pop with bright metallic luster on tilt. */
+.naruto-holo-card .card__border-foil {
   background:
     radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
-      color-mix(in srgb, var(--border-foil-color) 35%, #fff) 0%, color-mix(in srgb, var(--border-foil-color) 80%, #fff) 12%, transparent 42%),
-    linear-gradient(122deg, transparent 36%, color-mix(in srgb, var(--border-foil-color) 70%, #fff) 47%, #fff 50%, color-mix(in srgb, var(--border-foil-color) 70%, #fff) 53%, transparent 64%),
-    linear-gradient(var(--border-foil-color), var(--border-foil-color));
-  background-size: 100% 100%, 260% 260%, 100% 100%;
-  background-position: 50% 50%, var(--background-x) var(--background-y), 0 0;
-  mix-blend-mode: hard-light;
-  opacity: calc(.5 + var(--card-opacity) * .4);
+      #fff 0%, color-mix(in srgb, var(--border-foil-color) 75%, #fff) 14%, transparent 44%),
+    linear-gradient(122deg,
+      transparent 14%,
+      color-mix(in srgb, var(--border-foil-color) 85%, #fff) 27%,
+      #fff 31%,
+      color-mix(in srgb, var(--border-foil-color) 90%, #fff) 35%,
+      transparent 47%,
+      color-mix(in srgb, var(--border-foil-color) 75%, #fff) 64%,
+      #fff 68%,
+      color-mix(in srgb, var(--border-foil-color) 75%, #fff) 72%,
+      transparent 84%);
+  background-size: 100% 100%, 280% 280%;
+  background-position: 50% 50%, var(--background-x) var(--background-y);
+  mix-blend-mode: color-dodge;
+  opacity: calc(.42 + var(--card-opacity) * .58);
 }
-.reduced-fx .card__border-foil { display: none; }
+/* Razor-sharp glossy specular gleam: adds crisp chrome/lacquer catchlights so the frame physically pops off the card. */
+.naruto-holo-card .card__border-foil-glare {
+  background:
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      rgba(255, 255, 255, .85) 0%, color-mix(in srgb, var(--border-foil-color) 55%, #fff) 10%, transparent 32%),
+    linear-gradient(116deg,
+      transparent 41%,
+      color-mix(in srgb, var(--border-foil-color) 55%, #fff) 47.5%,
+      rgba(255, 255, 255, .96) 50%,
+      color-mix(in srgb, var(--border-foil-color) 55%, #fff) 52.5%,
+      transparent 59%);
+  background-size: 100% 100%, 260% 260%;
+  background-position: 50% 50%, var(--background-x) var(--background-y);
+  mix-blend-mode: screen;
+  opacity: calc(.24 + var(--card-opacity) * .66);
+}
+.reduced-fx .card__border-foil,
+.reduced-fx .card__border-foil-glare { display: none; }

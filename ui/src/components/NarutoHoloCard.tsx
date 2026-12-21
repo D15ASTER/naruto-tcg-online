@@ -172,9 +172,15 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       {foilOn && (maskUrl
         ? <i className="card__glare card__glare--gloss" aria-hidden="true" style={{ WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` }} />
         : <i className="card__glare" aria-hidden="true" />)}
-      {borderFoil && (
-        <i className="card__border-foil" aria-hidden="true" style={{ '--border-foil-color': borderFoil.color, WebkitMaskImage: `url("${borderFoil.maskUrl}")`, maskImage: `url("${borderFoil.maskUrl}")` } as CSSProperties} />
-      )}
+      {borderFoil && (() => {
+        const bfStyle = { '--border-foil-color': borderFoil.color, WebkitMaskImage: `url("${borderFoil.maskUrl}")`, maskImage: `url("${borderFoil.maskUrl}")` } as CSSProperties;
+        return (
+          <>
+            <i className="card__border-foil" aria-hidden="true" style={bfStyle} />
+            <i className="card__border-foil-glare" aria-hidden="true" style={bfStyle} />
+          </>
+        );
+      })()}
       {/* Layer 4 (top): emboss relief sculpts the colors/foil beneath it. */}
       {embossUrl && (() => {
         const emMask = borderFoil ? `url("${embossUrl}"), url("${borderFoil.maskUrl}")` : `url("${embossUrl}")`;
