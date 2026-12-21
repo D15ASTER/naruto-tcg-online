@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { CARDS, type CardData } from '../../../data/cards';
-import { artOf, summonArt, SUMMON_ALTS, UNRELEASED_CARDS, useCustomCards } from '../lib/art';
+import { artOf, summonArt, SUMMON_ALTS, UNRELEASED_CARDS, CARD_SKIN_OPTIONS, isGoldHoloId, useCustomCards } from '../lib/art';
 import { getCardDisplayName } from '../lib/siteConfig';
 import { DEV_SKIN_OPTIONS, getActiveDevSkin, setActiveDevSkin, subscribeDevSkin, type DevSkinId } from '../lib/devSkins';
 import { NarutoHoloCard } from './NarutoHoloCard';
@@ -37,7 +37,21 @@ export function DevSkinsPanel() {
         : c.type === 'chakra' ? 'CHAKRA'
         : c.type === 'summon' ? 'SUMMON'
         : 'EX';
-      out.push({ id: c.id, name: getCardDisplayName(c), src, card: c, cat, color: c.color ?? undefined });
+      const baseName = getCardDisplayName(c);
+      out.push({ id: c.id, name: baseName, src, card: c, cat, color: c.color ?? undefined });
+      for (const skinId of CARD_SKIN_OPTIONS[c.id] ?? []) {
+        if (isGoldHoloId(skinId)) continue;
+        const skinSrc = artOf(skinId);
+        if (!skinSrc) continue;
+        out.push({
+          id: skinId,
+          name: `${baseName} (Alt Art)`,
+          src: skinSrc,
+          card: c,
+          cat,
+          color: c.color ?? undefined,
+        });
+      }
     }
     const seen = new Set(out.map((x) => x.id));
     for (const u of UNRELEASED_CARDS) {
