@@ -3,6 +3,7 @@ import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
 import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, type BaseFinish } from '../lib/art';
 import { subscribeSiteData } from '../lib/siteConfig';
+import { buildEmbossEdgeStroke, getCachedEmbossEdgeStroke } from '../lib/embossEdgeStroke';
 
 export type HoloRarity = 'common' | 'rare' | 'super-rare' | 'secret-rare';
 
@@ -67,6 +68,17 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
   return enabled && maskUrl ? invertedMasks.get(maskUrl) : undefined;
 }
 
+function useEmbossEdgeStrokeUrl(maskUrl: string | undefined, borderMaskUrl: string | undefined, enabled: boolean): string | undefined {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (!enabled || getCachedEmbossEdgeStroke(maskUrl, borderMaskUrl)) return;
+    let alive = true;
+    void buildEmbossEdgeStroke(maskUrl, borderMaskUrl).then(() => { if (alive) bump((n) => n + 1); }).catch(() => {});
+    return () => { alive = false; };
+  }, [maskUrl, borderMaskUrl, enabled]);
+  return enabled ? getCachedEmbossEdgeStroke(maskUrl, borderMaskUrl) : undefined;
+}
+
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
 export type ChromeColorway =
@@ -119,6 +131,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   const foilOn = gold || !!chromeColorway || tier !== 'common';
   const finishExcludedOnly = !!maskUrl && foilOn;
   const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl);
+  const embossEdgeUrl = useEmbossEdgeStrokeUrl(maskUrl, borderFoil?.maskUrl, !!embossUrl);
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);
@@ -207,15 +220,22 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
           </>
         );
       })()}
-      {/* Layer 4 (top): emboss relief sculpts the colors/foil beneath it. */}
+      {/* Layer 4 (top): emboss relief sculpts the colors/foil beneath it + consistent raised edge stroke around cutout & border. */}
       {embossUrl && (() => {
         const emMask = borderFoil ? `url("${embossUrl}"), url("${borderFoil.maskUrl}")` : `url("${embossUrl}")`;
         const emStyle = { WebkitMaskImage: emMask, maskImage: emMask };
         const cut = borderFoil ? ' card__emboss--cut-border' : '';
+        const edgeStyle = embossEdgeUrl ? { WebkitMaskImage: `url("${embossEdgeUrl}")`, maskImage: `url("${embossEdgeUrl}")` } : undefined;
         return (
           <>
             <i className={'card__emboss card__emboss--shadow' + cut} aria-hidden="true" style={emStyle} />
             <i className={'card__emboss card__emboss--ridge' + cut} aria-hidden="true" style={emStyle} />
+            {edgeStyle && (
+              <>
+                <i className="card__emboss card__emboss--shadow" aria-hidden="true" style={edgeStyle} />
+                <i className="card__emboss card__emboss--ridge" aria-hidden="true" style={edgeStyle} />
+              </>
+            )}
           </>
         );
       })()}
