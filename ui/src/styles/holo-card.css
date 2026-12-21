@@ -208,8 +208,8 @@
     calc(var(--background-x) * 0.45) calc(var(--background-y) * 0.45),
     var(--background-x) var(--background-y),
     calc(100% - var(--background-y)) var(--background-x);
-  mix-blend-mode: color-dodge;
-  filter: brightness(1.06) contrast(1.42) saturate(1.38);
+  mix-blend-mode: overlay;
+  filter: brightness(calc((var(--pointer-from-center) * .3) + .68)) contrast(1.42) saturate(1.28);
 }
 
 /* Gold Holo character monogram (single staggered layer using exact Konoha / Rogue PNGs, large spots only). */
@@ -217,13 +217,13 @@
   background-image:
     url('../assets/foil/konoha-monogram.png'),
     repeating-linear-gradient(118deg,
-      rgba(212,146,16,.06) 0% 15%,
-      rgba(238,176,28,.34) 21%,
-      rgba(255,216,74,.62) 25%,
-      rgba(255,246,196,.72) 27.5%,
-      rgba(246,192,42,.54) 30%,
-      rgba(204,136,14,.18) 36%,
-      rgba(186,120,10,.05) 44% 60%,
+      rgba(0,0,0,.40) 0% 14%,
+      rgba(218,154,20,.44) 20%,
+      rgba(255,216,74,.78) 25%,
+      rgba(255,248,204,.90) 27.5%,
+      rgba(246,192,42,.68) 30%,
+      rgba(0,0,0,.38) 36% 43%,
+      rgba(0,0,0,.34) 44% 60%,
       rgba(255,218,86,.52) 66%,
       rgba(255,248,204,.68) 68.5%,
       rgba(242,184,34,.46) 71%,
@@ -240,21 +240,21 @@
     calc(var(--background-x) * 0.35) calc(var(--background-y) * 0.35),
     var(--background-x) var(--background-y),
     calc(100% - var(--background-y)) var(--background-x);
-  mix-blend-mode: normal;
-  filter: brightness(1.04) contrast(1.12) saturate(1.22);
-  --shine-strength: .88;
+  mix-blend-mode: overlay;
+  filter: brightness(calc((var(--pointer-from-center) * .3) + .68)) contrast(1.42) saturate(1.28);
+  --shine-strength: .90;
 }
 .naruto-holo-card[data-foil='gold-holo'][data-swirl='rogue'] .card__shine:not(.card__shine--secondary) {
   background-image:
     url('../assets/foil/rogue-monogram.png'),
     repeating-linear-gradient(118deg,
-      rgba(212,146,16,.06) 0% 15%,
-      rgba(238,176,28,.34) 21%,
-      rgba(255,216,74,.62) 25%,
-      rgba(255,246,196,.72) 27.5%,
-      rgba(246,192,42,.54) 30%,
-      rgba(204,136,14,.18) 36%,
-      rgba(186,120,10,.05) 44% 60%,
+      rgba(0,0,0,.40) 0% 14%,
+      rgba(218,154,20,.44) 20%,
+      rgba(255,216,74,.78) 25%,
+      rgba(255,248,204,.90) 27.5%,
+      rgba(246,192,42,.68) 30%,
+      rgba(0,0,0,.38) 36% 43%,
+      rgba(0,0,0,.34) 44% 60%,
       rgba(255,218,86,.52) 66%,
       rgba(255,248,204,.68) 68.5%,
       rgba(242,184,34,.46) 71%,
@@ -271,21 +271,21 @@
     calc(var(--background-x) * 0.35) calc(var(--background-y) * 0.35),
     var(--background-x) var(--background-y),
     calc(100% - var(--background-y)) var(--background-x);
-  mix-blend-mode: normal;
-  filter: brightness(1.04) contrast(1.12) saturate(1.22);
-  --shine-strength: .88;
+  mix-blend-mode: overlay;
+  filter: brightness(calc((var(--pointer-from-center) * .3) + .68)) contrast(1.42) saturate(1.28);
+  --shine-strength: .90;
 }
 .naruto-holo-card[data-foil='gold-holo'][data-swirl='gaara'] .card__shine:not(.card__shine--secondary) {
   background-image:
     url('../assets/foil/gaara-monogram.png'),
     repeating-linear-gradient(118deg,
-      rgba(212,146,16,.06) 0% 15%,
-      rgba(238,176,28,.34) 21%,
-      rgba(255,216,74,.62) 25%,
-      rgba(255,246,196,.72) 27.5%,
-      rgba(246,192,42,.54) 30%,
-      rgba(204,136,14,.18) 36%,
-      rgba(186,120,10,.05) 44% 60%,
+      rgba(0,0,0,.40) 0% 14%,
+      rgba(218,154,20,.44) 20%,
+      rgba(255,216,74,.78) 25%,
+      rgba(255,248,204,.90) 27.5%,
+      rgba(246,192,42,.68) 30%,
+      rgba(0,0,0,.38) 36% 43%,
+      rgba(0,0,0,.34) 44% 60%,
       rgba(255,218,86,.52) 66%,
       rgba(255,248,204,.68) 68.5%,
       rgba(242,184,34,.46) 71%,
@@ -302,13 +302,13 @@
     calc(var(--background-x) * 0.35) calc(var(--background-y) * 0.35),
     var(--background-x) var(--background-y),
     calc(100% - var(--background-y)) var(--background-x);
-  mix-blend-mode: normal;
-  filter: brightness(1.04) contrast(1.12) saturate(1.22);
-  --shine-strength: .88;
+  mix-blend-mode: overlay;
+  filter: brightness(calc((var(--pointer-from-center) * .3) + .68)) contrast(1.42) saturate(1.28);
+  --shine-strength: .90;
 }
 
 .naruto-holo-card[data-foil='gold-holo']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine:not(.card__shine--secondary) {
-  opacity: calc(var(--card-opacity) * var(--shine-strength, .82) * min(1, var(--pointer-from-center) * 1.9));
+  opacity: calc(var(--card-opacity) * var(--shine-strength, .90) * (0.68 + 0.32 * min(1, var(--pointer-from-center) * 1.8)));
 }
 .naruto-holo-card[data-foil='gold-holo'] .card__glare:not(.card__glare--matte) {
   background:
@@ -320,10 +320,10 @@
     linear-gradient(122deg, transparent 34%, rgba(255,244,196,.3) 47%, rgba(255,255,248,.68) 50%, rgba(255,228,120,.26) 53%, transparent 66%);
   background-size: 100% 100%, 240% 240%;
   background-position: 50% 50%, var(--background-x) var(--background-y);
-  mix-blend-mode: screen;
+  mix-blend-mode: overlay;
 }
 .naruto-holo-card[data-foil='gold-holo']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare:not(.card__glare--matte) {
-  opacity: calc(var(--card-opacity) * .82 * min(1, var(--pointer-from-center) * 1.75));
+  opacity: calc(var(--card-opacity) * .72 * (0.45 + 0.55 * min(1, var(--pointer-from-center) * 1.75)));
 }
 /* Metallic gold border + warm outer glow, painted on the rotating card so it stays locked to the tilt plane. */
 .card > .naruto-holo-card[data-foil='gold-holo'], .insp-art > .naruto-holo-card[data-foil='gold-holo'],
