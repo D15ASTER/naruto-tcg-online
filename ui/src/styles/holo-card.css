@@ -101,31 +101,31 @@
   background-position: center, var(--background-x) var(--background-y), var(--background-x) var(--background-y);
 }
 
-/* Super Rare: pure neutral metallic foil — zero hue tint, balanced shadow troughs + crisp white specular beams so card colors pop without crushing dark cards */
-.naruto-holo-card[data-rarity='super-rare'] { --shine-strength: .72; }
+/* Super Rare: pure neutral metallic foil — zero hue tint, crisp white specular beams + slightly eased dark corners */
+.naruto-holo-card[data-rarity='super-rare'] { --shine-strength: .76; }
 .naruto-holo-card[data-rarity='super-rare'] .card__shine,
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='super-rare'] {
   background-image:
     repeating-linear-gradient(124deg,
-      rgba(255,255,255,.16) 0 1px,
+      rgba(255,255,255,.15) 0 1px,
       transparent 1px 6px),
     repeating-linear-gradient(114deg,
-      rgba(0,0,0,.38) 0% 9%,
-      rgba(0,0,0,.14) 14%,
-      rgba(255,255,255,.94) 18.5%,
-      rgba(255,255,255,.58) 22.5%,
-      rgba(0,0,0,.18) 27%,
-      rgba(0,0,0,.40) 33% 45%,
-      rgba(255,255,255,.54) 51%,
+      rgba(0,0,0,.62) 0% 10%,
+      rgba(0,0,0,.32) 15%,
+      rgba(255,255,255,.94) 19%,
+      rgba(255,255,255,.52) 22.5%,
+      rgba(0,0,0,.36) 26.5%,
+      rgba(0,0,0,.64) 32% 46%,
+      rgba(255,255,255,.48) 51.5%,
       rgba(255,255,255,.92) 55%,
-      rgba(0,0,0,.16) 60.5%,
-      rgba(0,0,0,.38) 67% 100%),
+      rgba(0,0,0,.34) 60%,
+      rgba(0,0,0,.62) 66% 100%),
     linear-gradient(132deg,
-      rgba(0,0,0,.24) 0%,
-      rgba(0,0,0,.06) 35%,
-      rgba(255,255,255,.82) 50%,
-      rgba(0,0,0,.06) 65%,
-      rgba(0,0,0,.24) 100%);
+      rgba(0,0,0,.22) 0%,
+      rgba(0,0,0,.08) 36%,
+      rgba(255,255,255,.78) 50%,
+      rgba(0,0,0,.08) 64%,
+      rgba(0,0,0,.22) 100%);
   background-blend-mode: overlay, screen, normal;
   background-size: 12px 12px, 260% 260%, 210% 210%;
   background-position: center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
@@ -134,7 +134,7 @@
 .card:is(:hover, :focus-visible) > .naruto-holo-card[data-rarity='super-rare'] .card__shine,
 .hm-pick:is(:hover, :focus-visible) .naruto-holo-card[data-rarity='super-rare'] .card__shine,
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine--secondary[data-secondary-rarity='super-rare'] {
-  filter: brightness(calc((var(--pointer-from-center) * .34) + .84)) contrast(1.48) saturate(1);
+  filter: brightness(calc((var(--pointer-from-center) * .36) + .72)) contrast(1.64) saturate(1);
 }
 
 /* Secret Rare / Alt Art / Manga Alt Art / Promo: dual opposing etched micro-ridges + glitter, intense gold/prismatic dodge, hover glow */
