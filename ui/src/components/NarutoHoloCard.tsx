@@ -167,11 +167,20 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
           style={finishExcludedOnly ? { WebkitMaskImage: `url("${invertedMaskUrl}")`, maskImage: `url("${invertedMaskUrl}")` } : undefined} />
       )}
       {holospot && active && <Suspense fallback={null}><HolospotFoilLayer finish={holospot} maskUrl={maskUrl} /></Suspense>}
-      <i className="card__shine" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />
-      {gold && <i className="card__gold-sweep" aria-hidden="true" style={maskUrl ? { WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` } : undefined} />}
-      {foilOn && (maskUrl
-        ? <i className="card__glare card__glare--gloss" aria-hidden="true" style={{ WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` }} />
-        : <i className="card__glare" aria-hidden="true" />)}
+      {(() => {
+        const artCut = borderFoil ? ' card__cut-border' : '';
+        const artMask = borderFoil
+          ? `${maskUrl ? `url("${maskUrl}")` : 'linear-gradient(#fff, #fff)'}, url("${borderFoil.maskUrl}")`
+          : maskUrl ? `url("${maskUrl}")` : undefined;
+        const artStyle = artMask ? { WebkitMaskImage: artMask, maskImage: artMask } : undefined;
+        return (
+          <>
+            <i className={'card__shine' + artCut} aria-hidden="true" style={artStyle} />
+            {gold && <i className={'card__gold-sweep' + artCut} aria-hidden="true" style={artStyle} />}
+            {foilOn && <i className={(maskUrl ? 'card__glare card__glare--gloss' : 'card__glare') + artCut} aria-hidden="true" style={artStyle} />}
+          </>
+        );
+      })()}
       {borderFoil && (() => {
         const bfStyle = { '--border-foil-color': borderFoil.color, WebkitMaskImage: `url("${borderFoil.maskUrl}")`, maskImage: `url("${borderFoil.maskUrl}")` } as CSSProperties;
         return (

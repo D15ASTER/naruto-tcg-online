@@ -421,41 +421,50 @@
   position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
-/* Metallic color-dodge sheen: preserves the card's exact border color at rest and makes it pop with bright metallic luster on tilt. */
+/* Subtract active border foil mask from art foil layers so rainbow holo never bleeds onto the frame. */
+.naruto-holo-card .card__cut-border {
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  -webkit-mask-position: 0 0, 0 0;
+  mask-position: 0 0, 0 0;
+  -webkit-mask-composite: source-out;
+  mask-composite: subtract;
+}
+/* Rich metallic contrast sheen: deep dark-tinted reflections + bright border-color bands, keeping white frame text crisp and legible. */
 .naruto-holo-card .card__border-foil {
   background:
-    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
-      #fff 0%, color-mix(in srgb, var(--border-foil-color) 75%, #fff) 14%, transparent 44%),
     linear-gradient(122deg,
-      transparent 14%,
-      color-mix(in srgb, var(--border-foil-color) 85%, #fff) 27%,
-      #fff 31%,
-      color-mix(in srgb, var(--border-foil-color) 90%, #fff) 35%,
-      transparent 47%,
-      color-mix(in srgb, var(--border-foil-color) 75%, #fff) 64%,
-      #fff 68%,
-      color-mix(in srgb, var(--border-foil-color) 75%, #fff) 72%,
-      transparent 84%);
-  background-size: 100% 100%, 280% 280%;
-  background-position: 50% 50%, var(--background-x) var(--background-y);
-  mix-blend-mode: color-dodge;
-  opacity: calc(.42 + var(--card-opacity) * .58);
+      color-mix(in srgb, var(--border-foil-color) 55%, #000) 0%,
+      transparent 16%,
+      color-mix(in srgb, var(--border-foil-color) 52%, #fff) 28%,
+      color-mix(in srgb, var(--border-foil-color) 30%, #fff) 31%,
+      color-mix(in srgb, var(--border-foil-color) 58%, #000) 40%,
+      transparent 52%,
+      color-mix(in srgb, var(--border-foil-color) 48%, #fff) 66%,
+      color-mix(in srgb, var(--border-foil-color) 60%, #000) 76%,
+      transparent 90%);
+  background-size: 260% 260%;
+  background-position: var(--background-x) var(--background-y);
+  mix-blend-mode: overlay;
+  opacity: calc(.18 + var(--card-opacity) * .64);
 }
-/* Razor-sharp glossy specular gleam: adds crisp chrome/lacquer catchlights so the frame physically pops off the card. */
+/* Narrow glossy specular ribbon: crisp moving catchlight on tilt without blowing out light borders or white text. */
 .naruto-holo-card .card__border-foil-glare {
   background:
     radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
-      rgba(255, 255, 255, .85) 0%, color-mix(in srgb, var(--border-foil-color) 55%, #fff) 10%, transparent 32%),
-    linear-gradient(116deg,
-      transparent 41%,
-      color-mix(in srgb, var(--border-foil-color) 55%, #fff) 47.5%,
-      rgba(255, 255, 255, .96) 50%,
-      color-mix(in srgb, var(--border-foil-color) 55%, #fff) 52.5%,
-      transparent 59%);
+      rgba(255, 255, 255, .42) 0%, color-mix(in srgb, var(--border-foil-color) 65%, #fff) 10%, transparent 28%),
+    linear-gradient(118deg,
+      transparent 45%,
+      rgba(255, 255, 255, .42) 48.5%,
+      rgba(255, 255, 255, .82) 50%,
+      rgba(255, 255, 255, .42) 51.5%,
+      transparent 55%);
   background-size: 100% 100%, 260% 260%;
   background-position: 50% 50%, var(--background-x) var(--background-y);
-  mix-blend-mode: screen;
-  opacity: calc(.24 + var(--card-opacity) * .66);
+  mix-blend-mode: soft-light;
+  opacity: calc(.06 + var(--card-opacity) * .62);
 }
 .reduced-fx .card__border-foil,
 .reduced-fx .card__border-foil-glare { display: none; }
