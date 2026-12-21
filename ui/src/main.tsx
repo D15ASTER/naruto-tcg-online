@@ -3,6 +3,7 @@ import tokens from '../../data/design-tokens.json';
 import { App } from './App';
 import './styles.css';
 import './styles/holo-card.css';
+import './playmats.css';
 import { loadFx } from './lib/sfx';
 import { captureRefCode } from './lib/auth';
 

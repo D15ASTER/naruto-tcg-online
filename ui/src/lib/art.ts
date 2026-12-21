@@ -366,9 +366,14 @@ export const leaderSkin = (leaderId: string, c: Cosmetics) => (getCard(leaderId)
 
 /** Battlefield playmats (pure CSS surfaces; styles live in styles.css under [data-playmat]). */
 export const PLAYMATS = [
-  { id: 'leaf', name: 'Hidden Leaf', sub: 'Default · Slate & Konoha gold' },
-  { id: 'valley', name: 'Final Valley', sub: 'Twilight indigo & waterfall mist' },
-  { id: 'uchiha', name: 'Uchiha Shrine', sub: 'Obsidian & crimson embers' },
-  { id: 'akatsuki', name: 'Akatsuki Dusk', sub: 'Midnight plum & scarlet clouds' },
-  { id: 'sand', name: 'Sand Arena', sub: 'Chunin Finals · Sandstone & amber' },
+  { id: 'leaf', name: 'Hidden Leaf · Sunset', sub: 'Golden hour · Konoha rooftops & Hokage Rock' },
+  { id: 'washi', name: 'Shinobi Washi Scroll', sub: 'Bright daylight · Japanese paper & sumi-e ink' },
+  { id: 'sand', name: 'Chunin Exams Arena', sub: 'Sunlit sandstone · Packed earth & bronze' },
+  { id: 'valley', name: 'Final Valley', sub: 'Misty canyon · Waterfall slate & rain' },
+  { id: 'uchiha', name: 'Uchiha Blood Moon', sub: 'Crimson moonlight · Charcoal stone & tomoe' },
+  { id: 'akatsuki', name: 'Akatsuki Dusk', sub: 'Midnight plum · Iconic scarlet clouds' },
+  { id: 'seal', name: 'Tailed Beast Chamber', sub: 'Flooded stone · Glowing Eight Trigrams seal' },
+  { id: 'ichiraku', name: 'Ichiraku Counter', sub: 'Warm cedar wood · Lacquer & ramen steam' },
+  { id: 'rain', name: 'Hidden Rain Village', sub: 'Amegakure steel · Wet slate & rain' },
+  { id: 'hokage-gold', name: '24K Hokage Lacquer', sub: 'Obsidian urushi · Brushed gold-leaf filigree' },
 ];
