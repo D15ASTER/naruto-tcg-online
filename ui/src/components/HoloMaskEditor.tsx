@@ -72,7 +72,9 @@ const loadImage = async (src: string): Promise<HTMLImageElement> => {
   return new Promise((ok, bad) => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => bad(new Error('Could not load image')); img.src = url; });
 };
 
-export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {}) {
+export type HoloEditorMode = 'mask' | 'holo' | 'emboss';
+/** One editor, three focused Admin Portal tabs: Masking, Holo Effects, Embossing. */
+export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?: string; mode?: HoloEditorMode } = {}) {
   const customCards = useCustomCards();
   const entries = useMemo(() => [...buildEntries(), ...customCards.map((cc): Entry => {
     const card = { ...getCard(cc.cardType === 'summon' ? 'S-001' : 'C-001')!, id: cc.id };
@@ -89,7 +91,6 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     if (e) { initialDone.current = true; setSel(e); }
   }, [initialArtId, entries]);
   const [tool, setTool] = useState<Tool>('cut');
-  const [dockTab, setDockTab] = useState<'mask' | 'gloss' | 'emboss'>('mask');
   const [embossOpts, setEmbossOpts] = useState<EmbossOptions>({ style: 'mew-dual', density: 5, angle: 35, warp: 4, seed: 42, zone: 'both' });
   const [embossUrl, setEmbossUrl] = useState<string | null>(null);
   const [embossDirty, setEmbossDirty] = useState(false);
@@ -211,7 +212,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
   useEffect(() => {
     if (!sel) return;
     let alive = true;
-    setLoading(true); setMsg(null); setPreview(false); setFeather(0); resetView();
+    setLoading(true); setMsg(null); setPreview(mode !== 'mask'); setFeather(0); resetView();
     undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setSecondary(savedSecondary(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false);
     (async () => {
       const art = mk(), mask = mk();
@@ -238,6 +239,8 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
       artRef.current = art; maskRef.current = mask;
       setLoading(false);
       render();
+      if (mode !== 'mask') setPreviewUrl(exportMask()); // preview opened before the mask finished loading
+      if (mode === 'emboss' && !getHoloEmbossUrl(sel.artId)) { setEmbossUrl(generateEmbossPlate(mask, embossOpts)); setEmbossDirty(true); setPreviewUrl(exportMask()); }
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -428,22 +431,20 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     setBusy(true); setMsg(null);
     try {
       await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId, dataUrl }) });
-      if (glossChanged) await putGloss();
       await refreshSiteData(true);
       setMsg({ ok: true, text: 'Mask saved for ' + sel.artId + '. The live site now uses it.' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Save failed' }); }
     finally { setBusy(false); }
   };
   const glossChanged = !!sel && (gloss !== savedGloss(sel.artId) || secondary !== savedSecondary(sel.artId));
-  const putGloss = () => apiFetch('/api/admin/holo-gloss', { method: 'PUT', body: JSON.stringify({ cardId: sel!.artId, gloss: gloss === 'auto' ? '' : gloss, secondaryGloss: secondary === 'none' ? '' : secondary }) });
-  const saveGloss = async () => {
+  const saveGloss = async (g: Gloss = gloss, sec: SecondaryGloss = secondary) => {
     if (!sel) return;
     setBusy(true); setMsg(null);
     try {
-      await putGloss();
+      await apiFetch('/api/admin/holo-gloss', { method: 'PUT', body: JSON.stringify({ cardId: sel.artId, gloss: g === 'auto' ? '' : g, secondaryGloss: sec === 'none' ? '' : sec }) });
       await refreshSiteData(true);
       bump((n) => n + 1);
-      setMsg({ ok: true, text: 'Gloss type saved for ' + sel.artId + '. Everyone sees it on their next load.' });
+      setMsg({ ok: true, text: 'Holo effect saved for ' + sel.artId + '. Everyone sees it on their next load.' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Gloss save failed' }); }
     finally { setBusy(false); }
   };
@@ -516,8 +517,8 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
 
   if (!sel) return (
     <section className="adm-sec hme">
-      <div className="adm-sec-head"><h3>Holo Masks</h3></div>
-      <p className="hm-note">Pick a card, cut out the parts that should not shine, then save. Saved masks apply to that art across the whole site.</p>
+      <div className="adm-sec-head"><h3>{mode === 'holo' ? 'Holo Effects' : mode === 'emboss' ? 'Embossing' : 'Masking'}</h3></div>
+      <p className="hm-note">{mode === 'holo' ? 'Pick a card, choose its holo effect in the live preview, then save. Everyone sees it on their next load.' : mode === 'emboss' ? 'Pick a card, generate or upload its micro-emboss texture, then save. Saved emboss plates apply to that art across the whole site.' : 'Pick a card, cut out the parts that should not shine, then save. Saved masks apply to that art across the whole site.'}</p>
       <div className="adm-search-row">
         <input className="pvp-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search card name or ID…" />
         <button type="button" className={'hm-chip' + (onlyMasked ? ' on' : '')} aria-pressed={onlyMasked} onClick={() => setOnlyMasked((v) => !v)}>Masked</button>
@@ -536,9 +537,9 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
     </section>
   );
 
-  const selectTool = (t: Tool) => { setTool(t); setDockTab('mask'); if (preview) setPreview(false); };
-  const showEmboss = dockTab === 'emboss';
-  const showGloss = !showEmboss && (preview || dockTab === 'gloss');
+  const selectTool = (t: Tool) => { setTool(t); if (preview) setPreview(false); };
+  const showEmboss = mode === 'emboss';
+  const showGloss = mode === 'holo';
 
   return (
     <section className="hme-ws" aria-label="Holo Mask Editor">
@@ -548,8 +549,8 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
           <b>{sel.label}</b>
           <small>{sel.artId}</small>
         </div>
-        {!preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
-        <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Preview'}</button>
+        {mode === 'mask' && !preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
+        {mode === 'mask' && <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Preview'}</button>}
       </header>
 
       <div className="hme-stage">
@@ -567,7 +568,7 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
               <i className={'hme-reticle' + (tool === 'restore' ? ' restore' : '')} style={{ left: cur.x, top: cur.y, width: cur.d, height: cur.d }} />
             </>}
           </div>}
-        {!preview && <div className="hme-zoom-pill" role="group" aria-label="Zoom and tint">
+        {mode === 'mask' && !preview && <div className="hme-zoom-pill" role="group" aria-label="Zoom and tint">
           <button type="button" aria-label="Zoom out" disabled={view.s <= 1} onClick={() => stepZoom(-0.5)}>−</button>
           <button type="button" aria-label="Reset view" onClick={resetView}>{Math.round(view.s * 100)}%</button>
           <button type="button" aria-label="Zoom in" disabled={view.s >= 4} onClick={() => stepZoom(0.5)}>+</button>
@@ -577,14 +578,12 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
       </div>
 
       <footer className="hme-dock">
-        <div className="hme-tool-row" role="group" aria-label="Mask tools">
+        {mode === 'mask' && <div className="hme-tool-row" role="group" aria-label="Mask tools">
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>Cut</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>Restore</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'wand' ? ' on' : '')} onClick={() => selectTool('wand')}>Wand</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'pan' ? ' on' : '')} onClick={() => selectTool('pan')}>Pan</button>
-          <button type="button" className={'hm-chip' + (showGloss ? ' on' : '')} onClick={() => setDockTab((t) => (t === 'gloss' && !preview ? 'mask' : 'gloss'))}>Gloss</button>
-          <button type="button" className={'hm-chip' + (showEmboss ? ' on' : '')} onClick={() => { setDockTab('emboss'); if (!embossUrl) runEmboss(embossOpts); else { setPreviewUrl(exportMask()); setPreview(true); } }}>Emboss</button>
-        </div>
+        </div>}
 
         {showEmboss ? (
           <div className="hme-ctx hme-ctx-emboss" role="group" aria-label="Micro-emboss generator">
@@ -642,9 +641,8 @@ export function HoloMaskEditor({ initialArtId }: { initialArtId?: string } = {})
             </>
           ) : showGloss ? (
             <>
-              <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || !savedMasks.has(sel.artId)} onClick={() => void remove()}>Remove</button>
-              <button type="button" className="btn hme-save" disabled={busy || !glossChanged} onClick={() => void saveGloss()}>Save Gloss</button>
-              <button type="button" className="hm-chip hme-btn-sm" disabled={busy || !ready} onClick={() => void save()}>Save Mask</button>
+              <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || (savedGloss(sel.artId) === 'auto' && savedSecondary(sel.artId) === 'none')} onClick={() => { setGloss('auto'); setSecondary('none'); void saveGloss('auto', 'none'); }}>Reset</button>
+              <button type="button" className="btn hme-save" disabled={busy || !glossChanged} onClick={() => void saveGloss()}>Save Holo</button>
             </>
           ) : (
             <>

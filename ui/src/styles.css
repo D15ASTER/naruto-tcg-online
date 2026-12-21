@@ -1523,3 +1523,13 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .insp-edit-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 2px; }
 
 .hme-ctx-3col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
+
+/* Home header left group: account + admin-only Admin Portal shield (logo stays centered via equal 1fr side columns). */
+.hm-hud-left { display: flex; align-items: center; gap: 6px; justify-self: start; min-width: 0; }
+.hm-admin-ico { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid rgba(232,106,12,.45); border-radius: 10px; background: rgba(232,106,12,.12); color: #ffb36b; cursor: pointer; padding: 0; transition: transform .15s; }
+.hm-admin-ico svg { width: 17px; height: 17px; }
+.hm-admin-ico:active { transform: scale(.93); }
+.frame.home.lobby .hm-admin-ico { width: 40px; height: 40px; border: 0; background: transparent; }
+.frame.home.lobby .hm-admin-ico svg { width: 20px; height: 20px; }
+/* Masking tab: 4 brush tools (Gloss/Emboss moved to their own tabs). */
+.hme-tool-row { grid-template-columns: repeat(4, 1fr); }

@@ -8,7 +8,7 @@ import { HoloMaskEditor } from './HoloMaskEditor';
 import { CustomCardCreator } from './CustomCardCreator';
 import { CloseIcon, RefreshIcon, ShieldIcon, TrashIcon, UploadIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'masks' | 'news' | 'bugs' | 'site';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'news' | 'bugs' | 'site';
 
 interface AdminBugReport {
   id: string;
@@ -183,7 +183,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     else if (tab === 'users') void loadUsers(userQuery);
     else if (tab === 'matches') void loadMatches();
     else if (tab === 'bugs') void loadBugs(bugFilter);
-    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'news') void loadSite();
+    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'news') void loadSite();
   }, [tab, loadOverview, loadUsers, loadMatches, loadSite, loadBugs, bugFilter]);
 
   // Sync card override editor when selected card changes
@@ -393,7 +393,9 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     ['matches', 'Matches'],
     ['assets', 'Assets & Cards'],
     ['cards', 'Custom Cards'],
-    ['masks', 'Holo Masks'],
+    ['holo', 'Holo Effects'],
+    ['masks', 'Masking'],
+    ['emboss', 'Embossing'],
     ['news', 'News'],
     ['bugs', openBugCount > 0 ? `Bugs (${openBugCount})` : 'Bugs'],
     ['site', 'Site'],
@@ -592,7 +594,9 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
             </section>
           )}
 
-          {tab === 'masks' && <HoloMaskEditor initialArtId={maskArtId} />}
+          {tab === 'masks' && <HoloMaskEditor key="mask" mode="mask" initialArtId={maskArtId} />}
+          {tab === 'holo' && <HoloMaskEditor key="holo" mode="holo" />}
+          {tab === 'emboss' && <HoloMaskEditor key="emboss" mode="emboss" />}
 
           {tab === 'cards' && <CustomCardCreator fail={failMsg} flash={(m) => { setNotice(m); setErr(null); }} onEditMask={(id) => { setMaskArtId(id); setTab('masks'); }} />}
           {tab === 'site' && (
