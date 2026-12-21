@@ -959,7 +959,12 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     </section>
   );
 
-  const selectTool = (t: Tool) => { if (mode === 'mask' && tool === 'anchor' && t !== 'anchor') commitMaskLoop(); setTool(t); if (preview) setPreview(false); };
+  const selectTool = (t: Tool) => {
+    if (mode === 'mask' && tool === 'anchor' && t !== 'anchor') commitMaskLoop();
+    if (isBorder && tool === 'anchor' && t !== 'anchor' && bandBase.current) { // keep the anchor band on the mask so brush/wand refine it
+      bandBase.current = null; placedOrderRef.current = { out: [], in: [] };
+      setLoops({ out: { pts: [], closed: false }, in: { pts: [], closed: false } }); setLoupe(null); setActiveAnchor(-1);
+    } setTool(t); if (preview) setPreview(false); };
   const showEmboss = mode === 'emboss';
   const showGloss = mode === 'holo';
 
@@ -1078,11 +1083,10 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           <button type="button" className="hm-chip hme-btn-sm" disabled={busy || !ready} onClick={() => { setTplName(''); setTplModal(true); }}>Save Template</button>
           {tplSel && <button type="button" className="hm-chip danger hme-btn-sm" aria-label="Delete selected template" disabled={busy} onClick={() => void deleteTemplate()}>Delete</button>}
         </div>}
-        {(mode === 'mask' || isBorder) && <div className={'hme-tool-row' + (isBorder ? ' hme-tool-row-3' : mode === 'mask' ? ' hme-tool-row-5' : '')} role="group" aria-label="Mask tools">
-          {!isBorder && <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>Cut</button>}
-          {!isBorder && <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>Restore</button>}
-          {mode === 'mask' && <button type="button" className={'hm-chip' + (tool === 'anchor' ? ' on' : '')} onClick={() => selectTool('anchor')}>Anchor</button>}
-          {isBorder && <button type="button" className={'hm-chip' + (tool === 'anchor' ? ' on' : '')} onClick={() => selectTool('anchor')}>Anchor</button>}
+        {(mode === 'mask' || isBorder) && <div className={'hme-tool-row' + (isBorder || mode === 'mask' ? ' hme-tool-row-5' : '')} role="group" aria-label="Mask tools">
+          {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>Cut</button>}
+          {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>{isBorder ? 'Paint Frame' : 'Restore'}</button>}
+          {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip' + (tool === 'anchor' ? ' on' : '')} onClick={() => selectTool('anchor')}>Anchor</button>}
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'wand' ? ' on' : '')} onClick={() => selectTool('wand')}>Wand</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'pan' ? ' on' : '')} onClick={() => selectTool('pan')}>Pan</button>
         </div>}
