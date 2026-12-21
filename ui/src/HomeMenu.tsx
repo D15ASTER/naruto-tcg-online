@@ -207,7 +207,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <button type="button" className="hm-tile hm-tab" onClick={() => setModal('bug')}>
             <span className="hm-badge"><BugIcon /></span><b>Report a Bug</b>
           </button>
-          <a className="hm-tile hm-tab" href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-sim'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub">
+          <a className="hm-tile hm-tab" href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-online'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub">
             <span className="hm-badge"><GitHubIcon /></span><b>GitHub</b>
           </a>
         </nav>

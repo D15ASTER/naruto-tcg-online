@@ -45,7 +45,7 @@ export const DEFAULT_SITE_DATA: PublicSiteData = {
     maintenance_mode: false,
     site_tagline: '',
     x_url: 'https://x.com/NarutoTCGOnline',
-    github_url: 'https://github.com/D15ASTER/naruto-tcg-sim',
+    github_url: 'https://github.com/D15ASTER/naruto-tcg-online',
     donation_url: '',
   },
   assets: [],
