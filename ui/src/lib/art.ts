@@ -1,5 +1,7 @@
 import gaaraBaseArt from '../assets/cards/ST03-001-BASE.webp';
 import sasukeSpiralArt from '../assets/cards/ST02-001-SPIRAL.webp';
+import narutoSpiralArt from '../assets/cards/ST01-001-SPIRAL.webp';
+import gaaraSpiralArt from '../assets/cards/ST03-001-SPIRAL.webp';
 import { useEffect, useState } from 'react';
 import { getCard, requireCard, type CardData } from '../../../data/cards';
 import { getCardOverride } from './siteConfig';
@@ -222,6 +224,8 @@ export const UNRELEASED_CARDS: CardData[] = [
 ];
 export const artOf = (id: string) => {
   if (id === 'ST02-001-SPIRAL') return sasukeSpiralArt; // Dev-only Sasuke Blue Spiral Alt Art Leader
+  if (id === 'ST01-001-SPIRAL') return narutoSpiralArt;
+  if (id === 'ST03-001-SPIRAL') return gaaraSpiralArt;
   if (id === 'ST03-001') return gaaraBaseArt; // Base Gaara Leader (open to everyone, no referrals)
   if (id === 'ST03-001-GOLD') return LEADER_ALT_ART['ST03-001-ALT'];
   if (isGoldHoloId(id)) id = id.slice(0, -5); // Gold Holo Leaders reuse the Alt Art Leader image
@@ -282,7 +286,7 @@ export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) =>
   return summonArt(base === 'N-001' ? 'naruto-ninetails' : base === 'N-012' ? 'sasuke-kirin' : base === 'ST03-001' ? 'gaara-sand' : 'team-7');
 };
 /** Base Leader id for a Leader Alt Art cover (ST01-001 -> N-001), used for holo color. */
-export const LEADER_ALT_BASE: Record<string, string> = { 'ST01-001': 'N-001', 'ST02-001': 'N-012', 'ST03-001-ALT': 'ST03-001', 'ST02-001-SPIRAL': 'N-012' };
+export const LEADER_ALT_BASE: Record<string, string> = { 'ST01-001': 'N-001', 'ST02-001': 'N-012', 'ST03-001-ALT': 'ST03-001', 'ST02-001-SPIRAL': 'N-012', 'ST01-001-SPIRAL': 'N-001', 'ST03-001-SPIRAL': 'ST03-001' };
 export const summonArt = (id: string) => customCardById.get(id)?.imageUrl ?? customAssetUrl(id) ?? artOf(id) ?? artPath('assets/summon-alt-arts/' + id + '.webp');
 /** Official card sleeve designs (ui/public/sleeves). */
 export const SLEEVES = ['naruto', 'jiraiya', 'sakura', 'shikamaru', 'deidara', 'orochimaru'].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1), src: import.meta.env.BASE_URL + 'sleeves/' + id + '.webp' }));
@@ -309,9 +313,9 @@ export const cardBackArt = (kind: CardBackKind, sleeveId?: string) => (kind === 
 export const CARD_SKIN_OPTIONS: Record<string, string[]> = {
   'SAMPLE-12': ['SAMPLE-8', 'SAMPLE-4'],
   'SAMPLE-11': ['SAMPLE-7', 'SAMPLE-3'],
-  'N-001': ['ST01-001', 'ST01-001-GOLD'],
+  'N-001': ['ST01-001', 'ST01-001-GOLD', 'ST01-001-SPIRAL'],
   'N-012': ['ST02-001', 'ST02-001-GOLD', 'ST02-001-SPIRAL'],
-  'ST03-001': ['ST03-001-ALT', 'ST03-001-GOLD'],
+  'ST03-001': ['ST03-001-ALT', 'ST03-001-GOLD', 'ST03-001-SPIRAL'],
 };
 /** Referral-locked Leader Alt Arts (ST01-001 Naruto, ST02-001 Sasuke). Character SAMPLE-* skins are never locked. */
 export const ALT_LEADER_SKINS = ['ST01-001', 'ST02-001'];
@@ -319,7 +323,9 @@ export const ALT_LEADER_SKINS = ['ST01-001', 'ST02-001'];
 export const GOLD_LEADER_SKINS = new Set(['ST01-001-GOLD', 'ST02-001-GOLD', 'ST03-001-GOLD']);
 export const isGoldHoloId = (id?: string): boolean => !!id && GOLD_LEADER_SKINS.has(id);
 /** Dev/admin-only Leader variants (never shown or unlockable for regular accounts). */
-export const DEV_ONLY_SKINS = new Set(['ST03-001-GOLD', 'ST02-001-SPIRAL']);
+/** Dev-only Custom Alt Art Leaders (own Custom tab). */
+export const CUSTOM_ALT_LEADER_SKINS = new Set(['ST01-001-SPIRAL', 'ST02-001-SPIRAL', 'ST03-001-SPIRAL']);
+export const DEV_ONLY_SKINS = new Set(['ST03-001-GOLD', ...CUSTOM_ALT_LEADER_SKINS]);
 export const isDevOnlySkin = (id?: string): boolean => !!id && DEV_ONLY_SKINS.has(id);
 /** Copy of cosmetics with dev-only skins stripped for non-admin accounts. */
 export function withoutDevSkins(c: Cosmetics): Cosmetics {

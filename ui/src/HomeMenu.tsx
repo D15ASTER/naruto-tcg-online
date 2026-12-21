@@ -12,7 +12,7 @@ import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
-import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, type Cosmetics } from './lib/art';
+import { artOf, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref }
@@ -762,7 +762,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
               <b>{getCardDisplayName(requireCard(base))} <small>{idPrefix(base)}{requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
               <div className="cs-opts">
                 {opt(base, 'Default')}
-                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id)).map((id) => opt(id, (isDevOnlySkin(id) ? (isGoldHoloId(id) ? 'Gold Holo · Dev' : 'Alt Art · Dev') : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
+                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id)).map((id) => opt(id, (isDevOnlySkin(id) ? (isGoldHoloId(id) ? 'Gold Holo · Dev' : CUSTOM_ALT_LEADER_SKINS.has(id) ? 'Custom Alt Art · Dev' : 'Alt Art · Dev') : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
               </div>
             </div>
           );
@@ -794,9 +794,9 @@ const SUMMON_ALT_GALLERY: GalleryEntry[] = SUMMON_ALTS.map((id) => {
 const UNRELEASED_GALLERY: GalleryEntry[] = UNRELEASED_CARDS.map((c) => ({ key: c.id, card: c, base: c, art: c.id }));
 function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: CardData, art: string) => void }) {
   const customCards = useCustomCards();
-  const [type, setType] = useState<(typeof TYPES)[number][0] | 'unreleased'>('all');
+  const [type, setType] = useState<(typeof TYPES)[number][0] | 'unreleased' | 'custom'>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
-  const activeType = !isAdmin && type === 'unreleased' ? 'all' : type;
+  const activeType = !isAdmin && (type === 'unreleased' || type === 'custom') ? 'all' : type;
   // Admin-published custom Chakra / Summon cards, presented as their base card type.
   const customGallery: GalleryEntry[] = customCards.map((cc) => {
     const card = { ...requireCard(cc.cardType === 'summon' ? 'S-001' : 'C-001'), id: cc.id, name: { en: cc.name, fr: null, ja: null } };
@@ -806,8 +806,8 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
     ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter(({ base: c }) => color === 'all' || c.color === color)
     : [...GALLERY, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter(({ base: c, art }) => (isAdmin || !isDevOnlySkin(art)) &&
       (color === 'all' || c.color === color) &&
-      (activeType === 'all' || (activeType === 'ex' ? c.type === 'ex_character' : c.type === activeType)));
-  const tabs: readonly (readonly [typeof type, string])[] = isAdmin ? [...TYPES, ['unreleased', 'Unreleased'] as const] : TYPES;
+      (activeType === 'all' || (activeType === 'custom' ? CUSTOM_ALT_LEADER_SKINS.has(art) : activeType === 'ex' ? c.type === 'ex_character' : c.type === activeType)));
+  const tabs: readonly (readonly [typeof type, string])[] = isAdmin ? [...TYPES, ['unreleased', 'Unreleased'] as const, ['custom', 'Custom'] as const] : TYPES;
   return (
     <>
       <div className="hm-chips">{tabs.map(([k, t]) => <button type="button" key={k} className={'hm-chip ' + (activeType === k ? 'on' : '')} onClick={() => setType(k)}>{t}</button>)}</div>

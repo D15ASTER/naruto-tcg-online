@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { CARDS, type CardData } from '../../../data/cards';
-import { artOf, summonArt, SUMMON_ALTS, UNRELEASED_CARDS, CARD_SKIN_OPTIONS, isGoldHoloId, useCustomCards } from '../lib/art';
+import { artOf, summonArt, SUMMON_ALTS, UNRELEASED_CARDS, CARD_SKIN_OPTIONS, isGoldHoloId, useCustomCards, CUSTOM_ALT_LEADER_SKINS } from '../lib/art';
 import { getCardDisplayName } from '../lib/siteConfig';
 import { DEV_SKIN_OPTIONS, getActiveDevSkin, setActiveDevSkin, subscribeDevSkin, type DevSkinId } from '../lib/devSkins';
 import { NarutoHoloCard } from './NarutoHoloCard';
 import { CloseIcon } from './Icons';
 
-type FilterTab = 'ALL' | 'LEADERS' | 'UNRELEASED' | 'CHARACTERS' | 'EX' | 'CHAKRA' | 'SUMMON';
+type FilterTab = 'ALL' | 'LEADERS' | 'UNRELEASED' | 'CUSTOM' | 'CHARACTERS' | 'EX' | 'CHAKRA' | 'SUMMON';
 
 interface PreviewItem {
   id: string;
@@ -79,7 +79,7 @@ export function DevSkinsPanel() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((it) => {
-      if (tab !== 'ALL' && it.cat !== tab) return false;
+      if (tab === 'CUSTOM' ? !CUSTOM_ALT_LEADER_SKINS.has(it.id) : tab !== 'ALL' && it.cat !== tab) return false;
       if (q && !it.name.toLowerCase().includes(q) && !it.id.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -115,7 +115,7 @@ export function DevSkinsPanel() {
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-        {(['ALL', 'LEADERS', 'UNRELEASED', 'CHARACTERS', 'EX', 'CHAKRA', 'SUMMON'] as const).map((t) => (
+        {(['ALL', 'LEADERS', 'UNRELEASED', 'CUSTOM', 'CHARACTERS', 'EX', 'CHAKRA', 'SUMMON'] as const).map((t) => (
           <button
             key={t}
             type="button"
