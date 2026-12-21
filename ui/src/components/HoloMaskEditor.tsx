@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getSavedFrameFoil, frameFoilName, getHoloGlossOverride, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getSavedFrameFoil, frameFoilName, getMaskTemplates, maskTemplateName, getHoloGlossOverride, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, type EmbossOptions, type EmbossStyle, type EmbossZone } from '../lib/embossGenerator';
@@ -47,7 +47,6 @@ const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['com
 const savedGloss = (artId: string): Gloss => { const v = getHoloGlossOverride(artId); return v && ['common', 'rare', 'super-rare', 'secret-rare', 'gold-holo'].includes(v) ? (v as Gloss) : 'auto'; };
 const BASE_FINISH_OPTIONS: Array<[BaseFinish, string]> = [['matte', 'Matte'], ['satin', 'Satin'], ['gloss', 'Gloss'], ['none', 'None (Flat Raw Art)']];
 type Tool = 'cut' | 'restore' | 'wand' | 'pan' | 'anchor';
-type Snap = '90' | '45' | 'free';
 type LoopKey = 'out' | 'in';
 interface Loop { pts: Pt[]; closed: boolean }
 type Pt = { x: number; y: number; id?: number };
@@ -133,13 +132,14 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [borderColor, setBorderColor] = useState('#2aa8ff');
   const [borderPreviewUrl, setBorderPreviewUrl] = useState<string | null>(null);
   const [copyFrom, setCopyFrom] = useState('');
+  const [tplSel, setTplSel] = useState('');
+  const [tplModal, setTplModal] = useState(false);
+  const [tplName, setTplName] = useState('');
   const [loops, setLoopsState] = useState<Record<LoopKey, Loop>>({ out: { pts: [], closed: false }, in: { pts: [], closed: false } });
   const [loopKey, setLoopKeyState] = useState<LoopKey>('out');
-  const [snapMode, setSnapMode] = useState<Snap>('90');
   const [activeAnchor, setActiveAnchor] = useState(-1);
   const loopsRef = useRef(loops);
   const loopKeyRef = useRef<LoopKey>('out');
-  const snapRef = useRef<Snap>('90');
   const aDrag = useRef<{ id: number; idx: number; addedId?: number; loopKey: LoopKey } | null>(null);
   const nextPtId = useRef(1);
   const placedOrderRef = useRef<Record<LoopKey, number[]>>({ out: [], in: [] });
@@ -387,15 +387,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     const off = e.pointerType !== 'mouse' ? anchorOffset : 0; // offset upward in screen px, zoom-independent (same as brush)
     return { x: Math.max(0, Math.min(W, ((e.clientX - r.left) / r.width) * W)), y: Math.max(0, Math.min(H, ((e.clientY - off - r.top) / r.height) * H)), k };
   };
-  const snapAnchor = (p: Pt, prev: Pt | undefined): Pt => {
-    const m = snapRef.current;
-    if (!prev || m === 'free') return p;
-    const dx = p.x - prev.x, dy = p.y - prev.y;
-    if (m === '90') return Math.abs(dx) >= Math.abs(dy) ? { x: p.x, y: prev.y } : { x: prev.x, y: p.y };
-    const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), d = Math.hypot(dx, dy);
-    const c = Math.cos(a), sn = Math.sin(a); // zero out float dust so axis lines are exactly straight
-    return { x: prev.x + (Math.abs(c) < 1e-9 ? 0 : c) * d, y: prev.y + (Math.abs(sn) < 1e-9 ? 0 : sn) * d };
-  };
   const prevNeighbor = (l: Loop, i: number) => (i > 0 ? l.pts[i - 1] : l.closed && l.pts.length > 1 ? l.pts[l.pts.length - 1] : undefined);
   // Both loops closed: border mask = base + (Outside polygon minus Inside polygon). Otherwise restore the base.
   const syncBand = () => {
@@ -507,12 +498,12 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         idx = seg + 1;
         addedId = nextPtId.current++;
         placedOrderRef.current[k].push(addedId);
-        setLoop(k, [...pts.slice(0, idx), { ...snapAnchor(p, pts[seg]), id: addedId }, ...pts.slice(idx)]);
+        setLoop(k, [...pts.slice(0, idx), { x: p.x, y: p.y, id: addedId }, ...pts.slice(idx)]);
       } else if (idx < 0) { // place a new corner and drag it live until the finger lifts
         idx = pts.length;
         addedId = nextPtId.current++;
         placedOrderRef.current[k].push(addedId);
-        setLoop(k, [...pts, { ...snapAnchor(p, pts[pts.length - 1]), id: addedId }], false);
+        setLoop(k, [...pts, { x: p.x, y: p.y, id: addedId }], false);
       }
       aDrag.current = { id: e.pointerId, idx, addedId, loopKey: k };
       setActiveAnchor(idx); setLoupe({ idx, key: k });
@@ -542,7 +533,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     const ad = aDrag.current;
     if (ad && ad.id === e.pointerId && !blocked.current) {
       const p = anchorXY(e), k = loopKeyRef.current, l = loopsRef.current[k];
-      const np = snapAnchor(p, prevNeighbor(l, ad.idx));
+      const np = { x: p.x, y: p.y };
       setLoop(k, l.pts.map((q, i) => (i === ad.idx ? { ...np, id: q.id } : q)));
       if (loopsRef.current.out.closed && loopsRef.current.in.closed) syncBand();
       return;
@@ -754,6 +745,53 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Remove failed' }); }
     finally { setBusy(false); }
   };
+  const tplKind: 'mask' | 'border' = isBorder ? 'border' : 'mask';
+  const templates = mode === 'mask' || isBorder ? getMaskTemplates(tplKind) : [];
+  const loadTemplate = async (id: string) => {
+    setTplSel(id);
+    const t = templates.find((x) => x.id === id);
+    if (!t || !ready) return;
+    try {
+      const img = await loadImage(t.url);
+      snapshot();
+      const ctx = maskRef.current!.getContext('2d')!;
+      ctx.clearRect(0, 0, W, H); ctx.drawImage(img, 0, 0, W, H);
+      const d = ctx.getImageData(0, 0, W, H); // normalize to binary alpha, white RGB (same as saved masks)
+      for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 255; d.data[i + 1] = 255; d.data[i + 2] = 255; }
+      ctx.putImageData(d, 0, 0);
+      bandBase.current = null; render();
+      setMsg({ ok: true, text: 'Loaded template "' + t.name + '". Undo reverts it.' });
+    } catch { setMsg({ ok: false, text: 'Could not load that template.' }); }
+  };
+  const saveTemplate = async () => {
+    const name = tplName.trim().slice(0, 30);
+    if (!name || !ready) return;
+    const dataUrl = exportMask();
+    if (!dataUrl) return;
+    setBusy(true); setMsg(null);
+    try {
+      // Server replaces any holo_mask with the same name, so re-saving a name overwrites that template.
+      await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: maskTemplateName(tplKind, name), dataUrl }) });
+      await refreshSiteData(true);
+      bump((n) => n + 1);
+      setTplModal(false);
+      setMsg({ ok: true, text: 'Template "' + name + '" saved.' });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Template save failed' }); }
+    finally { setBusy(false); }
+  };
+  const deleteTemplate = async () => {
+    const t = templates.find((x) => x.id === tplSel);
+    if (!t) return;
+    setBusy(true);
+    try {
+      await apiFetch('/api/admin/assets/' + encodeURIComponent(t.id), { method: 'DELETE' });
+      await refreshSiteData(true);
+      bump((n) => n + 1); setTplSel('');
+      setMsg({ ok: true, text: 'Template "' + t.name + '" deleted.' });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Template delete failed' }); }
+    finally { setBusy(false); }
+  };
+
   const copyBorderFrom = async (artId: string) => {
     setCopyFrom(artId);
     const src = artId ? getSavedFrameFoil(artId) : undefined;
@@ -1002,6 +1040,14 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
             {entries.filter((e) => e.artId !== sel.artId && getSavedFrameFoil(e.artId)).map((e) => <option key={e.artId} value={e.artId}>{e.label} ({e.artId})</option>)}
           </select>
         </div>}
+        {(mode === 'mask' || isBorder) && <div className="hme-ctx hme-tpl-row" role="group" aria-label="Mask templates">
+          <select className="pvp-input hme-sel" aria-label="Load template" value={tplSel} disabled={!ready || !templates.length} onChange={(e) => void loadTemplate(e.target.value)}>
+            <option value="">{templates.length ? 'Load template…' : 'No templates yet'}</option>
+            {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          <button type="button" className="hm-chip hme-btn-sm" disabled={busy || !ready} onClick={() => { setTplName(''); setTplModal(true); }}>Save Template</button>
+          {tplSel && <button type="button" className="hm-chip danger hme-btn-sm" aria-label="Delete selected template" disabled={busy} onClick={() => void deleteTemplate()}>Delete</button>}
+        </div>}
         {(mode === 'mask' || isBorder) && <div className={'hme-tool-row' + (isBorder ? ' hme-tool-row-3' : '')} role="group" aria-label="Mask tools">
           {!isBorder && <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>Cut</button>}
           {!isBorder && <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>Restore</button>}
@@ -1058,9 +1104,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           <div className="hme-ctx hme-anchor-ctx" role="group" aria-label="Anchor tool">
             <div className="hme-anchor-row">
               {([['out', 'Outside'], ['in', 'Inside']] as Array<[LoopKey, string]>).map(([k, label]) => <button key={k} type="button" className={'hm-chip hme-btn-sm hme-loop-' + k + (loopKey === k ? ' on' : '')} aria-pressed={loopKey === k} onClick={() => setLoopKey(k)}>{label}{loops[k].closed ? ' ✓' : ''}</button>)}
-            </div>
-            <div className="hme-anchor-row">
-              {(['90', '45', 'free'] as Snap[]).map((m) => <button key={m} type="button" className={'hm-chip hme-btn-sm' + (snapMode === m ? ' on' : '')} aria-pressed={snapMode === m} onClick={() => { snapRef.current = m; setSnapMode(m); }}>{m === 'free' ? 'Free' : m + '°'}</button>)}
               <button type="button" className="hm-chip hme-btn-sm" disabled={!loops[loopKey].pts.length} onClick={undoLastAnchorPoint}>Undo Pt</button>
               <button type="button" className="hm-chip hme-btn-sm" disabled={!loops[loopKey].pts.length} onClick={() => editLoop([], false)}>Clear</button>
             </div>
@@ -1121,6 +1164,17 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           )}
         </div>
       </footer>
+      {tplModal && <div className="hme-tpl-overlay" role="dialog" aria-modal="true" aria-label="Save template" onPointerDown={(e) => { if (e.target === e.currentTarget) setTplModal(false); }}>
+        <form className="hme-tpl-modal" onSubmit={(e) => { e.preventDefault(); void saveTemplate(); }}>
+          <b>Save {isBorder ? 'Border Foil' : 'Cutout Mask'} Template</b>
+          <input className="pvp-input" autoFocus maxLength={30} placeholder="Template name" aria-label="Template name" value={tplName} onChange={(e) => setTplName(e.target.value)} />
+          {templates.some((t) => t.name === tplName.trim()) && <small>A template with this name exists and will be replaced.</small>}
+          <div className="hme-tpl-acts">
+            <button type="button" className="hm-chip hme-btn-sm" onClick={() => setTplModal(false)}>Cancel</button>
+            <button type="submit" className="btn hme-save" disabled={busy || !tplName.trim()}>Save</button>
+          </div>
+        </form>
+      </div>}
     </section>
   );
 }

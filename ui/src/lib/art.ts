@@ -123,6 +123,15 @@ export function getSavedFrameFoil(artId: string): { ids: string[]; maskUrl: stri
   return undefined;
 }
 export const frameFoilName = (artId: string, color: string) => framePrefix(artId) + (color === 'none' ? 'none' : color.replace('#', '').toLowerCase());
+/** Named mask templates, stored as holo_mask assets named `template__mask__<Name>` / BT template__border__<Name> BT (name max 48 chars). */
+export const maskTemplateName = (kind: 'mask' | 'border', name: string) => 'template__' + kind + '__' + name;
+export function getMaskTemplates(kind: 'mask' | 'border'): Array<{ id: string; name: string; url: string }> {
+  const pre = maskTemplateName(kind, '');
+  return customAssets
+    .filter((a) => a.kind === 'holo_mask' && a.name.startsWith(pre) && a.url)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((a) => ({ id: a.id, name: a.name.slice(pre.length), url: new URL(a.url, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href }));
+}
 
 export const customAssetUrl = (id?: string): string | undefined => (id ? customById.get(id)?.url : undefined);
 /** Readable labels for full-art Extra Summon illustrations named by character. */

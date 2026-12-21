@@ -1564,3 +1564,13 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .hme-loupe { position: absolute; top: 8px; left: 8px; width: 104px; height: 104px; border-radius: 50%; border: 2px solid #e86a0c; box-shadow: 0 6px 18px rgba(0,0,0,.6); pointer-events: none; z-index: 5; background: #111; }
 .hme-loupe.in { border-color: #38bdf8; }
 .hme-loupe.right { left: auto; right: 8px; }
+
+/* Named mask templates: compact load/save row + centered name dialog */
+.hme-tpl-row { gap: 6px; min-height: 34px; }
+.hme-tpl-row .hme-sel { flex: 1 1 auto; width: auto; min-width: 0; }
+.hme-tpl-row .hm-chip { flex: none; }
+.hme-tpl-overlay { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 16px; background: rgba(5,8,16,.7); backdrop-filter: blur(6px); }
+.hme-tpl-modal { width: min(320px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: rgba(18,22,30,.98); border: 1px solid rgba(232,106,12,.45); box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+.hme-tpl-modal b { font-size: 14px; }
+.hme-tpl-modal small { font-size: 11px; color: #ffb36b; }
+.hme-tpl-acts { display: flex; justify-content: flex-end; gap: 8px; }
