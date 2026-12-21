@@ -343,12 +343,14 @@
   mask-repeat: no-repeat;
 }
 .naruto-holo-card .card__emboss--shadow {
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(0, 0, 0, 0.30);
   mix-blend-mode: multiply;
-  transform: translate3d(0.85px, 1px, 0);
+  -webkit-mask-position: 1px 1.2px;
+  mask-position: 1px 1.2px;
 }
 .naruto-holo-card .card__emboss--ridge {
-  background: rgba(255, 255, 255, 0.52);
-  mix-blend-mode: overlay;
-  transform: translate3d(-0.35px, -0.4px, 0);
+  background: rgba(255, 255, 255, 0.26);
+  mix-blend-mode: soft-light;
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
 }
