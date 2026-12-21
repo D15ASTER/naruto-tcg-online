@@ -812,19 +812,33 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   const customCards = useCustomCards();
   const [type, setType] = useState<(typeof TYPES)[number][0] | 'unreleased' | 'custom'>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
+  const [sort, setSort] = useState<'default' | 'name' | 'color' | 'power' | 'damage'>('default');
+  const [query, setQuery] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [openSec, setOpenSec] = useState<Record<string, boolean>>({});
   const toggleSec = (k: string) => setOpenSec((s) => ({ ...s, [k]: s[k] === false }));
   const activeType = !isAdmin && (type === 'unreleased' || type === 'custom') ? 'all' : type;
+  const q = query.trim().toLowerCase();
+  const activeFilters = (activeType !== 'all' ? 1 : 0) + (color !== 'all' ? 1 : 0) + (sort !== 'default' ? 1 : 0) + (q ? 1 : 0);
   // Admin-published custom Chakra / Summon cards, presented as their base card type.
   const customGallery: GalleryEntry[] = customCards.map((cc) => {
     const card = { ...requireCard(cc.cardType === 'summon' ? 'S-001' : 'C-001'), id: cc.id, name: { en: cc.name, fr: null, ja: null } };
     return { key: cc.id, card, base: card, art: cc.id };
   });
-  const list = activeType === 'unreleased'
-    ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter(({ base: c }) => color === 'all' || c.color === color)
-    : [...GALLERY, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter(({ base: c, art }) => (isAdmin || !isDevOnlySkin(art)) &&
-      (color === 'all' || c.color === color) &&
-      (activeType === 'all' || (activeType === 'custom' ? CUSTOM_ALT_LEADER_SKINS.has(art) : activeType === 'ex' ? c.type === 'ex_character' : c.type === activeType)));
+  const colorRank: Record<string, number> = { red: 0, blue: 1, green: 2 };
+  const matchesQuery = ({ card, base, art }: GalleryEntry) => !q || (getCardDisplayName(card) ?? '').toLowerCase().includes(q) || base.id.toLowerCase().includes(q) || art.toLowerCase().includes(q);
+  const rawList = activeType === 'unreleased'
+    ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter((e) => (color === 'all' || e.base.color === color) && matchesQuery(e))
+    : [...GALLERY, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || !isDevOnlySkin(e.art)) &&
+      (color === 'all' || e.base.color === color) &&
+      (activeType === 'all' || (activeType === 'custom' ? CUSTOM_ALT_LEADER_SKINS.has(e.art) : activeType === 'ex' ? e.base.type === 'ex_character' : e.base.type === activeType)) &&
+      matchesQuery(e));
+  const list = sort === 'default' ? rawList : [...rawList].sort((a, b) => {
+    if (sort === 'name') return (getCardDisplayName(a.card) ?? '').localeCompare(getCardDisplayName(b.card) ?? '');
+    if (sort === 'color') return (colorRank[a.base.color ?? ''] ?? 9) - (colorRank[b.base.color ?? ''] ?? 9);
+    if (sort === 'power') return (b.card.stats.power ?? -1) - (a.card.stats.power ?? -1);
+    return (b.card.stats.damage ?? -1) - (a.card.stats.damage ?? -1);
+  });
   const tabs: readonly (readonly [typeof type, string])[] = isAdmin ? [...TYPES, ['unreleased', 'Unreleased'] as const, ['custom', 'Custom'] as const] : TYPES;
   const sections: { id: string; label: string; items: GalleryEntry[] }[] = activeType === 'all'
     ? GALLERY_SECTIONS.map(([id, label]) => ({ id, label, items: list.filter(({ base }) => base.type === id) })).filter((s) => s.items.length > 0)
@@ -842,9 +856,39 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   };
   return (
     <>
-      <div className="hm-chips">{tabs.map(([k, t]) => <button type="button" key={k} className={'hm-chip ' + (activeType === k ? 'on' : '')} onClick={() => setType(k)}>{t}</button>)}</div>
-      <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
-      <p className="hm-count">{list.length} cards</p>
+      <div className="hm-sfs">
+        <button type="button" className={'hm-sfs-toggle' + (menuOpen ? ' open' : '')} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
+          <span className="hm-sfs-left"><i className="hme-chev">{menuOpen ? '▾' : '▸'}</i> Sort / Filter / Search</span>
+          <span className="hm-sfs-right">{activeFilters > 0 && <b className="hm-sfs-badge">{activeFilters}</b>}{list.length} cards</span>
+        </button>
+        {menuOpen && (
+          <div className="hm-sfs-panel">
+            <input className="hm-sfs-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search card name or ID…" />
+            <div className="hm-sfs-row">
+              <label className="hm-sfs-field">
+                <span>Filter Type</span>
+                <select className="hm-sfs-select" value={activeType} onChange={(e) => setType(e.target.value as typeof type)}>
+                  {tabs.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                </select>
+              </label>
+              <label className="hm-sfs-field">
+                <span>Sort By</span>
+                <select className="hm-sfs-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+                  <option value="default">Default</option>
+                  <option value="name">Name (A–Z)</option>
+                  <option value="color">Color</option>
+                  <option value="power">Power (High–Low)</option>
+                  <option value="damage">Damage (High–Low)</option>
+                </select>
+              </label>
+            </div>
+            <div className="hm-sfs-foot">
+              <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
+              {activeFilters > 0 && <button type="button" className="hm-sfs-reset" onClick={() => { setType('all'); setColor('all'); setSort('default'); setQuery(''); }}>Reset</button>}
+            </div>
+          </div>
+        )}
+      </div>
       <div className="hm-gallery-sections">
         {sections.map((sec) => {
           const open = openSec[sec.id] !== false;
