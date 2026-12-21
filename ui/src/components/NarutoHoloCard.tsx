@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
-import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getBaseFinish, isGoldHoloId, type BaseFinish } from '../lib/art';
+import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, type BaseFinish } from '../lib/art';
 import { subscribeSiteData } from '../lib/siteConfig';
 import { isHolospotFinish, type HolospotFinish } from './holospotFinishes';
 
@@ -73,8 +73,8 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
 
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
-export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, baseFinishOverride }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | HolospotFinish | 'gold-holo' | 'auto'; baseFinishOverride?: BaseFinish }) {
+export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, baseFinishOverride, borderFoilOverride }:
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | HolospotFinish | 'gold-holo' | 'auto'; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string } | null }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
@@ -93,6 +93,8 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   const ref = useRef<HTMLDivElement>(null);
   // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
   const maskUrl = maskOverrideUrl === undefined ? getHoloMaskUrl(artId ?? card?.id ?? '') : maskOverrideUrl ?? undefined;
+  // Layer 3 Border Foil: own mask + single color, independent of the art foil mask.
+  const borderFoil = borderFoilOverride === undefined ? getSavedFrameFoil(artId ?? card?.id ?? '') : borderFoilOverride;
   const embossUrl = embossOverrideUrl === undefined ? getHoloEmbossUrl(artId ?? card?.id ?? '') : embossOverrideUrl ?? undefined;
   // Base Card Finish: independent of the foil. Masked cards with a foil keep the foiled region crisp/glossy, so the
   // finish paints only the excluded (cut-out) part via an inverted mask; otherwise it covers the whole base card.
@@ -160,12 +162,6 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
       {children}
-      {embossUrl && (
-        <>
-          <i className="card__emboss card__emboss--shadow" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />
-          <i className="card__emboss card__emboss--ridge" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />
-        </>
-      )}
       {(!finishExcludedOnly || invertedMaskUrl) && (
         <i className={'card__base-finish card__base-finish--' + baseFinish} aria-hidden="true"
           style={finishExcludedOnly ? { WebkitMaskImage: `url("${invertedMaskUrl}")`, maskImage: `url("${invertedMaskUrl}")` } : undefined} />
@@ -176,6 +172,16 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       {foilOn && (maskUrl
         ? <i className="card__glare card__glare--gloss" aria-hidden="true" style={{ WebkitMaskImage: `url("${maskUrl}")`, maskImage: `url("${maskUrl}")` }} />
         : <i className="card__glare" aria-hidden="true" />)}
+      {borderFoil && (
+        <i className="card__border-foil" aria-hidden="true" style={{ '--border-foil-color': borderFoil.color, WebkitMaskImage: `url("${borderFoil.maskUrl}")`, maskImage: `url("${borderFoil.maskUrl}")` } as CSSProperties} />
+      )}
+      {/* Layer 4 (top): emboss relief sculpts the colors/foil beneath it. */}
+      {embossUrl && (
+        <>
+          <i className="card__emboss card__emboss--shadow" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />
+          <i className="card__emboss card__emboss--ridge" aria-hidden="true" style={{ WebkitMaskImage: `url("${embossUrl}")`, maskImage: `url("${embossUrl}")` }} />
+        </>
+      )}
     </div>
   );
 }

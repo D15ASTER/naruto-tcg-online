@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CARDS, getCard, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getHoloGlossOverride, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getSavedFrameFoil, frameFoilName, getHoloGlossOverride, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { HOLOSPOT_FINISH_OPTIONS, type HolospotFinish } from './holospotFinishes';
@@ -70,7 +70,8 @@ const loadImage = async (src: string): Promise<HTMLImageElement> => {
   return new Promise((ok, bad) => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => bad(new Error('Could not load image')); img.src = url; });
 };
 
-export type HoloEditorMode = 'mask' | 'holo' | 'emboss';
+export type HoloEditorMode = 'mask' | 'holo' | 'emboss' | 'border';
+const BORDER_COLORS: Array<[string, string]> = [['Blue', '#2aa8ff'], ['Red', '#e53935'], ['Green', '#2ecc71'], ['Yellow', '#f5c400'], ['Purple', '#9b59b6'], ['Orange', '#e86a0c'], ['Gold', '#f2b705'], ['Silver', '#d4dce6']];
 /** One editor, three focused Admin Portal tabs: Masking, Holo Effects, Embossing. */
 export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?: string; mode?: HoloEditorMode } = {}) {
   const customCards = useCustomCards();
@@ -109,6 +110,10 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   const [gloss, setGloss] = useState<Gloss>('auto');
   const [baseFinish, setBaseFinish] = useState<BaseFinish>('matte');
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
+  const isBorder = mode === 'border';
+  const [borderColor, setBorderColor] = useState('#2aa8ff');
+  const [borderPreviewUrl, setBorderPreviewUrl] = useState<string | null>(null);
+  const [copyFrom, setCopyFrom] = useState('');
 
   const viewRef = useRef<HTMLCanvasElement>(null);
   const artRef = useRef<HTMLCanvasElement | null>(null);
@@ -132,6 +137,12 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(art, 0, 0);
     if (!tint) return;
+    if (isBorder) { // Border Foil: paint the chosen color over the selected frame
+      const bc = document.createElement('canvas'); bc.width = W; bc.height = H; const bctx = bc.getContext('2d')!;
+      bctx.drawImage(mask, 0, 0); bctx.globalCompositeOperation = 'source-in'; bctx.fillStyle = borderColor; bctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 0.6; ctx.drawImage(bc, 0, 0); ctx.globalAlpha = 1;
+      return;
+    }
     // Invert colors where the mask is cut out (alpha 0) for high contrast on any card palette.
     const m = mask.getContext('2d')!.getImageData(0, 0, W, H).data;
     const rawAlpha = new Uint8ClampedArray(W * H);
@@ -148,7 +159,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
       d[i + 2] = Math.round(d[i + 2] * (1 - inv) + (255 - d[i + 2]) * inv);
     }
     ctx.putImageData(t, 0, 0);
-  }, [tint, feather]);
+  }, [tint, feather, isBorder, borderColor]);
 
   const exportMask = useCallback((): string | null => {
     const mask = maskRef.current;
@@ -210,7 +221,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   useEffect(() => {
     if (!sel) return;
     let alive = true;
-    setLoading(true); setMsg(null); setPreview(mode !== 'mask'); setFeather(0); resetView();
+    setLoading(true); setMsg(null); setPreview(mode !== 'mask' && mode !== 'border'); setFeather(0); resetView();
     undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setBaseFinish(getBaseFinish(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false);
     (async () => {
       const art = mk(), mask = mk();
@@ -220,8 +231,20 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
         const src = artOf(sel.artId) ?? summonArt(sel.artId);
         if (src) actx.drawImage(await loadImage(src), 0, 0, W, H);
       } catch { /* keep placeholder */ }
-      mctx.fillStyle = '#fff'; mctx.fillRect(0, 0, W, H);
-      const existing = getHoloMaskUrl(sel.artId);
+      if (isBorder) { // Border Foil starts empty (or from its own saved frame mask), never from the foil mask
+        const saved = getSavedFrameFoil(sel.artId);
+        setBorderColor(saved?.color ?? '#2aa8ff'); setTool('wand'); setWandRestores(true); setCopyFrom('');
+        if (saved) {
+          try {
+            mctx.drawImage(await loadImage(saved.maskUrl), 0, 0, W, H);
+            const d = mctx.getImageData(0, 0, W, H);
+            for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 255; d.data[i + 1] = 255; d.data[i + 2] = 255; }
+            mctx.putImageData(d, 0, 0);
+          } catch { mctx.clearRect(0, 0, W, H); }
+        }
+      } else mctx.fillStyle = '#fff';
+      if (!isBorder) mctx.fillRect(0, 0, W, H);
+      const existing = isBorder ? undefined : getHoloMaskUrl(sel.artId);
       if (existing) {
         try {
           const mi = await loadImage(existing);
@@ -246,6 +269,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
 
   useEffect(() => { render(); }, [render, loading, preview]);
   useEffect(() => { if (preview) setPreviewUrl(exportMask()); }, [preview, exportMask]);
+  useEffect(() => { if (isBorder && preview) setBorderPreviewUrl(exportMask()); }, [isBorder, preview, exportMask, loading]);
 
   const toXY = (e: RPointerEvent<HTMLElement>) => {
     const r = viewRef.current!.getBoundingClientRect(); // reflects the zoom/pan transform
@@ -418,7 +442,8 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     if (!ready) return;
     snapshot();
     const ctx = maskRef.current!.getContext('2d')!;
-    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    if (isBorder) ctx.clearRect(0, 0, W, H); else { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
     render();
   };
 
@@ -509,14 +534,56 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     finally { setBusy(false); }
   };
 
+  const borderSaved = sel ? getSavedFrameFoil(sel.artId) : undefined;
+  const saveBorder = async () => {
+    if (!sel || !ready) return;
+    const dataUrl = exportMask();
+    if (!dataUrl) return;
+    setBusy(true); setMsg(null);
+    try {
+      // Upload first, then drop older frame assets, so a failed upload never loses the saved one.
+      const res = await apiFetch<{ asset?: { id: string } }>('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: frameFoilName(sel.artId, borderColor), dataUrl }) });
+      for (const id of getSavedFrameFoil(sel.artId)?.ids ?? []) if (id !== res.asset?.id) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+      await refreshSiteData(true);
+      bump((n) => n + 1);
+      setMsg({ ok: true, text: 'Border Foil saved for ' + sel.artId + '.' });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Border Foil save failed' }); }
+    finally { setBusy(false); }
+  };
+  const removeBorder = async () => {
+    if (!sel) return;
+    const ids = getSavedFrameFoil(sel.artId)?.ids ?? [];
+    setBusy(true); setMsg(null);
+    try {
+      for (const id of ids) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+      await refreshSiteData(true);
+      bump((n) => n + 1);
+      setMsg({ ok: true, text: 'Border Foil removed for ' + sel.artId + '.' });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Remove failed' }); }
+    finally { setBusy(false); }
+  };
+  const copyBorderFrom = async (artId: string) => {
+    setCopyFrom(artId);
+    const src = artId ? getSavedFrameFoil(artId) : undefined;
+    if (!src || !ready) return;
+    try {
+      const img = await loadImage(src.maskUrl);
+      snapshot();
+      const ctx = maskRef.current!.getContext('2d')!;
+      ctx.clearRect(0, 0, W, H); ctx.drawImage(img, 0, 0, W, H);
+      setBorderColor(src.color); render();
+      setMsg({ ok: true, text: 'Copied the frame mask and color from ' + artId + '.' });
+    } catch { setMsg({ ok: false, text: 'Could not load that frame mask.' }); }
+  };
+
   const savedMasks = new Set(getCustomAssets('holo_mask').map((a) => a.name));
   const q = query.trim().toLowerCase();
   const list = entries.filter((e) => (!q || e.artId.toLowerCase().includes(q) || e.label.toLowerCase().includes(q) || e.tag.toLowerCase().includes(q)) && (!onlyMasked || !!getHoloMaskUrl(e.artId)));
 
   if (!sel) return (
     <section className="adm-sec hme">
-      <div className="adm-sec-head"><h3>{mode === 'holo' ? 'Holo Effects' : mode === 'emboss' ? 'Embossing' : 'Masking'}</h3></div>
-      <p className="hm-note">{mode === 'holo' ? 'Pick a card, choose its holo effect in the live preview, then save. Everyone sees it on their next load.' : mode === 'emboss' ? 'Pick a card, generate or upload its micro-emboss texture, then save. Saved emboss plates apply to that art across the whole site.' : 'Pick a card, cut out the parts that should not shine, then save. Saved masks apply to that art across the whole site.'}</p>
+      <div className="adm-sec-head"><h3>{mode === 'holo' ? 'Holo Effects' : mode === 'emboss' ? 'Embossing' : isBorder ? 'Border Foil' : 'Masking'}</h3></div>
+      <p className="hm-note">{mode === 'holo' ? 'Pick a card, choose its holo effect in the live preview, then save. Everyone sees it on their next load.' : mode === 'emboss' ? 'Pick a card, generate or upload its micro-emboss texture, then save. Saved emboss plates apply to that art across the whole site.' : isBorder ? 'Pick a card, select only its border frame with Wand / Paint Frame, choose the border color, then save. Border Foil uses its own mask, separate from foiling.' : 'Pick a card, cut out the parts that should not shine, then save. Saved masks apply to that art across the whole site.'}</p>
       <div className="adm-search-row">
         <input className="pvp-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search card name or ID…" />
         <button type="button" className={'hm-chip' + (onlyMasked ? ' on' : '')} aria-pressed={onlyMasked} onClick={() => setOnlyMasked((v) => !v)}>Masked</button>
@@ -547,15 +614,15 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
           <b>{sel.label}</b>
           <small>{sel.artId}</small>
         </div>
-        {mode === 'mask' && !preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
-        {mode === 'mask' && <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Preview'}</button>}
+        {(mode === 'mask' || isBorder) && !preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
+        {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Preview'}</button>}
       </header>
 
       <div className="hme-stage">
         {loading && <div className="hme-toast">Loading card…</div>}
         {!loading && msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
         {preview
-          ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl} embossOverrideUrl={embossUrl} glossOverride={gloss} baseFinishOverride={baseFinish}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
+          ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={isBorder ? undefined : previewUrl} embossOverrideUrl={embossUrl} borderFoilOverride={isBorder ? (borderPreviewUrl ? { maskUrl: borderPreviewUrl, color: borderColor } : null) : undefined} glossOverride={gloss} baseFinishOverride={baseFinish}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
           : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setCur(null)}>
             <canvas ref={viewRef} width={W} height={H} className="hme-canvas" style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')', cursor: tool === 'pan' ? 'grab' : undefined }} />
             {cur && <>
@@ -566,7 +633,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
               <i className={'hme-reticle' + (tool === 'restore' ? ' restore' : '')} style={{ left: cur.x, top: cur.y, width: cur.d, height: cur.d }} />
             </>}
           </div>}
-        {mode === 'mask' && !preview && <div className="hme-zoom-pill" role="group" aria-label="Zoom and tint">
+        {(mode === 'mask' || isBorder) && !preview && <div className="hme-zoom-pill" role="group" aria-label="Zoom and tint">
           <button type="button" aria-label="Zoom out" disabled={view.s <= 1} onClick={() => stepZoom(-0.5)}>−</button>
           <button type="button" aria-label="Reset view" onClick={resetView}>{Math.round(view.s * 100)}%</button>
           <button type="button" aria-label="Zoom in" disabled={view.s >= 4} onClick={() => stepZoom(0.5)}>+</button>
@@ -576,9 +643,17 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
       </div>
 
       <footer className="hme-dock">
-        {mode === 'mask' && <div className="hme-tool-row" role="group" aria-label="Mask tools">
+        {isBorder && <div className="hme-ctx hme-border-colors" role="group" aria-label="Border color">
+          {BORDER_COLORS.map(([name, hex]) => <button key={hex} type="button" className={'hme-swatch' + (borderColor === hex ? ' on' : '')} style={{ background: hex }} aria-label={name} aria-pressed={borderColor === hex} title={name} onClick={() => setBorderColor(hex)} />)}
+          <input type="color" className="hme-swatch hme-swatch-custom" aria-label="Custom border color" value={borderColor} onChange={(e) => setBorderColor(e.target.value)} />
+          <select className="pvp-input hme-sel" aria-label="Copy frame from card" value={copyFrom} onChange={(e) => void copyBorderFrom(e.target.value)}>
+            <option value="">Copy frame from…</option>
+            {entries.filter((e) => e.artId !== sel.artId && getSavedFrameFoil(e.artId)).map((e) => <option key={e.artId} value={e.artId}>{e.label} ({e.artId})</option>)}
+          </select>
+        </div>}
+        {(mode === 'mask' || isBorder) && <div className="hme-tool-row" role="group" aria-label="Mask tools">
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>Cut</button>
-          <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>Restore</button>
+          <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>{isBorder ? 'Paint Frame' : 'Restore'}</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'wand' ? ' on' : '')} onClick={() => selectTool('wand')}>Wand</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'pan' ? ' on' : '')} onClick={() => selectTool('pan')}>Pan</button>
         </div>}
@@ -607,7 +682,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
           </div>
         ) : tool === 'wand' ? (
           <div className="hme-ctx hme-ctx-3col">
-            <button type="button" className={'hm-chip hme-btn-sm' + (!wandRestores ? ' on' : '')} onClick={() => setWandRestores((v) => !v)}>{wandRestores ? 'Restore' : 'Cut Out'}</button>
+            <button type="button" className={'hm-chip hme-btn-sm' + (!wandRestores ? ' on' : '')} onClick={() => setWandRestores((v) => !v)}>{wandRestores ? (isBorder ? 'Add to Frame' : 'Restore') : (isBorder ? 'Cut from Frame' : 'Cut Out')}</button>
             <label className="hme-slider"><span>Tol <b>{tol}</b></span><input type="range" min={10} max={90} value={tol} onChange={(e) => setTol(+e.target.value)} /></label>
             <label className="hme-slider"><span>Feather <b>{feather}px</b></span><input type="range" min={0} max={12} value={feather} onChange={(e) => setFeather(+e.target.value)} /></label>
           </div>
@@ -625,7 +700,14 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
         )}
 
         <div className="hme-act-row">
-          {showEmboss ? (
+          {isBorder ? (
+            <>
+              <button type="button" className="hm-chip hme-btn-sm" onClick={invert}>Invert</button>
+              <button type="button" className="hm-chip hme-btn-sm" onClick={reset}>Clear</button>
+              <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || !borderSaved} onClick={() => void removeBorder()}>Remove</button>
+              <button type="button" className="btn hme-save" disabled={busy || !ready} onClick={() => void saveBorder()}>Save Border Foil</button>
+            </>
+          ) : showEmboss ? (
             <>
               <input ref={embossFileRef} type="file" accept="image/png,image/webp" hidden onChange={(e) => { onEmbossUpload(e.target.files?.[0]); e.target.value = ''; }} />
               <button type="button" className={'hm-chip hme-btn-sm' + ((embossOpts.zone ?? 'both') !== 'both' ? ' on' : '')} onClick={() => {

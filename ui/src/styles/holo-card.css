@@ -330,33 +330,33 @@
 }
 .reduced-fx .naruto-holo-card[data-foil='gold-holo'] .card__gold-sweep { display: none; }
 
-/* ---------- Micro-embossed base relief layer (color-preserving, underneath all holo/glare) ---------- */
+/* ---------- Micro-embossed relief layer (top of the stack: sculpts the colors/foil beneath it, Mew-style) ---------- */
 .naruto-holo-card .card__emboss {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 1;
+  z-index: 5;
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
 .naruto-holo-card .card__emboss--shadow {
-  background: rgba(0, 0, 0, 0.30);
+  background: rgba(0, 0, 0, 0.34);
   mix-blend-mode: multiply;
   -webkit-mask-position: 1px 1.2px;
   mask-position: 1px 1.2px;
 }
 .naruto-holo-card .card__emboss--ridge {
-  background: rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.28);
   mix-blend-mode: soft-light;
   -webkit-mask-position: 0 0;
   mask-position: 0 0;
 }
 
 /* ---------- Base Card Finish (Matte / Satin / Gloss / None), independent of the foil overlay ----------
-   Sits above the artwork + emboss relief (z-index 1, later in DOM) and beneath every foil layer (z-index 2+).
+   Sits above the artwork (layer 1) and beneath every foil layer (z-index 2+).
    Masked cards with a foil: clipped to the excluded (cut-out) area via an inverted mask set inline. No transforms (iOS blend safety). */
 .naruto-holo-card .card__base-finish {
   position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
@@ -397,3 +397,21 @@
 .card:is(:hover, :focus-visible) > .naruto-holo-card .card__base-finish--gloss,
 .hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__base-finish--gloss { mix-blend-mode: screen; opacity: calc(var(--card-opacity) * .72); }
 .reduced-fx .card__base-finish { display: none; }
+
+/* ---------- Layer 3: Border Foil (single-color glossy metallic shine on the admin-masked frame only) ----------
+   Above art foiling (z-index 2-3), below the emboss relief (z-index 5). No transforms on this layer (iOS blend safety). */
+.naruto-holo-card .card__border-foil {
+  position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  /* Tinted metallic base keeps the frame reading as its own color; specular spot + crisp diagonal sweep follow the tilt. */
+  background:
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      color-mix(in srgb, var(--border-foil-color) 35%, #fff) 0%, color-mix(in srgb, var(--border-foil-color) 80%, #fff) 12%, transparent 42%),
+    linear-gradient(122deg, transparent 36%, color-mix(in srgb, var(--border-foil-color) 70%, #fff) 47%, #fff 50%, color-mix(in srgb, var(--border-foil-color) 70%, #fff) 53%, transparent 64%),
+    linear-gradient(var(--border-foil-color), var(--border-foil-color));
+  background-size: 100% 100%, 260% 260%, 100% 100%;
+  background-position: 50% 50%, var(--background-x) var(--background-y), 0 0;
+  mix-blend-mode: hard-light;
+  opacity: calc(.5 + var(--card-opacity) * .4);
+}
+.reduced-fx .card__border-foil { display: none; }

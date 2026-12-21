@@ -6,9 +6,9 @@ import { apiFetch, type AuthUser, type UserRole } from '../lib/auth';
 import { getSiteData, refreshSiteData, type PublicSiteData, type SiteConfig } from '../lib/siteConfig';
 import { HoloMaskEditor } from './HoloMaskEditor';
 import { CustomCardCreator } from './CustomCardCreator';
-import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
+import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'news' | 'bugs' | 'site';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'news' | 'bugs' | 'site';
 
 interface AdminBugReport {
   id: string;
@@ -183,7 +183,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     else if (tab === 'users') void loadUsers(userQuery);
     else if (tab === 'matches') void loadMatches();
     else if (tab === 'bugs') void loadBugs(bugFilter);
-    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'news') void loadSite();
+    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'news') void loadSite();
   }, [tab, loadOverview, loadUsers, loadMatches, loadSite, loadBugs, bugFilter]);
 
   // Sync card override editor when selected card changes
@@ -388,7 +388,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
   };
 
   const GROUPS: readonly [string, readonly [Tab, string, typeof ShieldIcon][]][] = [
-    ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['cards', 'Custom Cards', ScrollIcon]]],
+    ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['cards', 'Custom Cards', ScrollIcon]]],
     ['Management', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
   ];
   const sectionName = GROUPS.flatMap(([, items]) => items).find(([k]) => k === tab)?.[1];
@@ -608,6 +608,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
           {tab === 'masks' && <HoloMaskEditor key="mask" mode="mask" initialArtId={maskArtId} />}
           {tab === 'holo' && <HoloMaskEditor key="holo" mode="holo" />}
           {tab === 'emboss' && <HoloMaskEditor key="emboss" mode="emboss" />}
+          {tab === 'border' && <HoloMaskEditor key="border" mode="border" />}
 
           {tab === 'cards' && <CustomCardCreator fail={failMsg} flash={(m) => { setNotice(m); setErr(null); }} onEditMask={(id) => { setMaskArtId(id); setTab('masks'); }} />}
           {tab === 'site' && (

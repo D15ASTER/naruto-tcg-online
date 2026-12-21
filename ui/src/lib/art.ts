@@ -93,6 +93,19 @@ export function getHoloEmbossUrl(artId: string): string | undefined {
   return undefined;
 }
 export const getSavedHoloEmbossIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId + '__emboss').map((a) => a.id);
+/** Border Foil mask + color, stored as a holo_mask asset named `<artId>__frame__<hex>` (no Worker change; name max 48 chars). */
+const framePrefix = (artId: string) => artId + '__frame__';
+export function getSavedFrameFoil(artId: string): { ids: string[]; maskUrl: string; color: string } | undefined {
+  if (!artId) return undefined;
+  for (const key of isGoldHoloId(artId) ? [artId, artId.slice(0, -5)] : [artId]) {
+    const pre = framePrefix(key);
+    const mine = customAssets.filter((a) => a.kind === 'holo_mask' && a.name.startsWith(pre) && /^[0-9a-f]{6}$/i.test(a.name.slice(pre.length)));
+    const best = mine.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0];
+    if (best?.url) return { ids: mine.map((a) => a.id), maskUrl: new URL(best.url, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href, color: '#' + best.name.slice(pre.length).toLowerCase() };
+  }
+  return undefined;
+}
+export const frameFoilName = (artId: string, color: string) => framePrefix(artId) + color.replace('#', '').toLowerCase();
 
 export const customAssetUrl = (id?: string): string | undefined => (id ? customById.get(id)?.url : undefined);
 /** Readable labels for full-art Extra Summon illustrations named by character. */

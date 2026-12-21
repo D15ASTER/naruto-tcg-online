@@ -12,6 +12,8 @@ export const SwordsIcon = (p: P) => <I {...p}><path d="M3.2 3.2 5.82 8.79 9.95 1
 export const PvpClashIcon = (p: P) => <I {...p}><path d="M18.58 5.42 15.5 12 18.58 18.58 12 15.5 5.42 18.58 8.5 12 5.42 5.42 12 8.5Z" /><circle cx="12" cy="12" r="1.7" /></I>;
 // Fanned TCG deck cards with chakra spiral seal (Deck Builder)
 export const LayersIcon = (p: P) => <I {...p}><path d="M7.4 5.6 4.9 6.3a1.3 1.3 0 0 0-.9 1.6l2.3 8.9a1.3 1.3 0 0 0 1.6.9l.8-.2" /><path d="M16.6 5.6l2.5.7a1.3 1.3 0 0 1 .9 1.6l-2.3 8.9a1.3 1.3 0 0 1-1.6.9l-.8-.2" /><rect x="7.75" y="3.25" width="8.5" height="16.5" rx="1.5" /></I>;
+/** Card with a highlighted border frame (Border Foil tab). */
+export const FrameIcon = (p: P) => <I {...p}><rect x="4.5" y="2.75" width="15" height="18.5" rx="2" /><rect x="7.75" y="6" width="8.5" height="8" rx="1" /><path d="M8 17.5h8" /></I>;
 export const SparklesIcon = (p: P) => <I {...p}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" /><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16z" /></I>;
 // Framed TCG card binder spread (Card Gallery)
 export const GridIcon = (p: P) => <I {...p}><rect x="3.5" y="3.5" width="7.25" height="7.75" rx="1.25" /><rect x="13.25" y="3.5" width="7.25" height="7.75" rx="1.25" /><rect x="3.5" y="12.75" width="7.25" height="7.75" rx="1.25" /><rect x="13.25" y="12.75" width="7.25" height="7.75" rx="1.25" /></I>;

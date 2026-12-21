@@ -1542,3 +1542,12 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .adm-menu-tile svg { width: 26px; height: 26px; color: #e86a0c; }
 .adm-menu-tile span { font: 800 15px/1.15 'Poppins', sans-serif; letter-spacing: .01em; }
 .adm-menu-badge { position: absolute; top: 12px; right: 12px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; background: #e86a0c; color: #fff; font: 800 11px/1 'Poppins', sans-serif; }
+
+/* Border Foil tab: color swatches + copy-from picker */
+.hme-border-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hme-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); padding: 0; cursor: pointer; flex: none; }
+.hme-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px #e86a0c; }
+.hme-swatch-custom { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); overflow: hidden; }
+.hme-swatch-custom::-webkit-color-swatch-wrapper { padding: 0; }
+.hme-swatch-custom::-webkit-color-swatch { border: none; opacity: 0; }
+.hme-border-colors .hme-sel { flex: 1 1 120px; width: auto; min-width: 0; }
