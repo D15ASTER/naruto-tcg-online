@@ -1553,7 +1553,9 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .scry-preview b{font-size:14px;color:var(--ink)}
 
 /* Border Foil anchor tool: 5 tools, snap/apply rows, live vector overlay */
-.hme-tool-row.hme-tool-row-5 { grid-template-columns: repeat(5, 1fr); }
+.hme-tool-row.hme-tool-row-3 { grid-template-columns: repeat(3, 1fr); }
+.hme-anchor-row .hme-loop-out.on { background: #e86a0c; border-color: #e86a0c; color: #fff; }
+.hme-anchor-row .hme-loop-in.on { background: #38bdf8; border-color: #38bdf8; color: #04121c; }
 .hme-anchor-ctx { flex-direction: column; align-items: stretch; gap: 5px; }
 .hme-anchor-row { display: flex; gap: 4px; }
 .hme-anchor-row .hm-chip { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 0 3px; font-size: 10.5px; justify-content: center; white-space: nowrap; }
