@@ -46,8 +46,8 @@
 .card__glare {
   z-index: 3;
   background:
-    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.88) 0%, rgba(255,255,255,.32) 16%, transparent 48%),
-    linear-gradient(122deg, transparent 32%, rgba(255,255,255,.28) 47%, rgba(255,255,255,.62) 50%, rgba(255,255,255,.22) 53%, transparent 68%);
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.66) 0%, rgba(255,255,255,.16) 16%, rgba(0,0,0,.38) 68%),
+    linear-gradient(122deg, rgba(0,0,0,.22) 28%, rgba(255,255,255,.18) 47%, rgba(255,255,255,.52) 50%, rgba(255,255,255,.16) 53%, rgba(0,0,0,.22) 72%);
   background-size: 100% 100%, 240% 240%;
   background-position: 50% 50%, var(--background-x) var(--background-y);
 }
@@ -70,7 +70,7 @@
 .hm-pick:is(:hover, :focus-visible) .naruto-holo-card :is(.card__shine, .card__glare) { visibility: visible; }
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare,
 .card:is(:hover, :focus-visible) > .naruto-holo-card .card__glare, .hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__glare {
-  mix-blend-mode: screen; opacity: calc(var(--card-opacity) * .72);
+  mix-blend-mode: overlay; opacity: calc(var(--card-opacity) * .68);
 }
 .naruto-holo-card[data-rarity='common']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare,
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare--matte,
@@ -80,8 +80,8 @@
 }
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine,
 .card:is(:hover, :focus-visible) > .naruto-holo-card .card__shine, .hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__shine {
-  opacity: calc(var(--card-opacity) * var(--shine-strength, .58)); mix-blend-mode: color-dodge;
-  filter: brightness(calc((var(--pointer-from-center) * .42) + .78)) contrast(1.85) saturate(1.45);
+  opacity: calc(var(--card-opacity) * var(--shine-strength, .58)); mix-blend-mode: overlay;
+  filter: brightness(calc((var(--pointer-from-center) * .3) + .66)) contrast(1.42) saturate(1.22);
   will-change: filter, opacity;
 }
 
@@ -107,7 +107,7 @@
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='super-rare'] {
   background-image:
     var(--holo-sparkle),
-    repeating-linear-gradient(110deg, #ffd45c 0 3%, transparent 3% 5%, var(--holo-rainbow) 8% 14%, transparent 14% 17%),
+    repeating-linear-gradient(110deg, #ffd45c 0 2.5%, rgba(0,0,0,.38) 3.5% 5.5%, var(--holo-rainbow) 8% 13.5%, rgba(0,0,0,.38) 15% 17.5%),
     linear-gradient(110deg, transparent 20%, rgba(255,200,80,.7) 40%, rgba(255,240,190,.8) 50%, rgba(255,200,80,.7) 60%, transparent 80%);
   background-blend-mode: overlay, exclusion, normal;
   background-size: 72px 72px, 300% 300%, 200% 200%;
@@ -120,8 +120,8 @@
 .naruto-holo-card .card__shine--secondary[data-secondary-rarity='secret-rare'] {
   background-image:
     var(--holo-etch), var(--holo-etch-rev), var(--holo-sparkle),
-    repeating-linear-gradient(115deg, #ffd45c 0 2%, transparent 2% 4%, var(--holo-rainbow) 6% 12%, transparent 12% 15%),
-    repeating-linear-gradient(-65deg, rgba(255,216,106,.45) 0 2%, transparent 2% 5%, rgba(200,200,200,.35) 6% 8%, transparent 8% 12%);
+    repeating-linear-gradient(115deg, #ffd45c 0 1.8%, rgba(0,0,0,.42) 2.5% 4.5%, var(--holo-rainbow) 6.5% 11.5%, rgba(0,0,0,.42) 13% 15.5%),
+    repeating-linear-gradient(-65deg, rgba(255,216,106,.38) 0 2%, rgba(0,0,0,.32) 3% 5.5%, rgba(210,210,210,.26) 6.5% 8%, rgba(0,0,0,.28) 9% 12%);
   background-blend-mode: difference, difference, overlay, exclusion, normal;
   background-size: 6px 6px, 7px 7px, 72px 72px, 400% 400%, 300% 300%;
   background-position: center, center, center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
@@ -164,7 +164,7 @@
 .reduced-fx .foil-alt > .naruto-holo-card { animation: none; }
 
 /* Background-only shine (e.g. Alt Art Leader ST01-001): character cut out of .card__shine; .card__glare stays full-card. */
-.naruto-holo-card.has-shine-mask { --shine-strength: .78; }
+.naruto-holo-card.has-shine-mask { --shine-strength: .68; }
 .naruto-holo-card.has-shine-mask .card__shine {
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
@@ -337,13 +337,13 @@
   mask-repeat: no-repeat;
 }
 .naruto-holo-card .card__emboss--shadow {
-  background: rgba(0, 0, 0, 0.34);
+  background: rgba(0, 0, 0, 0.44);
   mix-blend-mode: multiply;
   -webkit-mask-position: 1px 1.2px;
   mask-position: 1px 1.2px;
 }
 .naruto-holo-card .card__emboss--ridge {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.16);
   mix-blend-mode: soft-light;
   -webkit-mask-position: 0 0;
   mask-position: 0 0;
