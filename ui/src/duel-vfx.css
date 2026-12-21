@@ -1,0 +1,30 @@
+/* ---- Duel cut-in banner + summon smoke ---- */
+.smoke-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 68; pointer-events: none; }
+.cutin { position: fixed; left: -6vw; top: 50%; width: 112vw; height: 30dvh; margin-top: -15dvh; z-index: 70; pointer-events: none; overflow: hidden;
+  transform: rotate(-6deg); display: flex; align-items: center; justify-content: flex-end;
+  --ci: #e86a0c; background: linear-gradient(90deg, #07070a 0%, #12121a 38%, var(--ci) 100%);
+  clip-path: polygon(0 14%, 4% 4%, 9% 12%, 15% 2%, 22% 11%, 30% 3%, 38% 12%, 47% 1%, 55% 10%, 64% 3%, 72% 12%, 81% 2%, 89% 11%, 96% 4%, 100% 13%,
+    100% 86%, 96% 96%, 90% 88%, 83% 98%, 75% 89%, 66% 97%, 58% 88%, 49% 99%, 41% 90%, 32% 98%, 24% 89%, 16% 97%, 8% 88%, 3% 96%, 0 87%);
+  box-shadow: inset 0 5px 0 rgba(255,255,255,.85), inset 0 -5px 0 rgba(255,255,255,.55), 0 0 28px var(--ci);
+  animation: cutin-mine .72s cubic-bezier(.2,.9,.25,1) both; }
+.cutin.theirs { animation-name: cutin-theirs; }
+.cutin-red { --ci: #e23a2e; } .cutin-blue { --ci: #2a7fd6; } .cutin-green { --ci: #3aa64a; }
+.cutin::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, transparent, #fff 30%, #fff 70%, transparent); box-shadow: 0 0 12px #fff; }
+.cutin::after { content: ''; position: absolute; inset: -20% 0; pointer-events: none; opacity: .28;
+  background: repeating-linear-gradient(-12deg, rgba(255,255,255,.55) 0 2px, transparent 2px 14px, rgba(255,255,255,.25) 14px 15px, transparent 15px 30px);
+  animation: cutin-lines .72s linear both; }
+.cutin img { position: absolute; left: 0; top: 0; width: 72%; height: 100%; object-fit: cover; object-position: center 22%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 70%, transparent);
+  animation: cutin-art .72s ease-out both; }
+.cutin b { position: relative; z-index: 1; margin-right: 9vw; font: italic 800 clamp(30px, 11vw, 52px)/1 'Poppins', sans-serif; letter-spacing: .02em;
+  color: #fff; white-space: nowrap; transform: skewX(-10deg); -webkit-text-stroke: 2px #0b0b10; paint-order: stroke fill;
+  text-shadow: 0 3px 0 #0b0b10, 0 0 18px rgba(0,0,0,.8), 3px 3px 0 var(--ci); animation: cutin-word .72s ease-out both; }
+@keyframes cutin-mine { 0% { transform: rotate(-6deg) translateX(-120%); } 18%, 74% { transform: rotate(-6deg) translateX(0); } 100% { transform: rotate(-6deg) translateX(120%); } }
+@keyframes cutin-theirs { 0% { transform: rotate(-6deg) translateX(120%); } 18%, 74% { transform: rotate(-6deg) translateX(0); } 100% { transform: rotate(-6deg) translateX(-120%); } }
+@keyframes cutin-art { from { transform: scale(1.28) translateX(-7%); } to { transform: scale(1.28) translateX(7%); } }
+@keyframes cutin-lines { from { transform: translateX(0); } to { transform: translateX(-60px); } }
+@keyframes cutin-word { 0%, 10% { opacity: 0; transform: skewX(-10deg) translateX(40px) scale(1.3); } 24%, 78% { opacity: 1; transform: skewX(-10deg) translateX(0) scale(1); } 100% { opacity: 0; transform: skewX(-10deg) translateX(-20px); } }
+.summon-pop > .card { animation: summon-pop .45s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes summon-pop { 0% { transform: scale(.72); opacity: .2; } 60% { transform: scale(1.07); opacity: 1; } 100% { transform: scale(1); } }
+.char.summon-pop > .card.rested { animation-name: summon-pop-rested; }
+@keyframes summon-pop-rested { 0% { transform: rotate(90deg) scale(.72); opacity: .2; } 60% { transform: rotate(90deg) scale(1.07); opacity: 1; } 100% { transform: rotate(90deg) scale(1); } }

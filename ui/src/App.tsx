@@ -19,6 +19,7 @@ import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, de
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession } from './lib/pvp';
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
+import { DuelVfxOverlay } from './components/DuelVfxOverlay';
 import { AdminPortal } from './components/AdminPortal';
 import { getSiteData, refreshSiteData, subscribeSiteData, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
@@ -538,7 +539,7 @@ export function App() {
         const card = requireCard(c.cardId);
         const hp = characterHealth(c) - c.damage;
         return (
-          <div key={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) || fxCanPick(c.uid) || (p === YOU && exCanPick(c.uid)) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + ((fxOn && fxPicked.includes(c.uid)) || (exOn && exPicked.includes(c.uid)) ? 'fx-picked ' : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
+          <div key={c.uid} data-instance-id={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) || fxCanPick(c.uid) || (p === YOU && exCanPick(c.uid)) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + ((fxOn && fxPicked.includes(c.uid)) || (exOn && exPicked.includes(c.uid)) ? 'fx-picked ' : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
             <Card id={c.cardId} {...skinProps(c.cardId, p)} className={(c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={tap(q, targetAction(p, 'char', c.uid))} />
             <span className="pw">{characterPower(c, s.turn)}</span>
             <span className="dm">{characterDamage(c)}</span>
@@ -781,6 +782,7 @@ export function App() {
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
         {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppLabel(oppName + ' reconnecting…')}</div>}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
+        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} artFor={(id, owner) => skinProps(id, owner).src ?? artOf(id) ?? ''} />
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'slash' ? <div key={c.key} className="bvfx bvfx-slash" aria-hidden="true"><i /></div>
           : c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
