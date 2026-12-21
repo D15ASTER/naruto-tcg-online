@@ -152,6 +152,8 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [anchorOffset, setAnchorOffset] = useState(44); // screen px the anchor sits above the finger (touch only), like the brush offset
   const [loupe, setLoupe] = useState<{ idx: number; key: LoopKey } | null>(null);
   const loupeRef = useRef<HTMLCanvasElement>(null);
+  const [wandAim, setWandAim] = useState<Pt | null>(null); // wand target while aiming (fires on release)
+  const wandPtr = useRef<number | null>(null);
   const [maskAnchorMode, setMaskAnchorModeState] = useState<'cut' | 'restore'>('cut');
   const maskModeRef = useRef<'cut' | 'restore'>('cut');
   const setMaskAnchorMode = (m: 'cut' | 'restore') => { maskModeRef.current = m; setMaskAnchorModeState(m); };
@@ -485,6 +487,21 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     ctx.fillStyle = color; ctx.fillRect(S / 2 - 1.5, S / 2 - 1.5, 3, 3);
   }, [loupe, loops]);
 
+  // Wand loupe: same 4x crop + open-center crosshair, centered on the wand target pixel.
+  useEffect(() => {
+    const c = loupeRef.current, art = artRef.current;
+    if (loupe || !wandAim || !c || !art) return;
+    const ctx = c.getContext('2d')!, S = c.width, Z = 4;
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#111'; ctx.fillRect(0, 0, S, S);
+    ctx.drawImage(art, wandAim.x - S / (2 * Z), wandAim.y - S / (2 * Z), S / Z, S / Z, 0, 0, S, S);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(S / 2 + dx * 7, S / 2 + dy * 7); ctx.lineTo(S / 2 + dx * 30, S / 2 + dy * 30); }
+    ctx.stroke();
+    ctx.fillStyle = '#e86a0c'; ctx.fillRect(S / 2 - 1.5, S / 2 - 1.5, 3, 3);
+  }, [wandAim, loupe]);
+
   const ready = !!sel && !loading && !!maskRef.current;
   const two = () => { const [a, b] = [...ptrs.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }; };
 
@@ -509,6 +526,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         syncBand();
       }
       painted.current = false; blocked.current = true; stroke.current = null; panFrom.current = null; aDrag.current = null; setActiveAnchor(-1); setLoupe(null);
+      wandPtr.current = null; setWandAim(null); // pinch cancels a pending wand aim
       const v = vz.current;
       pinch.current = { ...two(), s: v.s, px: v.x, py: v.y };
       return;
@@ -546,16 +564,17 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       return;
     }
     if (tool === 'pan') { const v = vz.current; panFrom.current = { x: e.clientX, y: e.clientY, px: v.x, py: v.y }; return; }
+    if (tool === 'wand') { wandPtr.current = e.pointerId; setWandAim(anchorXY(e)); return; } // aim now, fill on release
     track(e);
     snapshot();
     painted.current = true;
     const p = toXY(e);
     stroke.current = null;
-    if (tool === 'wand') wand(p); else paintTo(p);
+    paintTo(p);
     render();
   };
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
-    if (!ptrs.current.has(e.pointerId)) { if (e.pointerType === 'mouse' && ready) track(e); return; } // desktop hover
+    if (!ptrs.current.has(e.pointerId)) { if (e.pointerType === 'mouse' && ready) { if (tool === 'wand') setWandAim(anchorXY(e)); else track(e); } return; } // desktop hover
     ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = pinch.current;
     if (g && ptrs.current.size >= 2) {
@@ -574,6 +593,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       if (mode === 'mask' ? loopsRef.current.out.closed : loopsRef.current.out.closed && loopsRef.current.in.closed) syncBand();
       return;
     }
+    if (wandPtr.current === e.pointerId && !blocked.current) { setWandAim(anchorXY(e)); return; }
     if (panFrom.current) { const f = panFrom.current; setZoom(vz.current.s, f.px + e.clientX - f.x, f.py + e.clientY - f.y); return; }
     if (!ready || blocked.current || tool === 'wand' || tool === 'pan' || !painted.current) return;
     track(e);
@@ -583,6 +603,11 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const onUp = (e: RPointerEvent<HTMLDivElement>) => {
     ptrs.current.delete(e.pointerId);
     stroke.current = null; panFrom.current = null;
+    if (wandPtr.current === e.pointerId) {
+      wandPtr.current = null;
+      if (e.type !== 'pointercancel' && !blocked.current && ready && wandAim) { snapshot(); wand(wandAim); render(); } // fire at the aimed spot
+      if (e.pointerType !== 'mouse') setWandAim(null);
+    }
     if (aDrag.current?.id === e.pointerId) { aDrag.current = null; syncBand(); setActiveAnchor(-1); setLoupe(null); }
     if (ptrs.current.size < 2) pinch.current = null;
     if (ptrs.current.size === 0) { blocked.current = false; painted.current = false; if (e.pointerType !== 'mouse') setCur(null); }
@@ -1024,7 +1049,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
                 </div>
               )}
             </div>
-          : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setCur(null)}>
+          : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setCur(null); if (wandPtr.current == null) setWandAim(null); }}>
             <canvas ref={viewRef} width={W} height={H} className="hme-canvas" style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')', cursor: tool === 'pan' ? 'grab' : undefined }} />
             {(isBorder || mode === 'mask') && tool === 'anchor' && (loops.out.pts.length > 0 || loops.in.pts.length > 0) && (() => {
               const hr = 6 / view.s;
@@ -1053,6 +1078,19 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
               let flip = false;
               if (c && vp) { const cr = c.getBoundingClientRect(), vr = vp.getBoundingClientRect(); flip = cr.left + (a.x / W) * cr.width - vr.left < vr.width / 2 && cr.top + (a.y / H) * cr.height - vr.top < vr.height / 2; }
               return <canvas ref={loupeRef} width={208} height={208} className={'hme-loupe ' + (loupe.key === 'in' || (mode === 'mask' && maskAnchorMode === 'restore') ? 'in' : 'out') + (flip ? ' right' : '')} aria-hidden="true" />;
+            })()}
+            {!loupe && wandAim && tool === 'wand' && (() => {
+              const c = viewRef.current, vp = vpRef.current;
+              let flip = false, bx = 0, by = 0;
+              if (c && vp) {
+                const cr = c.getBoundingClientRect(), vr = vp.getBoundingClientRect();
+                bx = cr.left + (wandAim.x / W) * cr.width - vr.left; by = cr.top + (wandAim.y / H) * cr.height - vr.top;
+                flip = bx < vr.width / 2 && by < vr.height / 2;
+              }
+              return <>
+                <canvas ref={loupeRef} width={208} height={208} className={'hme-loupe out' + (flip ? ' right' : '')} aria-hidden="true" />
+                <i className="hme-wand-bubble" style={{ left: bx, top: by }} aria-hidden="true" />
+              </>;
             })()}
             {cur && <>
               {cur.touch && brushOffset > 0 && <>
@@ -1166,6 +1204,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
             <button type="button" className={'hm-chip hme-btn-sm' + (!wandRestores ? ' on' : '')} onClick={() => setWandRestores((v) => !v)}>{wandRestores ? (isBorder ? 'Add to Frame' : 'Restore') : (isBorder ? 'Cut from Frame' : 'Cut Out')}</button>
             <label className="hme-slider"><span>Tol <b>{tol}</b></span><input type="range" min={4} max={90} value={tol} onChange={(e) => setTol(+e.target.value)} /></label>
             <label className="hme-slider"><span>Feather <b>{feather}px</b></span><input type="range" min={0} max={12} value={feather} onChange={(e) => setFeather(+e.target.value)} /></label>
+            <label className="hme-slider"><span>Offset <b>{anchorOffset}px</b></span><input type="range" min={0} max={90} value={anchorOffset} onChange={(e) => setAnchorOffset(+e.target.value)} /></label>
           </div>
         ) : tool === 'pan' ? (
           <div className="hme-ctx hme-ctx-pan">

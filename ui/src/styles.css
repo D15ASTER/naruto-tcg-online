@@ -1575,3 +1575,5 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .hme-tpl-modal small { font-size: 11px; color: #ffb36b; }
 .hme-tpl-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .hme-tool-row.hme-tool-row-5 { grid-template-columns: repeat(5, 1fr); }
+.hme-wand-bubble { position: absolute; z-index: 3; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.75), inset 0 0 0 1.5px rgba(0,0,0,.55); pointer-events: none; }
+.hme-wand-bubble::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #e86a0c; box-shadow: 0 0 0 1px #fff; }
