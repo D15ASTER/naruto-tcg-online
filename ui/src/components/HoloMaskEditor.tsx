@@ -517,7 +517,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
     const order: EmbossZone[] = ['both', 'holo', 'cutout'];
     const z = embossOpts.zone ?? 'both';
     if (z === 'cutout') { // enter Custom Mask and paint it right away
-      setEmbossCustom(true); setPreview(false); undoRef.current = []; setUndoCount(0);
+      setEmbossCustom(true); setPreview(false); setTool('cut'); setWandRestores(false); undoRef.current = []; setUndoCount(0);
       return;
     }
     runEmboss({ ...embossOpts, zone: order[order.indexOf(z) + 1] });
@@ -607,11 +607,12 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
           <small>{sel.artId}</small>
         </div>
         {(mode === 'mask' || paintEmboss) && !preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
-        {(mode === 'mask' || (mode === 'emboss' && embossCustom)) && <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Preview'}</button>}
+        {(mode === 'mask' || (mode === 'emboss' && embossCustom)) && <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => { if (preview && mode === 'emboss') { setTool('cut'); setWandRestores(false); } setPreview((v) => !v); }}>{preview ? 'Edit' : 'Preview'}</button>}
       </header>
 
       <div className="hme-stage">
         {loading && <div className="hme-toast">Loading card…</div>}
+        {paintEmboss && !loading && !msg && <div className="hme-toast" role="note">Cut removes emboss: tap the white frame with Wand, then cut the name &amp; text.</div>}
         {!loading && msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
         {preview
           ? <div className="hme-preview"><NarutoHoloCard active card={sel.card} artId={sel.artId} maskOverrideUrl={previewUrl} embossOverrideUrl={embossUrl} glossOverride={gloss} baseFinishOverride={baseFinish}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard></div>
@@ -637,8 +638,9 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
       <footer className="hme-dock">
         {maskTools && <div className="hme-tool-row" role="group" aria-label="Mask tools">
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>{paintEmboss ? 'Cut Emboss' : 'Cut'}</button>
-          <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>{paintEmboss ? 'Add Emboss' : 'Restore'}</button>
+          {!paintEmboss && <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>Restore</button>}
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'wand' ? ' on' : '')} onClick={() => selectTool('wand')}>Wand</button>
+          {paintEmboss && <button type="button" className={'hm-chip' + (tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>Add Emboss</button>}
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'pan' ? ' on' : '')} onClick={() => selectTool('pan')}>Pan</button>
         </div>}
 
