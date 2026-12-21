@@ -762,7 +762,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
               <b>{getCardDisplayName(requireCard(base))} <small>{idPrefix(base)}{requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
               <div className="cs-opts">
                 {opt(base, 'Default')}
-                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id)).map((id) => opt(id, (isDevOnlySkin(id) ? (isGoldHoloId(id) ? 'Gold Holo · Dev' : CUSTOM_ALT_LEADER_SKINS.has(id) ? 'Custom Alt Art · Dev' : 'Alt Art · Dev') : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
+                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id)).map((id) => opt(id, (isDevOnlySkin(id) ? (isGoldHoloId(id) ? 'Gold Holo · Dev' : CUSTOM_ALT_LEADER_SKINS.has(id) ? 'Custom' : 'Alt Art · Dev') : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
               </div>
             </div>
           );
