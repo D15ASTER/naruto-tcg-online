@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormE
 import { CARDS } from '../../../data/cards';
 import { apiFetch, type AuthUser, type UserRole } from '../lib/auth';
 import { getSiteData, refreshSiteData, type PublicSiteData, type SiteConfig } from '../lib/siteConfig';
-import { HoloMaskEditor } from './HoloMaskEditor';
+import { HoloMaskEditor, type HoloEditorMode } from './HoloMaskEditor';
 import { CustomCardCreator } from './CustomCardCreator';
 import { DevSkinsPanel } from './DevSkinsPanel';
 import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
@@ -608,10 +608,17 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
             </section>
           )}
 
-          {tab === 'masks' && <HoloMaskEditor key="mask" mode="mask" initialArtId={maskArtId} />}
-          {tab === 'holo' && <HoloMaskEditor key="holo" mode="holo" />}
-          {tab === 'emboss' && <HoloMaskEditor key="emboss" mode="emboss" />}
-          {tab === 'border' && <HoloMaskEditor key="border" mode="border" />}
+          {(tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border') && (
+            <HoloMaskEditor
+              key={tab}
+              mode={tab === 'masks' ? 'mask' : tab}
+              initialArtId={maskArtId}
+              onSwitchMode={(next: HoloEditorMode, artId?: string) => {
+                setMaskArtId(artId);
+                setTab(next === 'mask' ? 'masks' : next);
+              }}
+            />
+          )}
 
           {tab === 'cards' && <CustomCardCreator fail={failMsg} flash={(m) => { setNotice(m); setErr(null); }} onEditMask={(id) => { setMaskArtId(id); setTab('masks'); }} />}
           {tab === 'site' && (

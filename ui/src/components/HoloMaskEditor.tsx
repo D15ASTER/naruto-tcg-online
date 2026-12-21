@@ -79,7 +79,7 @@ function touchRecent(artId: string): void {
   try { const m = readRecent(); m[artId] = Date.now(); localStorage.setItem(RECENT_KEY, JSON.stringify(m)); } catch { /* ignore */ }
 }
 /** One editor, three focused Admin Portal tabs: Masking, Holo Effects, Embossing. */
-export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?: string; mode?: HoloEditorMode } = {}) {
+export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { initialArtId?: string; mode?: HoloEditorMode; onSwitchMode?: (next: HoloEditorMode, artId?: string) => void } = {}) {
   const customCards = useCustomCards();
   const entries = useMemo(() => [...buildEntries(), ...customCards.map((cc): Entry => {
     const card = { ...getCard(cc.cardType === 'summon' ? 'S-001' : 'C-001')!, id: cc.id };
@@ -670,7 +670,22 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
 
   if (!sel) return (
     <section className="adm-sec hme">
-      <div className="adm-sec-head"><h3>{mode === 'holo' ? 'Holo Effects' : mode === 'emboss' ? 'Embossing' : isBorder ? 'Border Foil' : 'Masking'}</h3></div>
+      <div className="adm-sec-head">
+        <h3>{mode === 'holo' ? 'Holo Effects' : mode === 'emboss' ? 'Embossing' : isBorder ? 'Border Foil' : 'Masking'}</h3>
+        {onSwitchMode && (
+          <select
+            className="pvp-input hme-mode-sel"
+            aria-label="Switch Card Studio layer"
+            value={mode}
+            onChange={(e) => onSwitchMode(e.target.value as HoloEditorMode)}
+          >
+            <option value="holo">Holo</option>
+            <option value="mask">Mask</option>
+            <option value="border">Border</option>
+            <option value="emboss">Emboss</option>
+          </select>
+        )}
+      </div>
       <p className="hm-note">{mode === 'holo' ? 'Pick a card, choose its holo effect in the live preview, then save. Everyone sees it on their next load.' : mode === 'emboss' ? 'Pick a card, generate or upload its micro-emboss texture, then save. Saved emboss plates apply to that art across the whole site.' : isBorder ? 'Pick a card, select only its border frame with Wand / Paint Frame, choose the border color, then save. Border Foil uses its own mask, separate from foiling.' : 'Pick a card, cut out the parts that should not shine, then save. Saved masks apply to that art across the whole site.'}</p>
       <div className="adm-search-row">
         <input className="pvp-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search card name or ID…" />
@@ -723,6 +738,19 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
           <b>{sel.label}</b>
           <small>{sel.artId}</small>
         </div>
+        {onSwitchMode && (
+          <select
+            className="pvp-input hme-mode-sel"
+            aria-label="Switch Card Studio layer"
+            value={mode}
+            onChange={(e) => onSwitchMode(e.target.value as HoloEditorMode, sel.artId)}
+          >
+            <option value="holo">Holo</option>
+            <option value="mask">Mask</option>
+            <option value="border">Border</option>
+            <option value="emboss">Emboss</option>
+          </select>
+        )}
         {(mode === 'mask' || isBorder) && !preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
         {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Preview'}</button>}
       </header>
