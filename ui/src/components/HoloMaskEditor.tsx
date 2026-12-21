@@ -46,7 +46,9 @@ type Gloss = HoloRarity | 'gold-holo' | 'auto';
 const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Base Only)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo']];
 const savedGloss = (artId: string): Gloss => { const v = getHoloGlossOverride(artId); return v && ['common', 'rare', 'super-rare', 'secret-rare', 'gold-holo'].includes(v) ? (v as Gloss) : 'auto'; };
 const BASE_FINISH_OPTIONS: Array<[BaseFinish, string]> = [['matte', 'Matte'], ['satin', 'Satin'], ['gloss', 'Gloss'], ['none', 'None (Flat Raw Art)']];
-type Tool = 'cut' | 'restore' | 'wand' | 'pan';
+type Tool = 'cut' | 'restore' | 'wand' | 'pan' | 'anchor';
+type Snap = '90' | '45' | 'free';
+type AnchorApply = 'outer' | 'inside' | 'erase';
 type Pt = { x: number; y: number };
 interface Entry { artId: string; card: CardData; label: string; tag: string }
 
@@ -130,6 +132,15 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [borderColor, setBorderColor] = useState('#2aa8ff');
   const [borderPreviewUrl, setBorderPreviewUrl] = useState<string | null>(null);
   const [copyFrom, setCopyFrom] = useState('');
+  const [anchors, setAnchorsState] = useState<Pt[]>([]);
+  const [anchorClosed, setAnchorClosedState] = useState(false);
+  const [snapMode, setSnapMode] = useState<Snap>('90');
+  const [activeAnchor, setActiveAnchor] = useState(-1);
+  const anchorsRef = useRef<Pt[]>([]);
+  const closedRef = useRef(false);
+  const snapRef = useRef<Snap>('90');
+  const aDrag = useRef<{ id: number; idx: number; sx: number; sy: number; ox: number; oy: number; close: boolean; moved: boolean } | null>(null);
+  const setAnchors = (pts: Pt[], closed = closedRef.current) => { anchorsRef.current = pts; closedRef.current = closed && pts.length >= 3; setAnchorsState(pts); setAnchorClosedState(closedRef.current); };
 
   const viewRef = useRef<HTMLCanvasElement>(null);
   const artRef = useRef<HTMLCanvasElement | null>(null);
@@ -238,7 +249,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     if (!sel) return;
     let alive = true;
     setLoading(true); setMsg(null); setPreview(mode !== 'mask' && mode !== 'border'); setFeather(0); resetView();
-    undoRef.current = []; setUndoCount(0); setGloss(savedGloss(sel.artId)); setBaseFinish(getBaseFinish(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false); setCustomPlace(false); setPlacePin(null);
+    undoRef.current = []; setUndoCount(0); setAnchors([], false); setGloss(savedGloss(sel.artId)); setBaseFinish(getBaseFinish(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false); setCustomPlace(false); setPlacePin(null);
     (async () => {
       const art = mk(), mask = mk();
       const actx = art.getContext('2d')!, mctx = mask.getContext('2d')!;
@@ -361,6 +372,50 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     }
   };
 
+  // Anchor tool: pointer position in canvas space (drag moves anchors by delta, so no jump on grab).
+  const anchorXY = (e: RPointerEvent<HTMLElement>) => {
+    const r = viewRef.current!.getBoundingClientRect(), k = r.width / W;
+    return { x: Math.max(0, Math.min(W, ((e.clientX - r.left) / r.width) * W)), y: Math.max(0, Math.min(H, ((e.clientY - r.top) / r.height) * H)), k };
+  };
+  const hitAnchor = (p: Pt, k: number) => {
+    let best = -1, bd = 24 / k; // generous ~24 screen px touch radius
+    anchorsRef.current.forEach((a, i) => { const d = Math.hypot(a.x - p.x, a.y - p.y); if (d <= bd) { bd = d; best = i; } });
+    return best;
+  };
+  const snapAnchor = (p: Pt, prev: Pt | undefined): Pt => {
+    const m = snapRef.current;
+    if (!prev || m === 'free') return p;
+    const dx = p.x - prev.x, dy = p.y - prev.y;
+    if (m === '90') return Math.abs(dx) >= Math.abs(dy) ? { x: p.x, y: prev.y } : { x: prev.x, y: p.y };
+    const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), d = Math.hypot(dx, dy);
+    const c = Math.cos(a), sn = Math.sin(a); // zero out float dust so axis lines are exactly straight
+    return { x: prev.x + (Math.abs(c) < 1e-9 ? 0 : c) * d, y: prev.y + (Math.abs(sn) < 1e-9 ? 0 : sn) * d };
+  };
+  const prevNeighbor = (i: number) => { const pts = anchorsRef.current; return i > 0 ? pts[i - 1] : closedRef.current && pts.length > 1 ? pts[pts.length - 1] : undefined; };
+  const seedCorners = () => { const ix = W * 0.08, iy = H * 0.06; setAnchors([{ x: ix, y: iy }, { x: W - ix, y: iy }, { x: W - ix, y: H - iy }, { x: ix, y: H - iy }], true); };
+  const applyAnchors = (kind: AnchorApply) => {
+    const pts = anchorsRef.current;
+    if (!ready || pts.length < 3) { setMsg({ ok: false, text: 'Place at least 3 anchors first.' }); return; }
+    snapshot();
+    const ctx = maskRef.current!.getContext('2d')!;
+    const img = ctx.getImageData(0, 0, W, H), d = img.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let inside = false; // even-odd point-in-polygon on pixel centers = crisp, no anti-aliased fringe
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const a = pts[i], b = pts[j];
+        if ((a.y > y + 0.5) !== (b.y > y + 0.5) && x + 0.5 < ((b.x - a.x) * (y + 0.5 - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+      }
+      const o = (y * W + x) * 4;
+      if (kind === 'outer') { d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = inside ? 0 : 255; }
+      else if (kind === 'inside' && inside) { d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = 255; }
+      else if (kind === 'erase' && inside) d[o + 3] = 0;
+    }
+    ctx.putImageData(img, 0, 0);
+    render();
+    setAnchors([], false);
+    setMsg({ ok: true, text: kind === 'outer' ? 'Outer border filled from anchors.' : kind === 'inside' ? 'Inside of anchors filled.' : 'Inside of anchors erased.' });
+  };
+
   const ready = !!sel && !loading && !!maskRef.current;
   const two = () => { const [a, b] = [...ptrs.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }; };
 
@@ -376,12 +431,45 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         if (snap) maskRef.current!.getContext('2d')!.putImageData(snap, 0, 0);
         setUndoCount(undoRef.current.length); render();
       }
-      painted.current = false; blocked.current = true; stroke.current = null; panFrom.current = null;
+      painted.current = false; blocked.current = true; stroke.current = null; panFrom.current = null; aDrag.current = null; setActiveAnchor(-1);
       const v = vz.current;
       pinch.current = { ...two(), s: v.s, px: v.x, py: v.y };
       return;
     }
     if (ptrs.current.size > 2 || blocked.current) return;
+    if (tool === 'anchor' && isBorder) {
+      const p = anchorXY(e);
+      let idx = hitAnchor(p, p.k);
+      const pts = anchorsRef.current;
+      const start = { id: e.pointerId, sx: p.x, sy: p.y };
+      if (idx >= 0) {
+        const a = pts[idx];
+        // tapping the first point (3+ points, still open) closes the loop on release unless it gets dragged
+        aDrag.current = { ...start, idx, ox: a.x, oy: a.y, close: idx === 0 && !closedRef.current && pts.length >= 3, moved: false };
+      } else if (!closedRef.current && pts.length >= 3 && Math.hypot(pts[0].x - p.x, pts[0].y - p.y) <= 24 / p.k) {
+        aDrag.current = { ...start, idx: 0, ox: pts[0].x, oy: pts[0].y, close: true, moved: false };
+        idx = 0;
+      } else if (closedRef.current) { // insert a vertex on the nearest segment, at the tapped spot
+        let seg = 0, bd = Infinity;
+        pts.forEach((a, i) => {
+          const b = pts[(i + 1) % pts.length], vx = b.x - a.x, vy = b.y - a.y;
+          const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1)));
+          const d = Math.hypot(p.x - a.x - vx * t, p.y - a.y - vy * t);
+          if (d < bd) { bd = d; seg = i; }
+        });
+        const np = snapAnchor(p, pts[seg]);
+        idx = seg + 1;
+        setAnchors([...pts.slice(0, idx), np, ...pts.slice(idx)]);
+        aDrag.current = { ...start, idx, ox: np.x, oy: np.y, close: false, moved: false };
+      } else {
+        const np = snapAnchor(p, pts[pts.length - 1]);
+        idx = pts.length;
+        setAnchors([...pts, np], false);
+        aDrag.current = { ...start, idx, ox: np.x, oy: np.y, close: false, moved: false };
+      }
+      setActiveAnchor(idx);
+      return;
+    }
     if (tool === 'pan') { const v = vz.current; panFrom.current = { x: e.clientX, y: e.clientY, px: v.x, py: v.y }; return; }
     track(e);
     snapshot();
@@ -403,6 +491,14 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       setZoom(ns, t.mid.x - cx - (g.mid.x - cx - g.px) * k, t.mid.y - cy - (g.mid.y - cy - g.py) * k);
       return;
     }
+    const ad = aDrag.current;
+    if (ad && ad.id === e.pointerId && !blocked.current) {
+      const p = anchorXY(e);
+      if (ad.close) { if (Math.hypot(p.x - ad.sx, p.y - ad.sy) * p.k < 6) return; ad.close = false; }
+      const np = snapAnchor({ x: Math.max(0, Math.min(W, ad.ox + p.x - ad.sx)), y: Math.max(0, Math.min(H, ad.oy + p.y - ad.sy)) }, prevNeighbor(ad.idx));
+      setAnchors(anchorsRef.current.map((a, i) => (i === ad.idx ? np : a)));
+      return;
+    }
     if (panFrom.current) { const f = panFrom.current; setZoom(vz.current.s, f.px + e.clientX - f.x, f.py + e.clientY - f.y); return; }
     if (!ready || blocked.current || tool === 'wand' || tool === 'pan' || !painted.current) return;
     track(e);
@@ -412,6 +508,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const onUp = (e: RPointerEvent<HTMLDivElement>) => {
     ptrs.current.delete(e.pointerId);
     stroke.current = null; panFrom.current = null;
+    if (aDrag.current?.id === e.pointerId) { if (aDrag.current.close) setAnchors(anchorsRef.current, true); aDrag.current = null; setActiveAnchor(-1); }
     if (ptrs.current.size < 2) pinch.current = null;
     if (ptrs.current.size === 0) { blocked.current = false; painted.current = false; if (e.pointerType !== 'mouse') setCur(null); }
   };
@@ -802,6 +899,17 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
             </div>
           : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setCur(null)}>
             <canvas ref={viewRef} width={W} height={H} className="hme-canvas" style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')', cursor: tool === 'pan' ? 'grab' : undefined }} />
+            {isBorder && tool === 'anchor' && anchors.length > 0 && (() => {
+              const hr = 6 / view.s, pts = anchors.map((a) => a.x + ',' + a.y).join(' ');
+              return <svg className="hme-anchors" viewBox={'0 0 ' + W + ' ' + H} style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')' }} aria-hidden="true">
+                {anchorClosed ? <polygon points={pts} fill="rgba(232,106,12,.12)" stroke="#e86a0c" strokeWidth={1.5 / view.s} /> : <polyline points={pts} fill="none" stroke="#e86a0c" strokeWidth={1.5 / view.s} />}
+                {!anchorClosed && anchors.length >= 3 && <line x1={anchors[anchors.length - 1].x} y1={anchors[anchors.length - 1].y} x2={anchors[0].x} y2={anchors[0].y} stroke="#e86a0c" strokeWidth={1 / view.s} strokeDasharray={(4 / view.s) + ' ' + (3 / view.s)} opacity={0.7} />}
+                {anchors.map((a, i) => <g key={i}>
+                  <circle cx={a.x} cy={a.y} r={i === activeAnchor ? hr * 1.35 : hr} fill={i === activeAnchor ? '#e86a0c' : 'rgba(0,0,0,.25)'} stroke="#fff" strokeWidth={(i === activeAnchor ? 2.5 : 1.75) / view.s} />
+                  {i === 0 && !anchorClosed && <circle cx={a.x} cy={a.y} r={hr * 1.9} fill="none" stroke="#e86a0c" strokeWidth={1.25 / view.s} />}
+                </g>)}
+              </svg>;
+            })()}
             {cur && <>
               {cur.touch && brushOffset > 0 && <>
                 <i className="hme-guide" style={{ left: cur.fx, top: cur.y, height: brushOffset }} />
@@ -829,10 +937,11 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
             {entries.filter((e) => e.artId !== sel.artId && getSavedFrameFoil(e.artId)).map((e) => <option key={e.artId} value={e.artId}>{e.label} ({e.artId})</option>)}
           </select>
         </div>}
-        {(mode === 'mask' || isBorder) && <div className="hme-tool-row" role="group" aria-label="Mask tools">
+        {(mode === 'mask' || isBorder) && <div className={'hme-tool-row' + (isBorder ? ' hme-tool-row-5' : '')} role="group" aria-label="Mask tools">
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>Cut</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>{isBorder ? 'Paint Frame' : 'Restore'}</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'wand' ? ' on' : '')} onClick={() => selectTool('wand')}>Wand</button>
+          {isBorder && <button type="button" className={'hm-chip' + (tool === 'anchor' ? ' on' : '')} onClick={() => selectTool('anchor')}>Anchor</button>}
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'pan' ? ' on' : '')} onClick={() => selectTool('pan')}>Pan</button>
         </div>}
 
@@ -879,6 +988,20 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
                 {GLOSS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
             </label>
+          </div>
+        ) : isBorder && tool === 'anchor' ? (
+          <div className="hme-ctx hme-anchor-ctx" role="group" aria-label="Anchor tool">
+            <div className="hme-anchor-row">
+              {(['90', '45', 'free'] as Snap[]).map((m) => <button key={m} type="button" className={'hm-chip hme-btn-sm' + (snapMode === m ? ' on' : '')} aria-pressed={snapMode === m} onClick={() => { snapRef.current = m; setSnapMode(m); }}>{m === 'free' ? 'Free' : m + '°'}</button>)}
+              <button type="button" className="hm-chip hme-btn-sm" onClick={seedCorners}>4 Corners</button>
+            </div>
+            <div className="hme-anchor-row">
+              <button type="button" className="hm-chip hme-btn-sm on" disabled={anchors.length < 3} onClick={() => applyAnchors('outer')}>Fill Outer Border</button>
+              <button type="button" className="hm-chip hme-btn-sm" disabled={anchors.length < 3} onClick={() => applyAnchors('inside')}>Fill Inside</button>
+              <button type="button" className="hm-chip hme-btn-sm" disabled={anchors.length < 3} onClick={() => applyAnchors('erase')}>Erase Inside</button>
+              <button type="button" className="hm-chip hme-btn-sm" disabled={!anchors.length} onClick={() => setAnchors(anchors.slice(0, -1), anchorClosed)}>Undo Pt</button>
+              <button type="button" className="hm-chip hme-btn-sm" disabled={!anchors.length} onClick={() => setAnchors([], false)}>Clear</button>
+            </div>
           </div>
         ) : tool === 'wand' ? (
           <div className="hme-ctx hme-ctx-3col">
