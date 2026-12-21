@@ -50,6 +50,8 @@ export interface EmbossOptions {
   warp: number;    // 0..10 wave/organic distortion
   seed: number;    // 0..9999
   zone?: EmbossZone;
+  centerX?: number; // 0..1 custom focal placement X
+  centerY?: number; // 0..1 custom focal placement Y
 }
 
 export function randomEmbossOptions(current: EmbossOptions): EmbossOptions {
@@ -58,6 +60,8 @@ export function randomEmbossOptions(current: EmbossOptions): EmbossOptions {
     angle: Math.floor(Math.random() * 180),
     warp: 2 + Math.floor(Math.random() * 9), // 2..10
     seed: Math.floor(Math.random() * 100000),
+    centerX: undefined,
+    centerY: undefined,
   };
 }
 
@@ -275,13 +279,20 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
   const fA = 0.014 + rng() * 0.032;
   const fB = 0.012 + rng() * 0.028;
   const fC = 0.008 + rng() * 0.022;
-  const swirlX = EW * (0.18 + rng() * 0.64);
-  const swirlY = EH * (0.15 + rng() * 0.70);
+  const hasCustomCenter = typeof opts.centerX === 'number' && typeof opts.centerY === 'number';
+  const randSwirlX = EW * (0.18 + rng() * 0.64);
+  const randSwirlY = EH * (0.15 + rng() * 0.70);
   const swirlK = (rng() - 0.5) * 0.045;
   const crossMix = 0.2 + rng() * 0.55;
   const crossScale = 0.45 + rng() * 0.65;
-  const cx = EW * (0.2 + rng() * 0.6);
-  const cy = EH * (0.18 + rng() * 0.64);
+  const randCx = EW * (0.2 + rng() * 0.6);
+  const randCy = EH * (0.18 + rng() * 0.64);
+  const swirlX = hasCustomCenter ? EW * opts.centerX! : randSwirlX;
+  const swirlY = hasCustomCenter ? EH * opts.centerY! : randSwirlY;
+  const cx = hasCustomCenter ? EW * opts.centerX! : randCx;
+  const cy = hasCustomCenter ? EH * opts.centerY! : randCy;
+  const offX = hasCustomCenter ? cx - EW * 0.5 : 0;
+  const offY = hasCustomCenter ? cy - EH * 0.5 : 0;
   const rayMult = 0.6 + rng() * 0.9;
   const contourRipple = (0.3 + rng() * 1.1) * (warpAmp * 0.35);
   const seedInt = (opts.seed + 7919) | 0;
@@ -346,8 +357,9 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
         const ringWave = Math.sin(r * freq * (0.75 + crossMix * 0.4) + ph3);
         v = Math.max(rayWave * 0.85, ringWave * (0.55 + crossMix * 0.3));
       } else if (opts.style === 'diagonal') {
-        const rx = x * ca - y * sa;
-        const ry = x * sa + y * ca;
+        const px = x - offX, py = y - offY;
+        const rx = px * ca - py * sa;
+        const ry = px * sa + py * ca;
         const shimmer = Math.sin(ry * fA + ph1) * (warpAmp * 1.1) + Math.cos(rx * fB + ph2) * (warpAmp * 0.6);
         v = Math.sin((rx + shimmer) * freq * 1.15);
       } else if (opts.style === 'hex') {
@@ -363,8 +375,8 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
         v = edge < 0.18 ? 1 - edge * 5.5 : -0.6;
       } else if (opts.style === 'dashed-radial') {
         // 1:1 Leader signature micro-dashed radial plate (crisp rays sliced by concentric rings)
-        const dx = x - EW * 0.5;
-        const dy = y - EH * 0.48;
+        const dx = x - (hasCustomCenter ? cx : EW * 0.5);
+        const dy = y - (hasCustomCenter ? cy : EH * 0.48);
         const r = Math.hypot(dx, dy);
         const th = Math.atan2(dy, dx);
         const ray = Math.sin(th * dashedRays + rad);
@@ -404,8 +416,8 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
         }
       } else if (opts.style === 'speedlines') {
         // Manga action speedlines: dense around outer border, clean focus clear around center
-        const dx = (x - EW * 0.5) / (EW * 0.5);
-        const dy = (y - EH * 0.44) / (EH * 0.5);
+        const dx = (x - (hasCustomCenter ? cx : EW * 0.5)) / (EW * 0.5);
+        const dy = (y - (hasCustomCenter ? cy : EH * 0.44)) / (EH * 0.5);
         const rNorm = Math.hypot(dx, dy);
         const th = Math.atan2(dy, dx);
         const primary = Math.sin(th * speedRays + rad);
@@ -422,8 +434,8 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
         v = Math.max(hThread, vThread) * 0.9;
       } else if (opts.style === 'vortex') {
         // Spinning Chakra / Rasengan spiral arms broken into orbiting micro-dashes
-        const dx = x - EW * 0.5;
-        const dy = y - EH * 0.46;
+        const dx = x - (hasCustomCenter ? cx : EW * 0.5);
+        const dy = y - (hasCustomCenter ? cy : EH * 0.46);
         const r = Math.hypot(dx, dy);
         const th = Math.atan2(dy, dx);
         const spiral = Math.sin(th * vortexArms + r * vortexTwist + rad);
@@ -431,8 +443,9 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
         v = Math.min(spiral, dash) * 0.85 + spiral * 0.25;
       } else if (opts.style === 'sand') {
         // Sweeping wind-blown desert dunes with subtle directional grain
-        const rx = x * ca - y * sa;
-        const ry = x * sa + y * ca;
+        const px = x - offX, py = y - offY;
+        const rx = px * ca - py * sa;
+        const ry = px * sa + py * ca;
         const dune =
           Math.sin(rx * 0.015 + ph1) * (10 + warpAmp * 3.6) +
           Math.cos(rx * 0.007 + ry * 0.009 + ph2) * (6 + warpAmp * 2.0);
@@ -441,12 +454,13 @@ export function generateEmbossPlate(maskCanvas: HTMLCanvasElement | null, opts: 
         v = ridge * 0.88 + grain;
       } else if (opts.style === 'flames') {
         // Rising flickering fire tongues with nested contour shimmer
-        const rise = y * 0.019 + ph1;
+        const px = x - offX, py = y - offY;
+        const rise = py * 0.019 + ph1;
         const curl =
           Math.sin(rise) * (12 + warpAmp * 2.8) +
-          Math.sin(y * 0.043 + x * 0.018 + ph2) * (5 + warpAmp * 1.3);
-        const tongue = Math.sin((x + curl) * freq * 0.72);
-        const flicker = Math.sin((x + curl * 0.65) * freq * 1.45 - y * 0.03 + ph3) * 0.35;
+          Math.sin(py * 0.043 + px * 0.018 + ph2) * (5 + warpAmp * 1.3);
+        const tongue = Math.sin((px + curl) * freq * 0.72);
+        const flicker = Math.sin((px + curl * 0.65) * freq * 1.45 - py * 0.03 + ph3) * 0.35;
         v = tongue * 0.78 + flicker;
       } else if (opts.style === 'seigaiha') {
         // Traditional Japanese overlapping concentric wave arcs (Seigaiha)
