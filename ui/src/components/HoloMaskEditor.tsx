@@ -50,7 +50,7 @@ type Tool = 'cut' | 'restore' | 'wand' | 'pan' | 'anchor';
 type Snap = '90' | '45' | 'free';
 type LoopKey = 'out' | 'in';
 interface Loop { pts: Pt[]; closed: boolean }
-type Pt = { x: number; y: number };
+type Pt = { x: number; y: number; id?: number };
 interface Entry { artId: string; card: CardData; label: string; tag: string }
 
 /** Every card plus every Alt Art / Manga Alt Art variant, deduped by displayed art id. */
@@ -140,7 +140,9 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const loopsRef = useRef(loops);
   const loopKeyRef = useRef<LoopKey>('out');
   const snapRef = useRef<Snap>('90');
-  const aDrag = useRef<{ id: number; idx: number } | null>(null);
+  const aDrag = useRef<{ id: number; idx: number; addedId?: number; loopKey: LoopKey } | null>(null);
+  const nextPtId = useRef(1);
+  const placedOrderRef = useRef<Record<LoopKey, number[]>>({ out: [], in: [] });
   const [anchorOffset, setAnchorOffset] = useState(44); // screen px the anchor sits above the finger (touch only), like the brush offset
   const [loupe, setLoupe] = useState<{ idx: number; key: LoopKey } | null>(null);
   const loupeRef = useRef<HTMLCanvasElement>(null);
@@ -414,7 +416,26 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     render();
     setBorderPreviewUrl(exportMask());
   };
-  const editLoop = (pts: Pt[], closed?: boolean) => { setLoop(loopKeyRef.current, pts, closed); syncBand(); };
+  const editLoop = (pts: Pt[], closed?: boolean) => {
+    const k = loopKeyRef.current;
+    if (!pts.length) placedOrderRef.current[k] = [];
+    setLoop(k, pts, closed); syncBand();
+  };
+  const undoLastAnchorPoint = () => {
+    const k = loopKeyRef.current, l = loopsRef.current[k];
+    if (!l.pts.length) return;
+    const order = placedOrderRef.current[k];
+    let targetIdx = l.pts.length - 1;
+    while (order.length) {
+      const lastId = order.pop()!;
+      const found = l.pts.findIndex((q) => q.id === lastId);
+      if (found >= 0) { targetIdx = found; break; }
+    }
+    const nextPts = l.pts.filter((_, i) => i !== targetIdx);
+    const nextClosed = l.closed && nextPts.length >= 3;
+    setLoop(k, nextPts, nextClosed);
+    syncBand();
+  };
 
   // Loupe: 4x crop of the card art centered on the active anchor, with loop edges + open-center crosshair.
   useEffect(() => {
@@ -453,6 +474,13 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         if (snap) maskRef.current!.getContext('2d')!.putImageData(snap, 0, 0);
         setUndoCount(undoRef.current.length); render();
       }
+      if (aDrag.current?.addedId != null) {
+        const { addedId, loopKey: lk } = aDrag.current;
+        const cur = loopsRef.current[lk];
+        placedOrderRef.current[lk] = placedOrderRef.current[lk].filter((id) => id !== addedId);
+        const filtered = cur.pts.filter((q) => q.id !== addedId);
+        setLoop(lk, filtered, cur.closed && filtered.length >= 3);
+      }
       painted.current = false; blocked.current = true; stroke.current = null; panFrom.current = null; aDrag.current = null; setActiveAnchor(-1); setLoupe(null);
       const v = vz.current;
       pinch.current = { ...two(), s: v.s, px: v.x, py: v.y };
@@ -466,6 +494,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       if (!l.closed && pts.length >= 3 && near(pts[0], 22)) { editLoop(pts, true); setActiveAnchor(-1); return; } // tap first point closes the loop
       let bd = 22 / p.k;
       pts.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d <= bd) { bd = d; idx = i; } });
+      let addedId: number | undefined;
       if (idx < 0 && l.closed) { // closed loop: only insert on an edge (within ~14 screen px), never break it
         let seg = -1, sd = 14 / p.k;
         pts.forEach((a, i) => {
@@ -476,12 +505,16 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         });
         if (seg < 0) return;
         idx = seg + 1;
-        setLoop(k, [...pts.slice(0, idx), snapAnchor(p, pts[seg]), ...pts.slice(idx)]);
+        addedId = nextPtId.current++;
+        placedOrderRef.current[k].push(addedId);
+        setLoop(k, [...pts.slice(0, idx), { ...snapAnchor(p, pts[seg]), id: addedId }, ...pts.slice(idx)]);
       } else if (idx < 0) { // place a new corner and drag it live until the finger lifts
         idx = pts.length;
-        setLoop(k, [...pts, snapAnchor(p, pts[pts.length - 1])], false);
+        addedId = nextPtId.current++;
+        placedOrderRef.current[k].push(addedId);
+        setLoop(k, [...pts, { ...snapAnchor(p, pts[pts.length - 1]), id: addedId }], false);
       }
-      aDrag.current = { id: e.pointerId, idx };
+      aDrag.current = { id: e.pointerId, idx, addedId, loopKey: k };
       setActiveAnchor(idx); setLoupe({ idx, key: k });
       return;
     }
@@ -510,7 +543,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     if (ad && ad.id === e.pointerId && !blocked.current) {
       const p = anchorXY(e), k = loopKeyRef.current, l = loopsRef.current[k];
       const np = snapAnchor(p, prevNeighbor(l, ad.idx));
-      setLoop(k, l.pts.map((q, i) => (i === ad.idx ? np : q)));
+      setLoop(k, l.pts.map((q, i) => (i === ad.idx ? { ...np, id: q.id } : q)));
       if (loopsRef.current.out.closed && loopsRef.current.in.closed) syncBand();
       return;
     }
@@ -1028,7 +1061,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
             </div>
             <div className="hme-anchor-row">
               {(['90', '45', 'free'] as Snap[]).map((m) => <button key={m} type="button" className={'hm-chip hme-btn-sm' + (snapMode === m ? ' on' : '')} aria-pressed={snapMode === m} onClick={() => { snapRef.current = m; setSnapMode(m); }}>{m === 'free' ? 'Free' : m + '°'}</button>)}
-              <button type="button" className="hm-chip hme-btn-sm" disabled={!loops[loopKey].pts.length} onClick={() => editLoop(loops[loopKey].pts.slice(0, -1), false)}>Undo Pt</button>
+              <button type="button" className="hm-chip hme-btn-sm" disabled={!loops[loopKey].pts.length} onClick={undoLastAnchorPoint}>Undo Pt</button>
               <button type="button" className="hm-chip hme-btn-sm" disabled={!loops[loopKey].pts.length} onClick={() => editLoop([], false)}>Clear</button>
             </div>
             <label className="hme-slider hme-anchor-offset"><span>Offset <b>{anchorOffset}px</b></span><input type="range" min={0} max={90} value={anchorOffset} onChange={(e) => setAnchorOffset(+e.target.value)} /></label>
