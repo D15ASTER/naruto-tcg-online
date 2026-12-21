@@ -1241,7 +1241,9 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .hme-pick small { font-size: 10px; opacity: .7; }
 .hme-badge { position: absolute; top: 10px; left: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(232,106,12,.9); color: #fff; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .hme-sec { display: flex; flex-direction: column; gap: 8px; }
-.hme-sec-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,.72); padding-top: 2px; }
+.hme-sec-head { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: 0; padding: 6px 2px; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,.78); text-align: left; }
+.hme-sec-head span { display: inline-flex; align-items: center; gap: 6px; }
+.hme-chev { font-style: normal; opacity: .7; font-size: 11px; width: 10px; display: inline-block; }
 .hme-sec-head b { padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.85); font-size: 10px; }
 .hme-slider-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
 .hme-slider-row .hme-pick { flex: 0 0 104px; scroll-snap-align: start; }

@@ -99,6 +99,8 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   const [embossOpts, setEmbossOpts] = useState<EmbossOptions>({ style: 'mew-dual', density: 5, angle: 35, warp: 4, seed: 42, zone: 'both' });
   const [embossUrl, setEmbossUrl] = useState<string | null>(null);
   const [embossDirty, setEmbossDirty] = useState(false);
+  const [openSec, setOpenSec] = useState<{ recent: boolean; completed: boolean; todo: boolean }>({ recent: true, completed: true, todo: true });
+  const toggleSec = (k: 'recent' | 'completed' | 'todo') => setOpenSec((s) => ({ ...s, [k]: !s[k] }));
   const embossFileRef = useRef<HTMLInputElement>(null);
   const [wandRestores, setWandRestores] = useState(false);
   const [brush, setBrush] = useState(24);
@@ -626,7 +628,15 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
   };
   const q = query.trim().toLowerCase();
   const list = entries.filter((e) => (!q || e.artId.toLowerCase().includes(q) || e.label.toLowerCase().includes(q) || e.tag.toLowerCase().includes(q)) && (!onlyMasked || !!getHoloMaskUrl(e.artId)));
-  const recentList = list.filter((e) => layerOf(e.artId).any).sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts);
+  const completedList = mode === 'emboss'
+    ? list.filter((e) => layerOf(e.artId).emboss).sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts)
+    : [];
+  const recentList = list
+    .filter((e) => {
+      const l = layerOf(e.artId);
+      return mode === 'emboss' ? l.any && !l.emboss : l.any;
+    })
+    .sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts);
   const todoList = list.filter((e) => !layerOf(e.artId).any);
 
   const renderPick = (e: Entry, showLayers: boolean) => {
@@ -658,16 +668,37 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask' }: { initialArtId?:
       </div>
       {recentList.length > 0 && (
         <div className="hme-sec">
-          <div className="hme-sec-head"><span>Recently Edited</span><b>{recentList.length}</b></div>
-          <div className="hme-slider-row">{recentList.map((e) => renderPick(e, true))}</div>
+          <button type="button" className="hme-sec-head" aria-expanded={openSec.recent} onClick={() => toggleSec('recent')}>
+            <span><i className="hme-chev">{openSec.recent ? '▾' : '▸'}</i> Recently Edited</span>
+            <b>{recentList.length}</b>
+          </button>
+          {openSec.recent && <div className="hme-slider-row">{recentList.map((e) => renderPick(e, true))}</div>}
+        </div>
+      )}
+      {mode === 'emboss' && (
+        <div className="hme-sec">
+          <button type="button" className="hme-sec-head" aria-expanded={openSec.completed} onClick={() => toggleSec('completed')}>
+            <span><i className="hme-chev">{openSec.completed ? '▾' : '▸'}</i> Completed</span>
+            <b>{completedList.length}</b>
+          </button>
+          {openSec.completed && (
+            completedList.length > 0
+              ? <div className="hme-grid">{completedList.map((e) => renderPick(e, true))}</div>
+              : <p className="hm-note">No embossed cards yet.</p>
+          )}
         </div>
       )}
       <div className="hme-sec">
-        <div className="hme-sec-head"><span>No Custom Layering</span><b>{todoList.length}</b></div>
-        <div className="hme-grid">
-          {todoList.map((e) => renderPick(e, false))}
-          {todoList.length === 0 && <p className="hm-note">{recentList.length > 0 ? 'All matching cards have custom layering.' : 'No cards match.'}</p>}
-        </div>
+        <button type="button" className="hme-sec-head" aria-expanded={openSec.todo} onClick={() => toggleSec('todo')}>
+          <span><i className="hme-chev">{openSec.todo ? '▾' : '▸'}</i> No Custom Layering</span>
+          <b>{todoList.length}</b>
+        </button>
+        {openSec.todo && (
+          <div className="hme-grid">
+            {todoList.map((e) => renderPick(e, false))}
+            {todoList.length === 0 && <p className="hm-note">{(recentList.length > 0 || completedList.length > 0) ? 'All matching cards have custom layering.' : 'No cards match.'}</p>}
+          </div>
+        )}
       </div>
     </section>
   );
