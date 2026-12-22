@@ -869,7 +869,29 @@ button:not(.card):not(:disabled):active { transform: scale(.97); }
 .pvp-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .pvp-card-head b { font: 800 15px 'Poppins', sans-serif; text-transform: uppercase; letter-spacing: .05em; }
 .pvp-card-head small, .pvp-card small { font-size: 12px; color: var(--surface-textMuted); }
-.pvp-join-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.pvp-join-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; min-width: 0; }
+.pvp-join-row .pvp-input { width: 100%; min-width: 0; }
+.pvp-join-row .btn { flex: 0 0 auto; }
+/* Online PvP modal rework: compact summary rows + stacked card headers + Open Queues */
+.pvp-sheet, .pvp-sheet > * { min-width: 0; max-width: 100%; }
+.pvp-sheet .hm-kv { padding: 8px 12px; }
+.pvp-sheet .fr-deck b, .pvp-acct b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvp-card-head { flex-direction: column; align-items: flex-start; gap: 2px; }
+.pvp-card-head small { font: 400 12px/1.3 'Poppins', sans-serif; }
+.pvp-queues .pvp-card-head { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
+.pvp-q-tools { display: inline-flex; align-items: center; gap: 6px; }
+.pvp-q-tools small { font: 600 11px/1 'Poppins', sans-serif; color: var(--brand-primaryHighlight); }
+.pvp-q-refresh { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-3); color: var(--surface-textSecondary); cursor: pointer; }
+.pvp-q-refresh svg { width: 15px; height: 15px; }
+.pvp-q-empty { margin: 0; font: 400 12px/1.4 'Poppins', sans-serif; color: var(--surface-textMuted); }
+.pvp-q-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--r-sm, 8px); background: rgba(255,255,255,.04); }
+.pvp-q-row.off { opacity: .62; }
+.pvp-q-who { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.pvp-q-who b { font: 700 13px/1.2 'Poppins', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvp-q-who small { font: 400 11px/1.2 'Poppins', sans-serif; color: var(--surface-textMuted); }
+.pvp-q-badge { padding: 4px 7px; border-radius: 999px; border: 1px solid rgba(232,106,12,.35); background: rgba(232,106,12,.1); font: 600 10.5px/1 'Poppins', sans-serif; white-space: nowrap; }
+.pvp-sheet .pvp-q-join { min-height: 34px; padding: 0 12px; font-size: 12px; }
+.pvp-q-mismatch { padding: 4px 6px; font: 600 10.5px/1 'Poppins', sans-serif; text-transform: uppercase; letter-spacing: .04em; color: var(--surface-textMuted); }
 .pvp-code-in { text-align: center; letter-spacing: .28em; font-weight: 800; font-size: 18px; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .pvp-code-big { width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: var(--r-md); border: 1px solid var(--border-accent);
   background: var(--surface-3); color: var(--brand-primaryHighlight); cursor: pointer; font: 800 32px/1 'Poppins', sans-serif; letter-spacing: .22em; font-variant-numeric: tabular-nums; }

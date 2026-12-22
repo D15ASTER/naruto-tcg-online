@@ -26,7 +26,7 @@ export interface PlayerCosmetics {
 }
 
 export type ClientMessage =
-  | { type: 'join_queue'; name?: string; deck: DeckPayload; cosmetics?: PlayerCosmetics; clientId: string }
+  | { type: 'join_queue'; name?: string; deck: DeckPayload; cosmetics?: PlayerCosmetics; clientId: string; targetQueueId?: string }
   | { type: 'leave_queue' }
   | { type: 'join_room'; code: string; name?: string; deck: DeckPayload; cosmetics?: PlayerCosmetics; clientId: string }
   | { type: 'action'; action: Action }

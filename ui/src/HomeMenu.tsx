@@ -11,7 +11,7 @@ import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
-import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, type PvpSession } from './lib/pvp';
+import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, fetchOpenQueues, type OpenQueue, type PvpSession } from './lib/pvp';
 import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
@@ -42,7 +42,7 @@ const TileIcon = ({ v }: { v: 'decks' | 'gallery' | 'rules' }) => {
 
 export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel, authUser, onAuthUser, siteData }:
   { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void;
-    pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
+    pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
   const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
@@ -1204,7 +1204,7 @@ export function InspectorInfo({ card, onClose, onEdit, showStats, children }: { 
 }
 
 function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onChangeFormat, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, onCancel, onClose }:
-  { deck: StarterDeck; decks: StarterDeck[]; format: DeckFormat; ruleset: Ruleset; onSelectDeck: (you: string) => void; cosmetics: Cosmetics; onChangeFormat: () => void; pvp: PvpSession; authUser: AuthUser | null; initialCode?: string | null; onQuickMatch: (name: string, ruleset: Ruleset) => void; onJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onCancel: () => void; onClose: () => void }) {
+  { deck: StarterDeck; decks: StarterDeck[]; format: DeckFormat; ruleset: Ruleset; onSelectDeck: (you: string) => void; cosmetics: Cosmetics; onChangeFormat: () => void; pvp: PvpSession; authUser: AuthUser | null; initialCode?: string | null; onQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onCancel: () => void; onClose: () => void }) {
   const name = authUser?.username ?? loadPlayerName();
   const [code, setCode] = useState(() => initialCode ?? '');
   const [pickDeck, setPickDeck] = useState(false);
@@ -1218,6 +1218,17 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
   const configured = isPvpConfigured();
   const busy = pvp.status === 'queuing' || pvp.status === 'waiting_room' || pvp.status === 'connecting' || creating;
   const err = localErr ?? pvp.error;
+  const [queues, setQueues] = useState<OpenQueue[]>([]);
+  const idle = configured && pvp.status === 'idle' && !creating;
+  const refreshQueues = () => { void fetchOpenQueues().then(setQueues); };
+  // Live Open Queues: poll every 4s only while this modal is idle (paused while searching / in a room).
+  useEffect(() => {
+    if (!idle) return;
+    refreshQueues();
+    const t = window.setInterval(refreshQueues, 4000);
+    return () => window.clearInterval(t);
+  }, [idle]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rsShort = (r: Ruleset) => (r === 'jumpfesta27' ? "JF '27" : "GC '26");
 
 
   const copyText = (text: string, kind: 'link' | 'code') => {
@@ -1254,9 +1265,9 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
           <b>{deckOk ? deck.name + ' · ' + fmt(deck.format) : noDeckMsg(format)}<em>Change</em></b>
         </button>
         {!deckOk && <p className="fr-empty" role="status">{noDeckMsg(format)}. Build one in Deck Builder or change Format.</p>}
-        <div className="hm-kv">
+        <div className="hm-kv pvp-acct">
           <span>Account</span>
-          <b>@{name}{authUser ? ` · ELO ${authUser.elo}` : ''}</b>
+          <b><span className={authUser?.role === 'admin' ? 'dev-gold-name' : undefined}>@{name}</span>{authUser ? ` · ELO ${authUser.elo}` : ''}</b>
         </div>
 
         {!configured && (
@@ -1286,10 +1297,39 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
         ) : (
           <>
             <div className="pvp-card">
-              <div className="pvp-card-head"><b>Random Battle</b><small>Quick Match · {fmt(deck.format)} · {ruleset === 'jumpfesta27' ? "JF '27" : "GC '26"}</small></div>
+              <div className="pvp-card-head"><b>Random Battle</b><small>Quick Match · {fmtName(format)} · {rsShort(ruleset)}</small></div>
               <button type="button" className="btn" disabled={!configured || busy || !deckOk} onClick={() => { if (!deckOk) return; setLocalErr(null); onQuickMatch(name, ruleset); }}>
                 <GlobeIcon /> {pvp.status === 'connecting' ? 'Connecting…' : 'Find Match'}
               </button>
+            </div>
+
+            <div className="pvp-card pvp-queues">
+              <div className="pvp-card-head">
+                <b>Open Queues</b>
+                <span className="pvp-q-tools">
+                  <small>{queues.length} waiting</small>
+                  <button type="button" className="pvp-q-refresh" onClick={refreshQueues} disabled={!configured} aria-label="Refresh open queues"><RefreshIcon /></button>
+                </span>
+              </div>
+              {queues.length === 0 ? (
+                <p className="pvp-q-empty">No open queues right now — tap Find Match to open one.</p>
+              ) : queues.map((q) => {
+                const match = deckOk && (q.format === 'classic' ? 'classic' : 'standard') === format && q.rulings === ruleset;
+                return (
+                  <div key={q.id} className={'pvp-q-row' + (match ? '' : ' off')}>
+                    <div className="pvp-q-who">
+                      <b className={q.isDev || q.role === 'admin' ? 'dev-gold-name' : undefined}>@{q.username}</b>
+                      <small>ELO {q.elo}</small>
+                    </div>
+                    <span className="pvp-q-badge">{q.format === 'classic' ? 'Classic' : 'Vanilla'} · {rsShort(q.rulings)}</span>
+                    {match ? (
+                      <button type="button" className="btn pvp-q-join" disabled={busy} onClick={() => { setLocalErr(null); onQuickMatch(name, ruleset, q.id); }}>Join</button>
+                    ) : (
+                      <span className="pvp-q-mismatch" title="Needs matching Format, Rulings and deck">No match</span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="pvp-card">

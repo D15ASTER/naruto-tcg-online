@@ -659,7 +659,7 @@ export function App() {
     onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))}
     pvp={pvp} initialRoomCode={initialRoomCode}
-    onPvpQuickMatch={(name, ruleset) => pvpRef.current?.joinQueue(pvpDeckOpts(name, ruleset))}
+    onPvpQuickMatch={(name, ruleset, targetQueueId) => pvpRef.current?.joinQueue(pvpDeckOpts(name, ruleset), targetQueueId)}
     onPvpJoinRoom={(code, name, ruleset) => pvpRef.current?.joinRoom(code, pvpDeckOpts(name, ruleset))}
     onPvpCancel={() => pvpRef.current?.disconnect()} /></>;
 

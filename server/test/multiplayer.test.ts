@@ -44,6 +44,39 @@ describe('MatchmakerQueue', () => {
     expect(aMsgs.some((m) => m.type === 'matched')).toBe(false);
   });
 
+  it('lists open queues and directly joins a chosen waiting player, rejecting mismatches and self-joins', () => {
+    const q = new MatchmakerQueue(() => 'PQRS');
+    const aMsgs: ServerMessage[] = [];
+    const bMsgs: ServerMessage[] = [];
+    const cMsgs: ServerMessage[] = [];
+    let staleOpen = true;
+
+    q.enqueue({ id: 'q-1', clientId: 'c1', userId: 'u1', username: 'Collin', isDev: true, elo: 1000, format: 'standard', ruleset: 'gencon26', queuedAt: 100, send: (m) => aMsgs.push(m) });
+    q.enqueue({ id: 'q-2', clientId: 'c2', userId: 'u2', username: 'Gaara', elo: 1120, format: 'classic', ruleset: 'jumpfesta27', queuedAt: 200, send: (m) => bMsgs.push(m) });
+    q.enqueue({ id: 'q-3', clientId: 'c3', userId: 'u3', username: 'Gone', format: 'classic', ruleset: 'gencon26', queuedAt: 300, alive: () => staleOpen, send: () => {} });
+    staleOpen = false;
+
+    expect(q.listOpen()).toEqual([
+      { id: 'q-1', username: 'Collin', role: 'admin', isDev: true, elo: 1000, format: 'vanilla', rulings: 'gencon26', queuedAt: 100 },
+      { id: 'q-2', username: 'Gaara', role: 'player', isDev: false, elo: 1120, format: 'classic', rulings: 'jumpfesta27', queuedAt: 200 },
+    ]);
+    expect(q.listOpen('u1').map((e) => e.id)).toEqual(['q-2']);
+
+    const joiner = (clientId: string, userId: string, format: 'standard' | 'classic', ruleset: 'gencon26' | 'jumpfesta27') =>
+      ({ id: 'q-9', clientId, userId, format, ruleset, send: (m: ServerMessage) => cMsgs.push(m) });
+
+    expect(q.joinTarget(joiner('c4', 'u4', 'standard', 'jumpfesta27'), 'q-1')).toEqual({ ok: false, error: 'Format and Rulings must match to join this game' });
+    expect(q.joinTarget(joiner('c4', 'u4', 'classic', 'gencon26'), 'q-1')).toMatchObject({ ok: false });
+    expect(q.joinTarget(joiner('c1', 'u1', 'standard', 'gencon26'), 'q-1')).toEqual({ ok: false, error: 'You cannot join your own queue' });
+    expect(q.joinTarget(joiner('c4', 'u4', 'standard', 'gencon26'), 'q-3')).toEqual({ ok: false, error: 'That player is no longer waiting in the queue' });
+    expect(q.listOpen().map((e) => e.id)).toEqual(['q-1', 'q-2']);
+
+    expect(q.joinTarget(joiner('c4', 'u4', 'standard', 'gencon26'), 'q-1')).toEqual({ ok: true, roomCode: 'PQRS' });
+    expect(aMsgs[aMsgs.length - 1]).toEqual({ type: 'matched', roomCode: 'PQRS' });
+    expect(cMsgs[cMsgs.length - 1]).toEqual({ type: 'matched', roomCode: 'PQRS' });
+    expect(q.listOpen().map((e) => e.id)).toEqual(['q-2']);
+  });
+
   it('generates unambiguous 4-char codes and normalizes user input', () => {
     for (let i = 0; i < 40; i += 1) {
       const code = generateRoomCode();

@@ -108,6 +108,32 @@ export async function createPrivateRoom(): Promise<string> {
 
 interface JoinOpts { name: string; deck: DeckPayload; cosmetics: PlayerCosmetics }
 
+export interface OpenQueue {
+  id: string;
+  username: string;
+  role?: string;
+  isDev?: boolean;
+  elo: number;
+  format: 'vanilla' | 'classic';
+  rulings: Ruleset;
+  queuedAt: number;
+}
+
+/** Players currently waiting in Quick Match. Returns [] when the Worker is older/unreachable so the lobby just shows empty. */
+export async function fetchOpenQueues(): Promise<OpenQueue[]> {
+  const base = getPvpServerUrl();
+  const token = getSessionToken();
+  if (!base || !token) return [];
+  try {
+    const res = await fetch(base + '/api/queues', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { queues?: OpenQueue[] };
+    return Array.isArray(data.queues) ? data.queues : [];
+  } catch {
+    return [];
+  }
+}
+
 export class PvpClient {
   private ws: WebSocket | null = null;
   private pingTimer: number | null = null;
@@ -154,7 +180,7 @@ export class PvpClient {
     this.pingTimer = window.setInterval(() => this.send({ type: 'ping' }), 25_000);
   }
 
-  joinQueue(opts: JoinOpts): void {
+  joinQueue(opts: JoinOpts, targetQueueId?: string): void {
     const base = getPvpServerUrl();
     if (!base) { this.emit({ error: 'Online PvP server is not configured yet' }); return; }
     this.disconnect(false);
@@ -168,7 +194,7 @@ export class PvpClient {
     this.ws = ws;
     ws.onopen = () => {
       this.startHeartbeat();
-      this.send({ type: 'join_queue', name: opts.name, deck: opts.deck, cosmetics: opts.cosmetics, clientId: getClientId() });
+      this.send({ type: 'join_queue', name: opts.name, deck: opts.deck, cosmetics: opts.cosmetics, clientId: getClientId(), targetQueueId });
     };
     ws.onmessage = (ev) => {
       const msg = this.parse(ev.data);

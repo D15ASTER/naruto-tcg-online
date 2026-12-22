@@ -122,6 +122,15 @@ export default {
       return json(request, { code: generateRoomCode() });
     }
 
+    // Read-only lobby of players currently waiting in Quick Match (auth-gated like the rest of Online PvP).
+    if (request.method === 'GET' && pathname === '/api/queues') {
+      const auth = await authenticateRequest(env, request, { touchLastSeen: true });
+      if (!auth.ok) return json(request, { error: auth.error }, auth.status);
+      const stub = env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global'));
+      const res = await stub.fetch(new Request('https://matchmaker/internal/queues?except=' + encodeURIComponent(auth.user.id)));
+      return json(request, await res.json(), res.status, { 'Cache-Control': 'no-store' });
+    }
+
     if (request.method === 'GET' && pathname === '/ws/queue') {
       const auth = await authenticateRequest(env, request, { touchLastSeen: true, allowQueryToken: true });
       if (!auth.ok) return json(request, { error: auth.error }, auth.status);
@@ -133,6 +142,7 @@ export default {
       headers.set('X-User-Id', auth.user.id);
       headers.set('X-User-Name', auth.user.username);
       headers.set('X-User-Dev', auth.user.role === 'admin' ? '1' : '0');
+      headers.set('X-User-Elo', String(auth.user.elo ?? 1000));
       return stub.fetch(new Request(request.url, { method: request.method, headers }));
     }
 

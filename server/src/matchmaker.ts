@@ -3,6 +3,7 @@ import type { Format, Ruleset } from '../../engine/types';
 import { createWebSocketPair, webSocketResponse, type CfDurableObjectState, type CfWebSocket, type Env } from './cf-types';
 import { resolveAndValidateDeck } from './deck';
 import type { ClientMessage, ServerMessage } from './protocol';
+import type { QueueEntry as _QE } from './matchmaker';
 
 // Excludes ambiguous characters O/0/I/1 for easy voice & Twitter sharing.
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -27,6 +28,24 @@ export interface QueueEntry {
   format: Format;
   ruleset?: Ruleset;
   send: (msg: ServerMessage) => void;
+  /** Public lobby info (filled by MatchmakerDO from the authenticated upgrade headers). */
+  userId?: string;
+  username?: string;
+  isDev?: boolean;
+  elo?: number;
+  queuedAt?: number;
+  alive?: () => boolean;
+}
+
+export interface OpenQueueEntry {
+  id: string;
+  username: string;
+  role: 'admin' | 'player';
+  isDev: boolean;
+  elo: number;
+  format: 'vanilla' | 'classic';
+  rulings: Ruleset;
+  queuedAt: number;
 }
 
 type QueueKey = `${Format}:${Ruleset}`;
@@ -86,6 +105,54 @@ export class MatchmakerQueue {
     return false;
   }
 
+  /** Removes entries whose socket is no longer open. */
+  prune(): void {
+    for (const k of QUEUE_KEYS) {
+      this.queues[k] = this.queues[k].filter((e) => !e.alive || e.alive());
+    }
+  }
+
+  listOpen(exceptUserId?: string): OpenQueueEntry[] {
+    this.prune();
+    return QUEUE_KEYS.flatMap((k) => this.queues[k])
+      .filter((e) => !exceptUserId || e.userId !== exceptUserId)
+      .sort((a, b) => (a.queuedAt ?? 0) - (b.queuedAt ?? 0))
+      .map((e) => ({
+        id: e.id,
+        username: e.username ?? 'Shinobi',
+        role: e.isDev ? 'admin' : 'player',
+        isDev: e.isDev === true,
+        elo: e.elo ?? 1000,
+        format: e.format === 'classic' ? 'classic' : 'vanilla',
+        rulings: e.ruleset ?? 'gencon26',
+        queuedAt: e.queuedAt ?? 0,
+      }));
+  }
+
+  /** Pairs `entry` directly with the waiting entry `targetId`. Never falls back to normal FIFO matching. */
+  joinTarget(entry: QueueEntry, targetId: string): { ok: true; roomCode: string } | { ok: false; error: string } {
+    this.prune();
+    let target: QueueEntry | undefined;
+    for (const k of QUEUE_KEYS) target ??= this.queues[k].find((e) => e.id === targetId);
+    if (!target) return { ok: false, error: 'That player is no longer waiting in the queue' };
+    if (target.id === entry.id || target.clientId === entry.clientId || (entry.userId && target.userId === entry.userId)) {
+      return { ok: false, error: 'You cannot join your own queue' };
+    }
+    if (target.format !== entry.format || (target.ruleset ?? 'gencon26') !== (entry.ruleset ?? 'gencon26')) {
+      return { ok: false, error: 'Format and Rulings must match to join this game' };
+    }
+    this.remove(entry.id, false);
+    for (const k of QUEUE_KEYS) {
+      const idx = this.queues[k].findIndex((e) => e.clientId === entry.clientId);
+      if (idx >= 0) this.queues[k].splice(idx, 1);
+    }
+    this.remove(target.id, false);
+    const roomCode = this.codeFn();
+    target.send({ type: 'matched', roomCode });
+    entry.send({ type: 'matched', roomCode });
+    return { ok: true, roomCode };
+  }
+
   getWaitingCount(): number {
     return QUEUE_KEYS.reduce((n, k) => n + this.queues[k].length, 0);
   }
@@ -111,6 +178,12 @@ export class MatchmakerDO {
         headers: { 'Content-Type': 'application/json' },
       });
     }
+    if (request.method === 'GET' && url.pathname === '/internal/queues') {
+      return new Response(JSON.stringify({ queues: this.queue.listOpen(url.searchParams.get('except') ?? undefined) }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 });
     }
@@ -118,6 +191,14 @@ export class MatchmakerDO {
     const [client, server] = createWebSocketPair();
     server.accept();
     const id = 'q-' + this.nextId++;
+    const eloHeader = Number(request.headers.get('X-User-Elo'));
+    let open = true;
+    const profile = {
+      userId: request.headers.get('X-User-Id') || undefined,
+      username: request.headers.get('X-User-Name') || undefined,
+      isDev: request.headers.get('X-User-Dev') === '1',
+      elo: Number.isFinite(eloHeader) && request.headers.get('X-User-Elo') ? eloHeader : 1000,
+    };
     const send = (msg: ServerMessage) => {
       try { server.send(JSON.stringify(msg)); } catch { /* socket closed */ }
     };
@@ -135,11 +216,21 @@ export class MatchmakerDO {
         if (!clientId) { send({ type: 'error', message: 'Missing clientId' }); return; }
         const check = resolveAndValidateDeck(msg.deck);
         if (!check.ok) { send({ type: 'error', message: 'Invalid deck: ' + check.errors[0] }); return; }
-        this.queue.enqueue({ id, clientId, format: check.format, ruleset: check.ruleset, send });
+        const entry: QueueEntry = {
+          id, clientId, format: check.format, ruleset: check.ruleset, send, ...profile,
+          queuedAt: Date.now(), alive: () => open,
+        };
+        const target = typeof msg.targetQueueId === 'string' ? msg.targetQueueId.trim().slice(0, 32) : '';
+        if (target) {
+          const res = this.queue.joinTarget(entry, target);
+          if (!res.ok) send({ type: 'error', message: res.error });
+          return;
+        }
+        this.queue.enqueue(entry);
       }
     });
 
-    const onClose = () => { this.queue.remove(id); };
+    const onClose = () => { open = false; this.queue.remove(id); };
     server.addEventListener('close', onClose);
     server.addEventListener('error', onClose);
 
