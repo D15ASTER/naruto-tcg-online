@@ -848,15 +848,15 @@
 .naruto-holo-card[data-foil='rainbow'] .card__rainbow-tint {
   position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
   background: repeating-linear-gradient(128deg,
-    #ff708c 0%,
-    #ffa95c 10%,
-    #ffef70 20%,
-    #73f09c 30%,
-    #64e4ff 40%,
-    #8f9dff 50%,
-    #ed8aff 60%,
-    #ff708c 70%);
-  background-size: 160% 160%;
+    #ff9eb8 0%,
+    #ffc07a 12%,
+    #fff285 24%,
+    #7ef2a6 37%,
+    #6ee6ff 51%,
+    #96a6ff 64%,
+    #e59cff 76%,
+    #ff9eb8 88%);
+  background-size: 175% 175%;
   background-position: var(--background-x) var(--background-y);
   mix-blend-mode: hard-light;
   opacity: .82;
