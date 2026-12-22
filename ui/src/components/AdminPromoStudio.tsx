@@ -95,32 +95,18 @@ function BackgroundSvgOverlay({ templateId }: { templateId: PromoTemplateId }) {
           <path d="M0 1012 C 18 994, 36 964, 46 922 C 54 890, 56 862, 53 838 C 66 880, 62 934, 44 974 C 31 1000, 16 1022, 0 1036 Z" fill="#fff" />
         </svg>
       );
-    case 'bg-3-red-vs-blue-duel':
-      return (
-        <svg className="ps-bg-svg" viewBox="0 0 1080 1350" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="ps-duel-slash" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ff4d3d" stopOpacity="0" />
-              <stop offset="35%" stopColor="#ffd86a" stopOpacity="0.7" />
-              <stop offset="70%" stopColor="#01ceeb" stopOpacity="0.6" />
-              <stop offset="100%" stopColor="#01ceeb" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <line x1="650" y1="0" x2="430" y2="1350" stroke="url(#ps-duel-slash)" strokeWidth="3" opacity="0.55" />
-        </svg>
-      );
     case 'bg-5-crimson-ember':
       return (
         <svg className="ps-bg-svg" viewBox="0 0 1080 1350" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 1020 L1080 720 L1080 1350 L0 1350 Z" fill="#e33b7a" opacity="0.14" />
-          <path d="M0 1150 L1080 920 L1080 1350 L0 1350 Z" fill="#c63542" opacity="0.16" />
+          <path d="M0 1020 L1080 720 L1080 1350 L0 1350 Z" fill="#e00020" opacity="0.16" />
+          <path d="M0 1150 L1080 920 L1080 1350 L0 1350 Z" fill="#d80018" opacity="0.18" />
         </svg>
       );
     case 'bg-6-midnight-chakra':
       return (
         <svg className="ps-bg-svg" viewBox="0 0 1080 1350" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M1080 680 L0 1060 L0 1350 L1080 1350 Z" fill="#01ceeb" opacity="0.12" />
-          <path d="M1080 900 L0 1180 L0 1350 L1080 1350 Z" fill="#00afd8" opacity="0.14" />
+          <path d="M1080 680 L0 1060 L0 1350 L1080 1350 Z" fill="#00d0e8" opacity="0.14" />
+          <path d="M1080 900 L0 1180 L0 1350 L1080 1350 Z" fill="#00a8d0" opacity="0.16" />
         </svg>
       );
     case 'bg-7-card-green':
