@@ -164,6 +164,23 @@ function holoVarsFor(item: PromoCardItem): CSSProperties {
   } as CSSProperties;
 }
 
+function DownloadSvg() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3v12m0 0 5-5m-5 5-5-5" />
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </svg>
+  );
+}
+
+function XLogoSvg() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+}
+
 function StudioModal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return createPortal(
     <div className="ps-modal-backdrop" onPointerDown={onClose}>
@@ -225,6 +242,8 @@ export function AdminPromoStudio() {
   const [snapMode, setSnapMode] = useState<boolean>(true);
   const [guides, setGuides] = useState<GuideLines>({ x: null, y: null });
   const [exporting, setExporting] = useState(false);
+  const [shareOut, setShareOut] = useState<{ file: File; url: string; canNativeShare: boolean } | null>(null);
+  const shareUrlRef = useRef<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [cardQuery, setCardQuery] = useState('');
   const [cardFilter, setCardFilter] = useState<'featured' | 'leaders' | 'all'>('featured');
@@ -250,6 +269,12 @@ export function AdminPromoStudio() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Revoke the Quick Share preview URL on unmount.
+  useEffect(() => {
+    shareUrlRef.current = shareOut?.url ?? null;
+  }, [shareOut]);
+  useEffect(() => () => { if (shareUrlRef.current) URL.revokeObjectURL(shareUrlRef.current); }, []);
 
   const flashStatus = useCallback((msg: string) => {
     setStatus(msg);
@@ -621,29 +646,44 @@ export function AdminPromoStudio() {
       const { blob, filename } = await exportPromoPosterPng(doc, logoWhiteUrl);
       const file = new File([blob], filename, { type: 'image/png' });
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-      if (typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
-        try {
-          await nav.share({ files: [file], title: 'Naruto TCG Online Promo' });
-          flashStatus('Shared HQ 1080×1350 PNG');
-          return;
-        } catch (err) {
-          if (err instanceof Error && err.name === 'AbortError') return;
-        }
-      }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-      flashStatus('Saved HQ 1080×1350 PNG');
+      const canNativeShare = typeof nav.share === 'function' && !!nav.canShare?.({ files: [file] });
+      setShareOut({ file, url: URL.createObjectURL(blob), canNativeShare });
     } catch (ex) {
       flashStatus(ex instanceof Error ? ex.message : 'Export failed');
     } finally {
       setExporting(false);
     }
+  };
+
+  const closeShare = useCallback(() => {
+    setShareOut((cur) => {
+      if (cur) URL.revokeObjectURL(cur.url);
+      return null;
+    });
+  }, []);
+
+  const downloadShare = () => {
+    if (!shareOut) return;
+    const a = document.createElement('a');
+    a.href = shareOut.url;
+    a.download = shareOut.file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    flashStatus('Saved HQ 1080×1350 PNG');
+  };
+
+  const nativeShare = async () => {
+    if (!shareOut) return;
+    try {
+      await navigator.share({ files: [shareOut.file], title: 'Naruto TCG Online Promo' });
+    } catch (err) {
+      if (!(err instanceof Error && err.name === 'AbortError')) flashStatus('Share unavailable, use Download');
+    }
+  };
+
+  const openX = () => {
+    window.open('https://x.com/compose/post', '_blank', 'noopener,noreferrer');
   };
 
   const filteredCards = useMemo(() => {
@@ -1066,6 +1106,31 @@ export function AdminPromoStudio() {
               </button>
             ))}
           </div>
+        </StudioModal>
+      )}
+
+      {/* Quick Share pop-up (after Export renders the PNG) */}
+      {shareOut && (
+        <StudioModal title="Quick Share" onClose={closeShare}>
+          <div className="ps-share-preview">
+            <img src={shareOut.url} alt="Exported promo poster preview" />
+          </div>
+          <span className="ps-share-sub">1080 × 1350 PNG</span>
+          <button type="button" className="adm-btn ps-share-btn ps-share-download" onClick={downloadShare}>
+            <DownloadSvg />
+            <span>Download</span>
+          </button>
+          {shareOut.canNativeShare && (
+            <button type="button" className="adm-btn ps-share-btn" onClick={() => void nativeShare()}>
+              <ShareSvg />
+              <span>Share / Save to Photos</span>
+            </button>
+          )}
+          <button type="button" className="adm-btn ps-share-btn ps-share-x" onClick={openX}>
+            <XLogoSvg />
+            <span>Open X</span>
+          </button>
+          {shareOut.canNativeShare && <p className="ps-share-hint">Tip: use Share / Save to Photos to send the image straight to the X app, or download it and attach it in X.</p>}
         </StudioModal>
       )}
 

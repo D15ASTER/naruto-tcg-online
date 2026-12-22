@@ -1903,3 +1903,11 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .ps-topbar .ps-top-btn { padding: 0 9px; }
 .ps-topbar .ps-hist-btn { flex: none; width: 32px; padding: 0; display: grid; place-items: center; }
 .ps-mirror-btn.on { border-color: #e86a0c; background: rgba(232,106,12,.22); color: #ffb36b; font-weight: 700; }
+/* Promo Studio Quick Share */
+.ps-share-preview { align-self: center; width: min(220px, 56vw); aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 10px 28px rgba(0,0,0,.5); background: #070b14; }
+.ps-share-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ps-share-sub { text-align: center; font-size: 12px; letter-spacing: .04em; color: rgba(255,255,255,.62); margin-top: -4px; }
+.ps-share-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; border-radius: 12px; }
+.ps-share-btn.ps-share-download { background: #e86a0c; border-color: #e86a0c; color: #fff; }
+.ps-share-btn.ps-share-x { background: #000; border-color: rgba(255,255,255,.22); color: #fff; }
+.ps-share-hint { margin: 0; text-align: center; font-size: 11.5px; line-height: 1.45; color: rgba(255,255,255,.5); }
