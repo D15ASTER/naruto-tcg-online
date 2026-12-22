@@ -128,7 +128,10 @@ export default {
       if (!auth.ok) return json(request, { error: auth.error }, auth.status);
       const stub = env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global'));
       const res = await stub.fetch(new Request('https://matchmaker/internal/queues?except=' + encodeURIComponent(auth.user.id)));
-      return json(request, await res.json(), res.status, { 'Cache-Control': 'no-store' });
+      const lobby = (await res.json()) as Record<string, unknown>;
+      // onlineCount = signed-in accounts active in the last 5 min (same real metric as the admin dashboard).
+      const online = await env.DB.prepare('SELECT COUNT(*) AS c FROM users WHERE last_seen_at >= ?').bind(Date.now() - 5 * 60_000).first<{ c: number }>().catch(() => null);
+      return json(request, { ...lobby, ...(online ? { onlineCount: Number(online.c) } : {}) }, res.status, { 'Cache-Control': 'no-store' });
     }
 
     if (request.method === 'GET' && pathname === '/ws/queue') {

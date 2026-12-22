@@ -314,6 +314,10 @@ export class RoomEngine {
   handleRematch(seat: Seat): { ok: true; restarted: boolean } | { ok: false; error: string } {
     if (!this.state || !this.state.winner) return { ok: false, error: 'Match is not finished' };
     if (!this.seats[0] || !this.seats[1]) return { ok: false, error: 'Opponent is not in the room' };
+    if (!this.seats[0].connected || !this.seats[1].connected) {
+      this.seats[seat]?.send({ type: 'error', message: 'Opponent left' });
+      return { ok: false, error: 'Opponent left' };
+    }
     this.rematchVotes.add(seat);
     if (this.rematchVotes.size >= 2) {
       this.startMatch();
@@ -333,6 +337,7 @@ export class RoomEngine {
     }
     rec.connected = false;
     rec.disconnectedAt = now;
+    if (this.state?.winner) this.rematchVotes.clear(); // a pending rematch is void once someone drops
     if (this.state) this.broadcastState();
   }
 
@@ -487,6 +492,7 @@ export class RoomEngine {
         youIsDev: rec.isDev === true,
         opponentCosmetics: opp?.cosmetics ?? {},
         opponentConnected: opp?.connected ?? false,
+        opponentDisconnectedAtMs: opp && !opp.connected ? opp.disconnectedAt : null,
         rematchVotes: this.rematchVotes.size,
         yourRematchVote: this.rematchVotes.has(seat),
         turnDeadlineMs: this.turnDeadlineMs,
@@ -569,7 +575,7 @@ export class RoomDO {
       }
       if (msg.type === 'action') this.engine!.handleAction(seat, msg.action);
       else if (msg.type === 'resign') this.engine!.handleResign(seat);
-      else if (msg.type === 'rematch') this.engine!.handleRematch(seat);
+      else if (msg.type === 'rematch' || msg.type === 'request_rematch') this.engine!.handleRematch(seat);
       else return;
       this.scheduleAlarm();
     });

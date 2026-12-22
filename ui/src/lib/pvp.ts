@@ -119,18 +119,26 @@ export interface OpenQueue {
   queuedAt: number;
 }
 
-/** Players currently waiting in Quick Match. Returns [] when the Worker is older/unreachable so the lobby just shows empty. */
-export async function fetchOpenQueues(): Promise<OpenQueue[]> {
+export interface LobbyInfo { queues: OpenQueue[]; queuedCount: number | null; onlineCount: number | null }
+
+/** Open Queues plus live counts, from the one existing /api/queues poll. Empty/null when the Worker is older or unreachable. */
+export async function fetchLobby(): Promise<LobbyInfo> {
+  const empty: LobbyInfo = { queues: [], queuedCount: null, onlineCount: null };
   const base = getPvpServerUrl();
   const token = getSessionToken();
-  if (!base || !token) return [];
+  if (!base || !token) return empty;
   try {
     const res = await fetch(base + '/api/queues', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { queues?: OpenQueue[] };
-    return Array.isArray(data.queues) ? data.queues : [];
+    if (!res.ok) return empty;
+    const data = (await res.json()) as { queues?: OpenQueue[]; queuedCount?: number; onlineCount?: number };
+    const queues = Array.isArray(data.queues) ? data.queues : [];
+    return {
+      queues,
+      queuedCount: typeof data.queuedCount === 'number' ? data.queuedCount : queues.length,
+      onlineCount: typeof data.onlineCount === 'number' ? data.onlineCount : null,
+    };
   } catch {
-    return [];
+    return empty;
   }
 }
 
@@ -271,6 +279,7 @@ export class PvpClient {
   }
 
   sendAction(action: Action): void { this.send({ type: 'action', action }); }
+  /** Sends the original 'rematch' type so rematch keeps working even before the Worker (which also accepts 'request_rematch') is redeployed. */
   sendRematch(): void { this.send({ type: 'rematch' }); }
   sendResign(): void { this.send({ type: 'resign' }); }
 

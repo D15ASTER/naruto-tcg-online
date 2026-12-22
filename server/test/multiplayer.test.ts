@@ -281,6 +281,56 @@ describe('RoomEngine', () => {
   });
 });
 
+describe('RoomEngine PvP rematch', () => {
+  const lastState = (msgs: ServerMessage[]) => {
+    const m = [...msgs].reverse().find((x): x is Extract<ServerMessage, { type: 'state' }> => x.type === 'state');
+    if (!m) throw new Error('No state message');
+    return m;
+  };
+  const finishedRoom = () => {
+    let seed = 500;
+    const room = new RoomEngine('RMT1', { seedFn: () => ++seed, firstFn: () => 'p1' });
+    const a: ServerMessage[] = [];
+    const b: ServerMessage[] = [];
+    room.join({ clientId: 'ra', name: 'NarutoFan', deck: { starterKey: narutoStarter.key }, send: (m) => a.push(m) });
+    room.join({ clientId: 'rb', name: 'SasukeFan', deck: { starterKey: sasukeStarter.key }, send: (m) => b.push(m) });
+    return { room, a, b };
+  };
+
+  it('starts a fresh game in the same room once both players accept the rematch', () => {
+    const { room, a, b } = finishedRoom();
+    expect(room.handleRematch(0).ok).toBe(false); // not allowed before the match ends
+    room.handleResign(1);
+    const seedBefore = room.getState()!.rng;
+    expect(room.handleRematch(0)).toEqual({ ok: true, restarted: false });
+    expect(lastState(a).yourRematchVote).toBe(true);
+    expect(lastState(b).rematchVotes).toBe(1);
+    expect(lastState(b).yourRematchVote).toBe(false);
+    expect(room.handleRematch(1)).toEqual({ ok: true, restarted: true });
+    const fresh = lastState(a);
+    expect(fresh.state.winner).toBeNull();
+    expect(room.getState()!.rng).not.toBe(seedBefore); // fresh shuffle
+    expect(fresh.state.turn).toBe(room.getState()!.turn);
+    expect(fresh.roomCode).toBe('RMT1');
+    expect(fresh.rematchVotes).toBe(0);
+    expect(lastState(b).state.eventSeq).toBe(fresh.state.eventSeq);
+  });
+
+  it('voids a pending rematch when the opponent disconnects and rejects rematch until they return', () => {
+    const { room, a } = finishedRoom();
+    room.handleResign(0);
+    expect(room.handleRematch(0)).toEqual({ ok: true, restarted: false });
+    room.handleDisconnect(1, 5_000);
+    expect(lastState(a).opponentConnected).toBe(false);
+    expect(lastState(a).opponentDisconnectedAtMs).toBe(5_000);
+    expect(lastState(a).rematchVotes).toBe(0);
+    expect(room.handleRematch(0)).toEqual({ ok: false, error: 'Opponent left' });
+    room.join({ clientId: 'rb', deck: { starterKey: sasukeStarter.key }, send: () => {} });
+    expect(lastState(a).opponentConnected).toBe(true);
+    expect(room.handleRematch(0)).toEqual({ ok: true, restarted: false });
+  });
+});
+
 describe('RoomEngine RPS & Exclusion', () => {
   it('runs simultaneous RPS with hidden opponent pick, resolves turn order +2 Life, and handles RPS timeout fallback', () => {
     const room = new RoomEngine('RPS1', { seedFn: () => 99 });

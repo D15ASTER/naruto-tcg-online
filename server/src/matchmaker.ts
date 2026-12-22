@@ -179,7 +179,7 @@ export class MatchmakerDO {
       });
     }
     if (request.method === 'GET' && url.pathname === '/internal/queues') {
-      return new Response(JSON.stringify({ queues: this.queue.listOpen(url.searchParams.get('except') ?? undefined) }), {
+      return new Response(JSON.stringify({ queues: this.queue.listOpen(url.searchParams.get('except') ?? undefined), queuedCount: this.queue.getWaitingCount() }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });

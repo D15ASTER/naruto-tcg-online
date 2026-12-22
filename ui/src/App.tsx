@@ -135,6 +135,24 @@ function eventText(e: GameEvent | undefined, you: PlayerId, oppName: string): st
 const TURN_LIMIT_MS = 240_000;
 
 /** Online PvP only: live 240s countdown for whoever must act, synced to the server clock (local 240s fallback until the Worker sends turnDeadlineMs). */
+/** Seconds left in the opponent's 60s reconnect window (server clock when the Worker sends it, else 60s from when this client noticed). */
+function OppDropCountdown({ msg, name }: { msg: PvpStateMsg; name: string }) {
+  const [, tick] = useState(0);
+  const seen = useRef({ msg, at: Date.now() });
+  if (seen.current.msg !== msg) seen.current = { msg, at: Date.now() };
+  const localEnd = useRef(0);
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(id); }, []);
+  let left: number;
+  if (typeof msg.opponentDisconnectedAtMs === 'number' && typeof msg.serverNowMs === 'number') {
+    left = msg.opponentDisconnectedAtMs + 60_000 - msg.serverNowMs - (Date.now() - seen.current.at);
+  } else {
+    if (!localEnd.current) localEnd.current = Date.now() + 60_000;
+    left = localEnd.current - Date.now();
+  }
+  const sec = Math.max(0, Math.min(60, Math.ceil(left / 1000)));
+  return <div className="pvp-pill pvp-conn opp" role="status">{name} disconnected — auto-win in {sec}s</div>;
+}
+
 function TurnClock({ msg, windowKey, mine, children }: { msg: PvpStateMsg; windowKey: string; mine: boolean; children: ReactNode }) {
   const [, tick] = useState(0);
   const seen = useRef({ msg, at: Date.now() });
@@ -824,7 +842,8 @@ export function App() {
 
         {tutOn && !isPvp && <TutorialOverlay key={tutKey} s={s} you={YOU} ui={{ peek: !!peek || !!sel, pop: !!pop, targeting }} onSkip={() => setTutOn(false)} onHome={() => { setTutOn(false); setScreen('home'); }} />}
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
-        {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppLabel(oppName + ' reconnecting…')}</div>}
+        {isPvp && pvp.status === 'connecting' && <div className="pvp-pill pvp-conn lost" role="status">Connection lost — reconnecting...</div>}
+        {isPvp && pvp.status !== 'connecting' && !pvp.stateMsg!.opponentConnected && !s.winner && <OppDropCountdown key={pvp.stateMsg!.opponentDisconnectedAtMs ?? 0} msg={pvp.stateMsg!} name={oppName} />}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
         <DuelVfxOverlay s={s} you={YOU} reduced={reduced} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
@@ -968,9 +987,13 @@ export function App() {
                 <h2>{s.winner === YOU ? 'Victory' : 'Defeat'}</h2>
                 <p>{oppLabel(reason)} · Turn {s.turn}</p>
                 {isPvp ? <>
-                  <button type="button" className="btn" disabled={!!pvp.stateMsg!.yourRematchVote} onClick={() => pvpRef.current?.sendRematch()}>
-                    {pvp.stateMsg!.yourRematchVote ? oppLabel('Waiting for ' + oppName + ' (' + pvp.stateMsg!.rematchVotes + '/2)')
-                      : pvp.stateMsg!.rematchVotes > 0 ? 'Accept Rematch (' + pvp.stateMsg!.rematchVotes + '/2)' : 'Rematch'}
+                  {!pvp.stateMsg!.opponentConnected ? <p className="rm-note" role="status">Opponent left</p>
+                    : !pvp.stateMsg!.yourRematchVote && pvp.stateMsg!.rematchVotes > 0 ? <p className="rm-note" role="status">{oppLabel(oppName + ' wants a rematch!')}</p> : null}
+                  <button type="button" className={'btn' + (pvp.stateMsg!.opponentConnected && !pvp.stateMsg!.yourRematchVote && pvp.stateMsg!.rematchVotes > 0 ? ' rm-accept' : '')}
+                    disabled={!pvp.stateMsg!.opponentConnected || !!pvp.stateMsg!.yourRematchVote} onClick={() => pvpRef.current?.sendRematch()}>
+                    {!pvp.stateMsg!.opponentConnected ? 'Rematch'
+                      : pvp.stateMsg!.yourRematchVote ? 'Waiting for opponent...'
+                      : pvp.stateMsg!.rematchVotes > 0 ? 'Accept Rematch' : 'Rematch'}
                   </button>
                   <button type="button" className="btn ghost" onClick={leavePvp}>Leave Room</button>
                 </> : <>

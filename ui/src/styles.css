@@ -1714,3 +1714,16 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .aar-frame { position: relative; width: min(62vw, 240px); aspect-ratio: 63 / 88; overflow: hidden; border-radius: 7px; background: #000; box-shadow: 0 0 0 1px rgba(255,140,40,.45), 0 6px 16px rgba(0,0,0,.55); touch-action: none; cursor: grab; display: grid; place-items: center; color: rgba(255,255,255,.45); font-size: 12px; }
 .aar-frame img { position: absolute; max-width: none; display: block; }
 .aar-list { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---------- Online PvP QoL: lobby live count, connection banners, rematch prompt (ui only) ---------- */
+.pvp-head-title { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.pvp-live { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 3px 9px; border-radius: var(--r-sm);
+  border: 1px solid var(--border-subtle); background: var(--surface-2); color: var(--surface-textSecondary);
+  font: 700 11px/1 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.pvp-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green, #3ecf6a); box-shadow: 0 0 6px rgba(62,207,106,.7); }
+.pvp-conn { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+.pvp-conn.lost { border-color: rgba(239,68,68,.5); color: #fecaca; animation: pvp-conn-pulse 1.6s ease-in-out infinite; }
+.pvp-conn.opp { border-color: rgba(255,216,106,.45); }
+@keyframes pvp-conn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .62; } }
+.rm-note { margin: 0; font: 700 13px/1.3 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-gold); }
+.result .btn.rm-accept { box-shadow: 0 0 0 2px rgba(232,106,12,.55), 0 0 18px rgba(232,106,12,.45); }

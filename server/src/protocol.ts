@@ -32,6 +32,7 @@ export type ClientMessage =
   | { type: 'join_room'; code: string; name?: string; deck: DeckPayload; cosmetics?: PlayerCosmetics; clientId: string }
   | { type: 'action'; action: Action }
   | { type: 'rematch' }
+  | { type: 'request_rematch' }
   | { type: 'resign' }
   | { type: 'ping' };
 
@@ -50,6 +51,8 @@ export type ServerMessage =
       youIsDev?: boolean;
       opponentCosmetics: PlayerCosmetics;
       opponentConnected: boolean;
+      /** Server time the disconnected opponent dropped (for the 60s reconnect countdown); null while both are connected. */
+      opponentDisconnectedAtMs?: number | null;
       rematchVotes: number;
       yourRematchVote?: boolean;
       /** 240s online turn timer: absolute server deadline for whoever must act now (null when the game is over). */

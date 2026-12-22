@@ -12,7 +12,7 @@ import { AuthSheet } from './components/AuthSheet';
 import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
-import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, fetchOpenQueues, type OpenQueue, type PvpSession } from './lib/pvp';
+import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, fetchLobby, type OpenQueue, type PvpSession } from './lib/pvp';
 import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, getAltArt, getAltArts, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
@@ -1239,8 +1239,9 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
   const busy = pvp.status === 'queuing' || pvp.status === 'waiting_room' || pvp.status === 'connecting' || creating;
   const err = localErr ?? pvp.error;
   const [queues, setQueues] = useState<OpenQueue[]>([]);
+  const [live, setLive] = useState<{ queued: number | null; online: number | null }>({ queued: null, online: null });
   const idle = configured && pvp.status === 'idle' && !creating;
-  const refreshQueues = () => { void fetchOpenQueues().then(setQueues); };
+  const refreshQueues = () => { void fetchLobby().then((l) => { setQueues(l.queues); setLive({ queued: l.queuedCount, online: l.onlineCount }); }); };
   // Live Open Queues: poll every 4s only while this modal is idle (paused while searching / in a room).
   useEffect(() => {
     if (!idle) return;
@@ -1278,7 +1279,9 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
       <div className="hm-sheet pvp-sheet" role="dialog" aria-label="Online PvP" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title="Online PvP" onClose={onClose} />
+        <SheetHead title={<span className="pvp-head-title">Online PvP{configured && live.queued !== null && (
+          <span className="pvp-live" role="status"><i aria-hidden="true" />{live.online !== null ? live.online + ' online · ' : ''}{live.queued} in queue</span>
+        )}</span>} onClose={onClose} />
         <FormatSummary format={format} ruleset={ruleset} onClick={onChangeFormat} />
         <button type="button" className="hm-kv fr-deck" onClick={() => setPickDeck(true)} aria-label="Your deck. Tap to change">
           <span>Your Deck</span>
