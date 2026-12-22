@@ -7,8 +7,31 @@ export const TUTORIAL_SEED = 1;
 export const markTutorialDone = () => { try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch { /* private mode */ } };
 export const tutorialDone = () => { try { return localStorage.getItem(TUTORIAL_KEY) === '1'; } catch { return false; } };
 
-type Glow = 'keep' | 'hand' | 'summon' | 'end' | 'pass' | 'support' | 'attacker' | 'attack' | 'target' | null;
+type Glow = 'keep' | 'hand' | 'summon' | 'end' | 'pass' | 'attacker' | 'attack' | 'target' | null;
 export interface TutUi { peek: boolean; pop: boolean; targeting: boolean }
+
+const q = (sel: string) => [...document.querySelectorAll<HTMLElement>('.app.duel ' + sel)];
+const byText = (sel: string, t: string) => q(sel).filter((el) => el.textContent?.trim().startsWith(t));
+const summonBtns = () => byText('.peek-acts .btn, .inspector .actions .btn', 'Summon').filter((el) => !el.textContent?.includes('EX'));
+
+/** Strict guided lock: which tapped elements are allowed on steps 1–5 (everything else is swallowed). */
+function allowed(step: number, ui: TutUi, el: Element): boolean {
+  const hit = (sel: string) => !!el.closest(sel);
+  const btn = (t: string) => byText('.cta-bar .btn', t).some((b) => b.contains(el));
+  if (hit('.tut-card, .scrim .sheet, .scrim .inspector:not(:has(.actions)), .drawer')) return true; // coach, AI-forced choices, read-only views
+  switch (step) {
+    case 1: return btn('Keep');
+    case 2: return summonBtns().some((b) => b.contains(el)) || (!ui.peek && hit('.hand .card.tut-summonable')) || hit('.peek-dismiss');
+    case 3: return btn('End Turn');
+    case 4: return btn('Pass') || hit('.side.you .supports .card.tut-counter') || byText('.popover .pop-btn, .inspector .actions .btn', 'Activate').some((b) => b.contains(el)) || hit('.pop-dismiss, .fx-targeting .tgt');
+    case 5:
+      if (ui.targeting) return hit('[data-atk-target]') || btn('Cancel');
+      if (ui.pop) return byText('.pop-btn', 'Attack').some((b) => b.contains(el)) || hit('.pop-dismiss');
+      if (ui.peek) return byText('.inspector .actions .btn', 'Attack').some((b) => b.contains(el)) || hit('.scrim');
+      return hit('.side.you .tut-attacker, .center-leader.you .tut-attacker') || btn('Pass'); // Pass: response window during the opponent's turn
+    default: return true;
+  }
+}
 
 /** State-driven coach: picks the step from live game state + sticky milestones, so extra plays never deadlock it. */
 export function TutorialOverlay({ s, you, ui, onSkip, onHome }: { s: GameState; you: PlayerId; ui: TutUi; onSkip: () => void; onHome: () => void }) {
@@ -25,13 +48,12 @@ export function TutorialOverlay({ s, you, ui, onSkip, onHome }: { s: GameState; 
   // Re-evaluate highlights after the DOM updates for this state.
   useEffect(() => { const t = requestAnimationFrame(() => bump((n) => n + 1)); return () => cancelAnimationFrame(t); }, [s, ui.peek, ui.pop, ui.targeting]);
 
-  const me = (p: PlayerId | null | undefined) => p === you;
   let step = 6, title = '', tip = '', glow: Glow = null;
   const responding = s.step === 'counter' && s.priority === you && !s.winner;
   if (s.winner) { step = 6; }
-  else if (me(s.awaitingMulligan)) {
+  else if (s.awaitingMulligan === you) {
     step = 1; title = 'Your Opening Hand'; glow = 'keep';
-    tip = 'Goal: drop the enemy Leader from ' + (s.players[opp].maxLife ?? 20) + ' Life to 0. Keep this hand, or Mulligan once to shuffle it back and draw 5 new cards.';
+    tip = 'Goal: drop the enemy Leader from ' + (s.players[opp].maxLife ?? 20) + ' Life to 0. Tap Keep This Hand to start with these cards.';
   } else if (!m.current.ended && s.turn <= 1) {
     if (!m.current.summoned && s.activePlayer === you && s.priority !== opp) {
       step = 2; title = 'Summon a Character';
@@ -49,30 +71,48 @@ export function TutorialOverlay({ s, you, ui, onSkip, onHome }: { s: GameState; 
     step = 5; title = 'Attack!';
     if (s.activePlayer !== you) { tip = 'Watch the opponent’s turn. On your next turn, attack with your Characters and Leader.'; if (responding) glow = 'pass'; }
     else if (ui.targeting) { glow = 'target'; tip = 'Tap a glowing target: the enemy Leader, or an enemy Character that is rested.'; }
-    else if (ui.pop) { glow = 'attack'; tip = 'Tap Attack, then choose a target.'; }
+    else if (ui.pop || ui.peek) { glow = 'attack'; tip = 'Tap Attack, then choose a target.'; }
     else { glow = 'attacker'; tip = 'From turn 3 you can attack. Tap your standing Character (or Leader), tap Attack, then tap the enemy Leader to deal damage.'; }
   } else { step = 6; }
+  const locked = !hidden && step < 6;
+  const lockRef = useRef({ step, ui, locked }); lockRef.current = { step, ui, locked };
 
-  // Apply the pulsing glow to live targets; re-run every render so it follows DOM swaps.
+  // Swallow taps/drags on anything the current step doesn't ask for (capture phase, before React handlers).
+  useEffect(() => {
+    const block = (e: Event) => {
+      const { step, ui, locked } = lockRef.current;
+      const el = e.target as Element | null;
+      if (!locked || !el || !el.closest?.('.app.duel') || allowed(step, ui, el)) return;
+      e.stopPropagation(); e.preventDefault();
+    };
+    const types = ['pointerdown', 'pointerup', 'click', 'touchstart'];
+    types.forEach((t) => window.addEventListener(t, block, { capture: true, passive: false }));
+    return () => types.forEach((t) => window.removeEventListener(t, block, { capture: true }));
+  }, []);
+
+  // Glow the instructed target(s) and dim locked controls; re-run every render so it follows DOM swaps.
   useEffect(() => {
     const root = document.querySelector('.app.duel');
     if (!root) return;
-    root.querySelectorAll('.tut-glow').forEach((el) => el.classList.remove('tut-glow'));
-    if (hidden || !glow) return;
-    const q = (sel: string) => [...root.querySelectorAll(sel)];
-    const byText = (sel: string, t: string) => q(sel).filter((el) => el.textContent?.trim().startsWith(t));
+    root.querySelectorAll('.tut-glow, .tut-lock').forEach((el) => el.classList.remove('tut-glow', 'tut-lock'));
+    if (!locked) return;
     const hits = glow === 'keep' ? byText('.cta-bar .btn', 'Keep')
       : glow === 'end' ? byText('.cta-bar .btn', 'End Turn')
       : glow === 'pass' ? byText('.cta-bar .btn', 'Pass')
-      : glow === 'hand' ? q('.hand .card.legal')
-      : glow === 'summon' ? byText('.peek-acts .btn, .inspector .actions .btn', 'Summon').filter((el) => !el.textContent?.includes('EX'))
-      : glow === 'attack' ? byText('.pop-btn', 'Attack')
-      : glow === 'attacker' ? q('.side.you .char .card.legal, .center-leader.you .leader.legal')
+      : glow === 'hand' ? q('.hand .card.tut-summonable')
+      : glow === 'summon' ? summonBtns()
+      : glow === 'attack' ? byText('.pop-btn, .inspector .actions .btn', 'Attack')
+      : glow === 'attacker' ? q('.side.you .tut-attacker, .center-leader.you .tut-attacker')
       : glow === 'target' ? q('[data-atk-target]')
       : [];
     hits.forEach((el) => el.classList.add('tut-glow'));
+    const lockSel = step === 2 || step === 5 ? '.cta-bar .btn' : step === 1 ? '.cta-bar .btn.ghost' : '';
+    if (lockSel) q(lockSel).filter((el) => !el.classList.contains('tut-glow') && !(step === 5 && el.textContent?.trim() === 'Pass')).forEach((el) => el.classList.add('tut-lock'));
+    if (step === 2) q('.peek-acts .btn, .inspector .actions .btn').filter((el) => !summonBtns().includes(el)).forEach((el) => el.classList.add('tut-lock'));
+    if (step === 2) q('.hand .card:not(.tut-summonable)').forEach((el) => el.classList.add('tut-lock'));
+    if (step === 5) q('.pop-btn, .inspector .actions .btn').filter((el) => !el.textContent?.trim().startsWith('Attack')).forEach((el) => el.classList.add('tut-lock'));
   });
-  useEffect(() => () => { document.querySelectorAll('.tut-glow').forEach((el) => el.classList.remove('tut-glow')); }, []);
+  useEffect(() => () => { document.querySelectorAll('.tut-glow, .tut-lock').forEach((el) => el.classList.remove('tut-glow', 'tut-lock')); }, []);
 
   if (hidden) return null;
   const skip = () => { markTutorialDone(); onSkip(); };

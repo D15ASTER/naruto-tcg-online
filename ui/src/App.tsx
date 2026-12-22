@@ -152,9 +152,9 @@ function TurnClock({ msg, windowKey, mine, children }: { msg: PvpStateMsg; windo
   const text = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   return (
     <div className={'turn-clock' + (sec <= 30 ? ' urgent' : sec <= 60 ? ' warn' : '') + (mine ? ' mine' : '')} role="timer" aria-label={'Time left ' + text}>
+      {children}
       <b>{text}</b>
       {msg.timerNotice && <small className="turn-notice">{msg.timerNotice}</small>}
-      <div className="turn-sub">{children}</div>
     </div>
   );
 }
@@ -534,7 +534,7 @@ export function App() {
     const q: Sel = { owner: p, zone: 'leader', cardId: pl.leaderId };
     const hit = targetAction(p, 'leader');
     return <span className={'leader-wrap ' + (swipeable(q) ? 'swipeable' : '')} data-atk-target={hit ? 'leader' : undefined} {...swipe(q)}><Card id={pl.leaderId} {...skinProps(pl.leaderId, p)} onClick={tap(q, hit)}
-      className={'leader ' + (hit ? 'tgt ' + (hoverKey === 'leader' ? 'hover ' : '') : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') + effectReady(q) +
+      className={'leader ' + (p === YOU && actionsFor(s, legal, q, YOU).some((a) => a.type === 'DECLARE_ATTACK') ? 'tut-attacker ' : '') + (hit ? 'tgt ' + (hoverKey === 'leader' ? 'hover ' : '') : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') + effectReady(q) +
         (atk?.attackerUid === 'leader:' + p ? 'lunging ' : '') + (atk?.targetKind === 'leader' && atk.attacker !== p ? 'targeted' : '')} /></span>;
   };
 
@@ -576,7 +576,7 @@ export function App() {
         const hp = characterHealth(c, s.ruleset) - c.damage;
         return (
           <div key={c.uid} data-instance-id={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) || fxCanPick(c.uid) || (p === YOU && exCanPick(c.uid)) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + ((fxOn && fxPicked.includes(c.uid)) || (exOn && exPicked.includes(c.uid)) ? 'fx-picked ' : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
-            <Card id={c.cardId} {...skinProps(c.cardId, p)} className={(c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={tap(q, targetAction(p, 'char', c.uid))} />
+            <Card id={c.cardId} {...skinProps(c.cardId, p)} className={(p === YOU && actionsFor(s, legal, q, YOU).some((a) => a.type === 'DECLARE_ATTACK') ? 'tut-attacker ' : '') + (c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={tap(q, targetAction(p, 'char', c.uid))} />
             <span className="pw">{characterPower(c, s.turn, s.ruleset)}</span>
             <span className="dm">{characterDamage(c, s.ruleset)}</span>
             <span key={c.damage} className={'hp ' + (c.damage ? 'hurt' : '')}>{hp}</span>
@@ -594,7 +594,7 @@ export function App() {
         const q: Sel = { owner: p, zone: 'support', cardId: x.cardId, slot };
         const backSleeve = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
         const oppSleeve = hidden ? cardBackArt('character', backSleeve) : undefined;
-        return <Card key={x.uid} id={x.cardId} back={hidden} backSrc={oppSleeve} {...(hidden ? {} : skinProps(x.cardId, p))} className={'set ' + (!x.revealed && hasSleeve(backSleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : fxOn && !fxList ? () => setFxSel(null) : exOn ? () => setExSel(null) : tap(q)} />;
+        return <Card key={x.uid} id={x.cardId} back={hidden} backSrc={oppSleeve} {...(hidden ? {} : skinProps(x.cardId, p))} className={'set ' + (p === YOU && hasActs(q) ? 'tut-counter ' : '') + (!x.revealed && hasSleeve(backSleeve) ? 'sleeved ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={hidden ? undefined : fxOn && !fxList ? () => setFxSel(null) : exOn ? () => setExSel(null) : tap(q)} />;
       })}
     </div>
   );
@@ -684,14 +684,16 @@ export function App() {
               {s.chain.map((l, i) => <img key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
               <span className="prio">{s.priority === YOU ? 'Your priority' : s.priority === AI ? 'AI priority' : 'Resolving'}</span>
             </div>
-          ) : <span className="phase-line">{oppLabel([
-            'Turn ' + s.turn,
-            targeting || fxOn || exOn ? prompt : s.awaitingMulligan === YOU ? 'Keep this hand or draw a new one'
-              : decider === YOU && s.step === 'counter' ? 'Response'
-              : s.pendingChoice?.player === YOU ? 'Choose a card'
-              : s.activePlayer === YOU ? 'Your turn' : oppName + "'s turn",
-            !targeting && !fxOn && !exOn && s.phase,
-          ].filter(Boolean).join(' · '))}</span>;
+          ) : <span className={'phase-line' + (isPvp ? ' pvp' : '')}>{(() => {
+              const who = targeting || fxOn || exOn ? prompt : s.awaitingMulligan === YOU ? 'Keep this hand or draw a new one'
+                : decider === YOU && s.step === 'counter' ? 'Response'
+                : s.pendingChoice?.player === YOU ? 'Choose a card'
+                : s.activePlayer === YOU ? 'Your Turn' : 'Enemy Turn';
+              const phase = !targeting && !fxOn && !exOn && s.phase;
+              // Stacked status lines (no middle dots): Solo = Turn / Who / Phase; PvP = Turn - Who / Phase (timer sits between).
+              return isPvp ? <><span>{oppLabel('Turn ' + s.turn + ' - ' + who)}</span>{phase && <span>{phase}</span>}</>
+                : <><span>{'Turn ' + s.turn}</span><span>{who}</span>{phase && <span>{phase}</span>}</>;
+            })()}</span>;
             return isPvp && !s.winner ? <TurnClock msg={pvp.stateMsg!} mine={decider === YOU}
               windowKey={[s.turn, s.activePlayer, decider, s.step, s.awaitingMulligan, !!s.rps, s.pendingChoice?.player].join('|')}>{mid}</TurnClock> : mid;
           })()}
@@ -704,7 +706,7 @@ export function App() {
           <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
-              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
+              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legal.some((a) => a.type === 'SUMMON' && a.handUid === h.uid) ? 'tut-summonable ' : '') + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
                 style={{ left: i * step, rotate: off * 2.5 + 'deg', translate: '0 ' + off * off * 2.2 + 'px', zIndex: i } as CSSProperties}
                 onClick={() => { if (dragged.current) { dragged.current = false; return; } if (fxOn) setFxSel(null); else if (exOn) setExSel(null); else if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
             })}
@@ -820,7 +822,7 @@ export function App() {
           );
         })()}
 
-        {tutOn && !isPvp && <TutorialOverlay key={tutKey} s={s} you={YOU} ui={{ peek: !!peek, pop: !!pop, targeting }} onSkip={() => setTutOn(false)} onHome={() => { setTutOn(false); setScreen('home'); }} />}
+        {tutOn && !isPvp && <TutorialOverlay key={tutKey} s={s} you={YOU} ui={{ peek: !!peek || !!sel, pop: !!pop, targeting }} onSkip={() => setTutOn(false)} onHome={() => { setTutOn(false); setScreen('home'); }} />}
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
         {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppLabel(oppName + ' reconnecting…')}</div>}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
