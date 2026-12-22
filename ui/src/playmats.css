@@ -2,10 +2,7 @@
 /* Layers 1-2 live in the frame background: landmark/texture SVGs over the surface gradient. */
 .app.duel :is(.frame,.side) { isolation: isolate; }
 .app.duel :is(.frame,.side)[data-playmat] { background: var(--pm-bg); }
-.app.duel :is(.frame,.side)[data-playmat="leaf"], .pm-swatch[data-playmat="leaf"] { --pm-bg:
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 150' preserveAspectRatio='none'%3E%3Cpath d='M0 150V78l40-6 26-14 30 4 18-10h60l14 12 34-2 10 8 30-22 36 2 22 12 30-4 18 10 32 4v78z' fill='%232a1430' fill-opacity='.55'/%3E%3Cpath d='M114 62l6-10h8l4 10M136 60l5-14h9l5 14M160 61l4-9h7l4 9' fill='%232a1430' fill-opacity='.55'/%3E%3Cg fill='%231c0e22' fill-opacity='.45'%3E%3Cpath d='M8 150v-34h34v34zM48 150v-22h26v22zM300 150v-28h30v28zM336 150v-40h40v40zM262 150v-18h28v18z'/%3E%3C/g%3E%3C/svg%3E") 50% 0 / 100% 150px no-repeat,
-  radial-gradient(60% 30% at 50% 8%, rgba(255,214,120,.55), transparent 70%),
-  linear-gradient(180deg, #f2a24a 0%, #d9703a 16%, #8a3f5e 36%, #3a2a5c 60%, #1b1a3a 100%); }
+.app.duel :is(.frame,.side)[data-playmat="leaf"], .pm-swatch[data-playmat="leaf"] { --pm-bg: #14161b; }
 .app.duel :is(.frame,.side)[data-playmat="washi"], .pm-swatch[data-playmat="washi"] { --pm-bg:
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 850' preserveAspectRatio='none'%3E%3Cg fill='%231c1814'%3E%3Cpath d='M0 0h190c-30 30-60 20-90 50S40 90 0 110z' fill-opacity='.16'/%3E%3Cpath d='M400 850H230c30-30 70-20 100-60s30-50 70-70z' fill-opacity='.16'/%3E%3Cpath d='M400 0h-90c20 20 40 30 50 60s20 30 40 40z' fill-opacity='.10'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23g)' opacity='.22'/%3E%3Cpath d='M0 30c30-4 60 3 90-2M0 66c30 4 60-3 90 1' stroke='%238a6a3a' stroke-opacity='.10' fill='none'/%3E%3C/svg%3E") 0 0 / 90px 90px,
@@ -53,9 +50,9 @@
 .app.duel :is(.frame,.side)[data-playmat] .center { border-top: var(--pm-div, 1px solid rgba(226,184,92,.4)); border-bottom: var(--pm-div, 1px solid rgba(226,184,92,.4));
   background: var(--pm-div-bg, rgba(6,9,17,.96)); box-shadow: var(--pm-div-s, none); }
 
-.app.duel :is(.frame,.side)[data-playmat="leaf"], .pm-swatch[data-playmat="leaf"] { --pm-arena: rgba(240,180,90,.35); --pm-slot-b: 1px solid rgba(236,170,80,.55);
-  --pm-slot-s: inset 0 0 0 1px rgba(190,90,50,.35), 0 0 8px rgba(240,170,70,.18);
-  --pm-div: 2px solid rgba(240,180,90,.75); --pm-div-bg: linear-gradient(90deg, #3a1e3a, #6a2f3e 50%, #3a1e3a); --pm-div-s: 0 0 14px rgba(240,160,70,.25); }
+.app.duel :is(.frame,.side)[data-playmat="leaf"], .pm-swatch[data-playmat="leaf"] { --pm-arena: rgba(232,106,12,.38); --pm-slot-b: 1.5px solid rgba(232,106,12,.68);
+  --pm-slot-s: none; --pm-slot-bg: rgba(255,255,255,.018);
+  --pm-div: 1px solid rgba(232,106,12,.55); --pm-div-bg: #101217; --pm-div-s: none; }
 .app.duel :is(.frame,.side)[data-playmat="washi"], .pm-swatch[data-playmat="washi"] { --pm-arena: rgba(60,44,30,.35); --pm-slot-b: 1.5px solid rgba(70,50,34,.55);
   --pm-slot-s: inset 0 0 0 2px rgba(255,250,240,.5), inset 0 0 0 3.5px rgba(178,34,34,.55);
   --pm-slot-bg: rgba(120,90,50,.08);
@@ -105,7 +102,8 @@
 @keyframes pm-fall { to { transform: translate3d(-8%, 33.333%, 0); } }
 @keyframes pm-rise { to { transform: translate3d(6%, -33.333%, 0); } }
 @keyframes pm-sheen { 0% { transform: translate3d(-30%, 0, 0); opacity: 0; } 20%, 80% { opacity: .7; } 100% { transform: translate3d(30%, 0, 0); opacity: 0; } }
-.app.duel :is(.frame,.side):is([data-playmat="leaf"], [data-playmat="washi"]), .pm-swatch:is([data-playmat="leaf"], [data-playmat="washi"]) { --pm-amb-size: 140px 140px; --pm-amb-a: pm-fall 14s linear infinite;
+.app.duel :is(.frame,.side)[data-playmat="leaf"]::before { display: none; }
+.app.duel :is(.frame,.side)[data-playmat="washi"], .pm-swatch[data-playmat="washi"] { --pm-amb-size: 140px 140px; --pm-amb-a: pm-fall 14s linear infinite;
   --pm-amb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M30 20c10-8 22-2 22 8s-12 16-22 8c2-6 2-10 0-16z' fill='%23e8862a' fill-opacity='.75'/%3E%3Cpath d='M100 90c8-6 18 0 16 8s-12 12-18 4z' fill='%23c8451e' fill-opacity='.7'/%3E%3C/svg%3E"); }
 .app.duel :is(.frame,.side)[data-playmat="washi"], .pm-swatch[data-playmat="washi"] { --pm-amb-o: .55; }
 .app.duel :is(.frame,.side)[data-playmat="sand"], .pm-swatch[data-playmat="sand"] { --pm-amb-size: 160px 160px; --pm-amb-a: pm-fall 18s linear infinite; --pm-amb-o: .5;
@@ -138,8 +136,8 @@
 .app.duel .side.you[data-playmat] { margin-top: -5px; padding-top: 9px; margin-bottom: -5px; padding-bottom: 9px; }
 .app.duel .side[data-playmat]::before { inset: -60% -25%; } /* ambient covers the half incl. bleed */
 /* Center divider: neutral dark band with a soft scrim seam so any two contrasting playmats meet cleanly. */
-.app.duel .frame[data-playmat] .center { border-top: 1px solid rgba(226,184,92,.45); border-bottom: 1px solid rgba(226,184,92,.45);
-  background: linear-gradient(180deg, #0b0d14, #06080e); box-shadow: 0 -7px 14px rgba(0,0,0,.45), 0 7px 14px rgba(0,0,0,.45); }
+.app.duel .frame[data-playmat] .center { border-top: 1px solid rgba(232,106,12,.45); border-bottom: 1px solid rgba(232,106,12,.45);
+  background: #0e1015; box-shadow: 0 -4px 10px rgba(0,0,0,.35), 0 4px 10px rgba(0,0,0,.35); }
 
 /* ambient now renders per side, not across the whole frame */
 .app.duel .frame[data-playmat]::before { display: none; }
