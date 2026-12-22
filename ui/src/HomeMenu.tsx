@@ -1,5 +1,5 @@
 import { tutorialDone, markTutorialDone } from './TutorialOverlay';
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, getCardForRuleset, requireCard, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET, type CardData, type Ruleset } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
 import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
@@ -9,7 +9,7 @@ import { chaseTier, chaseFoil } from './RarityDemo';
 import { NarutoHoloCard } from './components/NarutoHoloCard';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
-import { AdminPortal } from './components/AdminPortal';
+const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, fetchLobby, type OpenQueue, type PvpSession } from './lib/pvp';
@@ -282,7 +282,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           onClose={() => { setPendingPvp(false); setAuthPrompt(null); setModal(null); }}
         />
       )}
-      {showAdmin && authUser?.role === 'admin' && <AdminPortal currentUser={authUser} onClose={() => setShowAdmin(false)} />}
+      {showAdmin && authUser?.role === 'admin' && <Suspense fallback={null}><AdminPortal currentUser={authUser} onClose={() => setShowAdmin(false)} /></Suspense>}
       {modal === 'swap' && (
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
           <div className="hm-sheet" role="dialog" aria-label="Swap active deck" onClick={(e) => e.stopPropagation()}>

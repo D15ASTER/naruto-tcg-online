@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import {
   applyAction, characterDamage, characterHealth, characterPower, chooseAction, createGame, deciderOf, getLegalActions,
   type Action, type CharacterState, type GameEvent, type GameEventType, type GameState, type PlayerId, type RpsChoice,
@@ -21,7 +21,7 @@ import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToP
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
-import { AdminPortal } from './components/AdminPortal';
+const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 import { getSiteData, refreshSiteData, subscribeSiteData, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
   : c.rarity === 'SR' ? 'sr' : c.rarity === 'R' ? 'r' : c.rarity === 'SB' ? 'sb' : 'base');
@@ -674,7 +674,7 @@ export function App() {
   const adminBar = maint && isAdmin && <>
     <div className="mnt-bar" role="status"><span>Maintenance Lock is ON — only admins can access the site</span>
       <button type="button" onClick={() => setLockAdmin(true)}>Admin Portal</button></div>
-    {lockAdmin && <AdminPortal currentUser={authUser!} onClose={() => setLockAdmin(false)} />}
+    {lockAdmin && <Suspense fallback={null}><AdminPortal currentUser={authUser!} onClose={() => setLockAdmin(false)} /></Suspense>}
   </>;
 
   if (screen === 'home') return <>{adminBar}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
