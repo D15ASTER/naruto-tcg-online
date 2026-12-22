@@ -62,7 +62,7 @@ function buildJumpFesta27Catalog(): Map<string, CardData> {
   patch('N-005', (b) => ({
     ...b,
     stats: { ...b.stats, damage: 3 },
-    traits: ['Water', 'Hidden Leaf Village', 'Toad'],
+    traits: ['Water', 'Toad', 'Mount Myoboku'],
     skills: [
       { labels: [], text: enText('Cannot be summoned normally.') },
       { labels: ['Summon Requirements'], text: enText('Place 1 of your Characters with 10 or more power in your trash.') },

@@ -28,7 +28,7 @@ describe('Jump Festa 2027 ruleset vs GenCon 2026', () => {
     expect(getCardForRuleset('N-003', 'jumpfesta27')?.stats).toEqual({ damage: 4, power: 11, health: 10, life: null });
     expect(getCardForRuleset('N-014', 'jumpfesta27')?.stats).toEqual({ damage: 4, power: 10, health: 11, life: null });
     expect(getCardForRuleset('N-005', 'jumpfesta27')?.stats).toEqual({ damage: 3, power: 10, health: 8, life: null });
-    expect(getCardForRuleset('N-005', 'jumpfesta27')?.traits).toEqual(['Water', 'Hidden Leaf Village', 'Toad']);
+    expect(getCardForRuleset('N-005', 'jumpfesta27')?.traits).toEqual(['Water', 'Toad', 'Mount Myoboku']);
     expect(getCardForRuleset('N-022', 'jumpfesta27')?.stats).toEqual({ damage: 3, power: 8, health: 10, life: null });
     expect(getCardForRuleset('N-011', 'jumpfesta27')?.stats).toEqual({ damage: 3, power: 7, health: 7, life: null });
     expect(getCardForRuleset('N-011', 'jumpfesta27')?.skills).toEqual([]);
