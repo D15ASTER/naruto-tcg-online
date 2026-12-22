@@ -1665,3 +1665,25 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .fr-deck em { margin-left: 8px; font: 600 11px/1 'Poppins', sans-serif; font-style: normal; color: var(--brand-primaryHighlight); text-decoration: underline; text-underline-offset: 2px; }
 .solo-nodeck { width: 72px; height: 100px; border-radius: var(--r-sm); border: 1px dashed var(--border-strong); background: rgba(255,255,255,.03); }
 .btn:disabled { opacity: .42; cursor: default; }
+
+/* ---------- Guided tutorial (NTB-106) ---------- */
+.tut-welcome { text-align: center; gap: 12px; }
+.tut-welcome h3 { margin: 4px 0 0; }
+.tut-welcome p { margin: 0; font: 400 13.5px/1.55 'Poppins', sans-serif; color: var(--surface-textSecondary); }
+.tut-replay { width: 100%; margin-bottom: 10px; background: #e86a0c; }
+.tut-layer { position: absolute; inset: 0; z-index: 34; pointer-events: none; }
+.tut-card { pointer-events: auto; position: absolute; top: calc(max(4px, env(safe-area-inset-top)) + 74px); left: 50%; translate: -50% 0;
+  width: min(330px, calc(100% - 28px)); display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 10px; border-radius: var(--r-lg, 14px);
+  background: rgba(10,15,28,.94); border: 1px solid rgba(232,106,12,.45); box-shadow: 0 10px 28px rgba(0,0,0,.55); animation: pop-in .18s ease-out both; }
+.tut-top { display: flex; align-items: center; justify-content: space-between; }
+.tut-pill { font: 800 10px/1 'Poppins', sans-serif; letter-spacing: .08em; color: #ffb26b; padding: 3px 7px; border-radius: 6px; background: rgba(232,106,12,.16); }
+.tut-skip { min-height: 24px; padding: 0 6px; border: 0; background: transparent; color: #aab4c6; font: 600 11px/1 'Poppins', sans-serif; cursor: pointer; }
+.tut-card b { font: 800 15px/1.2 'Poppins', sans-serif; color: #fff; }
+.tut-card p { margin: 0; font: 400 12px/1.45 'Poppins', sans-serif; color: #c9d2e0; }
+.tut-done { top: 50%; translate: -50% -50%; text-align: center; align-items: center; gap: 8px; padding: 14px; }
+.tut-done b { font-size: 20px; color: #e86a0c; }
+.tut-btns { display: flex; gap: 8px; width: 100%; margin-top: 4px; }
+.tut-btns .btn { flex: 1; min-height: 40px; font-size: 13px; }
+.tut-glow { outline: 2px solid #e86a0c !important; outline-offset: 2px; animation: tut-pulse 1.2s ease-in-out infinite !important; position: relative; z-index: 3; }
+@keyframes tut-pulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(232,106,12,.9), 0 0 10px rgba(232,106,12,.6); } 50% { box-shadow: 0 0 0 4px rgba(232,106,12,.55), 0 0 22px rgba(232,106,12,.95); } }
+@media (prefers-reduced-motion: reduce) { .tut-glow { animation: none !important; box-shadow: 0 0 0 3px rgba(232,106,12,.85); } .tut-card { animation: none; } }

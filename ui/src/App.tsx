@@ -14,6 +14,7 @@ import * as sfx from './lib/sfx';
 import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo } from './HomeMenu';
+import { TutorialOverlay, TUTORIAL_SEED } from './TutorialOverlay';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
 import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, PLAYMATS, type Cosmetics } from './lib/art';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession, type PvpStateMsg } from './lib/pvp';
@@ -30,7 +31,7 @@ const SOLO_AI: PlayerId = 'p2';
 
 type Zone = 'hand' | 'char' | 'support' | 'leader' | 'summon' | 'trash'; // 'trash': view-only inspect
 interface Sel { owner: PlayerId; zone: Zone; cardId: string; uid?: string; slot?: number }
-interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDifficulty; turnOrder?: 'rps' | 'first' | 'second'; ruleset?: Ruleset }
+interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDifficulty; turnOrder?: 'rps' | 'first' | 'second'; ruleset?: Ruleset; tutorial?: boolean }
 
 const params = new URLSearchParams(location.search);
 const randomSeed = () => Math.floor(Math.random() * 0x7fffffff);
@@ -274,7 +275,7 @@ export function App() {
   // AI pacing: one action per natural beat so the player can watch it play (solo only).
   useEffect(() => {
     if (isPvp || soloS.winner || deciderOf(soloS) !== SOLO_AI) return;
-    const t = setTimeout(() => setSoloS((cur) => (cur === soloS ? applyAction(soloS, chooseAction(soloS, SOLO_AI, sfx.loadAiDiff())) : cur)), (sfx.fastDuel() ? 160 : 450) + Math.random() * (sfx.fastDuel() ? 80 : 200));
+    const t = setTimeout(() => setSoloS((cur) => (cur === soloS ? applyAction(soloS, chooseAction(soloS, SOLO_AI, tutOn ? 'casual' : sfx.loadAiDiff())) : cur)), (sfx.fastDuel() ? 160 : 450) + Math.random() * (sfx.fastDuel() ? 80 : 200));
     return () => clearTimeout(t);
   }, [isPvp, soloS]);
 
@@ -322,7 +323,8 @@ export function App() {
     const t = setTimeout(() => act(autoOnly), 500);
     return () => clearTimeout(t);
   }, [autoFire, s]);
-  const start = (o: Setup) => { setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setSel(null); setTgt(null); setPop(null); setFxSel(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
+  const [tutOn, setTutOn] = useState(false); const [tutKey, setTutKey] = useState(0); // guided tutorial duel active
+  const start = (o: Setup) => { setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setSel(null); setTgt(null); setPop(null); setFxSel(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const leavePvp = () => {
     if (isPvp && !s.winner) pvpRef.current?.sendResign();
     pvpRef.current?.disconnect();
@@ -659,7 +661,7 @@ export function App() {
 
   if (screen === 'home') return <>{adminBar}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
     authUser={authUser} onAuthUser={setAuthUser} siteData={siteData}
-    onStart={(o) => start({ ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
+    onStart={(o) => start(o.tutorial ? { ...o, seed: TUTORIAL_SEED } : { ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))}
     pvp={pvp} initialRoomCode={initialRoomCode}
     onPvpQuickMatch={(name, ruleset, targetQueueId) => pvpRef.current?.joinQueue(pvpDeckOpts(name, ruleset), targetQueueId)}
@@ -818,6 +820,7 @@ export function App() {
           );
         })()}
 
+        {tutOn && !isPvp && <TutorialOverlay key={tutKey} s={s} you={YOU} ui={{ peek: !!peek, pop: !!pop, targeting }} onSkip={() => setTutOn(false)} onHome={() => { setTutOn(false); setScreen('home'); }} />}
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
         {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppLabel(oppName + ' reconnecting…')}</div>}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
@@ -969,7 +972,7 @@ export function App() {
                   </button>
                   <button type="button" className="btn ghost" onClick={leavePvp}>Leave Room</button>
                 </> : <>
-                  <button type="button" className="btn" onClick={() => start({ ...setup, seed: randomSeed() })}>Rematch</button>
+                  <button type="button" className="btn" onClick={() => start({ ...setup, tutorial: tutOn, seed: tutOn ? TUTORIAL_SEED : randomSeed() })}>Rematch</button>
                   <button type="button" className="btn ghost" onClick={() => setDrawer(true)}>Change decks</button>
                 </>}
               </div>

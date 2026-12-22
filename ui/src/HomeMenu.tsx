@@ -1,3 +1,4 @@
+import { tutorialDone, markTutorialDone } from './TutorialOverlay';
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, getCardForRuleset, requireCard, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET, type CardData, type Ruleset } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
@@ -15,7 +16,7 @@ import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPriva
 import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
-export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref; ruleset?: Ruleset }
+export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref; ruleset?: Ruleset; tutorial?: boolean }
 const RULESET_KEY = 'naruto_tcg_ruleset_v1';
 const loadRuleset = (): Ruleset => { try { return localStorage.getItem(RULESET_KEY) === 'jumpfesta27' ? 'jumpfesta27' : 'gencon26'; } catch { return 'gencon26'; } };
 const saveRuleset = (r: Ruleset) => { try { localStorage.setItem(RULESET_KEY, r); } catch { /* ignore */ } };
@@ -45,7 +46,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
+  const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | 'tutorial' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
   const [battleMode, setBattleMode] = useState<'setup' | 'pvp'>('pvp');
   const [battleFormat, setBattleFormat] = useState<DeckFormat>(loadFormat);
   const [battleRuleset, setBattleRuleset] = useState<Ruleset>(loadRuleset);
@@ -76,6 +77,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   // Auto-pop first-login Welcome first, then unread News, then Add to Home Screen once if not standalone/dismissed
   useEffect(() => {
     if (view !== 'main' || modal !== null || showAdmin) return;
+    if (!tutorialDone()) { setModal('tutorial'); return; }
     if (needsWelcome) {
       setModal('welcome');
       return;
@@ -251,7 +253,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
                 onDuplicate={(d) => setEditing({ ...d, key: newDeckKey(), name: d.name + ' Copy', counts: { ...d.counts }, chakraIds: [...d.chakraIds] })} onNew={() => setEditing({ key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001', summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {} })}
                 onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }} />)}
           {view === 'gallery' && <Gallery isAdmin={authUser?.role === 'admin'} onInspect={(card, art) => setInspect({ card, art })} />}
-          {view === 'rules' && <Rules />}
+          {view === 'rules' && <Rules onTutorial={() => onStart({ ...setup, you: 'teamTen', ai: 'theTaka', aiDifficulty: 'casual', turnOrder: 'first', ruleset: 'gencon26', tutorial: true })} />}
         </div>
       </>}
 
@@ -304,6 +306,16 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           onOpenSupport={() => setModal('support')}
           onClose={() => setModal(null)}
         />
+      )}
+      {modal === 'tutorial' && (
+        <div className="scrim hm-scrim" onClick={() => { markTutorialDone(); setModal(null); }}>
+          <div className="hm-sheet tut-welcome" role="dialog" aria-modal="true" aria-label="Welcome to Naruto TCG Online" onClick={(e) => e.stopPropagation()}>
+            <h3>Welcome to Naruto TCG Online</h3>
+            <p>Hey, I’m Collin, and I built this solo. New here? Try a quick interactive tutorial duel and I’ll walk you through how to play, step by step. Or skip and jump straight in.</p>
+            <button type="button" className="btn" onClick={() => { setModal(null); onStart({ ...setup, you: 'teamTen', ai: 'theTaka', aiDifficulty: 'casual', turnOrder: 'first', ruleset: 'gencon26', tutorial: true }); }}>Start Tutorial</button>
+            <button type="button" className="btn ghost" onClick={() => { markTutorialDone(); setModal(null); }}>Skip</button>
+          </div>
+        </div>
       )}
       {modal === 'welcome' && (
         <div className="scrim hm-scrim" onClick={() => { markWelcomeSeen(); setModal(null); }}>
@@ -1161,8 +1173,8 @@ const RULES: [string, string[]][] = [
   ['Support Timing & Chains', ['Set a Support face-down in 1 of 5 slots, or play it from hand on your turn.', 'Activating pays Chakra and adds a chain link. Timings: Main, Counter (during an attack), Quick, Response (chain not empty).', 'Links resolve last-in, first-out after both players pass. Negate effects remove the link below them.']],
   ['Combat, Zones & Winning', ['Characters and Leaders attack once per turn; no attacks on turns 1–2. Attacking rests the attacker.', 'Target the enemy Leader, or an enemy Character only if it is rested. No blocking.', 'Leader hit deals the attacker’s Damage; Character hit deals its Power. A Character is K.O.’d at damage ≥ Health.', 'Exclusion Area: cards excluded by effects go to the public Exclusion Area (separate from Trash).', 'Win: enemy Leader at 0 Life, or the opponent must draw from an empty deck.']],
 ];
-function Rules() {
-  return <>{RULES.map(([t, lines]) => <section key={t} className="hm-rule"><h3>{t}</h3><ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul></section>)}</>;
+function Rules({ onTutorial }: { onTutorial: () => void }) {
+  return <><button type="button" className="btn tut-replay" onClick={onTutorial}>Play Interactive Tutorial</button>{RULES.map(([t, lines]) => <section key={t} className="hm-rule"><h3>{t}</h3><ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul></section>)}</>;
 }
 
 async function refreshBuild() {
