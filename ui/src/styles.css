@@ -1584,7 +1584,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .hme-anchor-row .hm-chip { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 0 3px; font-size: 10.5px; justify-content: center; white-space: nowrap; }
 .hme-anchors { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transform-origin: center center; overflow: visible; }
 .hme-anchor-offset { padding: 0 2px; }
-.hme-loupe { position: absolute; top: 8px; left: 8px; width: 104px; height: 104px; border-radius: 50%; border: 2px solid #e86a0c; box-shadow: 0 6px 18px rgba(0,0,0,.6); pointer-events: none; z-index: 5; background: #111; }
+.hme-loupe { position: absolute; top: 8px; left: 8px; width: 152px; height: 152px; border-radius: 6px; border: 2px solid #e86a0c; box-shadow: 0 6px 18px rgba(0,0,0,.6); pointer-events: none; z-index: 5; background: #111; }
 .hme-loupe.in { border-color: #38bdf8; }
 .hme-loupe.right { left: auto; right: 8px; }
 

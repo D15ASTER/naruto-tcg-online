@@ -1076,7 +1076,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
               const c = viewRef.current, vp = vpRef.current;
               let flip = false;
               if (c && vp) { const cr = c.getBoundingClientRect(), vr = vp.getBoundingClientRect(); flip = cr.left + (a.x / W) * cr.width - vr.left < vr.width / 2 && cr.top + (a.y / H) * cr.height - vr.top < vr.height / 2; }
-              return <canvas ref={loupeRef} width={208} height={208} className={'hme-loupe ' + (loupe.key === 'in' || (mode === 'mask' && maskAnchorMode === 'restore') ? 'in' : 'out') + (flip ? ' right' : '')} aria-hidden="true" />;
+              return <canvas ref={loupeRef} width={304} height={304} className={'hme-loupe ' + (loupe.key === 'in' || (mode === 'mask' && maskAnchorMode === 'restore') ? 'in' : 'out') + (flip ? ' right' : '')} aria-hidden="true" />;
             })()}
             {!loupe && wandAim && tool === 'wand' && (() => {
               const c = viewRef.current, vp = vpRef.current;
@@ -1087,7 +1087,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
                 flip = bx < vr.width / 2 && by < vr.height / 2;
               }
               return <>
-                <canvas ref={loupeRef} width={208} height={208} className={'hme-loupe out' + (flip ? ' right' : '')} aria-hidden="true" />
+                <canvas ref={loupeRef} width={304} height={304} className={'hme-loupe out' + (flip ? ' right' : '')} aria-hidden="true" />
                 <i className="hme-wand-bubble" style={{ left: bx, top: by }} aria-hidden="true" />
               </>;
             })()}
