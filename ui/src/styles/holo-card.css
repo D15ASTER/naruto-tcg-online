@@ -46,8 +46,8 @@
 .card__glare {
   z-index: 3;
   background:
-    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.66) 0%, rgba(255,255,255,.16) 16%, rgba(0,0,0,.38) 68%),
-    linear-gradient(122deg, rgba(0,0,0,.22) 28%, rgba(255,255,255,.18) 47%, rgba(255,255,255,.52) 50%, rgba(255,255,255,.16) 53%, rgba(0,0,0,.22) 72%);
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.66) 0%, rgba(255,255,255,.16) 16%, rgba(0,0,0,.16) 68%),
+    linear-gradient(122deg, rgba(0,0,0,.09) 28%, rgba(255,255,255,.18) 47%, rgba(255,255,255,.52) 50%, rgba(255,255,255,.16) 53%, rgba(0,0,0,.09) 72%);
   background-size: 100% 100%, 240% 240%;
   background-position: 50% 50%, var(--background-x) var(--background-y);
 }
@@ -70,7 +70,7 @@
 .hm-pick:is(:hover, :focus-visible) .naruto-holo-card :is(.card__shine, .card__glare) { visibility: visible; }
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare,
 .card:is(:hover, :focus-visible) > .naruto-holo-card .card__glare, .hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__glare {
-  mix-blend-mode: overlay; opacity: calc(var(--card-opacity) * .68);
+  mix-blend-mode: overlay; opacity: calc(var(--card-opacity) * (.32 + .36 * min(1, var(--pointer-from-center) * 1.6)));
 }
 .naruto-holo-card[data-rarity='common']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare,
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__glare--matte,
@@ -81,7 +81,7 @@
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine,
 .card:is(:hover, :focus-visible) > .naruto-holo-card .card__shine, .hm-pick:is(:hover, :focus-visible) .naruto-holo-card .card__shine {
   opacity: calc(var(--card-opacity) * var(--shine-strength, .58)); mix-blend-mode: overlay;
-  filter: brightness(calc((var(--pointer-from-center) * .3) + .66)) contrast(1.42) saturate(1.22);
+  filter: brightness(calc((var(--pointer-from-center) * .22) + .92)) contrast(1.28) saturate(1.22);
   will-change: filter, opacity;
 }
 
@@ -110,22 +110,22 @@
       rgba(255,255,255,.15) 0 1px,
       transparent 1px 6px),
     repeating-linear-gradient(114deg,
-      rgba(0,0,0,.62) 0% 10%,
-      rgba(0,0,0,.32) 15%,
+      rgba(0,0,0,.32) 0% 10%,
+      rgba(0,0,0,.16) 15%,
       rgba(255,255,255,.94) 19%,
       rgba(255,255,255,.52) 22.5%,
-      rgba(0,0,0,.36) 26.5%,
-      rgba(0,0,0,.64) 32% 46%,
+      rgba(0,0,0,.18) 26.5%,
+      rgba(0,0,0,.34) 32% 46%,
       rgba(255,255,255,.48) 51.5%,
       rgba(255,255,255,.92) 55%,
-      rgba(0,0,0,.34) 60%,
-      rgba(0,0,0,.62) 66% 100%),
+      rgba(0,0,0,.17) 60%,
+      rgba(0,0,0,.32) 66% 100%),
     linear-gradient(132deg,
-      rgba(0,0,0,.22) 0%,
-      rgba(0,0,0,.08) 36%,
+      rgba(0,0,0,.10) 0%,
+      rgba(0,0,0,.03) 36%,
       rgba(255,255,255,.78) 50%,
-      rgba(0,0,0,.08) 64%,
-      rgba(0,0,0,.22) 100%);
+      rgba(0,0,0,.03) 64%,
+      rgba(0,0,0,.10) 100%);
   background-blend-mode: overlay, screen, normal;
   background-size: 12px 12px, 260% 260%, 210% 210%;
   background-position: center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
@@ -134,7 +134,7 @@
 .card:is(:hover, :focus-visible) > .naruto-holo-card[data-rarity='super-rare'] .card__shine,
 .hm-pick:is(:hover, :focus-visible) .naruto-holo-card[data-rarity='super-rare'] .card__shine,
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine--secondary[data-secondary-rarity='super-rare'] {
-  filter: brightness(calc((var(--pointer-from-center) * .36) + .72)) contrast(1.64) saturate(1);
+  filter: brightness(calc((var(--pointer-from-center) * .18) + .96)) contrast(calc(1.32 + var(--pointer-from-center) * .26)) saturate(1);
 }
 
 /* Secret Rare / Alt Art / Manga Alt Art / Promo: universal color-preserving prismatic metallic foil + fine micro-etch & sparkle (no difference/exclusion color inversion on cool/light cards) */
@@ -144,18 +144,18 @@
   background-image:
     var(--holo-etch),
     repeating-linear-gradient(115deg,
-      rgba(0,0,0,.62) 0% 4%,
+      rgba(0,0,0,.34) 0% 4%,
       rgba(255,255,255,.88) 6.2%,
       rgba(255,214,132,.46) 7.8%,
       rgba(150,224,255,.42) 9.4%,
       rgba(210,168,255,.40) 10.8%,
       rgba(255,255,255,.84) 12.2%,
-      rgba(0,0,0,.62) 14.5% 19%),
+      rgba(0,0,0,.34) 14.5% 19%),
     repeating-linear-gradient(-65deg,
-      rgba(0,0,0,.38) 0% 3%,
+      rgba(0,0,0,.18) 0% 3%,
       rgba(255,255,255,.48) 5.5%,
       rgba(255,232,176,.26) 7.2%,
-      rgba(0,0,0,.38) 9.5% 14%);
+      rgba(0,0,0,.18) 9.5% 14%);
   background-blend-mode: overlay, screen, normal;
   background-size: 6px 6px, 340% 340%, 260% 260%;
   background-position: center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
@@ -164,7 +164,7 @@
 .card:is(:hover, :focus-visible) > .naruto-holo-card[data-rarity='secret-rare'] .card__shine,
 .hm-pick:is(:hover, :focus-visible) .naruto-holo-card[data-rarity='secret-rare'] .card__shine,
 .naruto-holo-card:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine--secondary[data-secondary-rarity='secret-rare'] {
-  filter: brightness(calc((var(--pointer-from-center) * .34) + .74)) contrast(1.52) saturate(1.18);
+  filter: brightness(calc((var(--pointer-from-center) * .20) + .94)) contrast(calc(1.30 + var(--pointer-from-center) * .22)) saturate(1.18);
 }
 .naruto-holo-card[data-rarity='secret-rare']:is(:hover, .is-interacting, .is-active), .hm-pick:hover .naruto-holo-card[data-rarity='secret-rare'] {
   box-shadow: 0 0 14px rgba(255,200,80,.55), 0 0 34px rgba(195,139,255,.35);
@@ -616,7 +616,7 @@
     calc(100% - var(--background-y)) var(--background-x);
   mix-blend-mode: overlay;
   opacity: .44;
-  filter: brightness(calc((var(--pointer-from-center) * .28) + .74)) contrast(1.64) saturate(1.42);
+  filter: brightness(calc((var(--pointer-from-center) * .20) + .94)) contrast(calc(1.38 + var(--pointer-from-center) * .26)) saturate(1.40);
 }
 .naruto-holo-card[data-foil='chrome']:is(:hover, :focus-visible, .is-interacting, .is-active) .card__shine:not(.card__shine--secondary) {
   opacity: calc(var(--card-opacity) * var(--shine-strength, .96) * (0.72 + 0.28 * min(1, var(--pointer-from-center) * 1.8)));
