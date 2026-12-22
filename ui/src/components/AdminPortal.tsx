@@ -12,7 +12,7 @@ import { CutInEditor } from './CutInEditor';
 import { AltArtRegistrar } from './AltArtRegistrar';
 import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events';
 
 interface AdminBugReport {
   id: string;
@@ -200,7 +200,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     else if (tab === 'users') void loadUsers(userQuery);
     else if (tab === 'matches') void loadMatches();
     else if (tab === 'bugs') void loadBugs(bugFilter);
-    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'news') void loadSite();
+    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'news' || tab === 'events') void loadSite();
   }, [tab, loadOverview, loadUsers, loadMatches, loadSite, loadBugs, bugFilter]);
 
   // Sync card override editor when selected card changes
@@ -406,7 +406,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
   const GROUPS: readonly [string, readonly [Tab, string, typeof ShieldIcon][]][] = [
     ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['devskins', 'Dev Skins', SparklesIcon], ['cutin', 'Cut-In', FrameIcon], ['altart', 'Register Alt Art', LayersIcon], ['cards', 'Custom Cards', ScrollIcon]]],
-    ['Management', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
+    ['Management', [['overview', 'Overview', ShieldIcon], ['events', 'Manage Events', SparklesIcon], ['users', 'Users', UserIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
   ];
   const sectionName = GROUPS.flatMap(([, items]) => items).find(([k]) => k === tab)?.[1];
 
@@ -447,6 +447,16 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                 </div>
               </section>
             ))}
+          </div>
+        )}
+        {rewardPreview && createPortal(<WinRewardModal authUser={currentUser} preview onClose={() => setRewardPreview(false)} />, document.body)}
+
+
+        {err && <p className="pvp-err adm-msg" role="alert">{err}</p>}
+        {notice && <p className="adm-ok adm-msg" role="status">{notice}</p>}
+
+        {tab !== null && <div className="adm-body">
+          {tab === 'events' && (
             <section className="adm-sec win-reward-launch">
               <h3>Custom Leader Win Rewards {rewardsLive && <b className="win-reward-live">Live</b>}</h3>
               <p className="hm-note">{rewardsLive ? 'Live for everyone: Custom Naruto (5 Red Online Wins) and Custom Sasuke (5 Blue Online Wins).' : 'Hidden from players until you send it live. Online wins are already being counted.'}</p>
@@ -463,15 +473,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                 </div>
               )}
             </section>
-          </div>
-        )}
-        {rewardPreview && createPortal(<WinRewardModal authUser={currentUser} preview onClose={() => setRewardPreview(false)} />, document.body)}
-
-
-        {err && <p className="pvp-err adm-msg" role="alert">{err}</p>}
-        {notice && <p className="adm-ok adm-msg" role="status">{notice}</p>}
-
-        {tab !== null && <div className="adm-body">
+          )}
           {tab === 'devskins' && <DevSkinsPanel />}
 
           {tab === 'overview' && (
