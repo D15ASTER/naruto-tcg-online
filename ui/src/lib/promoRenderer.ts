@@ -6,13 +6,12 @@ import {
   getHoloGlossOverride,
   getHoloMaskUrl,
   getSavedFrameFoil,
-  hasRainbowRare,
   isGoldHoloId,
   UNRELEASED_CARDS,
   type CustomCardItem,
 } from './art';
 import { buildUnifiedEmboss } from './embossEdgeStroke';
-import { CHROME_STORAGE_TO_COLORWAY, resolveHoloRarity } from '../components/NarutoHoloCard';
+import { CHROME_STORAGE_TO_COLORWAY } from '../components/NarutoHoloCard';
 import { drawPromoBackground, STAGE_H, STAGE_W, type PromoTemplateId } from './promoTemplates';
 
 export type PromoFontWeight = 300 | 400 | 800;
@@ -520,17 +519,9 @@ async function renderCardOffscreen(item: PromoCardItem): Promise<HTMLCanvasEleme
 
   const artId = item.cardKey;
   const artUrl = artOf(artId) ?? '';
-  const card = getCard(artId) ?? getCard(artId.replace(/-(GOLD|CUSTOM|ALT|JF27)$/, ''));
   const adminGloss = getHoloGlossOverride(artId);
   const chromeColorway = adminGloss && adminGloss !== 'auto' ? CHROME_STORAGE_TO_COLORWAY[adminGloss] : undefined;
   const isGold = !chromeColorway && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId)));
-  const isRainbow = !chromeColorway && (adminGloss === 'rainbow-rare' || ((!adminGloss || adminGloss === 'auto') && hasRainbowRare(artId)));
-  const tier =
-    isGold || isRainbow || chromeColorway
-      ? 'secret-rare'
-      : adminGloss && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss)
-        ? adminGloss
-        : resolveHoloRarity(card, artId);
 
   const maskUrl = item.showFoil ? getHoloMaskUrl(artId) : undefined;
   const embossUrl = item.showFoil ? getHoloEmbossUrl(artId) : undefined;
@@ -542,9 +533,8 @@ async function renderCardOffscreen(item: PromoCardItem): Promise<HTMLCanvasEleme
       ? buildUnifiedEmboss(embossUrl, maskUrl, borderFoil?.maskUrl).catch(() => embossUrl)
       : Promise.resolve(undefined);
 
-  const [artImg, maskImg, borderMaskImg, unifiedUrl] = await Promise.all([
+  const [artImg, borderMaskImg, unifiedUrl] = await Promise.all([
     loadImageSafe(artUrl),
-    maskUrl ? loadImageSafe(maskUrl) : Promise.resolve(null),
     borderFoil && borderFoil.color !== 'none' ? loadImageSafe(borderFoil.maskUrl) : Promise.resolve(null),
     unifiedEmbossPromise,
   ]);
@@ -564,90 +554,8 @@ async function renderCardOffscreen(item: PromoCardItem): Promise<HTMLCanvasEleme
     ctx.fillRect(0, 0, cw, ch);
   }
 
-  // Layer 2: Holo foil / specular sheen (respecting saved holo mask cutout)
-  const foilEnabled = item.showFoil && (isGold || isRainbow || !!chromeColorway || tier !== 'common');
-  if (foilEnabled) {
-    const px = 0.5 + item.foilTiltX * 0.42;
-    const py = 0.5 + item.foilTiltY * 0.42;
-    const foil = document.createElement('canvas');
-    foil.width = cw;
-    foil.height = ch;
-    const fctx = foil.getContext('2d')!;
-
-    // Directional prismatic / gold / chrome band driven by tilt angle
-    const angle = Math.atan2(py - 0.5, px - 0.5) + Math.PI * 0.25;
-    const dx = Math.cos(angle) * cw * 0.85;
-    const dy = Math.sin(angle) * ch * 0.85;
-    const g = fctx.createLinearGradient(cw * px - dx, ch * py - dy, cw * px + dx, ch * py + dy);
-
-    if (isGold) {
-      g.addColorStop(0, 'rgba(180,115,15,0.08)');
-      g.addColorStop(0.28, 'rgba(255,214,98,0.28)');
-      g.addColorStop(0.46, 'rgba(255,248,200,0.52)');
-      g.addColorStop(0.62, 'rgba(232,158,34,0.32)');
-      g.addColorStop(1, 'rgba(180,115,15,0.06)');
-    } else if (isRainbow) {
-      g.addColorStop(0.0, 'rgba(255,80,140,0.26)');
-      g.addColorStop(0.22, 'rgba(255,215,70,0.30)');
-      g.addColorStop(0.45, 'rgba(70,255,185,0.34)');
-      g.addColorStop(0.68, 'rgba(70,185,255,0.34)');
-      g.addColorStop(0.88, 'rgba(195,95,255,0.30)');
-      g.addColorStop(1.0, 'rgba(255,80,140,0.20)');
-    } else if (chromeColorway && CHROME_TINT[chromeColorway]) {
-      const [c1, c2] = CHROME_TINT[chromeColorway];
-      g.addColorStop(0, 'rgba(255,255,255,0.04)');
-      g.addColorStop(0.35, c2 + '55');
-      g.addColorStop(0.5, c1 + '99');
-      g.addColorStop(0.65, c2 + '55');
-      g.addColorStop(1, 'rgba(255,255,255,0.04)');
-    } else if (tier === 'secret-rare') {
-      g.addColorStop(0, 'rgba(255,255,255,0)');
-      g.addColorStop(0.25, 'rgba(255,130,210,0.24)');
-      g.addColorStop(0.45, 'rgba(110,235,255,0.32)');
-      g.addColorStop(0.58, 'rgba(255,245,180,0.36)');
-      g.addColorStop(0.75, 'rgba(160,130,255,0.22)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-    } else if (tier === 'super-rare') {
-      g.addColorStop(0, 'rgba(255,255,255,0)');
-      g.addColorStop(0.32, 'rgba(140,210,255,0.20)');
-      g.addColorStop(0.5, 'rgba(255,255,255,0.34)');
-      g.addColorStop(0.68, 'rgba(255,195,120,0.20)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-    } else {
-      // rare
-      g.addColorStop(0, 'rgba(255,255,255,0)');
-      g.addColorStop(0.42, 'rgba(255,255,255,0.14)');
-      g.addColorStop(0.5, 'rgba(255,255,255,0.26)');
-      g.addColorStop(0.58, 'rgba(255,255,255,0.14)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-    }
-    fctx.fillStyle = g;
-    fctx.fillRect(0, 0, cw, ch);
-
-    // Focused radial specular glare hotspot
-    const glare = fctx.createRadialGradient(cw * px, ch * py, cw * 0.02, cw * px, ch * py, cw * 0.65);
-    glare.addColorStop(0, isGold ? 'rgba(255,246,195,0.36)' : 'rgba(255,255,255,0.28)');
-    glare.addColorStop(0.5, 'rgba(255,255,255,0.06)');
-    glare.addColorStop(1, 'rgba(255,255,255,0)');
-    fctx.fillStyle = glare;
-    fctx.fillRect(0, 0, cw, ch);
-
-    // Mask out excluded character region so foreground art stays clean/matte
-    if (maskImg) {
-      fctx.globalCompositeOperation = 'destination-in';
-      fctx.drawImage(maskImg, 0, 0, cw, ch);
-    }
-
-    ctx.save();
-    ctx.globalCompositeOperation = isGold ? 'soft-light' : 'screen';
-    ctx.drawImage(foil, 0, 0);
-    if (isGold || isRainbow) {
-      ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = 0.55;
-      ctx.drawImage(foil, 0, 0);
-    }
-    ctx.restore();
-  }
+  // Layer 2 (shine/glare foil) is intentionally not exported: live HoloCard hides shine/glare at rest
+  // (hover/active only) and Promo Studio shows cards at rest, so drawing it washed the cards out.
 
   // Layer 3: Unified Emboss relief (shadow + bright hairline ridge)
   if (embossImg) {
@@ -660,7 +568,10 @@ async function renderCardOffscreen(item: PromoCardItem): Promise<HTMLCanvasEleme
     ectx.globalCompositeOperation = 'source-in';
     ectx.fillStyle = 'rgba(0,0,0,0.42)';
     ectx.fillRect(0, 0, cw, ch);
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply'; // matches .card__emboss--shadow
     ctx.drawImage(emb, 0, 0);
+    ctx.restore();
 
     // Bright metallic ridge offset
     ectx.globalCompositeOperation = 'source-over';
@@ -670,7 +581,7 @@ async function renderCardOffscreen(item: PromoCardItem): Promise<HTMLCanvasEleme
     ectx.fillStyle = isGold ? 'rgba(255,238,175,0.52)' : 'rgba(255,255,255,0.46)';
     ectx.fillRect(0, 0, cw, ch);
     ctx.save();
-    ctx.globalCompositeOperation = 'screen';
+    ctx.globalCompositeOperation = 'overlay'; // matches .card__emboss--ridge
     ctx.drawImage(emb, 0, 0);
     ctx.restore();
   }
