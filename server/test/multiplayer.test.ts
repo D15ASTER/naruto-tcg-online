@@ -4,7 +4,7 @@ import { applyAction, createGame, deciderOf, getLegalActions } from '../../engin
 import { resolveAndValidateDeck } from '../src/deck';
 import { MatchmakerQueue, generateRoomCode, normalizeRoomCode } from '../src/matchmaker';
 import { REDACTED_CARD_ID, type ServerMessage } from '../src/protocol';
-import { RECONNECT_GRACE_MS, RPS_TIMEOUT_MS, RoomEngine } from '../src/room';
+import { RECONNECT_GRACE_MS, RPS_TIMEOUT_MS, TURN_LIMIT_MS, RoomEngine } from '../src/room';
 import { redactStateForSeat } from '../src/sanitize';
 
 const narutoStarter = STARTER_DECKS.find((d) => d.format === 'standard')!;
@@ -288,5 +288,48 @@ describe('RoomEngine RPS & Exclusion', () => {
     expect(room2.checkRpsTimeout(Date.now() + RPS_TIMEOUT_MS + 1000)).toBe(true);
     expect(lastState(q1).state.rps).toBeNull();
     expect(lastState(q1).state.activePlayer).toBe('p1');
+  });
+});
+
+describe('RoomEngine 240s turn timer', () => {
+  it('sends turn timer metadata, auto-ends an AFK turn, and forfeits on a 2nd consecutive timeout', () => {
+    const room = new RoomEngine('TIMER', { seedFn: () => 7, firstFn: () => 'p1' });
+    const p1Msgs: ServerMessage[] = [];
+    const p2Msgs: ServerMessage[] = [];
+    room.join({ clientId: 't1', name: 'Naruto', deck: { starterKey: narutoStarter.key }, send: (m) => p1Msgs.push(m) });
+    room.join({ clientId: 't2', name: 'Sasuke', deck: { starterKey: sasukeStarter.key }, send: (m) => p2Msgs.push(m) });
+    const last = (msgs: ServerMessage[]) => [...msgs].reverse().find((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state')!;
+
+    const m1 = last(p1Msgs);
+    expect(m1.turnDurationMs).toBe(TURN_LIMIT_MS);
+    expect(typeof m1.turnDeadlineMs).toBe('number');
+    expect(m1.turnDeadlineMs).toBe(last(p2Msgs).turnDeadlineMs);
+    expect(m1.turnDeadlineMs! - m1.serverNowMs!).toBeLessThanOrEqual(TURN_LIMIT_MS);
+    expect(room.nextAlarmAt()).toBeLessThanOrEqual(m1.turnDeadlineMs! + 250);
+
+    for (let i = 0; i < 4 && room.getState()!.awaitingMulligan; i++) {
+      const p = room.getState()!.awaitingMulligan!;
+      expect(room.handleAction(p === 'p1' ? 0 : 1, { type: 'MULLIGAN', player: p, keep: true }).ok).toBe(true);
+    }
+    expect(room.getState()!.awaitingMulligan).toBeNull();
+    const active = room.getState()!.activePlayer;
+
+    expect(room.checkTurnTimeout(Date.now() + TURN_LIMIT_MS - 5_000)).toBe(false);
+
+    expect(room.checkTurnTimeout(Date.now() + TURN_LIMIT_MS + 1_000)).toBe(true);
+    expect(room.getState()!.winner).toBeNull();
+    expect(room.getState()!.activePlayer).not.toBe(active);
+    expect(last(p1Msgs).timerNotice).toContain('ran out of time');
+    expect(last(p2Msgs).timerNotice).toBe(last(p1Msgs).timerNotice);
+
+    expect(room.checkTurnTimeout(Date.now() + 2 * TURN_LIMIT_MS + 2_000)).toBe(true);
+    expect(room.getState()!.activePlayer).toBe(active);
+
+    expect(room.checkTurnTimeout(Date.now() + 3 * TURN_LIMIT_MS + 3_000)).toBe(true);
+    const end = room.getState()!;
+    expect(end.winner).toBe(active === 'p1' ? 'p2' : 'p1');
+    expect(end.events.find((e) => e.type === 'win')?.detail).toBe('timeout');
+    expect(last(p1Msgs).timerNotice).toContain('forfeited');
+    expect(last(p1Msgs).turnDeadlineMs).toBeNull();
   });
 });

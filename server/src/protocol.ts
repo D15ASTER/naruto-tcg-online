@@ -51,6 +51,12 @@ export type ServerMessage =
       opponentConnected: boolean;
       rematchVotes: number;
       yourRematchVote?: boolean;
+      /** 240s online turn timer: absolute server deadline for whoever must act now (null when the game is over). */
+      turnDeadlineMs?: number | null;
+      serverNowMs?: number;
+      turnDurationMs?: number;
+      /** Set on the snapshot produced by a turn-timer timeout so clients can announce it. */
+      timerNotice?: string;
     }
   | { type: 'error'; message: string }
   | { type: 'pong' };

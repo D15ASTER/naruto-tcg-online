@@ -16,7 +16,7 @@ import type { AiDifficulty } from '../../engine';
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
 import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
-import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession } from './lib/pvp';
+import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession, type PvpStateMsg } from './lib/pvp';
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
@@ -129,6 +129,33 @@ function eventText(e: GameEvent | undefined, you: PlayerId, oppName: string): st
   const who = e.player === you ? 'You' : e.player !== 'system' ? oppName : '';
   const name = e.type === 'set_support' ? '' : e.characterName ?? ''; // set Supports stay hidden
   return [who, verb, name].filter(Boolean).join(' ');
+}
+
+const TURN_LIMIT_MS = 240_000;
+
+/** Online PvP only: live 240s countdown for whoever must act, synced to the server clock (local 240s fallback until the Worker sends turnDeadlineMs). */
+function TurnClock({ msg, windowKey, mine, children }: { msg: PvpStateMsg; windowKey: string; mine: boolean; children: ReactNode }) {
+  const [, tick] = useState(0);
+  const seen = useRef({ msg, at: Date.now() });
+  if (seen.current.msg !== msg) seen.current = { msg, at: Date.now() };
+  const local = useRef({ key: '', deadline: 0 });
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 250); return () => clearInterval(id); }, []);
+  let left: number;
+  if (typeof msg.turnDeadlineMs === 'number' && typeof msg.serverNowMs === 'number') {
+    left = msg.turnDeadlineMs - msg.serverNowMs - (Date.now() - seen.current.at);
+  } else {
+    if (local.current.key !== windowKey) local.current = { key: windowKey, deadline: Date.now() + TURN_LIMIT_MS };
+    left = local.current.deadline - Date.now();
+  }
+  const sec = Math.max(0, Math.min(240, Math.ceil(left / 1000)));
+  const text = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  return (
+    <div className={'turn-clock' + (sec <= 30 ? ' urgent' : sec <= 60 ? ' warn' : '') + (mine ? ' mine' : '')} role="timer" aria-label={'Time left ' + text}>
+      <b>{text}</b>
+      {msg.timerNotice && <small className="turn-notice">{msg.timerNotice}</small>}
+      <div className="turn-sub">{children}</div>
+    </div>
+  );
 }
 
 function Card({ id, className = '', onClick, style, back, backSrc, src, skin, chromeOverride, children }:
@@ -646,7 +673,7 @@ export function App() {
 
         <section className={'center ' + (s.activePlayer === YOU ? 'mine' : 'theirs')} aria-live="polite">
           <div className="center-leader opp">{leaderOf(AI)}{lifeOf(AI)}</div>
-          {!targeting && !fxOn && !exOn && (atk || s.chain.length > 0) ? (
+          {(() => { const mid = !targeting && !fxOn && !exOn && (atk || s.chain.length > 0) ? (
             <div className="chain">
               {atk && <span className="atk">{nameOfUid(s, atk.attackerUid)} → {atk.targetKind === 'leader' ? 'Leader' : nameOfUid(s, atk.targetUid!)}</span>}
               {s.chain.map((l, i) => <img key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
@@ -659,7 +686,10 @@ export function App() {
               : s.pendingChoice?.player === YOU ? 'Choose a card'
               : s.activePlayer === YOU ? 'Your turn' : oppName + "'s turn",
             !targeting && !fxOn && !exOn && s.phase,
-          ].filter(Boolean).join(' · '))}</span>}
+          ].filter(Boolean).join(' · '))}</span>;
+            return isPvp && !s.winner ? <TurnClock msg={pvp.stateMsg!} mine={decider === YOU}
+              windowKey={[s.turn, s.activePlayer, decider, s.step, s.awaitingMulligan, !!s.rps, s.pendingChoice?.player].join('|')}>{mid}</TurnClock> : mid;
+          })()}
           <div className="center-leader you">{lifeOf(YOU)}{leaderOf(YOU)}</div>
         </section>
 
@@ -922,6 +952,7 @@ export function App() {
           const winEv = s.events.find((e) => e.type === 'win');
           const reason = winEv?.detail === 'resign' ? (s.winner === YOU ? oppName + ' resigned' : 'You resigned')
             : winEv?.detail === 'disconnect' ? oppName + ' disconnected'
+            : winEv?.detail === 'timeout' ? (s.winner === YOU ? oppName + ' ran out of time twice' : 'You ran out of time twice')
             : s.winReason === 'deck_out' ? 'Deck out' : s.winReason === 'self_damage' ? 'Self damage' : 'Leader Life reached 0';
           return (
             <div className="scrim">

@@ -9,6 +9,8 @@ import { redactStateForSeat } from './sanitize';
 
 export const RECONNECT_GRACE_MS = 60_000;
 export const RPS_TIMEOUT_MS = 20_000;
+/** Online PvP: whoever must act has at most 240s; timeout auto-acts for them, a 2nd consecutive timeout forfeits. */
+export const TURN_LIMIT_MS = 240_000;
 
 export interface SeatRecord {
   seat: Seat;
@@ -107,6 +109,10 @@ export class RoomEngine {
   private readonly firstFn: () => PlayerId;
   private readonly useRps: boolean;
   private rpsStartedAt: number | null = null;
+  private turnDeadlineMs: number | null = null;
+  private turnTimerKey: string | null = null;
+  private timeouts: Record<PlayerId, number> = { p1: 0, p2: 0 };
+  private timerNotice: string | null = null;
   private readonly onMatchEnd?: (result: CompletedMatchInput) => void;
 
   constructor(roomCode: string, opts: RoomEngineOptions = {}) {
@@ -217,6 +223,10 @@ export class RoomEngine {
     this.rematchVotes.clear();
     this.matchRecorded = false;
     this.rpsStartedAt = this.useRps ? Date.now() : null;
+    this.turnDeadlineMs = null;
+    this.turnTimerKey = null;
+    this.timeouts = { p1: 0, p2: 0 };
+    this.timerNotice = null;
     this.state = createGame({
       seed: this.seedFn(),
       format: s0.format,
@@ -275,6 +285,8 @@ export class RoomEngine {
       return { ok: false, error: 'Illegal action' };
     }
     this.state = applyAction(this.state, matched);
+    this.timeouts[player] = 0; // a real action breaks the consecutive-timeout streak
+    this.timerNotice = null;
     if (!this.state.rps) this.rpsStartedAt = null;
     else this.rpsStartedAt = Date.now();
     this.broadcastState();
@@ -363,8 +375,99 @@ export class RoomEngine {
     return true;
   }
 
+
+  /** Window the 240s clock belongs to: the active player's turn, or a separate window while someone else must respond. */
+  private timerKey(s: GameState): string | null {
+    if (s.winner) return null;
+    const d = deciderOf(s);
+    if (!d) return null;
+    if (s.rps) return 'rps:' + (s.rps.winner ? 'order:' + s.rps.winner : 'pick:' + d);
+    if (s.awaitingMulligan) return 'mulligan:' + s.awaitingMulligan;
+    const ownTurn = d === s.activePlayer && s.step !== 'counter' && !s.pendingChoice;
+    return ownTurn ? 'turn:' + s.turn + ':' + s.activePlayer : 'resp:' + s.turn + ':' + d;
+  }
+
+  private syncTurnTimer(now = Date.now()): void {
+    const key = this.state ? this.timerKey(this.state) : null;
+    if (key === this.turnTimerKey) return;
+    this.turnTimerKey = key;
+    if (key === null) { this.turnDeadlineMs = null; return; }
+    this.turnDeadlineMs = now + TURN_LIMIT_MS;
+  }
+
+  /** Earliest pending deadline (turn timer, RPS, disconnect grace) so the single DO alarm is never overwritten by a later one. */
+  nextAlarmAt(): number | null {
+    const s = this.state;
+    if (!s || s.winner) return null;
+    const times: number[] = [];
+    if (this.turnDeadlineMs !== null) times.push(this.turnDeadlineMs);
+    if (s.rps && this.rpsStartedAt !== null) times.push(this.rpsStartedAt + RPS_TIMEOUT_MS);
+    for (const seat of [0, 1] as const) {
+      const rec = this.seats[seat];
+      if (rec && !rec.connected && rec.disconnectedAt !== null) times.push(rec.disconnectedAt + RECONNECT_GRACE_MS);
+    }
+    return times.length ? Math.min(...times) + 250 : null;
+  }
+
+  private autoActionFor(s: GameState, p: PlayerId): Action | null {
+    if (s.rps) {
+      if (s.rps.winner) return s.rps.winner === p ? { type: 'CHOOSE_TURN_ORDER', player: p, first: p } : null;
+      return s.rps.picks[p] ? null : { type: 'RPS_PICK', player: p, choice: 'rock' };
+    }
+    if (s.pendingChoice) {
+      if (s.pendingChoice.player !== p) return null;
+      const first = s.pendingChoice.options[0];
+      return { type: 'RESOLVE_CHOICE', player: p, key: s.pendingChoice.cancellable || !first ? null : first.key };
+    }
+    if (s.awaitingMulligan) return s.awaitingMulligan === p ? { type: 'MULLIGAN', player: p, keep: true } : null;
+    if (s.step === 'counter') return s.priority === p ? { type: 'PASS', player: p } : null;
+    if (s.activePlayer === p && s.phase === 'main') return { type: 'END_TURN', player: p };
+    return getLegalActions(s, p)[0] ?? null;
+  }
+
+  /** AFK deterrent: when the 240s clock runs out, auto-act for whoever must act; their 2nd consecutive timeout forfeits. */
+  checkTurnTimeout(now = Date.now()): boolean {
+    if (!this.state || this.turnDeadlineMs === null || now < this.turnDeadlineMs) return false;
+    const stalled = deciderOf(this.state);
+    if (!stalled) { this.syncTurnTimer(now); return false; }
+    this.timeouts[stalled] += 1;
+    const name = this.seats[playerToSeat(stalled)]?.name ?? 'A player';
+    if (this.timeouts[stalled] >= 2) {
+      const winner = opponentOf(stalled);
+      const nextSeq = this.state.eventSeq + 1;
+      this.state = {
+        ...this.state,
+        winner,
+        winReason: 'life',
+        eventSeq: nextSeq,
+        events: [{ seq: nextSeq, turn: this.state.turn, type: 'win', player: winner, detail: 'timeout' }],
+      };
+      this.timerNotice = name + ' ran out of time twice in a row and forfeited';
+    } else {
+      for (let i = 0; i < 40 && this.state && !this.state.winner; i++) {
+        if (deciderOf(this.state) !== stalled) break;
+        const a = this.autoActionFor(this.state, stalled);
+        if (!a) break;
+        const wasOwnTurn = !this.state.rps && !this.state.awaitingMulligan && this.state.activePlayer === stalled;
+        const prevTurn = this.state.turn;
+        this.state = applyAction(this.state, a);
+        if (!wasOwnTurn) break; // response / mulligan / RPS: one auto-action hands control back
+        if (this.state.turn !== prevTurn || this.state.activePlayer !== stalled) break;
+      }
+      this.timerNotice = name + ' ran out of time (4:00) — auto-played for them';
+    }
+    if (this.state && !this.state.rps) this.rpsStartedAt = null;
+    this.turnTimerKey = ''; // force a fresh 240s window for whoever acts next
+    this.syncTurnTimer(now);
+    this.broadcastState();
+    if (this.state?.winner) this.notifyMatchEnd(this.timeouts[stalled] >= 2 ? 'timeout' : (this.state.winReason ?? 'win'));
+    return true;
+  }
+
   private broadcastState(): void {
     if (!this.state) return;
+    this.syncTurnTimer();
+    const now = Date.now();
     const decider = deciderOf(this.state);
     const simultaneousRps = Boolean(this.state.rps && !this.state.rps.winner);
     for (const seat of [0, 1] as const) {
@@ -386,6 +489,10 @@ export class RoomEngine {
         opponentConnected: opp?.connected ?? false,
         rematchVotes: this.rematchVotes.size,
         yourRematchVote: this.rematchVotes.has(seat),
+        turnDeadlineMs: this.turnDeadlineMs,
+        serverNowMs: now,
+        turnDurationMs: TURN_LIMIT_MS,
+        ...(this.timerNotice ? { timerNotice: this.timerNotice } : {}),
       });
     }
   }
@@ -450,7 +557,7 @@ export class RoomDO {
         });
         if (res.ok) {
           this.socketSeat.set(server, res.seat);
-          if (this.engine!.getState()?.rps) void this.doState.storage?.setAlarm?.(Date.now() + RPS_TIMEOUT_MS + 500);
+          this.scheduleAlarm();
         }
         return;
       }
@@ -463,6 +570,8 @@ export class RoomDO {
       if (msg.type === 'action') this.engine!.handleAction(seat, msg.action);
       else if (msg.type === 'resign') this.engine!.handleResign(seat);
       else if (msg.type === 'rematch') this.engine!.handleRematch(seat);
+      else return;
+      this.scheduleAlarm();
     });
 
     const onClose = () => {
@@ -470,7 +579,7 @@ export class RoomDO {
       this.socketSeat.delete(server);
       if (seat !== undefined && this.engine) {
         this.engine.handleDisconnect(seat);
-        void this.doState.storage?.setAlarm?.(Date.now() + RECONNECT_GRACE_MS + 1000);
+        this.scheduleAlarm();
       }
     };
     server.addEventListener('close', onClose);
@@ -480,8 +589,16 @@ export class RoomDO {
   }
 
   async alarm(): Promise<void> {
-    this.engine?.checkRpsTimeout(Date.now());
-    this.engine?.checkDisconnectTimeout(Date.now());
+    const now = Date.now();
+    this.engine?.checkRpsTimeout(now);
+    this.engine?.checkDisconnectTimeout(now);
+    this.engine?.checkTurnTimeout(now);
+    this.scheduleAlarm();
+  }
+
+  private scheduleAlarm(): void {
+    const at = this.engine?.nextAlarmAt();
+    if (at != null) void this.doState.storage?.setAlarm?.(at);
   }
 }
 
