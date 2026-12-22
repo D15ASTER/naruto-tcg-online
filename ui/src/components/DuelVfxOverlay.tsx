@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { characterDamage, type GameState, type PlayerId } from '../../../engine';
 import { getCard } from '../../../data/cards';
+import { getCutInCrop, cutInCropStyle } from '../lib/art';
 import '../duel-vfx.css';
 
-export type CutIn = { key: number; word: string; art: string; color: string; mine: boolean };
+export type CutIn = { key: number; word: string; art: string; artId: string; color: string; mine: boolean };
 type Lobe = { a: number; r: number; peak: number };
 type Puff = { a: number; d: number; r: number; delay: number; rot: number; spin: number; lobes: Lobe[]; layer: 0 | 1 | 2; swirl: number };
 type Mote = { a: number; v: number; r: number; drift: number };
@@ -150,7 +151,7 @@ function drawBurst(c: CanvasRenderingContext2D, b: Burst, t: number) {
 }
 
 export function DuelVfxOverlay({ s, you, reduced, artFor }:
-  { s: GameState; you: PlayerId; reduced: boolean; artFor: (cardId: string, owner: PlayerId) => string }) {
+  { s: GameState; you: PlayerId; reduced: boolean; artFor: (cardId: string, owner: PlayerId) => { src: string; artId: string } }) {
   const [cut, setCut] = useState<CutIn | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const bursts = useRef<Burst[]>([]);
@@ -195,7 +196,7 @@ export function DuelVfxOverlay({ s, you, reduced, artFor }:
           if (dmg >= s.players[pa.attacker === 'p1' ? 'p2' : 'p1'].life) word = 'FINAL ATTACK';
         }
       }
-      if (word) next = { key: e.seq, word, art: artFor(e.cardId, e.player), color: getCard(e.cardId)?.color ?? 'none', mine: e.player === you };
+      if (word) next = { key: e.seq, word, art: artFor(e.cardId, e.player).src, artId: artFor(e.cardId, e.player).artId, color: getCard(e.cardId)?.color ?? 'none', mine: e.player === you };
     }
     if (next) setCut(next);
   }, [s, reduced]);
@@ -220,7 +221,7 @@ export function DuelVfxOverlay({ s, you, reduced, artFor }:
     <canvas ref={canvas} className="smoke-canvas" aria-hidden="true" />
     {cut && !reduced && (
       <div key={cut.key} className={'cutin cutin-' + cut.color + (cut.mine ? '' : ' theirs')} aria-hidden="true">
-        <img src={cut.art} alt="" draggable={false} />
+        <img src={cut.art} alt="" draggable={false} style={cutInCropStyle(getCutInCrop(cut.artId))} />
         <b>{cut.word}</b>
       </div>
     )}

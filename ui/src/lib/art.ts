@@ -1,4 +1,5 @@
 import jfN003 from '../assets/cards/N-003-JF27.webp';
+import type React from 'react';
 import jfN014 from '../assets/cards/N-014-JF27.webp';
 import jfN005 from '../assets/cards/N-005-JF27.webp';
 import jfN022 from '../assets/cards/N-022-JF27.webp';
@@ -418,3 +419,23 @@ export const PLAYMATS = [
 export const getRainbowRareIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId + '__rainbow').map((a) => a.id);
 export const hasRainbowRare = (artId: string): boolean => !!artId && getRainbowRareIds(artId).length > 0;
 export const RAINBOW_MARKER_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+/** Per-artwork cut-in crop, stored as a holo_mask marker asset named `<artId>__ci__<x>_<y>_<zoom>` (no Worker change; name max 48 chars). */
+export interface CutInCrop { x: number; y: number; zoom: number }
+export const CUTIN_DEFAULT: CutInCrop = { x: 50, y: 22, zoom: 100 };
+const CI_RE = /^(.+)__ci__(\d{1,3})_(\d{1,3})_(\d{1,3})$/;
+const cutInRecords = (artId: string) => customAssets.filter((a) => a.kind === 'holo_mask' && CI_RE.exec(a.name)?.[1] === artId);
+export const getSavedCutInIds = (artId: string): string[] => cutInRecords(artId).map((a) => a.id);
+export const cutInName = (artId: string, c: CutInCrop) => `${artId}__ci__${Math.round(c.x)}_${Math.round(c.y)}_${Math.round(c.zoom)}`;
+export function getCutInCrop(artId: string): CutInCrop | null {
+  if (!artId) return null;
+  const keys = [artId, ...(isGoldHoloId(artId) ? [artId.slice(0, -5)] : []), ...(artId.endsWith('-JF27') ? [artId.slice(0, -5)] : [])];
+  for (const key of keys) {
+    const best = cutInRecords(key).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0];
+    if (best) { const m = CI_RE.exec(best.name)!; return { x: +m[2], y: +m[3], zoom: +m[4] }; }
+  }
+  return null;
+}
+/** Framing shared by the in-game cut-in and the Admin preview (CSS vars read by .cutin img). */
+export const cutInCropStyle = (c: CutInCrop | null): React.CSSProperties | undefined =>
+  c ? ({ '--ci-x': c.x + '%', '--ci-y': c.y + '%', '--ci-z': c.zoom / 100 } as React.CSSProperties) : undefined;

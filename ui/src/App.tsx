@@ -826,7 +826,7 @@ export function App() {
         {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
         {isPvp && !pvp.stateMsg!.opponentConnected && !s.winner && <div className="pvp-pill" role="status">{oppLabel(oppName + ' reconnecting…')}</div>}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
-        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} artFor={(id, owner) => skinProps(id, owner).src ?? artOf(id) ?? ''} />
+        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'slash' ? <div key={c.key} className="bvfx bvfx-slash" aria-hidden="true"><i /></div>
           : c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
