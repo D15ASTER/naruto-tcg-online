@@ -44,8 +44,20 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
   useEffect(() => {
     if (!enabled || !maskUrl || invertedMasks.has(maskUrl)) return;
     let alive = true;
-    (async () => {
-      try {
+    let job = invertedPending.get(maskUrl);
+    if (!job) {
+      job = buildInvertedMask(maskUrl);
+      invertedPending.set(maskUrl, job);
+    }
+    job.then(() => { if (alive) bump((n) => n + 1); }, () => {});
+    return () => { alive = false; };
+  }, [maskUrl, enabled]);
+  return enabled && maskUrl ? invertedMasks.get(maskUrl) : undefined;
+}
+
+const invertedPending = new Map<string, Promise<void>>();
+async function buildInvertedMask(maskUrl: string): Promise<void> {
+  try {
         let src = maskUrl;
         if (/^https?:/i.test(maskUrl)) { // fetch as blob so cross-origin API masks never taint the canvas
           const res = await fetch(maskUrl, { mode: 'cors' });
@@ -59,23 +71,26 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
         const px = ctx.getImageData(0, 0, c.width, c.height), d = px.data;
         for (let i = 0; i < d.length; i += 4) { d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = 255 - d[i + 3]; }
         ctx.putImageData(px, 0, 0);
-        invertedMasks.set(maskUrl, c.toDataURL('image/png'));
-        if (alive) bump((n) => n + 1);
-      } catch { /* leave secondary gloss hidden rather than unmasked */ }
-    })();
-    return () => { alive = false; };
-  }, [maskUrl, enabled]);
-  return enabled && maskUrl ? invertedMasks.get(maskUrl) : undefined;
+        const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png')); // blob URL: cheap for iOS to decode vs base64
+        invertedMasks.set(maskUrl, blob ? URL.createObjectURL(blob) : c.toDataURL('image/png'));
+  } catch { /* leave secondary gloss hidden rather than unmasked */ }
+  finally { invertedPending.delete(maskUrl); }
 }
 
-function useUnifiedEmbossUrl(embossUrl: string | undefined, maskUrl: string | undefined, borderMaskUrl: string | undefined): string | undefined {
+function useUnifiedEmbossUrl(embossUrl: string | undefined, maskUrl: string | undefined, borderMaskUrl: string | undefined, defer: boolean): string | undefined {
   const [, bump] = useState(0);
   useEffect(() => {
     if (!embossUrl || getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl)) return;
     let alive = true;
-    void buildUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl).then(() => { if (alive) bump((n) => n + 1); }).catch(() => {});
-    return () => { alive = false; };
-  }, [embossUrl, maskUrl, borderMaskUrl]);
+    const run = () => { void buildUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl).then(() => { if (alive) bump((n) => n + 1); }).catch(() => {}); };
+    // Grid thumbnails: wait for idle so opening a gallery doesn't run dozens of canvas composites at once (plain emboss shows meanwhile).
+    let cancelIdle = () => {};
+    if (defer && !getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl)) {
+      if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(run, { timeout: 1500 }); cancelIdle = () => cancelIdleCallback(id); }
+      else { const id = setTimeout(run, 200); cancelIdle = () => clearTimeout(id); }
+    } else run();
+    return () => { alive = false; cancelIdle(); };
+  }, [embossUrl, maskUrl, borderMaskUrl, defer]);
   return embossUrl ? getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl) : undefined;
 }
 
@@ -131,7 +146,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   const foilOn = gold || !!chromeColorway || tier !== 'common';
   const finishExcludedOnly = !!maskUrl && foilOn;
   const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl);
-  const unifiedEmbossUrl = useUnifiedEmbossUrl(embossUrl, maskUrl, borderFoil?.maskUrl);
+  const unifiedEmbossUrl = useUnifiedEmbossUrl(embossUrl, maskUrl, borderFoil?.maskUrl, !active);
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);

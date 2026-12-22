@@ -690,7 +690,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
     <div className="hm-gallery" role="radiogroup" aria-label={label}>
       {ids.map((id) => (
         <button type="button" role="radio" aria-checked={isOn(id)} key={id} className={'hm-pick ' + (isOn(id) ? 'on' : '')} onClick={() => onPick(id)}>
-          <span className={'card' + (label === 'Card sleeves' && id !== 'none' ? ' sleeved' : '')}><img src={src(id)} alt="" loading="lazy" /></span>
+          <span className={'card' + (label === 'Card sleeves' && id !== 'none' ? ' sleeved' : '')}><img src={src(id)} alt="" loading="lazy" decoding="async" /></span>
           <small>{name(id)}{isOn(id) ? ' · Equipped' : ''}</small>
         </button>
       ))}
@@ -765,7 +765,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
             const locked = (!altLeadersOk && ALT_LEADER_SKINS.includes(id)) || (!goldLeadersOk && isGoldHoloId(id));
             return (
             <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} onClick={() => { if (locked) { setRefPreview(id); return; } set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } }); }}>
-              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" /></NarutoHoloCard>{locked && <i className="cs-lock">{isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
+              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>{locked && <i className="cs-lock">{isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
               <small>{label}{sel === id ? ' · Equipped' : ''}</small>
             </button>
             );
@@ -867,7 +867,7 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
     const holo = tier;
     return (
       <button type="button" key={key} className={'card ' + (isFoil(shownCard) ? 'foil' : '') + (holo ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(shownCard, shownArt)} aria-label={(getCardDisplayName(shownCard) ?? key) + (isJf ? " Jump Festa '27" : tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
-        <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" loading="lazy" /></NarutoHoloCard>
+        <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>
       </button>
     );
   };

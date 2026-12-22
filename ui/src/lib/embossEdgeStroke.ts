@@ -88,6 +88,16 @@ export async function buildUnifiedEmboss(embossUrl: string, maskUrl?: string, bo
   const key = `${embossUrl}|${maskUrl ?? ''}|${borderMaskUrl ?? ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  const running = pending.get(key);
+  if (running) return running;
+  const job = build(embossUrl, maskUrl, borderMaskUrl, key).finally(() => pending.delete(key));
+  pending.set(key, job);
+  return job;
+}
+
+const pending = new Map<string, Promise<string>>();
+
+async function build(embossUrl: string, maskUrl: string | undefined, borderMaskUrl: string | undefined, key: string): Promise<string> {
 
   const W = 630;
   const H = 880;
@@ -173,8 +183,10 @@ export async function buildUnifiedEmboss(embossUrl: string, maskUrl?: string, bo
   }
   octx.putImageData(imgData, 0, 0);
 
-  const webp = out.toDataURL('image/webp', 0.92);
-  const url = webp.startsWith('data:image/webp') ? webp : out.toDataURL('image/png');
+  // Blob URLs instead of huge base64 data URLs: iOS Safari re-parses/decodes big data: mask-images slowly.
+  const blob = await new Promise<Blob | null>((ok) => out.toBlob(ok, 'image/webp', 0.92));
+  const url = blob && blob.type === 'image/webp' ? URL.createObjectURL(blob)
+    : await new Promise<string>((ok) => out.toBlob((b) => ok(b ? URL.createObjectURL(b) : out.toDataURL('image/png')), 'image/png'));
   if (cache.size >= MAX_CACHE) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
