@@ -135,8 +135,16 @@ async function build(embossUrl: string, maskUrl: string | undefined, borderMaskU
         if (md[i + 3] >= 128) { mBin[p] = 1; hasOne = true; }
         else { hasZero = true; }
       }
+      // Clip emboss plate strictly to the holo mask so it never bleeds over the excluded cutout
+      for (let i = 0, p = 0; i < md.length; i += 4, p++) {
+        if (alphaOut[p] > 0) alphaOut[p] = Math.round((alphaOut[p] * md[i + 3]) / 255);
+      }
       if (hasZero && hasOne) {
-        stampBoundaryStroke(mBin, W, H, 0, radius, peakAlpha, alphaOut);
+        const rim = new Uint8Array(W * H);
+        stampBoundaryStroke(mBin, W, H, 1, radius, peakAlpha, rim);
+        for (let p = 0; p < rim.length; p++) {
+          if (mBin[p] === 1 && rim[p] > alphaOut[p]) alphaOut[p] = rim[p];
+        }
       }
     } catch { /* ignore mask load error */ }
   }

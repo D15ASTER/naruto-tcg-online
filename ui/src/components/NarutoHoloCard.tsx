@@ -160,7 +160,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   // Studio previews pass override props; emboss placement sets active=false but still needs the full baked layers.
   const fullLayers = !!active || [maskOverrideUrl, embossOverrideUrl, glossOverride, baseFinishOverride, borderFoilOverride].some((v) => v !== undefined);
   const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl && fullLayers);
-  const unifiedEmbossUrl = useUnifiedEmbossUrl(embossUrl, maskUrl, borderFoil?.maskUrl, !fullLayers);
+  const unifiedEmbossUrl = useUnifiedEmbossUrl(embossUrl, maskUrl, borderFoil?.maskUrl, false);
   const artBorderUrl = borderFoil && borderFoil.color !== 'none' ? borderFoil.maskUrl : undefined;
   const bakedArtMaskUrl = useArtMaskMinusBorder(maskUrl, artBorderUrl, !fullLayers);
   const rect = useRef<DOMRect | null>(null);
@@ -255,6 +255,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
             </>
           );
         }
+        if (maskUrl) return null; // wait for unifiedEmbossUrl so raw emboss never clips through the holo mask
         const emMask = borderFoil ? `url("${embossUrl}"), url("${borderFoil.maskUrl}")` : `url("${embossUrl}")`;
         const emStyle = { WebkitMaskImage: emMask, maskImage: emMask };
         const cut = borderFoil ? ' card__emboss--cut-border' : '';

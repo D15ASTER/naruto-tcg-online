@@ -103,7 +103,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     if (e) { initialDone.current = true; setSel(e); }
   }, [initialArtId, entries]);
   const [tool, setTool] = useState<Tool>('cut');
-  const [embossOpts, setEmbossOpts] = useState<EmbossOptions>({ style: 'mew-dual', density: 5, angle: 35, warp: 4, seed: 42, zone: 'both' });
+  const [embossOpts, setEmbossOpts] = useState<EmbossOptions>({ style: 'mew-dual', density: 5, angle: 35, warp: 4, seed: 42, zone: 'holo' });
   const [embossUrl, setEmbossUrl] = useState<string | null>(null);
   const [embossDirty, setEmbossDirty] = useState(false);
   const [customPlace, setCustomPlace] = useState(false);
