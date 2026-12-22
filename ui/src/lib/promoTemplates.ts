@@ -82,23 +82,23 @@ export const PROMO_TEMPLATES: PromoTemplate[] = [
   {
     id: 'bg-3-red-vs-blue-duel',
     label: 'Red vs Blue',
-    swatch: 'linear-gradient(135deg, #6e1539 0%, #0e0b11 50%, #064e63 100%)',
+    swatch: 'linear-gradient(135deg, #8b0014 0%, #10090d 50%, #00586e 100%)',
     isLight: false,
     stageBg:
-      'radial-gradient(70% 60% at 15% 42%, rgba(227,59,122,.28), transparent 68%), radial-gradient(70% 60% at 85% 42%, rgba(1,206,235,.26), transparent 68%), radial-gradient(90% 40% at 50% 100%, rgba(235,97,1,.14), transparent 65%), linear-gradient(135deg, #1a0910 0%, #0e0b11 50%, #07141d 100%)',
+      'radial-gradient(72% 62% at 14% 42%, rgba(224,0,32,.40), transparent 68%), radial-gradient(72% 62% at 86% 42%, rgba(0,192,224,.36), transparent 68%), linear-gradient(135deg, #2b0007 0%, #10090d 50%, #00232e 100%)',
     hasFrame: true,
-    frameBorder: 'rgba(255,255,255,.11)',
+    frameBorder: 'rgba(255,255,255,.12)',
     frameWidth: 1,
     logoTop: 36,
     logoWidth: 320,
     logoFilter: 'drop-shadow(0 6px 20px rgba(0,0,0,.55))',
-    sideColor: 'rgba(255,246,236,.42)',
+    sideColor: 'rgba(255,246,236,.44)',
     xBadgeLeft: 52,
-    xBadgeColor: '#e2d9d0',
-    xSvgFill: '#fff6ec',
+    xBadgeColor: '#eef2f6',
+    xSvgFill: '#ffffff',
     legalRight: 52,
     legalBottom: 36,
-    legalColor: '#8f96a3',
+    legalColor: '#9aa3b0',
   },
   {
     id: 'bg-4-gold-holo-prestige',
@@ -125,44 +125,44 @@ export const PROMO_TEMPLATES: PromoTemplate[] = [
   {
     id: 'bg-5-crimson-ember',
     label: 'Card Red',
-    swatch: 'linear-gradient(180deg, #7d193d, #2a0814)',
+    swatch: 'linear-gradient(180deg, #8b0014, #2e0006)',
     isLight: false,
     stageBg:
-      'radial-gradient(95% 55% at 50% 18%, rgba(227,59,122,.42), transparent 64%), radial-gradient(95% 55% at 50% 92%, rgba(198,53,66,.40), transparent 64%), linear-gradient(180deg, #4b1025 0%, #2a0814 50%, #19050c 100%)',
+      'radial-gradient(95% 55% at 50% 18%, rgba(224,0,32,.46), transparent 64%), radial-gradient(95% 55% at 50% 92%, rgba(216,0,24,.44), transparent 64%), linear-gradient(180deg, #52000c 0%, #2e0006 50%, #1a0004 100%)',
     hasFrame: true,
-    frameBorder: 'rgba(246,97,159,.30)',
+    frameBorder: 'rgba(240,48,64,.34)',
     frameWidth: 1.5,
     logoTop: 36,
     logoWidth: 320,
-    logoFilter: 'drop-shadow(0 6px 22px rgba(227,59,122,.45))',
-    sideColor: 'rgba(255,205,222,.55)',
+    logoFilter: 'drop-shadow(0 6px 22px rgba(224,0,32,.50))',
+    sideColor: 'rgba(255,212,216,.56)',
     xBadgeLeft: 52,
-    xBadgeColor: '#ffe2ec',
-    xSvgFill: '#f6619f',
+    xBadgeColor: '#ffe6e8',
+    xSvgFill: '#f03040',
     legalRight: 52,
     legalBottom: 36,
-    legalColor: '#d194aa',
+    legalColor: '#d9989e',
   },
   {
     id: 'bg-6-midnight-chakra',
     label: 'Card Blue',
-    swatch: 'linear-gradient(180deg, #0a6380, #04212e)',
+    swatch: 'linear-gradient(180deg, #006a85, #002733)',
     isLight: false,
     stageBg:
-      'radial-gradient(95% 55% at 50% 18%, rgba(1,206,235,.38), transparent 64%), radial-gradient(95% 55% at 50% 92%, rgba(0,175,216,.38), transparent 64%), linear-gradient(180deg, #06394c 0%, #04212e 50%, #03141d 100%)',
+      'radial-gradient(95% 55% at 50% 18%, rgba(0,208,232,.42), transparent 64%), radial-gradient(95% 55% at 50% 92%, rgba(0,168,208,.40), transparent 64%), linear-gradient(180deg, #004254 0%, #002733 50%, #00171f 100%)',
     hasFrame: true,
-    frameBorder: 'rgba(1,206,235,.32)',
+    frameBorder: 'rgba(0,208,232,.34)',
     frameWidth: 1.5,
     logoTop: 36,
     logoWidth: 320,
-    logoFilter: 'drop-shadow(0 6px 22px rgba(1,206,235,.42))',
-    sideColor: 'rgba(190,242,252,.55)',
+    logoFilter: 'drop-shadow(0 6px 22px rgba(0,192,224,.46))',
+    sideColor: 'rgba(194,244,255,.56)',
     xBadgeLeft: 52,
-    xBadgeColor: '#dff9ff',
-    xSvgFill: '#01ceeb',
+    xBadgeColor: '#e0faff',
+    xSvgFill: '#00d0e8',
     legalRight: 52,
     legalBottom: 36,
-    legalColor: '#86c5d6',
+    legalColor: '#86c8d8',
   },
   {
     id: 'bg-7-card-green',
@@ -325,24 +325,9 @@ export function drawPromoBackground(
       break;
     }
     case 'bg-3-red-vs-blue-duel': {
-      drawLinearStops(ctx, 0, 0, STAGE_W, STAGE_H, [[0, '#1a0910'], [0.5, '#0e0b11'], [1, '#07141d']]);
-      drawEllipticalRadial(ctx, STAGE_W * 0.15, STAGE_H * 0.42, STAGE_W * 0.7, STAGE_H * 0.6, 'rgba(227,59,122,0.28)', 0.68);
-      drawEllipticalRadial(ctx, STAGE_W * 0.85, STAGE_H * 0.42, STAGE_W * 0.7, STAGE_H * 0.6, 'rgba(1,206,235,0.26)', 0.68);
-      drawEllipticalRadial(ctx, STAGE_W * 0.5, STAGE_H, STAGE_W * 0.9, STAGE_H * 0.4, 'rgba(235,97,1,0.14)', 0.65);
-      ctx.save();
-      const slash = ctx.createLinearGradient(0, 0, 0, STAGE_H);
-      slash.addColorStop(0, 'rgba(255,77,61,0)');
-      slash.addColorStop(0.35, 'rgba(255,216,106,0.7)');
-      slash.addColorStop(0.7, 'rgba(1,206,235,0.6)');
-      slash.addColorStop(1, 'rgba(1,206,235,0)');
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = slash;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(650, 0);
-      ctx.lineTo(430, STAGE_H);
-      ctx.stroke();
-      ctx.restore();
+      drawLinearStops(ctx, 0, 0, STAGE_W, STAGE_H, [[0, '#2b0007'], [0.5, '#10090d'], [1, '#00232e']]);
+      drawEllipticalRadial(ctx, STAGE_W * 0.14, STAGE_H * 0.42, STAGE_W * 0.72, STAGE_H * 0.62, 'rgba(224,0,32,0.40)', 0.68);
+      drawEllipticalRadial(ctx, STAGE_W * 0.86, STAGE_H * 0.42, STAGE_W * 0.72, STAGE_H * 0.62, 'rgba(0,192,224,0.36)', 0.68);
       break;
     }
     case 'bg-4-gold-holo-prestige': {
@@ -359,29 +344,29 @@ export function drawPromoBackground(
       break;
     }
     case 'bg-5-crimson-ember': {
-      drawLinearStops(ctx, 0, 0, 0, STAGE_H, [[0, '#4b1025'], [0.5, '#2a0814'], [1, '#19050c']]);
-      drawEllipticalRadial(ctx, STAGE_W * 0.5, STAGE_H * 0.18, STAGE_W * 0.95, STAGE_H * 0.55, 'rgba(227,59,122,0.42)', 0.64);
-      drawEllipticalRadial(ctx, STAGE_W * 0.5, STAGE_H * 0.92, STAGE_W * 0.95, STAGE_H * 0.55, 'rgba(198,53,66,0.40)', 0.64);
+      drawLinearStops(ctx, 0, 0, 0, STAGE_H, [[0, '#52000c'], [0.5, '#2e0006'], [1, '#1a0004']]);
+      drawEllipticalRadial(ctx, STAGE_W * 0.5, STAGE_H * 0.18, STAGE_W * 0.95, STAGE_H * 0.55, 'rgba(224,0,32,0.46)', 0.64);
+      drawEllipticalRadial(ctx, STAGE_W * 0.5, STAGE_H * 0.92, STAGE_W * 0.95, STAGE_H * 0.55, 'rgba(216,0,24,0.44)', 0.64);
       ctx.save();
-      ctx.globalAlpha = 0.14;
-      ctx.fillStyle = '#e33b7a';
-      ctx.fill(new Path2D('M0 1020 L1080 720 L1080 1350 L0 1350 Z'));
       ctx.globalAlpha = 0.16;
-      ctx.fillStyle = '#c63542';
+      ctx.fillStyle = '#e00020';
+      ctx.fill(new Path2D('M0 1020 L1080 720 L1080 1350 L0 1350 Z'));
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = '#d80018';
       ctx.fill(new Path2D('M0 1150 L1080 920 L1080 1350 L0 1350 Z'));
       ctx.restore();
       break;
     }
     case 'bg-6-midnight-chakra': {
-      drawLinearStops(ctx, 0, 0, 0, STAGE_H, [[0, '#06394c'], [0.5, '#04212e'], [1, '#03141d']]);
-      drawEllipticalRadial(ctx, STAGE_W * 0.5, STAGE_H * 0.18, STAGE_W * 0.95, STAGE_H * 0.55, 'rgba(1,206,235,0.38)', 0.64);
-      drawEllipticalRadial(ctx, STAGE_W * 0.5, STAGE_H * 0.92, STAGE_W * 0.95, STAGE_H * 0.55, 'rgba(0,175,216,0.38)', 0.64);
+      drawLinearStops(ctx, 0, 0, 0, STAGE_H, [[0, '#004254'], [0.5, '#002733'], [1, '#00171f']]);
+      drawEllipticalRadial(ctx, STAGE_W * 0.5, STAGE_H * 0.18, STAGE_W * 0.95, STAGE_H * 0.55, 'rgba(0,208,232,0.42)', 0.64);
+      drawEllipticalRadial(ctx, STAGE_W * 0.5, STAGE_H * 0.92, STAGE_W * 0.95, STAGE_H * 0.55, 'rgba(0,168,208,0.40)', 0.64);
       ctx.save();
-      ctx.globalAlpha = 0.12;
-      ctx.fillStyle = '#01ceeb';
-      ctx.fill(new Path2D('M1080 680 L0 1060 L0 1350 L1080 1350 Z'));
       ctx.globalAlpha = 0.14;
-      ctx.fillStyle = '#00afd8';
+      ctx.fillStyle = '#00d0e8';
+      ctx.fill(new Path2D('M1080 680 L0 1060 L0 1350 L1080 1350 Z'));
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = '#00a8d0';
       ctx.fill(new Path2D('M1080 900 L0 1180 L0 1350 L1080 1350 Z'));
       ctx.restore();
       break;
