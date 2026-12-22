@@ -246,9 +246,8 @@ export function App() {
   }, [pvp.status, pvp.stateMsg, mode]);
   const oppCosmetics: Cosmetics | null = isPvp && pvp.stateMsg ? { ...DEFAULT_COSMETICS, ...pvp.stateMsg.opponentCosmetics, cardSkins: pvp.stateMsg.opponentCosmetics.cardSkins ?? {} } : null;
   const youPlaymat = cosmetics.playmat ?? 'leaf';
-  // Opponent half: PvP shows their synced playmat (older clients -> leaf); Solo bot picks by leader, falling back to Final Valley.
-  const botMat = ({ 'N-012': 'uchiha', 'ST03-001': 'sand', 'N-001': 'leaf' } as Record<string, string>)[s.players[AI].leaderId] ?? 'valley';
-  const oppPlaymat = isPvp ? (PLAYMATS.some((m) => m.id === oppCosmetics?.playmat) ? oppCosmetics!.playmat! : 'leaf') : botMat === youPlaymat ? (youPlaymat === 'valley' ? 'rain' : 'valley') : botMat;
+  // Opponent half: PvP shows their synced playmat (older clients/removed mats -> leaf); Solo bot uses the standard mat.
+  const oppPlaymat = isPvp ? (PLAYMATS.some((m) => m.id === oppCosmetics?.playmat) ? oppCosmetics!.playmat! : 'leaf') : 'leaf';
   const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics, s.ruleset) : oppCosmetics && owner === AI ? cardDisplayId(id, oppCosmetics, s.ruleset) : rulesetArtId(id, s.ruleset));
   const skinProps = (id: string, owner: PlayerId) => {
     const c = owner === YOU ? cosmetics : owner === AI ? oppCosmetics : null;

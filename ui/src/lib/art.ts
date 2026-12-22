@@ -294,7 +294,9 @@ export function loadCosmetics(): Cosmetics {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Cosmetics;
     // Unset or unknown sleeves become 'none' (official card backs); per-deck picks fall back to the global value.
-    if (saved.byDeck) saved.byDeck = Object.fromEntries(Object.entries(saved.byDeck).map(([k, d]) => [k, d.sleeve !== undefined && !isValidSleeveId(d.sleeve) ? { ...d, sleeve: undefined } : d]));
+    if (saved.byDeck) saved.byDeck = Object.fromEntries(Object.entries(saved.byDeck).map(([k, d]) => [k, { ...d,
+      sleeve: d.sleeve !== undefined && !isValidSleeveId(d.sleeve) ? undefined : d.sleeve,
+      playmat: d.playmat !== undefined && !PLAYMATS.some((m) => m.id === d.playmat) ? undefined : d.playmat }]));
     const raw = { ...DEFAULT_COSMETICS, ...saved, sleeve: isValidSleeveId(saved.sleeve) ? saved.sleeve : 'none' } as Cosmetics;
     const cleanSkins: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw.cardSkins ?? {})) if (CARD_SKIN_OPTIONS[k]?.includes(v)) cleanSkins[k] = v;
@@ -409,16 +411,7 @@ export const leaderSkin = (leaderId: string, c: Cosmetics) => (getCard(leaderId)
 
 /** Battlefield playmats (pure CSS surfaces; styles live in styles.css under [data-playmat]). */
 export const PLAYMATS = [
-  { id: 'leaf', name: 'Hidden Leaf · Sunset', sub: 'Golden hour · Konoha rooftops & Hokage Rock' },
-  { id: 'washi', name: 'Shinobi Washi Scroll', sub: 'Bright daylight · Japanese paper & sumi-e ink' },
-  { id: 'sand', name: 'Chunin Exams Arena', sub: 'Sunlit sandstone · Packed earth & bronze' },
-  { id: 'valley', name: 'Final Valley', sub: 'Misty canyon · Waterfall slate & rain' },
-  { id: 'uchiha', name: 'Uchiha Blood Moon', sub: 'Crimson moonlight · Charcoal stone & tomoe' },
-  { id: 'akatsuki', name: 'Akatsuki', sub: 'Pure black · Akatsuki cloud monogram' },
-  { id: 'seal', name: 'Tailed Beast Chamber', sub: 'Flooded stone · Glowing Eight Trigrams seal' },
-  { id: 'ichiraku', name: 'Ichiraku Counter', sub: 'Warm cedar wood · Lacquer & ramen steam' },
-  { id: 'rain', name: 'Hidden Rain Village', sub: 'Amegakure steel · Wet slate & rain' },
-  { id: 'hokage-gold', name: '24K Hokage Lacquer', sub: 'Obsidian urushi · Brushed gold-leaf filigree' },
+  { id: 'leaf', name: 'Standard', sub: 'Default battlefield' },
 ];
 
 /** Rainbow Rare holo choice. The server gloss whitelist rejects new keys, so it is saved as a tiny holo_mask marker asset named artId + '__rainbow' (no Worker change). */
