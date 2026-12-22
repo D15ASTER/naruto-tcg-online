@@ -1,5 +1,6 @@
 // Public site config/assets hydration, match persistence, and Admin Portal API (/api/admin/*).
 import { authenticateRequest, computeEloDelta, ensureWinRewardColumns, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
+import { handleAdminEvents } from './events';
 import type { CfD1Database, Env } from './cf-types';
 import type { Format } from '../../engine/types';
 import { getCard } from '../../data/cards';
@@ -476,6 +477,10 @@ export async function handleAdminRequest(
 
   const url = new URL(request.url);
   const method = request.method;
+
+  // Create & Manage Events (draft queue + one-way Send Live).
+  const eventsRes = await handleAdminEvents(request, env, pathname);
+  if (eventsRes) return eventsRes;
 
   // GET /api/admin/stats
   if (method === 'GET' && pathname === '/api/admin/stats') {

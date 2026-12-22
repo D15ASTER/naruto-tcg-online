@@ -94,3 +94,22 @@ CREATE TABLE IF NOT EXISTS custom_cards (
         created_by TEXT,
         created_at TEXT NOT NULL
       );
+
+-- Admin-created cosmetic reward events (Create & Manage Events). Drafts are saved until the admin sends them live (one-way).
+CREATE TABLE IF NOT EXISTS events (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        reward_type TEXT NOT NULL,
+        reward_id TEXT NOT NULL,
+        reward_label TEXT NOT NULL,
+        condition_type TEXT NOT NULL,
+        condition_target INTEGER NOT NULL DEFAULT 0,
+        starts_at TEXT,
+        ends_at TEXT,
+        show_popup INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'draft',
+        pushed_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );

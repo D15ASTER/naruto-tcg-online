@@ -9,6 +9,8 @@ import { chaseTier, chaseFoil } from './RarityDemo';
 import { NarutoHoloCard } from './components/NarutoHoloCard';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
+import { EventRewardModal, eventLaunchKey, eventUnlockKey } from './components/EventRewardModal';
+import { evaluateEventProgress, getLiveEvents, getLockedEventRewards, loadLiveEvents, rewardKey, subscribeEvents, type GameEvent, type LockedReward } from './lib/events';
 import { WinRewardModal, winRewardLaunchKey, winRewardSeenKey, type WinRewardId } from './components/WinRewardModal';
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 import { apiFetch, deleteAccount, fetchCurrentUser, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, copyText, inviteLink, type AuthUser } from './lib/auth';
@@ -128,6 +130,24 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   useEffect(() => {
     if (unseenReward && view === 'main' && modal === null && !showAdmin && !winReward && tutorialDone()) { setWinRewardLaunch(unseenReward.launch); setWinReward(unseenReward.id); }
   }, [unseenKey, view, modal, showAdmin, winReward]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Admin-created events: auto-show one unseen pop-up (unlock celebration first, then launch announcement), after the intro/win-reward pop-ups.
+  const [liveEvents, setLiveEventsState] = useState<GameEvent[]>(getLiveEvents);
+  useEffect(() => { const off = subscribeEvents(() => setLiveEventsState(getLiveEvents())); void loadLiveEvents(); return off; }, []);
+  const [eventPopup, setEventPopup] = useState<{ ev: GameEvent; unlock: boolean } | null>(null);
+  const eventUserKey = authUser?.id ?? 'guest';
+  const unseenEvent = ((): { ev: GameEvent; unlock: boolean } | null => {
+    const seen = (k: string) => { try { return Boolean(localStorage.getItem(k)); } catch { return true; } };
+    const pool = liveEvents.filter((ev) => ev.showPopup && evaluateEventProgress(ev, authUser).active);
+    const unlock = pool.find((ev) => authUser && evaluateEventProgress(ev, authUser).earned && !seen(eventUnlockKey(ev.id, eventUserKey)));
+    if (unlock) return { ev: unlock, unlock: true };
+    const launch = pool.find((ev) => !seen(eventLaunchKey(ev.id, eventUserKey)));
+    return launch ? { ev: launch, unlock: false } : null;
+  })();
+  const unseenEventKey = unseenEvent ? unseenEvent.ev.id + unseenEvent.unlock : '';
+  useEffect(() => {
+    if (unseenEvent && view === 'main' && modal === null && !showAdmin && !winReward && !eventPopup && tutorialDone()) setEventPopup(unseenEvent);
+  }, [unseenEventKey, view, modal, showAdmin, winReward]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Refresh win counts when returning from an Online PvP match.
   const wasPvp = useRef(false);
@@ -358,6 +378,15 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <button type="button" className="btn primary" style={{ marginTop: 6 }} onClick={() => { markWelcomeSeen(); setModal(null); }}>Let’s Play</button>
           </div>
         </div>
+      )}
+      {eventPopup && !winReward && (
+        <EventRewardModal event={eventPopup.ev} authUser={authUser} reward={eventPopup.unlock} onClose={() => {
+          try {
+            localStorage.setItem(eventLaunchKey(eventPopup.ev.id, eventUserKey), '1');
+            if (eventPopup.unlock || evaluateEventProgress(eventPopup.ev, authUser).earned) localStorage.setItem(eventUnlockKey(eventPopup.ev.id, eventUserKey), '1');
+          } catch { /* ignore */ }
+          setEventPopup(null);
+        }} />
       )}
       {modal === 'refPromo' && authUser && (
         <ReferralPreviewModal authUser={authUser} firstLogin onClose={markRefPromoSeen} />
@@ -766,6 +795,12 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
   const [inviteCopied, setInviteCopied] = useState(false);
   const [refPreview, setRefPreview] = useState<string | null>(null);
   const [winPreview, setWinPreview] = useState<WinRewardId | null>(null);
+  const [eventPreview, setEventPreview] = useState<GameEvent | null>(null);
+  const [eventLockNote, setEventLockNote] = useState<string | null>(null);
+  const [coverEvents, setCoverEvents] = useState<GameEvent[]>(getLiveEvents);
+  useEffect(() => { const off = subscribeEvents(() => setCoverEvents(getLiveEvents())); void loadLiveEvents(); return off; }, []);
+  const eventLocks = getLockedEventRewards(coverEvents, authUser);
+  const evLock = (type: 'leader_skin' | 'sleeve' | 'cover', id: string): LockedReward | undefined => eventLocks.get(rewardKey(type, id));
   const rewardsLive = getSiteData().config.win_rewards_live === true;
   const customNarutoOk = authUser?.role === 'admin' || (rewardsLive && canUseCustomNaruto(authUser));
   const customSasukeOk = authUser?.role === 'admin' || (rewardsLive && canUseCustomSasuke(authUser));
@@ -813,7 +848,9 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
         <section className="hm-cover">
           <h3>Preview</h3>
           <div className="hm-covers" role="radiogroup" aria-label="Preview">
-            {allSummonIds.map((id) => tile(id, summonArt(id), assetDisplayName(id), isSummonCover(cur) ? cur === id : deckCoverArt(cd.key, cd.leaderId, cosmetics) === summonArt(id), () => pickCover(id)))}
+            {allSummonIds.map((id) => { const lk = evLock('cover', id); return lk
+              ? <button type="button" key={id} className="hm-cover-opt cs-locked" onClick={() => setEventPreview(lk.event)}><span className="hm-cover-img"><img src={summonArt(id)} alt="" loading="lazy" /><i className="cs-lock">Locked</i></span><small>{assetDisplayName(id)}</small></button>
+              : tile(id, summonArt(id), assetDisplayName(id), !evLock('cover', cur) && (isSummonCover(cur) ? cur === id : deckCoverArt(cd.key, cd.leaderId, cosmetics) === summonArt(id)), () => pickCover(id)); })}
           </div>
         </section>
       </>; })()}
@@ -830,7 +867,20 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
       {tab === 'sleeve' && <section className="hm-cosm">
         <h3>Card Sleeves</h3>
         <p className="hm-note">Back of this deck's deck pile and face-down Supports.</p>
-        {artGrid('Card sleeves', getAllSleeves().map((s) => s.id), (id) => sleeveArt(dc.sleeve) === sleeveArt(id), (id) => set({ sleeve: id }), sleeveArt, sleeveName)}
+        {eventLockNote && <p className="hm-note evt-lock-note">{eventLockNote}</p>}
+        <div className="hm-gallery" role="radiogroup" aria-label="Card sleeves">
+          {getAllSleeves().map((sl) => {
+            const id = sl.id;
+            const lk = evLock('sleeve', id);
+            const on = !lk && sleeveArt(evLock('sleeve', dc.sleeve ?? 'none') ? 'none' : dc.sleeve) === sleeveArt(id);
+            return (
+              <button type="button" role="radio" aria-checked={on} key={id} className={'hm-pick ' + (on ? 'on ' : '') + (lk ? 'cs-locked' : '')} onClick={() => { if (lk) { setEventLockNote(lk.reason); setEventPreview(lk.event); return; } setEventLockNote(null); set({ sleeve: id }); }}>
+                <span className={'card' + (id !== 'none' ? ' sleeved' : '')}><img src={sleeveArt(id)} alt="" loading="lazy" decoding="async" />{lk && <i className="cs-lock">Locked</i>}</span>
+                <small>{sleeveName(id)}{on ? ' · Equipped' : ''}</small>
+              </button>
+            );
+          })}
+        </div>
       </section>}
       {tab === 'playmat' && <section className="hm-cosm">
         <h3>Battlefield / Playmat</h3>
@@ -863,14 +913,15 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
           let shown = saved; // locked picks render as the best unlocked tier; the saved preference is kept
           if (!goldLeadersOk && isGoldHoloId(shown)) shown = altLeadersOk ? shown.slice(0, -5) : base;
           if (!altLeadersOk && ALT_LEADER_SKINS.includes(shown)) shown = base;
-          if (rewardLocked(shown)) shown = base;
+          if (rewardLocked(shown) || evLock('leader_skin', shown)) shown = base;
           const sel = shown;
           const opt = (id: string, label: string) => {
             const reward = WIN_REWARD_LEADER_SKINS.has(id);
-            const locked = (!altLeadersOk && ALT_LEADER_SKINS.includes(id)) || (!goldLeadersOk && isGoldHoloId(id)) || rewardLocked(id);
+            const evLk = evLock('leader_skin', id);
+            const locked = (!altLeadersOk && ALT_LEADER_SKINS.includes(id)) || (!goldLeadersOk && isGoldHoloId(id)) || rewardLocked(id) || Boolean(evLk);
             return (
-            <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} onClick={() => { if (locked) { if (reward) setWinPreview(id as WinRewardId); else setRefPreview(id); return; } set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } }); }}>
-              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>{locked && <i className="cs-lock">{reward ? rewardWins(id) + '/5 ' + (id === 'ST02-001-CUSTOM' ? 'Blue' : 'Red') + ' Wins' : isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
+            <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} onClick={() => { if (locked) { if (rewardLocked(id) && reward) setWinPreview(id as WinRewardId); else if (evLk) setEventPreview(evLk.event); else setRefPreview(id); return; } set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } }); }}>
+              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>{locked && <i className="cs-lock">{reward && rewardLocked(id) ? rewardWins(id) + '/5 ' + (id === 'ST02-001-CUSTOM' ? 'Blue' : 'Red') + ' Wins' : isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
               <small>{label}{sel === id ? ' · Equipped' : ''}</small>
             </button>
             );
@@ -891,6 +942,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
   </div>
   {refPreview && <ReferralPreviewModal authUser={authUser} cardId={refPreview} onClose={() => setRefPreview(null)} />}
   {winPreview && <WinRewardModal authUser={authUser} cardId={winPreview} onClose={() => setWinPreview(null)} />}
+  {eventPreview && <EventRewardModal event={eventPreview} authUser={authUser} onClose={() => setEventPreview(null)} />}
   </>);
 }
 

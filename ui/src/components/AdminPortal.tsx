@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { WinRewardModal } from './WinRewardModal';
+import { AdminEventsManager } from './AdminEventsManager';
 import { UNRELEASED_CARDS } from '../lib/art';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CARDS } from '../../../data/cards';
@@ -474,6 +475,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
               )}
             </section>
           )}
+          {tab === 'events' && <AdminEventsManager currentUser={currentUser} onNotice={flash} />}
           {tab === 'devskins' && <DevSkinsPanel />}
 
           {tab === 'overview' && (

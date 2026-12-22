@@ -2,6 +2,7 @@
 import { handleAdminRequest, handleGetAsset, handleGetCustomCardImage, handleListCustomCards, handlePublicConfig, handleSubmitBug, isMaintenanceMode } from './admin';
 import { authenticateRequest, handleDeleteMe, handleLeaderboard, handleChangeUsername, handleLogin, handleLogout, handleMe, handleRegister } from './auth';
 import type { Env } from './cf-types';
+import { handlePublicEvents } from './events';
 import { MatchmakerDO, generateRoomCode, normalizeRoomCode } from './matchmaker';
 import { RoomDO } from './room';
 
@@ -84,6 +85,11 @@ export default {
     const assetMatch = pathname.match(/^\/api\/assets\/([^/]+)$/);
     if (request.method === 'GET' && assetMatch) {
       return handleGetAsset(env, decodeURIComponent(assetMatch[1]), corsHeaders(request));
+    }
+
+    if (request.method === 'GET' && pathname === '/api/events') {
+      const res = await handlePublicEvents(env);
+      return json(request, res.body, res.status, { 'Cache-Control': 'no-store' });
     }
 
     if (request.method === 'GET' && pathname === '/api/leaderboard') {
