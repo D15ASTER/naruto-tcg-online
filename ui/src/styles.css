@@ -1474,9 +1474,10 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
   .dev-gold-name { -webkit-text-fill-color: #f5c842; color: #f5c842; }
 }
-.acct-rename { display: grid; gap: 6px; }
-.acct-rename-row { display: flex; gap: 8px; }
-.acct-rename-row input { flex: 1; min-width: 0; }
+.acct-rename { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.acct-rename-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.acct-rename-row .pvp-input { flex: 1 1 0; width: 0; min-width: 0; }
+.acct-rename-row .btn { flex: 0 0 auto; width: auto; padding-inline: 16px; }
 .acct-rename small { color: var(--surface-textSecondary, #9aa3b2); font-size: 12px; }
 .acct-rename .acct-rename-used { color: var(--surface-textSecondary, #9aa3b2); font-size: 13px; }
 .acct-rename .acct-rename-ok { color: #7ee0a1; font-size: 12px; }
