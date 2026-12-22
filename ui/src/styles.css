@@ -1896,3 +1896,10 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .ps-bg-tile.on { border-color: #e86a0c; background: rgba(232,106,12,.16); color: #fff; }
 .ps-bg-tile i { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 6px; border: 1px solid rgba(255,255,255,.16); overflow: hidden; }
 .ps-bg-tile b { position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 999px; opacity: .9; }
+
+/* Promo Studio — Mirror toggle + Undo/Redo (single-row top bar on 393px) */
+.ps-topbar { gap: 4px; }
+.ps-topbar .ps-snap-seg button { padding: 0 8px; }
+.ps-topbar .ps-top-btn { padding: 0 9px; }
+.ps-topbar .ps-hist-btn { flex: none; width: 32px; padding: 0; display: grid; place-items: center; }
+.ps-mirror-btn.on { border-color: #e86a0c; background: rgba(232,106,12,.22); color: #ffb36b; font-weight: 700; }

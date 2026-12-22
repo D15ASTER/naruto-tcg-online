@@ -86,6 +86,16 @@ function ShareSvg() {
   );
 }
 
+function UndoSvg({ redo = false }: { redo?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+      style={redo ? { transform: 'scaleX(-1)' } : undefined}>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </svg>
+  );
+}
+
 function BackgroundSvgOverlay({ templateId }: { templateId: PromoTemplateId }) {
   switch (templateId) {
     case 'bg-1-naruto-orange':
@@ -190,16 +200,17 @@ function WeightSeg({ value, onPick }: { value: PromoFontWeight; onPick: (w: Prom
   );
 }
 
-function Slider({ label, min, max, step = 1, value, onChange, onReset }: {
-  label: string; min: number; max: number; step?: number; value: number; onChange: (v: number) => void; onReset?: () => void;
+function Slider({ label, min, max, step = 1, value, onChange, onReset, onGestureStart, onGestureEnd }: {
+  label: string; min: number; max: number; step?: number; value: number; onChange: (v: number) => void; onReset?: () => void; onGestureStart?: () => void; onGestureEnd?: () => void;
 }) {
   return (
     <label className="ps-field">
       <span>
         {label}
-        {onReset && <button type="button" className="ps-mini-reset" onClick={onReset}>Reset</button>}
+        {onReset && <button type="button" className="ps-mini-reset" onClick={onReset}>0°</button>}
       </span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))}
+        onPointerDown={onGestureStart} onKeyDown={onGestureStart} onPointerUp={onGestureEnd} onPointerCancel={onGestureEnd} onBlur={onGestureEnd} />
     </label>
   );
 }
@@ -218,6 +229,10 @@ export function AdminPromoStudio() {
   const [cardQuery, setCardQuery] = useState('');
   const [cardFilter, setCardFilter] = useState<'featured' | 'leaders' | 'all'>('featured');
   const [popup, setPopup] = useState<PopupKind>(null);
+  const [mirror, setMirror] = useState(false);
+  const [, setHistVer] = useState(0);
+  const pastRef = useRef<PromoDoc[]>([]);
+  const futureRef = useRef<PromoDoc[]>([]);
 
   // Stage fits BOTH available width and height (4:5) so the whole poster is always visible.
   const stageWrapRef = useRef<HTMLDivElement>(null);
@@ -248,14 +263,102 @@ export function AdminPromoStudio() {
   );
 
   const updateItem = useCallback((id: string, patch: Partial<PromoItem>) => {
-    setDoc((prev) => ({
-      ...prev,
-      items: prev.items.map((it) => (it.id === id ? ({ ...it, ...patch } as PromoItem) : it)),
-    }));
+    setDoc((prev) => {
+      const next = { ...prev, items: prev.items.map((it) => (it.id === id ? ({ ...it, ...patch } as PromoItem) : it)) };
+      return mirrorRef.current ? mirrorFrom(next, id) : next;
+    });
   }, []);
+
+  // One history snapshot per gesture / discrete action (capped at 50).
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  const pushHistory = useCallback((snap: PromoDoc = docRef.current) => {
+    pastRef.current = [...pastRef.current.slice(-49), snap];
+    futureRef.current = [];
+    setHistVer((v) => v + 1);
+  }, []);
+  const gestureRef = useRef(false); // slider / typing session already snapshotted
+  const beginGesture = () => {
+    if (!gestureRef.current) pushHistory();
+    gestureRef.current = true;
+  };
+  const endGesture = () => { gestureRef.current = false; };
+  const textEditProps = { onFocus: endGesture, onBlur: endGesture, onChangeCapture: beginGesture };
+
+  const restore = (d: PromoDoc) => {
+    setDoc(d);
+    setSelectedId((id) => (id && d.items.some((it) => it.id === id) ? id : null));
+  };
+  const undo = useCallback(() => {
+    const prev = pastRef.current.pop();
+    if (!prev) return;
+    futureRef.current.push(docRef.current);
+    restore(prev);
+    setPopup(null);
+    setHistVer((v) => v + 1);
+  }, []);
+  const redo = useCallback(() => {
+    const next = futureRef.current.pop();
+    if (!next) return;
+    pastRef.current.push(docRef.current);
+    restore(next);
+    setPopup(null);
+    setHistVer((v) => v + 1);
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!(e.metaKey || e.ctrlKey) || t?.closest('textarea, select, [contenteditable], input:not([type=range]):not([type=checkbox]):not([type=color])')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      else if (k === 'y') { e.preventDefault(); redo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
+
+  const cardCount = doc.items.filter((it) => it.kind === 'card').length;
+  const mirrorRef = useRef(false);
+  mirrorRef.current = mirror && cardCount === 2;
+
+  /** Source card = the card being edited, or the card a linked box belongs to, else Card 1. */
+  const mirrorFrom = (d: PromoDoc, sourceId: string | null, fallbackFirst = false): PromoDoc => {
+    const cards = d.items.filter((it): it is PromoCardItem => it.kind === 'card');
+    if (cards.length !== 2) return d;
+    const srcItem = d.items.find((it) => it.id === sourceId);
+    const src = (srcItem?.kind === 'card' ? srcItem : cards.find((c) => c.id === srcItem?.lockedTo)) ?? (fallbackFirst ? cards[0] : undefined);
+    if (!src) return d; // editing an unlinked text/box/CTA never re-syncs the cards
+    const dst = cards.find((c) => c.id !== src.id)!;
+    const srcBox = src.lockedTo ? d.items.find((it) => it.id === src.lockedTo) : undefined;
+    const dstBox = dst.lockedTo ? d.items.find((it) => it.id === dst.lockedTo) : undefined;
+    return {
+      ...d,
+      items: d.items.map((it) => {
+        if (it.id === dst.id) {
+          return { ...it, x: STAGE_W - src.x, y: src.y, width: src.width, height: src.height, rotation: -src.rotation,
+            tiltY: -(src.tiltY || 0), tiltX: src.tiltX || 0, showFoil: src.showFoil, foilTiltX: -src.foilTiltX, foilTiltY: src.foilTiltY } as PromoItem;
+        }
+        if (srcBox && dstBox && it.id === dstBox.id) {
+          const m = { ...it, x: STAGE_W - srcBox.x, y: srcBox.y, width: srcBox.width, height: srcBox.height, rotation: -srcBox.rotation };
+          return ('fontSize' in srcBox && 'fontSize' in m ? { ...m, fontSize: srcBox.fontSize } : m) as PromoItem;
+        }
+        return it;
+      }),
+    };
+  };
+
+  const toggleMirror = () => {
+    if (mirror) { setMirror(false); return; }
+    setMirror(true);
+    if (cardCount !== 2) return;
+    pushHistory();
+    setDoc((prev) => mirrorFrom(prev, selectedId, true));
+    flashStatus('Mirror on: cards synced symmetrically');
+  };
 
   const linkPair = useCallback((idA: string, idB: string) => {
     if (idA === idB) return;
+    pushHistory();
     setDoc((prev) => ({
       ...prev,
       items: prev.items.map((it) => {
@@ -269,6 +372,7 @@ export function AdminPromoStudio() {
   }, [flashStatus]);
 
   const unlinkItem = useCallback((id: string) => {
+    pushHistory();
     setDoc((prev) => ({
       ...prev,
       items: prev.items.map((it) => (it.id === id || it.lockedTo === id ? { ...it, lockedTo: null } : it)),
@@ -277,6 +381,7 @@ export function AdminPromoStudio() {
   }, [flashStatus]);
 
   const alignAndLockUnder = useCallback((cardId: string, boxId: string) => {
+    pushHistory();
     setDoc((prev) => {
       const card = prev.items.find((it) => it.id === cardId);
       const box = prev.items.find((it) => it.id === boxId);
@@ -331,6 +436,7 @@ export function AdminPromoStudio() {
     if (!d.moved) {
       if (Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) <= 6) return;
       d.moved = true;
+      pushHistory();
     }
     const rawDx = (e.clientX - d.startClientX) / stageScale;
     const rawDy = (e.clientY - d.startClientY) / stageScale;
@@ -342,14 +448,22 @@ export function AdminPromoStudio() {
     if (snapMode) {
       const moving = itemsRef.current.find((it) => it.id === d.itemId);
       if (moving) {
-        const hw = moving.width / 2;
-        const hh = moving.height / 2;
+        const rad = ((moving.rotation || 0) * Math.PI) / 180;
+        const ac = Math.abs(Math.cos(rad));
+        const as = Math.abs(Math.sin(rad));
+        const hw = (moving.width / 2) * ac + (moving.height / 2) * as;
+        const hh = (moving.width / 2) * as + (moving.height / 2) * ac;
         const xTargets: number[] = [STAGE_W / 2];
         const yTargets: number[] = [STAGE_H / 2];
         for (const other of itemsRef.current) {
           if (other.id === d.itemId || other.id === d.partnerId) continue;
-          xTargets.push(other.x - other.width / 2, other.x, other.x + other.width / 2);
-          yTargets.push(other.y - other.height / 2, other.y, other.y + other.height / 2);
+          const r2 = ((other.rotation || 0) * Math.PI) / 180;
+          const c2 = Math.abs(Math.cos(r2));
+          const s2 = Math.abs(Math.sin(r2));
+          const ow = (other.width / 2) * c2 + (other.height / 2) * s2;
+          const oh = (other.width / 2) * s2 + (other.height / 2) * c2;
+          xTargets.push(other.x - ow, other.x, other.x + ow);
+          yTargets.push(other.y - oh, other.y, other.y + oh);
         }
         let bestXDist = SNAP_THRESHOLD + 1;
         for (const target of xTargets) {
@@ -381,16 +495,19 @@ export function AdminPromoStudio() {
     const finalDx = Math.round(nextX - d.startX);
     const finalDy = Math.round(nextY - d.startY);
     setGuides({ x: guideX, y: guideY });
-    setDoc((prev) => ({
-      ...prev,
-      items: prev.items.map((it) => {
-        if (it.id === d.itemId) return { ...it, x: Math.round(d.startX + finalDx), y: Math.round(d.startY + finalDy) };
-        if (d.partnerId && it.id === d.partnerId) {
-          return { ...it, x: Math.round(d.partnerStartX + finalDx), y: Math.round(d.partnerStartY + finalDy) };
-        }
-        return it;
-      }),
-    }));
+    setDoc((prev) => {
+      const next = {
+        ...prev,
+        items: prev.items.map((it) => {
+          if (it.id === d.itemId) return { ...it, x: Math.round(d.startX + finalDx), y: Math.round(d.startY + finalDy) };
+          if (d.partnerId && it.id === d.partnerId) {
+            return { ...it, x: Math.round(d.partnerStartX + finalDx), y: Math.round(d.partnerStartY + finalDy) };
+          }
+          return it;
+        }),
+      };
+      return mirrorRef.current ? mirrorFrom(next, d.itemId) : next;
+    });
   };
 
   const onItemPointerUp = (e: RPointerEvent<HTMLDivElement>, item: PromoItem) => {
@@ -436,6 +553,7 @@ export function AdminPromoStudio() {
         text: 'NEW EVENT LIVE', fontWeight: 800, fontSize: 54, color: '#ffffff', letterSpacing: 3, uppercase: true,
       };
     }
+    pushHistory();
     setDoc((prev) => ({ ...prev, items: [...prev.items, item] }));
     setSelectedId(item.id);
     setPopup(kind === 'card' ? 'card' : null);
@@ -451,12 +569,14 @@ export function AdminPromoStudio() {
       y: clamp(selected.y + 28, 80, STAGE_H - 80),
       lockedTo: null,
     };
+    pushHistory();
     setDoc((prev) => ({ ...prev, items: [...prev.items, copy] }));
     setSelectedId(copy.id);
   };
 
   const deleteSelected = () => {
     if (!selected) return;
+    pushHistory();
     const id = selected.id;
     setDoc((prev) => ({
       ...prev,
@@ -468,6 +588,7 @@ export function AdminPromoStudio() {
 
   const moveLayer = (dir: -1 | 1) => {
     if (!selected) return;
+    pushHistory();
     setDoc((prev) => {
       const idx = prev.items.findIndex((it) => it.id === selected.id);
       const next = idx + dir;
@@ -522,6 +643,7 @@ export function AdminPromoStudio() {
   }, [catalog, cardQuery, cardFilter]);
 
   const applyPreset = (kind: 'one-card' | 'two-card' | 'three-card') => {
+    pushHistory();
     setDoc(createPreset(kind));
     setSelectedId(null);
     setPopup(null);
@@ -541,6 +663,11 @@ export function AdminPromoStudio() {
         </div>
         <button type="button" className="adm-btn ps-top-btn" onClick={() => setPopup('bg')}>BG</button>
         <button type="button" className="adm-btn ps-top-btn" onClick={() => setPopup('layout')}>Layout</button>
+        {cardCount === 2 && (
+          <button type="button" className={'adm-btn ps-top-btn ps-mirror-btn' + (mirror ? ' on' : '')} aria-pressed={mirror} onClick={toggleMirror}>Mirror</button>
+        )}
+        <button type="button" className="adm-btn ps-top-btn ps-hist-btn" aria-label="Undo" title="Undo" disabled={!pastRef.current.length} onClick={undo}><UndoSvg /></button>
+        <button type="button" className="adm-btn ps-top-btn ps-hist-btn" aria-label="Redo" title="Redo" disabled={!futureRef.current.length} onClick={redo}><UndoSvg redo /></button>
         {status && <span className="ps-status">{status}</span>}
         <button type="button" className="adm-btn primary ps-top-btn ps-export-btn" disabled={exporting} onClick={() => void handleExport()}>
           <ShareSvg />
@@ -710,30 +837,36 @@ export function AdminPromoStudio() {
             </div>
           </div>
 
+          {cardCount === 2 && (
+            <button type="button" className={'adm-btn ps-mirror-btn' + (mirror ? ' on' : '')} aria-pressed={mirror} onClick={toggleMirror}>
+              {mirror ? 'Mirror: ON · other card follows symmetrically' : 'Mirror: OFF · tap to sync both cards'}
+            </button>
+          )}
+
           <div className="ps-tilt-presets">
-            <button type="button" className="adm-btn" onClick={() => updateItem(selCard.id, { tiltY: -18 } as Partial<PromoCardItem>)}>Tilt Left ↙</button>
-            <button type="button" className={'adm-btn' + (!selCard.tiltY && !selCard.tiltX ? ' on' : '')} onClick={() => updateItem(selCard.id, { tiltY: 0, tiltX: 0 } as Partial<PromoCardItem>)}>Flat</button>
-            <button type="button" className="adm-btn" onClick={() => updateItem(selCard.id, { tiltY: 18 } as Partial<PromoCardItem>)}>Tilt Right ↘</button>
+            <button type="button" className="adm-btn" onClick={() => { pushHistory(); updateItem(selCard.id, { tiltY: -18 } as Partial<PromoCardItem>); }}>Tilt Left ↙</button>
+            <button type="button" className={'adm-btn' + (!selCard.tiltY && !selCard.tiltX ? ' on' : '')} onClick={() => { pushHistory(); updateItem(selCard.id, { tiltY: 0, tiltX: 0 } as Partial<PromoCardItem>); }}>Flat</button>
+            <button type="button" className="adm-btn" onClick={() => { pushHistory(); updateItem(selCard.id, { tiltY: 18 } as Partial<PromoCardItem>); }}>Tilt Right ↘</button>
           </div>
 
-          <Slider label={'3D Tilt Inward / Outward (' + (selCard.tiltY || 0) + '°)'} min={-30} max={30} value={selCard.tiltY || 0}
+          <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'3D Tilt Inward / Outward (' + (selCard.tiltY || 0) + '°)'} min={-30} max={30} value={selCard.tiltY || 0}
             onChange={(v) => updateItem(selCard.id, { tiltY: v } as Partial<PromoCardItem>)} />
-          <Slider label={'3D Tilt Up / Down (' + (selCard.tiltX || 0) + '°)'} min={-25} max={25} value={selCard.tiltX || 0}
+          <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'3D Tilt Up / Down (' + (selCard.tiltX || 0) + '°)'} min={-25} max={25} value={selCard.tiltX || 0}
             onChange={(v) => updateItem(selCard.id, { tiltX: v } as Partial<PromoCardItem>)} />
-          <Slider label={'2D Spin (' + selCard.rotation + '°)'} min={-25} max={25} value={selCard.rotation}
+          <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'2D Spin (' + selCard.rotation + '°)'} min={-25} max={25} value={selCard.rotation}
             onChange={(v) => updateItem(selCard.id, { rotation: v })} />
-          <Slider label={'Card Size (' + Math.round(selCard.width) + 'px)'} min={180} max={680} value={selCard.width}
+          <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Card Size (' + Math.round(selCard.width) + 'px)'} min={180} max={680} value={selCard.width}
             onChange={(w) => updateItem(selCard.id, { width: w, height: Math.round(w * CARD_ASPECT) })} />
 
           <label className="evt-check ps-foil-check">
-            <input type="checkbox" checked={selCard.showFoil} onChange={(e) => updateItem(selCard.id, { showFoil: e.target.checked } as Partial<PromoCardItem>)} />
+            <input type="checkbox" checked={selCard.showFoil} onChange={(e) => { pushHistory(); updateItem(selCard.id, { showFoil: e.target.checked } as Partial<PromoCardItem>); }} />
             <span>In-Game 4-Layer Holo Foil &amp; Emboss</span>
           </label>
           {selCard.showFoil && (
             <div className="ps-grid-2">
-              <Slider label={'Sheen Angle X (' + Math.round(selCard.foilTiltX * 100) + '%)'} min={-1} max={1} step={0.05} value={selCard.foilTiltX}
+              <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Sheen Angle X (' + Math.round(selCard.foilTiltX * 100) + '%)'} min={-1} max={1} step={0.05} value={selCard.foilTiltX}
                 onChange={(v) => updateItem(selCard.id, { foilTiltX: v } as Partial<PromoCardItem>)} />
-              <Slider label={'Sheen Angle Y (' + Math.round(selCard.foilTiltY * 100) + '%)'} min={-1} max={1} step={0.05} value={selCard.foilTiltY}
+              <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Sheen Angle Y (' + Math.round(selCard.foilTiltY * 100) + '%)'} min={-1} max={1} step={0.05} value={selCard.foilTiltY}
                 onChange={(v) => updateItem(selCard.id, { foilTiltY: v } as Partial<PromoCardItem>)} />
             </div>
           )}
@@ -752,7 +885,7 @@ export function AdminPromoStudio() {
           <div className="ps-card-grid">
             {filteredCards.slice(0, 48).map((entry) => (
               <button key={entry.artId} type="button" className={'ps-card-opt' + (selCard.cardKey === entry.artId ? ' on' : '')}
-                onClick={() => updateItem(selCard.id, { cardKey: entry.artId } as Partial<PromoCardItem>)}>
+                onClick={() => { pushHistory(); updateItem(selCard.id, { cardKey: entry.artId } as Partial<PromoCardItem>); }}>
                 <img src={entry.artUrl} alt={entry.label} loading="lazy" />
                 <span>{entry.label}</span>
                 {entry.tag && <small>{entry.tag}</small>}
@@ -769,16 +902,16 @@ export function AdminPromoStudio() {
             <>
               <label className="ps-field">
                 <span>Top Description</span>
-                <textarea className="pvp-input" rows={2} value={selected.topText} onChange={(e) => updateItem(selected.id, { topText: e.target.value } as Partial<PromoCaptionItem>)} />
+                <textarea {...textEditProps} className="pvp-input" rows={2} value={selected.topText} onChange={(e) => updateItem(selected.id, { topText: e.target.value } as Partial<PromoCaptionItem>)} />
               </label>
               <div className="ps-grid-2">
                 <label className="ps-field">
                   <span>Bottom Highlight</span>
-                  <input className="pvp-input" type="text" value={selected.highlightText} onChange={(e) => updateItem(selected.id, { highlightText: e.target.value } as Partial<PromoCaptionItem>)} />
+                  <input {...textEditProps} className="pvp-input" type="text" value={selected.highlightText} onChange={(e) => updateItem(selected.id, { highlightText: e.target.value } as Partial<PromoCaptionItem>)} />
                 </label>
                 <label className="ps-field">
                   <span>Accent Word</span>
-                  <input className="pvp-input" type="text" value={selected.accentText} onChange={(e) => updateItem(selected.id, { accentText: e.target.value } as Partial<PromoCaptionItem>)} />
+                  <input {...textEditProps} className="pvp-input" type="text" value={selected.accentText} onChange={(e) => updateItem(selected.id, { accentText: e.target.value } as Partial<PromoCaptionItem>)} />
                 </label>
               </div>
             </>
@@ -786,37 +919,41 @@ export function AdminPromoStudio() {
           {selected.kind !== 'caption' && (
             <label className="ps-field">
               <span>Text</span>
-              <input className="pvp-input" type="text" value={selected.text} onChange={(e) => updateItem(selected.id, { text: e.target.value } as Partial<PromoTextItem>)} />
+              <input {...textEditProps} className="pvp-input" type="text" value={selected.text} onChange={(e) => updateItem(selected.id, { text: e.target.value } as Partial<PromoTextItem>)} />
             </label>
           )}
           <div className="ps-grid-2">
             <div className="ps-field">
               <span>Poppins Weight</span>
-              <WeightSeg value={selected.fontWeight} onPick={(w) => updateItem(selected.id, { fontWeight: w } as Partial<PromoTextItem>)} />
+              <WeightSeg value={selected.fontWeight} onPick={(w) => { pushHistory(); updateItem(selected.id, { fontWeight: w } as Partial<PromoTextItem>); }} />
             </div>
-            <Slider label={'Font Size (' + selected.fontSize + 'px)'} min={selected.kind === 'text' ? 20 : 14} max={selected.kind === 'text' ? 110 : 44}
+            <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Font Size (' + selected.fontSize + 'px)'} min={selected.kind === 'text' ? 20 : 14} max={selected.kind === 'text' ? 110 : 44}
               value={selected.fontSize} onChange={(v) => updateItem(selected.id, { fontSize: v } as Partial<PromoTextItem>)} />
           </div>
           {selected.kind === 'caption' && (
-            <div className="ps-field"><span>Accent Color</span><Swatches value={selected.accentColor} onPick={(c) => updateItem(selected.id, { accentColor: c } as Partial<PromoCaptionItem>)} /></div>
+            <div className="ps-field"><span>Accent Color</span><Swatches value={selected.accentColor} onPick={(c) => { pushHistory(); updateItem(selected.id, { accentColor: c } as Partial<PromoCaptionItem>); }} /></div>
           )}
           {selected.kind === 'text' && (
             <>
-              <div className="ps-field"><span>Color</span><Swatches value={selected.color} onPick={(c) => updateItem(selected.id, { color: c } as Partial<PromoTextItem>)} /></div>
+              <div className="ps-field"><span>Color</span><Swatches value={selected.color} onPick={(c) => { pushHistory(); updateItem(selected.id, { color: c } as Partial<PromoTextItem>); }} /></div>
               <label className="evt-check">
-                <input type="checkbox" checked={selected.uppercase} onChange={(e) => updateItem(selected.id, { uppercase: e.target.checked } as Partial<PromoTextItem>)} />
+                <input type="checkbox" checked={selected.uppercase} onChange={(e) => { pushHistory(); updateItem(selected.id, { uppercase: e.target.checked } as Partial<PromoTextItem>); }} />
                 <span>UPPERCASE</span>
               </label>
             </>
           )}
+          <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Rotation (' + selected.rotation + '°)'} min={-45} max={45} value={selected.rotation}
+            onChange={(v) => updateItem(selected.id, { rotation: v })}
+            onReset={() => { if (selected.rotation !== 0) { pushHistory(); updateItem(selected.id, { rotation: 0 }); } }} />
+
           {selected.kind === 'cta' && (
             <>
-              <div className="ps-field"><span>Pill Color</span><Swatches value={selected.bgColor} onPick={(c) => updateItem(selected.id, { bgColor: c } as Partial<PromoCtaItem>)} /></div>
+              <div className="ps-field"><span>Pill Color</span><Swatches value={selected.bgColor} onPick={(c) => { pushHistory(); updateItem(selected.id, { bgColor: c } as Partial<PromoCtaItem>); }} /></div>
               <div className="ps-field">
                 <span>Text Color</span>
                 <div className="set-seg" role="radiogroup" aria-label="CTA text color">
-                  <button type="button" className={selected.textColor === '#ffffff' ? 'on' : ''} onClick={() => updateItem(selected.id, { textColor: '#ffffff' } as Partial<PromoCtaItem>)}>White</button>
-                  <button type="button" className={selected.textColor === '#0f172a' ? 'on' : ''} onClick={() => updateItem(selected.id, { textColor: '#0f172a' } as Partial<PromoCtaItem>)}>Dark</button>
+                  <button type="button" className={selected.textColor === '#ffffff' ? 'on' : ''} onClick={() => { pushHistory(); updateItem(selected.id, { textColor: '#ffffff' } as Partial<PromoCtaItem>); }}>White</button>
+                  <button type="button" className={selected.textColor === '#0f172a' ? 'on' : ''} onClick={() => { pushHistory(); updateItem(selected.id, { textColor: '#0f172a' } as Partial<PromoCtaItem>); }}>Dark</button>
                 </div>
               </div>
             </>
@@ -827,13 +964,13 @@ export function AdminPromoStudio() {
       {/* Size / Tilt pop-up */}
       {popup === 'size' && selected && (
         <StudioModal title={selected.label + ' · Size'} onClose={closePopup}>
-          <Slider label={'Width (' + Math.round(selected.width) + 'px)'} min={120} max={selected.kind === 'card' ? 680 : 1000} value={selected.width}
+          <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Width (' + Math.round(selected.width) + 'px)'} min={120} max={selected.kind === 'card' ? 680 : 1000} value={selected.width}
             onChange={(w) => updateItem(selected.id, selected.kind === 'card' ? { width: w, height: Math.round(w * CARD_ASPECT) } : { width: w })} />
           {selected.kind === 'caption' && (
-            <Slider label={'Box Height (' + Math.round(selected.height) + 'px)'} min={96} max={260} value={selected.height} onChange={(h) => updateItem(selected.id, { height: h })} />
+            <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Box Height (' + Math.round(selected.height) + 'px)'} min={96} max={260} value={selected.height} onChange={(h) => updateItem(selected.id, { height: h })} />
           )}
-          <Slider label={'Rotation (' + selected.rotation + '°)'} min={-25} max={25} value={selected.rotation} onChange={(v) => updateItem(selected.id, { rotation: v })}
-            onReset={selected.rotation !== 0 ? () => updateItem(selected.id, { rotation: 0 }) : undefined} />
+          <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Rotation (' + selected.rotation + '°)'} min={selected.kind === 'card' ? -25 : -45} max={selected.kind === 'card' ? 25 : 45} value={selected.rotation} onChange={(v) => updateItem(selected.id, { rotation: v })}
+            onReset={() => { if (selected.rotation !== 0) { pushHistory(); updateItem(selected.id, { rotation: 0 }); } }} />
         </StudioModal>
       )}
 
@@ -873,7 +1010,7 @@ export function AdminPromoStudio() {
             </>
           )}
           <div className="ps-modal-actions">
-            <button type="button" className="adm-btn" onClick={() => updateItem(selected.id, { x: STAGE_W / 2 })}>Center X</button>
+            <button type="button" className="adm-btn" onClick={() => { pushHistory(); updateItem(selected.id, { x: STAGE_W / 2 }); }}>Center X</button>
             <button type="button" className="adm-btn" onClick={() => moveLayer(1)}>Front</button>
             <button type="button" className="adm-btn" onClick={() => moveLayer(-1)}>Back</button>
             <button type="button" className="adm-btn" onClick={() => { duplicateSelected(); closePopup(); }}>Duplicate</button>
@@ -887,7 +1024,7 @@ export function AdminPromoStudio() {
           <div className="ps-bg-grid">
             {PROMO_TEMPLATES.map((t) => (
               <button key={t.id} type="button" className={'ps-bg-tile' + (doc.templateId === t.id ? ' on' : '')}
-                onClick={() => setDoc((prev) => ({ ...prev, templateId: t.id }))}>
+                onClick={() => { if (doc.templateId !== t.id) pushHistory(); setDoc((prev) => ({ ...prev, templateId: t.id })); }}>
                 <i style={{ background: t.stageBg }}><b style={{ background: t.swatch }} /></i>
                 <span>{t.label}</span>
               </button>
