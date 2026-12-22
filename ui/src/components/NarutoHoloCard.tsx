@@ -3,7 +3,7 @@ import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
 import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, type BaseFinish } from '../lib/art';
 import { subscribeSiteData } from '../lib/siteConfig';
-import { buildUnifiedEmboss, getCachedUnifiedEmboss } from '../lib/embossEdgeStroke';
+import { buildUnifiedEmboss, getCachedUnifiedEmboss, buildArtMaskMinusBorder, getCachedArtMaskMinusBorder } from '../lib/embossEdgeStroke';
 
 export type HoloRarity = 'common' | 'rare' | 'super-rare' | 'secret-rare';
 
@@ -23,7 +23,11 @@ const REST: Record<string, string> = {
   '--rotate-x': '0deg', '--rotate-y': '0deg', '--background-x': '50%', '--background-y': '50%',
 };
 
+const lastApplied = new WeakMap<HTMLElement, string>();
 function apply(el: HTMLElement, px: number, py: number) {
+  const key = px.toFixed(4) + ',' + py.toFixed(4);
+  if (lastApplied.get(el) === key && el.classList.contains('is-interacting')) return; // identical position: skip redundant style writes
+  lastApplied.set(el, key);
   const s = el.style;
   s.setProperty('--pointer-x', (px * 100).toFixed(2) + '%');
   s.setProperty('--pointer-y', (py * 100).toFixed(2) + '%');
@@ -94,6 +98,23 @@ function useUnifiedEmbossUrl(embossUrl: string | undefined, maskUrl: string | un
   return embossUrl ? getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl) : undefined;
 }
 
+/** Single pre-baked art-foil mask (cutout minus border) so gold/foil layers avoid per-frame double-mask compositing. */
+function useArtMaskMinusBorder(maskUrl: string | undefined, borderMaskUrl: string | undefined, defer: boolean): string | undefined {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (!borderMaskUrl || getCachedArtMaskMinusBorder(maskUrl, borderMaskUrl)) return;
+    let alive = true;
+    const run = () => { void buildArtMaskMinusBorder(maskUrl, borderMaskUrl).then(() => { if (alive) bump((n) => n + 1); }); };
+    let cancelIdle = () => {};
+    if (defer) {
+      if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(run, { timeout: 1500 }); cancelIdle = () => cancelIdleCallback(id); }
+      else { const id = setTimeout(run, 200); cancelIdle = () => clearTimeout(id); }
+    } else run();
+    return () => { alive = false; cancelIdle(); };
+  }, [maskUrl, borderMaskUrl, defer]);
+  return borderMaskUrl ? getCachedArtMaskMinusBorder(maskUrl, borderMaskUrl) : undefined;
+}
+
 /** poke-holo style wrapper: tracks mouse hover / touch drag into CSS vars that drive the tilt + shine/glare layers.
  *  Bounds are measured once per interaction and pointer moves are coalesced to one style write per animation frame. */
 export type ChromeColorway =
@@ -147,6 +168,8 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   const finishExcludedOnly = !!maskUrl && foilOn;
   const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl);
   const unifiedEmbossUrl = useUnifiedEmbossUrl(embossUrl, maskUrl, borderFoil?.maskUrl, !active);
+  const artBorderUrl = borderFoil && borderFoil.color !== 'none' ? borderFoil.maskUrl : undefined;
+  const bakedArtMaskUrl = useArtMaskMinusBorder(maskUrl, artBorderUrl, !active);
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);
@@ -212,8 +235,8 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       )}
       {(() => {
         const borderGlow = borderFoil && borderFoil.color !== 'none' ? borderFoil : null;
-        const artCut = borderGlow ? ' card__cut-border' : '';
-        const artMask = borderGlow
+        const artCut = borderGlow && !bakedArtMaskUrl ? ' card__cut-border' : '';
+        const artMask = borderGlow && bakedArtMaskUrl ? `url("${bakedArtMaskUrl}")` : borderGlow
           ? `${maskUrl ? `url("${maskUrl}")` : 'linear-gradient(#fff, #fff)'}, url("${borderGlow.maskUrl}")`
           : maskUrl ? `url("${maskUrl}")` : undefined;
         const artStyle = artMask ? { WebkitMaskImage: artMask, maskImage: artMask } : undefined;

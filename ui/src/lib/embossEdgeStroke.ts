@@ -194,3 +194,57 @@ async function build(embossUrl: string, maskUrl: string | undefined, borderMaskU
   cache.set(key, url);
   return url;
 }
+
+/**
+ * Pre-bakes (art foil mask) minus (border foil mask) into ONE mask image, so the art foil layers use a single
+ * -webkit-mask-image instead of two masks + -webkit-mask-composite: source-out on every tilt frame.
+ * Same 630x880 grid as the unified emboss plate. No art mask = full card minus the border.
+ */
+const cutCache = new Map<string, string>();
+const cutPending = new Map<string, Promise<string | undefined>>();
+
+export function getCachedArtMaskMinusBorder(maskUrl: string | undefined, borderMaskUrl: string): string | undefined {
+  return cutCache.get(`${maskUrl ?? ''}|${borderMaskUrl}`);
+}
+
+export function buildArtMaskMinusBorder(maskUrl: string | undefined, borderMaskUrl: string): Promise<string | undefined> {
+  const key = `${maskUrl ?? ''}|${borderMaskUrl}`;
+  const hit = cutCache.get(key);
+  if (hit) return Promise.resolve(hit);
+  let job = cutPending.get(key);
+  if (!job) {
+    job = (async () => {
+      const W = 630, H = 880;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      try {
+        let art: Uint8ClampedArray | null = null;
+        if (maskUrl) {
+          ctx.drawImage(await loadImage(maskUrl), 0, 0, W, H);
+          art = ctx.getImageData(0, 0, W, H).data;
+        }
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(await loadImage(borderMaskUrl), 0, 0, W, H);
+        const border = ctx.getImageData(0, 0, W, H).data;
+        const out = ctx.createImageData(W, H);
+        for (let i = 0; i < out.data.length; i += 4) {
+          out.data[i] = 255; out.data[i + 1] = 255; out.data[i + 2] = 255;
+          out.data[i + 3] = Math.round((art ? art[i + 3] : 255) * (1 - border[i + 3] / 255));
+        }
+        ctx.putImageData(out, 0, 0);
+        const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
+        const url = blob ? URL.createObjectURL(blob) : c.toDataURL('image/png');
+        if (cutCache.size >= MAX_CACHE) { const oldest = cutCache.keys().next().value; if (oldest !== undefined) cutCache.delete(oldest); }
+        cutCache.set(key, url);
+        return url;
+      } catch {
+        return undefined; // keep the original two-mask composite
+      } finally {
+        cutPending.delete(key);
+      }
+    })();
+    cutPending.set(key, job);
+  }
+  return job;
+}
