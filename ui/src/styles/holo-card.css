@@ -286,7 +286,7 @@
 }
 .naruto-holo-card[data-foil='gold-holo'][data-swirl='rogue'] .card__shine:not(.card__shine--secondary) {
   background-image:
-    url('../assets/foil/itachi-sasuke-panel.png'),
+    url('../assets/foil/rogue-monogram.png'),
     repeating-linear-gradient(118deg,
       rgba(0,0,0,.58) 0% 15%,
       rgba(196,158,72,.32) 21%,
@@ -304,11 +304,10 @@
       rgba(255,252,240,.52) 50%,
       rgba(232,198,118,.24) 68%,
       rgba(0,0,0,.38) 100%);
-  background-repeat: no-repeat, repeat, repeat;
   background-blend-mode: normal, screen, normal;
-  background-size: 82% auto, 320% 320%, 240% 240%;
+  background-size: 136px 136px, 320% 320%, 240% 240%;
   background-position:
-    calc(50% + (var(--background-x) - 50%) * 0.04) calc(26% + (var(--background-y) - 50%) * 0.04),
+    calc(var(--background-x) * 0.35) calc(var(--background-y) * 0.35),
     var(--background-x) var(--background-y),
     calc(100% - var(--background-y)) var(--background-x);
   mix-blend-mode: overlay;
