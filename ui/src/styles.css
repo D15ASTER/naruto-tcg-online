@@ -1911,3 +1911,37 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .ps-share-btn.ps-share-download { background: #e86a0c; border-color: #e86a0c; color: #fff; }
 .ps-share-btn.ps-share-x { background: #000; border-color: rgba(255,255,255,.22); color: #fff; }
 .ps-share-hint { margin: 0; text-align: center; font-size: 11.5px; line-height: 1.45; color: rgba(255,255,255,.5); }
+
+/* ---------- News & Announcements hub: All / Events / News tabs + framed text-only cards ---------- */
+.news-hub { gap: 10px; padding-top: 10px; }
+.news-hub .sheet-head h3 { font: 800 19px/1.2 'Poppins', sans-serif; letter-spacing: .01em; }
+.nh-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; flex: none; padding: 3px; border-radius: 10px; background: #0b0d10; border: 1px solid rgba(255,255,255,.08); }
+.nh-tab { position: relative; min-height: 36px; border: 1px solid transparent; border-radius: 8px; background: linear-gradient(180deg, #2a2d33, #1b1d21); color: rgba(255,255,255,.62);
+  font: 700 13px/1 'Poppins', sans-serif; cursor: pointer; }
+.nh-tab.on { background: linear-gradient(180deg, #f2832b, #e86a0c); border-color: rgba(255,190,130,.55); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 2px 10px rgba(232,106,12,.3); }
+.nh-dot { position: absolute; top: 5px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #ff8a2b; box-shadow: 0 0 6px #ff8a2b; }
+.nh-tab.on .nh-dot { background: #fff; box-shadow: none; }
+.nh-list { display: flex; flex-direction: column; gap: 9px; min-height: 180px; overflow-y: auto; padding: 2px; }
+.nh-card { position: relative; display: flex; flex-direction: column; gap: 7px; width: 100%; padding: 11px 12px 9px; text-align: left; cursor: pointer;
+  border-radius: 10px; border: 1px solid rgba(255,255,255,.13); background: linear-gradient(180deg, #1d2025, #15171b); color: var(--surface-textPrimary);
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,255,255,.035), 0 3px 10px rgba(0,0,0,.35); }
+.nh-card.live { border-color: rgba(232,106,12,.55); box-shadow: inset 0 0 0 1px rgba(0,0,0,.55), inset 0 0 0 2px rgba(232,106,12,.1), 0 0 14px rgba(232,106,12,.16); }
+.nh-card:active { transform: scale(.99); }
+.nh-top { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.nh-top b { flex: 1; min-width: 0; font: 800 14.5px/1.25 'Poppins', sans-serif; padding-top: 1px; overflow-wrap: anywhere; }
+.nh-badge { flex: none; display: inline-flex; align-items: center; padding: 4px 8px 4px 7px; transform: skewX(-10deg);
+  background: linear-gradient(180deg, #3a3e46, #25282e); border: 1px solid rgba(255,255,255,.18); color: #e6e8ec;
+  font: 800 10.5px/1 'Poppins', sans-serif; font-style: italic; letter-spacing: .08em; text-transform: uppercase; }
+.nh-badge.ev { background: linear-gradient(180deg, #f2832b, #d85f06); border-color: rgba(255,200,150,.6); color: #fff; box-shadow: 0 0 8px rgba(232,106,12,.35); }
+.nh-body { font: 400 12.5px/1.5 'Poppins', sans-serif; color: var(--surface-textSecondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nh-body.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nh-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.07); }
+.nh-foot small { font: 600 11px/1 'Poppins', sans-serif; letter-spacing: .03em; color: var(--surface-textMuted); }
+.nh-card.live .nh-foot small { color: #ff9a4a; font-weight: 700; }
+.nh-foot em { font: 700 11.5px/1 'Poppins', sans-serif; font-style: normal; color: #ff8a2b; }
+.nh-foot em.muted { color: var(--surface-textMuted); }
+.nh-empty { margin: auto; padding: 24px 10px; text-align: center; font: 500 13px/1.5 'Poppins', sans-serif; color: var(--surface-textMuted); }
+.nh-close { flex: none; align-self: center; min-width: 150px; min-height: 42px; padding: 0 22px; border-radius: 9px; cursor: pointer;
+  border: 1px solid rgba(232,106,12,.7); background: linear-gradient(180deg, #2a2d33, #17191d); color: #fff;
+  font: 800 14px/1 'Poppins', sans-serif; letter-spacing: .04em; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 12px rgba(232,106,12,.18); }
+.nh-close:active { background: #e86a0c; }

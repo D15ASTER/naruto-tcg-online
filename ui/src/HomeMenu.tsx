@@ -10,7 +10,7 @@ import { NarutoHoloCard } from './components/NarutoHoloCard';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
 import { EventRewardModal, eventLaunchKey, eventUnlockKey } from './components/EventRewardModal';
-import { evaluateEventProgress, getLiveEvents, getLockedEventRewards, loadLiveEvents, rewardKey, subscribeEvents, type GameEvent, type LockedReward } from './lib/events';
+import { conditionSummary, evaluateEventProgress, getLiveEvents, getLockedEventRewards, loadLiveEvents, rewardKey, subscribeEvents, type GameEvent, type LockedReward } from './lib/events';
 import { WinRewardModal, winRewardLaunchKey, winRewardSeenKey, type WinRewardId } from './components/WinRewardModal';
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 import { apiFetch, deleteAccount, fetchCurrentUser, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, copyText, inviteLink, type AuthUser } from './lib/auth';
@@ -134,6 +134,8 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   // Admin-created events: auto-show one unseen pop-up (unlock celebration first, then launch announcement), after the intro/win-reward pop-ups.
   const [liveEvents, setLiveEventsState] = useState<GameEvent[]>(getLiveEvents);
   useEffect(() => { const off = subscribeEvents(() => setLiveEventsState(getLiveEvents())); void loadLiveEvents(); return off; }, []);
+  const [newsWin, setNewsWin] = useState(false);
+  const [newsEvent, setNewsEvent] = useState<GameEvent | null>(null);
   const [eventPopup, setEventPopup] = useState<{ ev: GameEvent; unlock: boolean } | null>(null);
   const eventUserKey = authUser?.id ?? 'guest';
   const unseenEvent = ((): { ev: GameEvent; unlock: boolean } | null => {
@@ -254,7 +256,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
               <ChevronRightIcon className="hm-chev" />
             </button>
           ))}
-          <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => siteData.news && setModal('news')}>
+          <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>
             <span className="hm-badge"><NewsIcon /></span>
             <b>News &amp; Announcements</b>
             <ChevronRightIcon className="hm-chev" />
@@ -399,9 +401,14 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           setWinReward(null);
         }} />
       )}
-      {modal === 'news' && siteData.news && (
-        <NewsModal news={siteData.news} onClose={() => { markNewsSeen(); setModal(null); }} />
+      {modal === 'news' && (
+        <NewsModal news={siteData.news} winLive={siteData.config.win_rewards_live === true}
+          events={liveEvents.filter((ev) => evaluateEventProgress(ev, authUser).active)}
+          onOpenWin={() => setNewsWin(true)} onOpenEvent={setNewsEvent}
+          onClose={() => { markNewsSeen(); setNewsWin(false); setNewsEvent(null); setModal(null); }} />
       )}
+      {modal === 'news' && newsWin && <WinRewardModal authUser={authUser} cardId={((authUser?.blueWins ?? 0) > (authUser?.redWins ?? 0)) ? 'ST02-001-CUSTOM' : 'ST01-001-CUSTOM'} onClose={() => setNewsWin(false)} />}
+      {modal === 'news' && newsEvent && <EventRewardModal event={newsEvent} authUser={authUser} onClose={() => setNewsEvent(null)} />}
       {modal === 'pwa' && (
         <PwaInstallModal
           installEvt={installEvt}
@@ -1481,18 +1488,57 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
   );
 }
 
-function NewsModal({ news, onClose }: { news: NewsAnnouncement; onClose: () => void }) {
+type NewsTab = 'all' | 'events' | 'news';
+const newsDate = (iso: string | null | undefined) => { const d = iso ? new Date(iso) : null; return d && !Number.isNaN(d.getTime()) ? (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() : ''; };
+
+/** Centered News & Announcements pop-up: All / Events / News tabs with framed text-only entry cards (no pictures). */
+function NewsModal({ news, winLive, events, onOpenWin, onOpenEvent, onClose }: {
+  news: NewsAnnouncement | null | undefined; winLive: boolean; events: GameEvent[];
+  onOpenWin: () => void; onOpenEvent: (ev: GameEvent) => void; onClose: () => void;
+}) {
+  const [tab, setTab] = useState<NewsTab>('all');
+  const [openNews, setOpenNews] = useState(false);
+  const eventCount = (winLive ? 1 : 0) + events.length;
+  const showEvents = tab !== 'news';
+  const showNews = tab !== 'events' && Boolean(news);
+  const empty = !(showEvents && eventCount) && !showNews;
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
-      <div className="hm-sheet news-sheet" role="dialog" aria-modal="true" aria-label="News Announcement" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title={<span className="solo-head-title"><NewsIcon />News</span>} onClose={onClose} />
-        <div className="news-meta">
-          <span className="news-tag">{news.tag || 'NEWS'}</span>
-          <small>{new Date(news.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small>
+      <div className="hm-sheet news-hub" role="dialog" aria-modal="true" aria-label="News & Announcements" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title="News & Announcements" onClose={onClose} />
+        <div className="nh-tabs" role="tablist" aria-label="News categories">
+          {([['all', 'All'], ['events', 'Events'], ['news', 'News']] as const).map(([k, label]) => (
+            <button type="button" role="tab" key={k} aria-selected={tab === k} className={'nh-tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
+              {label}
+              {k === 'events' && eventCount > 0 && <i className="nh-dot" aria-label={eventCount + ' live'} />}
+            </button>
+          ))}
         </div>
-        <h4 className="news-title">{news.title}</h4>
-        <div className="news-body">{news.body}</div>
-        <button type="button" className="btn" onClick={onClose}>Got It</button>
+        <div className="nh-list">
+          {showEvents && winLive && (
+            <button type="button" className="nh-card live" onClick={onOpenWin}>
+              <span className="nh-top"><span className="nh-badge ev">EVENT</span><b>5-Win Custom Leader Event</b></span>
+              <span className="nh-body">Win 5 Online PvP matches with a Red or Blue deck to unlock the Custom Naruto or Custom Sasuke Leader.</span>
+              <span className="nh-foot"><small>LIVE NOW</small><em>Check Progress ›</em></span>
+            </button>
+          )}
+          {showEvents && events.map((ev) => (
+            <button type="button" key={ev.id} className="nh-card live" onClick={() => onOpenEvent(ev)}>
+              <span className="nh-top"><span className="nh-badge ev">EVENT</span><b>{ev.title}</b></span>
+              <span className="nh-body">{ev.description?.trim() || conditionSummary(ev) + ' to earn ' + (ev.rewardLabel || 'the event reward') + '.'}</span>
+              <span className="nh-foot"><small>{ev.endsAt ? 'LIVE · Ends ' + newsDate(ev.endsAt) : 'LIVE NOW'}</small><em>View Event ›</em></span>
+            </button>
+          ))}
+          {showNews && news && (
+            <button type="button" className="nh-card" aria-expanded={openNews} onClick={() => setOpenNews((o) => !o)}>
+              <span className="nh-top"><span className="nh-badge">{news.tag || 'NEWS'}</span><b>{news.title}</b></span>
+              <span className={'nh-body' + (openNews ? '' : ' clamp')}>{news.body}</span>
+              <span className="nh-foot"><small>{newsDate(news.updatedAt)}</small>{news.body.length > 140 && <em className="muted">{openNews ? 'Show Less ‹' : 'Read More ›'}</em>}</span>
+            </button>
+          )}
+          {empty && <p className="nh-empty">{tab === 'events' ? 'No live events right now. Check back soon!' : tab === 'news' ? 'No news posts right now.' : 'Nothing new right now. Check back soon!'}</p>}
+        </div>
+        <button type="button" className="nh-close" onClick={onClose}>Close</button>
       </div>
     </div>
   );
