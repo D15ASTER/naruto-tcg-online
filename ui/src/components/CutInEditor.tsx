@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, UNRELEASED_CARDS, useCustomCards, getCutInCrop, getSavedCutInIds, cutInName, cutInCropStyle, CUTIN_DEFAULT, RAINBOW_MARKER_PNG, type CutInCrop } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, UNRELEASED_CARDS, useCustomCards, getCutInCrop, getSavedCutInIds, hasCutInImage, cutInName, cutInCropStyle, CUTIN_DEFAULT, RAINBOW_MARKER_PNG, type CutInCrop } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
+import type { ChangeEvent } from 'react';
 import '../duel-vfx.css';
 
 interface Entry { artId: string; label: string; tag: string; color: string }
@@ -22,6 +23,31 @@ function buildEntries(custom: ReturnType<typeof useCustomCards>): Entry[] {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+/** Resize to max 960px wide and encode WebP (PNG fallback), stepping quality down to stay under the 450KB /api/admin/assets limit. */
+async function compressImage(file: File): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 960 / bmp.width);
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
+  bmp.close();
+  const bytes = (u: string) => Math.floor((u.length - u.indexOf(',') - 1) * 3 / 4);
+  for (const q of [0.9, 0.82, 0.74, 0.66, 0.58, 0.5]) {
+    const u = cv.toDataURL('image/webp', q);
+    if (!u.startsWith('data:image/webp')) break;
+    if (bytes(u) <= 440 * 1024) return u;
+  }
+  const png = cv.toDataURL('image/png');
+  if (bytes(png) <= 440 * 1024) return png;
+  throw new Error('That image is too large even after compression. Try a smaller image.');
+}
+/** Saved custom images are re-uploaded as a data URL so every save gets a fresh, uncached asset id. */
+async function toDataUrl(src: string): Promise<string> {
+  if (src.startsWith('data:')) return src;
+  const blob = await (await fetch(src, { mode: 'cors', cache: 'no-store' })).blob();
+  return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error('Could not read the saved custom image')); r.readAsDataURL(blob); });
+}
+
 const same = (a: CutInCrop, b: CutInCrop) => a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 
 export function CutInEditor() {
@@ -36,6 +62,8 @@ export function CutInEditor() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const drag = useRef<{ x: number; y: number; crop: CutInCrop } | null>(null);
+  const [customImg, setCustomImg] = useState<string | null>(null); // data URL (new upload) or saved asset URL
+  const fileRef = useRef<HTMLInputElement>(null);
   const [, bump] = useState(0);
 
   useEffect(() => {
@@ -45,7 +73,7 @@ export function CutInEditor() {
   }, [msg]);
   useEffect(() => { if (!play) return; const t = window.setTimeout(() => setPlay(0), 740); return () => window.clearTimeout(t); }, [play]);
 
-  const pick = (e: Entry) => { setSel(e); setCrop(getCutInCrop(e.artId) ?? CUTIN_DEFAULT); setPlay(0); setMsg(null); };
+  const pick = (e: Entry) => { setSel(e); const saved = getCutInCrop(e.artId); setCrop(saved ?? CUTIN_DEFAULT); setCustomImg(saved?.imageUrl ?? null); setPlay(0); setMsg(null); };
 
   // Drag-to-pan: convert screen delta into the rotated banner's local axes, then into object-position %.
   const onDown = (e: RPointerEvent<HTMLDivElement>) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, crop }; };
@@ -63,13 +91,14 @@ export function CutInEditor() {
 
   const save = async () => {
     if (!sel) return;
-    const name = cutInName(sel.artId, crop);
+    const name = cutInName(sel.artId, crop, !!customImg);
     if (name.length > 48) { setMsg({ ok: false, text: 'This artwork ID is too long to save a cut-in crop.' }); return; }
     setBusy(true); setMsg(null);
     try {
       const old = getSavedCutInIds(sel.artId);
-      // Saving the default framing clears the custom crop instead of storing a redundant record.
-      if (!same(crop, CUTIN_DEFAULT)) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl: RAINBOW_MARKER_PNG }) });
+      // Keep a record unless it is plain card art with the default framing. POST first so the new asset gets a fresh id.
+      if (customImg) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl: await toDataUrl(customImg) }) });
+      else if (!same(crop, CUTIN_DEFAULT)) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl: RAINBOW_MARKER_PNG }) });
       for (const id of old) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
       await refreshSiteData(true);
       bump((n) => n + 1);
@@ -83,7 +112,7 @@ export function CutInEditor() {
       <img src={artOf(e.artId) ?? summonArt(e.artId)} alt="" loading="lazy" />
       <b>{e.label}</b>
       <small>{e.artId}{e.tag ? ' · ' + e.tag : ''}</small>
-      {getSavedCutInIds(e.artId).length > 0 && <span className="ci-saved">CUT-IN</span>}
+      {getSavedCutInIds(e.artId).length > 0 && <span className="ci-saved">{hasCutInImage(e.artId) ? 'CUSTOM IMG' : 'CUT-IN'}</span>}
     </button>
   );
   const section = (key: keyof typeof open, title: string, list: Entry[]) => (
@@ -127,7 +156,7 @@ export function CutInEditor() {
       {msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
       <div className="ci-stage" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <div key={play} className={'cutin cutin-' + sel.color + (play ? '' : ' still')} style={cutInCropStyle(crop) as CSSProperties} aria-hidden="true">
-          <img ref={imgRef} src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" draggable={false} />
+          <img ref={imgRef} src={customImg ?? artOf(sel.artId) ?? summonArt(sel.artId)} alt="" draggable={false} />
           <b>ATTACK</b>
         </div>
       </div>
@@ -136,6 +165,15 @@ export function CutInEditor() {
         {slider('Horizontal (X)', 'x', 0, 100)}
         {slider('Vertical (Y)', 'y', 0, 100)}
         {slider('Zoom (Scale)', 'zoom', 100, 260)}
+        <div className="ci-btns">
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e: ChangeEvent<HTMLInputElement>) => {
+            const f = e.target.files?.[0]; e.target.value = '';
+            if (!f) return;
+            compressImage(f).then((u) => { setCustomImg(u); setMsg(null); }).catch((err) => setMsg({ ok: false, text: err instanceof Error ? err.message : 'Could not load that image' }));
+          }} />
+          <button type="button" className="hm-chip" onClick={() => fileRef.current?.click()}>Upload Custom Image</button>
+          {customImg && <button type="button" className="hm-chip" onClick={() => setCustomImg(null)}>Use Card Art</button>}
+        </div>
         <div className="ci-btns">
           <button type="button" className="hm-chip" onClick={() => setPlay((n) => n + 1)}>Preview Cut-In</button>
           <button type="button" className="hm-chip" onClick={() => setCrop(CUTIN_DEFAULT)}>Reset</button>

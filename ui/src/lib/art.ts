@@ -423,16 +423,20 @@ export const RAINBOW_MARKER_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgA
 /** Per-artwork cut-in crop, stored as a holo_mask marker asset named `<artId>__ci__<x>_<y>_<zoom>` (no Worker change; name max 48 chars). */
 export interface CutInCrop { x: number; y: number; zoom: number }
 export const CUTIN_DEFAULT: CutInCrop = { x: 50, y: 22, zoom: 100 };
-const CI_RE = /^(.+)__ci__(\d{1,3})_(\d{1,3})_(\d{1,3})$/;
+const CI_RE = /^(.+)__ci(img)?__(\d{1,3})_(\d{1,3})_(\d{1,3})$/;
 const cutInRecords = (artId: string) => customAssets.filter((a) => a.kind === 'holo_mask' && CI_RE.exec(a.name)?.[1] === artId);
 export const getSavedCutInIds = (artId: string): string[] => cutInRecords(artId).map((a) => a.id);
-export const cutInName = (artId: string, c: CutInCrop) => `${artId}__ci__${Math.round(c.x)}_${Math.round(c.y)}_${Math.round(c.zoom)}`;
-export function getCutInCrop(artId: string): CutInCrop | null {
+export const hasCutInImage = (artId: string): boolean => cutInRecords(artId).some((a) => a.name.includes('__ciimg__'));
+export const cutInName = (artId: string, c: CutInCrop, customImage = false) => `${artId}__ci${customImage ? 'img' : ''}__${Math.round(c.x)}_${Math.round(c.y)}_${Math.round(c.zoom)}`;
+export function getCutInCrop(artId: string): (CutInCrop & { imageUrl?: string }) | null {
   if (!artId) return null;
   const keys = [artId, ...(isGoldHoloId(artId) ? [artId.slice(0, -5)] : []), ...(artId.endsWith('-JF27') ? [artId.slice(0, -5)] : [])];
   for (const key of keys) {
     const best = cutInRecords(key).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0];
-    if (best) { const m = CI_RE.exec(best.name)!; return { x: +m[2], y: +m[3], zoom: +m[4] }; }
+    if (best) {
+      const m = CI_RE.exec(best.name)!;
+      return { x: +m[3], y: +m[4], zoom: +m[5], ...(m[2] && best.url ? { imageUrl: new URL(best.url, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href } : {}) };
+    }
   }
   return null;
 }

@@ -221,7 +221,7 @@ export function DuelVfxOverlay({ s, you, reduced, artFor }:
     <canvas ref={canvas} className="smoke-canvas" aria-hidden="true" />
     {cut && !reduced && (
       <div key={cut.key} className={'cutin cutin-' + cut.color + (cut.mine ? '' : ' theirs')} aria-hidden="true">
-        <img src={cut.art} alt="" draggable={false} style={cutInCropStyle(getCutInCrop(cut.artId))} />
+        <img src={getCutInCrop(cut.artId)?.imageUrl ?? cut.art} alt="" draggable={false} style={cutInCropStyle(getCutInCrop(cut.artId))} />
         <b>{cut.word}</b>
       </div>
     )}
