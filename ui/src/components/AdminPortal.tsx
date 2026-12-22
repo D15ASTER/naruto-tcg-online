@@ -464,7 +464,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
               {!rewardsLive && rewardConfirm ? (
                 <div className="win-reward-launch-row">
                   <span>Send live for everyone? This can’t be undone.</span>
-                  <button type="button" className="adm-btn" disabled={busy} onClick={() => void launchRewards()}>Confirm Send Live</button>
+                  <button type="button" className="adm-btn primary" disabled={busy} onClick={() => void launchRewards()}>Confirm Send Live</button>
                   <button type="button" className="adm-btn" onClick={() => setRewardConfirm(false)}>Cancel</button>
                 </div>
               ) : (

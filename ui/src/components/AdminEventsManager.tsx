@@ -176,7 +176,7 @@ export function AdminEventsManager({ currentUser, onNotice }: { currentUser: Aut
             ) : deleteId === ev.id ? (
               <div className="win-reward-launch-row">
                 <span>Delete this draft?</span>
-                <button type="button" className="adm-btn" disabled={busy} onClick={() => void remove(ev.id)}>Confirm Delete</button>
+                <button type="button" className="adm-btn danger" disabled={busy} onClick={() => void remove(ev.id)}>Confirm Delete</button>
                 <button type="button" className="adm-btn" onClick={() => setDeleteId(null)}>Cancel</button>
               </div>
             ) : (
