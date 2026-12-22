@@ -26,6 +26,8 @@ interface PromoItemBase {
   height: number;
   rotation: number; // degrees
   lockedTo?: string | null; // symmetric 2-item pair partner ID
+  tiltY?: number; // non-card items: 3D left/right tilt (follows linked card)
+  tiltX?: number; // non-card items: 3D up/down tilt (follows linked card)
 }
 
 export interface PromoCardItem extends PromoItemBase {
@@ -374,6 +376,8 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
         height: 146,
         rotation: 0,
         lockedTo: 'card-1',
+        tiltY: 10,
+        tiltX: 0,
         topText: 'Win 5 Online Matches\nusing Naruto as your Leader',
         highlightText: 'UNLOCK SUPER ALT ART',
         accentText: 'NARUTO',
@@ -391,6 +395,8 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
         height: 146,
         rotation: 0,
         lockedTo: 'card-2',
+        tiltY: -10,
+        tiltX: 0,
         topText: 'Win 5 Online Matches\nusing Sasuke as your Leader',
         highlightText: 'UNLOCK SUPER ALT ART',
         accentText: 'SASUKE',
@@ -908,10 +914,11 @@ function drawTriangle(
 /** Warps a rendered card with true 3D perspective into a padded canvas centered on the item. */
 function warpCardPerspective(
   src: HTMLCanvasElement,
-  item: PromoCardItem,
+  item: PromoItem,
+  srcPad = 0, // srcPad: transparent padding (in item px) baked around the item in src
 ): { canvas: HTMLCanvasElement; dx: number; dy: number } {
-  const W = item.width;
-  const H = item.height;
+  const W = item.width + srcPad * 2;
+  const H = item.height + srcPad * 2;
   const N = 48; // mesh density (perspective is near-linear inside each small cell)
   const grid: Pt[][] = [];
   let minX = Infinity;
@@ -1001,6 +1008,22 @@ export async function exportPromoPosterPng(
       } else {
         ctx.drawImage(cardCanvas, -item.width / 2, -item.height / 2, item.width, item.height);
       }
+    } else if (Math.abs(item.tiltY || 0) > 0.2 || Math.abs(item.tiltX || 0) > 0.2) {
+      // Tilted text/box/CTA: render flat (with room for shadow) then project with the card 3D mesh.
+      const pad = 60;
+      const scale = 1.5;
+      const flat = document.createElement('canvas');
+      flat.width = Math.ceil((item.width + pad * 2) * scale);
+      flat.height = Math.ceil((item.height + pad * 2) * scale);
+      const fctx = flat.getContext('2d')!;
+      fctx.scale(scale, scale);
+      fctx.translate(item.width / 2 + pad, item.height / 2 + pad);
+      if (item.kind === 'caption') drawCaptionItem(fctx, item);
+      else if (item.kind === 'text') drawTextItem(fctx, item);
+      else drawCtaItem(fctx, item);
+      if (item.rotation) ctx.rotate((-item.rotation * Math.PI) / 180); // warp bakes in rotateZ
+      const warped = warpCardPerspective(flat, item, pad);
+      ctx.drawImage(warped.canvas, warped.dx, warped.dy);
     } else if (item.kind === 'caption') {
       drawCaptionItem(ctx, item);
     } else if (item.kind === 'text') {

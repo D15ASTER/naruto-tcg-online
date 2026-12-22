@@ -262,9 +262,18 @@ export function AdminPromoStudio() {
     [doc.items, selected],
   );
 
+  /** A non-card item linked to a card takes that card's 3D tilt. */
+  const followCardTilt = (items: PromoItem[]): PromoItem[] =>
+    items.map((it) => {
+      const card = it.kind !== 'card' && it.lockedTo ? items.find((c) => c.id === it.lockedTo && c.kind === 'card') : undefined;
+      return card && card.kind === 'card' ? { ...it, tiltY: card.tiltY || 0, tiltX: card.tiltX || 0 } : it;
+    });
+
   const updateItem = useCallback((id: string, patch: Partial<PromoItem>) => {
     setDoc((prev) => {
-      const next = { ...prev, items: prev.items.map((it) => (it.id === id ? ({ ...it, ...patch } as PromoItem) : it)) };
+      let items = prev.items.map((it) => (it.id === id ? ({ ...it, ...patch } as PromoItem) : it));
+      if ('tiltY' in patch || 'tiltX' in patch) items = followCardTilt(items);
+      const next = { ...prev, items };
       return mirrorRef.current ? mirrorFrom(next, id) : next;
     });
   }, []);
@@ -339,7 +348,8 @@ export function AdminPromoStudio() {
             tiltY: -(src.tiltY || 0), tiltX: src.tiltX || 0, showFoil: src.showFoil, foilTiltX: -src.foilTiltX, foilTiltY: src.foilTiltY } as PromoItem;
         }
         if (srcBox && dstBox && it.id === dstBox.id) {
-          const m = { ...it, x: STAGE_W - srcBox.x, y: srcBox.y, width: srcBox.width, height: srcBox.height, rotation: -srcBox.rotation };
+          const m = { ...it, x: STAGE_W - srcBox.x, y: srcBox.y, width: srcBox.width, height: srcBox.height, rotation: -srcBox.rotation,
+            tiltY: dstBox.kind === 'card' ? dstBox.tiltY : -(src.tiltY || 0), tiltX: dstBox.kind === 'card' ? dstBox.tiltX : src.tiltX || 0 };
           return ('fontSize' in srcBox && 'fontSize' in m ? { ...m, fontSize: srcBox.fontSize } : m) as PromoItem;
         }
         return it;
@@ -352,22 +362,25 @@ export function AdminPromoStudio() {
     setMirror(true);
     if (cardCount !== 2) return;
     pushHistory();
-    setDoc((prev) => mirrorFrom(prev, selectedId, true));
+    setDoc((prev) => { const m = mirrorFrom(prev, selectedId, true); return { ...m, items: followCardTilt(m.items) }; });
     flashStatus('Mirror on: cards synced symmetrically');
   };
 
   const linkPair = useCallback((idA: string, idB: string) => {
     if (idA === idB) return;
     pushHistory();
-    setDoc((prev) => ({
-      ...prev,
-      items: prev.items.map((it) => {
-        if (it.id === idA) return { ...it, lockedTo: idB };
-        if (it.id === idB) return { ...it, lockedTo: idA };
-        if (it.lockedTo === idA || it.lockedTo === idB) return { ...it, lockedTo: null };
-        return it;
-      }),
-    }));
+    setDoc((prev) => {
+      const next = {
+        ...prev,
+        items: followCardTilt(prev.items.map((it) => {
+          if (it.id === idA) return { ...it, lockedTo: idB };
+          if (it.id === idB) return { ...it, lockedTo: idA };
+          if (it.lockedTo === idA || it.lockedTo === idB) return { ...it, lockedTo: null };
+          return it;
+        })),
+      };
+      return mirrorRef.current ? mirrorFrom(next, idA) : next;
+    });
     flashStatus('Items locked together');
   }, [flashStatus]);
 
@@ -389,12 +402,12 @@ export function AdminPromoStudio() {
       const targetY = clamp(Math.round(card.y + card.height / 2 + box.height / 2 + 24), 80, STAGE_H - 80);
       return {
         ...prev,
-        items: prev.items.map((it) => {
+        items: followCardTilt(prev.items.map((it) => {
           if (it.id === cardId) return { ...it, lockedTo: boxId };
           if (it.id === boxId) return { ...it, x: card.x, y: targetY, lockedTo: cardId };
           if (it.lockedTo === cardId || it.lockedTo === boxId) return { ...it, lockedTo: null };
           return it;
-        }),
+        })),
       };
     });
     flashStatus('Aligned & locked together');
@@ -712,7 +725,7 @@ export function AdminPromoStudio() {
                 top: item.y - item.height / 2,
                 width: item.width,
                 height: item.height,
-                transform: isCard
+                transform: isCard || item.tiltY || item.tiltX
                   ? 'perspective(900px) rotateY(' + (item.tiltY || 0) + 'deg) rotateX(' + (item.tiltX || 0) + 'deg) rotateZ(' + item.rotation + 'deg)'
                   : item.rotation ? 'rotate(' + item.rotation + 'deg)' : undefined,
               };
@@ -945,6 +958,16 @@ export function AdminPromoStudio() {
           <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Rotation (' + selected.rotation + '°)'} min={-45} max={45} value={selected.rotation}
             onChange={(v) => updateItem(selected.id, { rotation: v })}
             onReset={() => { if (selected.rotation !== 0) { pushHistory(); updateItem(selected.id, { rotation: 0 }); } }} />
+          {partnerItem?.kind === 'card' ? (
+            <span className="ps-dock-hint">3D tilt follows linked {partnerItem.label}</span>
+          ) : (
+            <div className="ps-grid-2">
+              <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'3D Tilt Left / Right (' + (selected.tiltY || 0) + '°)'} min={-30} max={30} value={selected.tiltY || 0}
+                onChange={(v) => updateItem(selected.id, { tiltY: v })} />
+              <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'3D Tilt Up / Down (' + (selected.tiltX || 0) + '°)'} min={-25} max={25} value={selected.tiltX || 0}
+                onChange={(v) => updateItem(selected.id, { tiltX: v })} />
+            </div>
+          )}
 
           {selected.kind === 'cta' && (
             <>
