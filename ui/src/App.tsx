@@ -506,7 +506,7 @@ export function App() {
         (atk?.attackerUid === 'leader:' + p ? 'lunging ' : '') + (atk?.targetKind === 'leader' && atk.attacker !== p ? 'targeted' : '')} /></span>;
   };
 
-  /** One compact resource row per side: Chakra + Summon | Deck (+sleeve for you) + Trash (+ AI hand) | Leader + Life. */
+  /** One compact resource row per side: Chakra + Summon | Deck (+sleeve for you) + Trash (+ AI hand) | Life. Leaders sit on the center band. */
   const resbar = (p: PlayerId) => {
     const pl = s.players[p];
     const up = pl.chakra.filter((c) => c.faceUp).length;
@@ -527,7 +527,7 @@ export function App() {
             onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>Trash</small></button>
           {p === AI && pile(pl.hand.length, 'Hand', <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />)}
         </div>
-        <div className="res-leader">{leaderOf(p)}<b key={pl.life} className={'life' + (pl.life <= maxLife / 4 ? ' low' : pl.life <= maxLife / 2 ? ' mid' : '')} aria-label={'Life ' + pl.life}>{pl.life}</b></div>
+        <div className="res-leader"><b key={pl.life} className={'life' + (pl.life <= maxLife / 4 ? ' low' : pl.life <= maxLife / 2 ? ' mid' : '')} aria-label={'Life ' + pl.life}>{pl.life}</b></div>
       </div>
     );
   };
@@ -642,6 +642,7 @@ export function App() {
         </section>
 
         <section className={'center ' + (s.activePlayer === YOU ? 'mine' : 'theirs')} aria-live="polite">
+          <div className="center-leader opp">{leaderOf(AI)}</div>
           {!targeting && !fxOn && !exOn && (atk || s.chain.length > 0) ? (
             <div className="chain">
               {atk && <span className="atk">{nameOfUid(s, atk.attackerUid)} → {atk.targetKind === 'leader' ? 'Leader' : nameOfUid(s, atk.targetUid!)}</span>}
@@ -656,6 +657,7 @@ export function App() {
               : s.activePlayer === YOU ? 'Your turn' : oppName + "'s turn",
             !targeting && !fxOn && !exOn && s.phase,
           ].filter(Boolean).join(' · '))}</span>}
+          <div className="center-leader you">{leaderOf(YOU)}</div>
         </section>
 
         <section className={'side you' + (s.activePlayer === YOU ? ' active' : '')}><div className="arena">{charRow(YOU)}</div>{supportRow(YOU)}{resbar(YOU)}</section>

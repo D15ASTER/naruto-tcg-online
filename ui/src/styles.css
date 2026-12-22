@@ -1581,3 +1581,18 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 /* Card preview open: fade only (no transform) on the wrapper around the 3D card, and stop painting the gallery/menu behind the opaque backdrop. */
 .inspector { animation-name: fade; }
 .frame:has(> .scrim > .inspector) > :not(.scrim) { visibility: hidden; }
+
+/* ---------- Center Leaders: Enemy Leader left, your Leader right on the turn/phase band ---------- */
+.app.duel .center { gap: 8px; padding: 5px 6px; }
+.center-leader { flex: none; width: min(62px, 15.8vw, 10dvh); }
+.center-leader .leader-wrap { width: 100%; }
+.center-leader .leader.rested { transform: rotate(90deg) scale(.72); }
+.center-leader.opp .leader:not(.rested) { transform: rotate(180deg); } /* opponent's Leader faces the opponent, tabletop-style */
+.center-leader.opp .leader.rested { transform: rotate(270deg) scale(.72); }
+.center-leader.you .leader.lunging { translate: 0 -14px; }
+.center-leader.opp .leader.lunging { translate: 0 14px; }
+.app.duel .center > .phase-line, .app.duel .center > .chain { flex: 1 1 0; min-width: 0; text-align: center; }
+.app.duel .center > .phase-line { white-space: normal; }
+.targeting .center-leader.opp .leader.hover:not(.rested) { transform: rotate(180deg) scale(1.06); }
+.targeting .center-leader .leader.hover.rested { transform: rotate(90deg) scale(.76); }
+.targeting .center-leader.opp .leader.hover.rested { transform: rotate(270deg) scale(.76); }
