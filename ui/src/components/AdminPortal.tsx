@@ -1,8 +1,9 @@
 import { createPortal } from 'react-dom';
 import { WinRewardModal } from './WinRewardModal';
 import { AdminEventsManager } from './AdminEventsManager';
+const AdminPromoStudio = lazy(() => import('./AdminPromoStudio').then((m) => ({ default: m.AdminPromoStudio })));
 import { UNRELEASED_CARDS } from '../lib/art';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CARDS } from '../../../data/cards';
 import { apiFetch, type AuthUser, type UserRole } from '../lib/auth';
 import { getSiteData, refreshSiteData, type PublicSiteData, type SiteConfig } from '../lib/siteConfig';
@@ -13,7 +14,7 @@ import { CutInEditor } from './CutInEditor';
 import { AltArtRegistrar } from './AltArtRegistrar';
 import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo';
 
 interface AdminBugReport {
   id: string;
@@ -201,7 +202,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     else if (tab === 'users') void loadUsers(userQuery);
     else if (tab === 'matches') void loadMatches();
     else if (tab === 'bugs') void loadBugs(bugFilter);
-    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'news' || tab === 'events') void loadSite();
+    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'news' || tab === 'events' || tab === 'promo') void loadSite();
   }, [tab, loadOverview, loadUsers, loadMatches, loadSite, loadBugs, bugFilter]);
 
   // Sync card override editor when selected card changes
@@ -407,7 +408,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
   const GROUPS: readonly [string, readonly [Tab, string, typeof ShieldIcon][]][] = [
     ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['devskins', 'Dev Skins', SparklesIcon], ['cutin', 'Cut-In', FrameIcon], ['altart', 'Register Alt Art', LayersIcon], ['cards', 'Custom Cards', ScrollIcon]]],
-    ['Management', [['overview', 'Overview', ShieldIcon], ['events', 'Manage Events', SparklesIcon], ['users', 'Users', UserIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
+    ['Management', [['overview', 'Overview', ShieldIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['users', 'Users', UserIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
   ];
   const sectionName = GROUPS.flatMap(([, items]) => items).find(([k]) => k === tab)?.[1];
 
@@ -476,6 +477,11 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
             </section>
           )}
           {tab === 'events' && <AdminEventsManager currentUser={currentUser} onNotice={flash} />}
+          {tab === 'promo' && (
+            <Suspense fallback={<p className="hm-note">Loading Promo Studio…</p>}>
+              <AdminPromoStudio />
+            </Suspense>
+          )}
           {tab === 'devskins' && <DevSkinsPanel />}
 
           {tab === 'overview' && (
