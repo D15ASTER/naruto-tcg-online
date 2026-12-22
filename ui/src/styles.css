@@ -1858,3 +1858,41 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .ps-swatch.on { border-color: #e86a0c; box-shadow: 0 0 0 2px rgba(232,106,12,.45); }
 .ps-color-input { width: 28px; height: 24px; border: 0; padding: 0; background: transparent; cursor: pointer; }
 .ps-empty-ins .hm-note { margin: 0; }
+
+/* Promo Studio — zero-scroll iPhone 16 layout + centered pop-ups */
+.adm-body--fixed { overflow: hidden; padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); gap: 8px; min-height: 0; }
+.ps-studio { flex: 1; min-height: 0; gap: 8px; overflow: hidden; }
+.ps-topbar { flex: none; height: 38px; display: flex; align-items: center; gap: 6px; }
+.ps-topbar .ps-snap-seg button { min-height: 32px; padding: 0 10px; font-size: 12px; }
+.ps-top-btn { min-height: 34px; padding: 0 12px; font-size: 12.5px; }
+.ps-topbar .ps-status { margin-left: auto; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-topbar .ps-export-btn { margin-left: auto; }
+.ps-topbar .ps-status + .ps-export-btn { margin-left: 0; }
+.ps-studio .ps-stage-shell { flex: 1; min-height: 0; max-width: none; width: 100%; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.ps-studio .ps-stage-aspect { width: auto; }
+.ps-dock { flex: none; min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.09); box-sizing: border-box; }
+.ps-dock-name { flex: none; max-width: 78px; font: 700 12px 'Poppins', sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-dock-actions { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ps-dock-actions .adm-btn { flex: 1 0 auto; min-height: 36px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+.ps-dock .ps-danger { color: #fca5a5; border-color: rgba(239,68,68,.45); }
+.ps-dock-hint { width: 100%; text-align: center; font: 400 12.5px 'Poppins', sans-serif; color: var(--surface-textMuted); }
+
+.ps-modal-backdrop { position: fixed; inset: 0; z-index: 10002; display: grid; place-items: center; padding: 16px; background: rgba(3,6,12,.72); backdrop-filter: blur(6px); }
+.ps-modal { width: min(420px, 100%); max-height: 82dvh; display: flex; flex-direction: column; border-radius: 18px; background: #0e1422; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 24px 60px rgba(0,0,0,.65); color: var(--surface-textPrimary); font-family: 'Poppins', sans-serif; overflow: hidden; }
+.ps-modal-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.ps-modal-head h3 { margin: 0; font: 800 15px 'Poppins', sans-serif; }
+.ps-modal-done { min-height: 32px; padding: 0 14px; font-size: 12.5px; }
+.ps-modal-body { display: flex; flex-direction: column; gap: 12px; padding: 14px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.ps-modal-body .pvp-input { width: 100%; box-sizing: border-box; }
+.ps-modal-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-modal-actions .adm-btn { flex: 1 0 auto; }
+.ps-sub-title { font: 700 11.5px 'Poppins', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--surface-textSecondary); }
+.ps-mini-stage { display: grid; place-items: center; padding: 10px 0 4px; }
+.ps-mini-card { width: 118px; aspect-ratio: 63 / 88; transition: transform .12s ease-out; }
+.ps-tilt-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ps-foil-check { display: flex; align-items: center; gap: 8px; }
+.ps-bg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ps-bg-tile { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 5px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.03); color: var(--surface-textSecondary); font: 600 10.5px 'Poppins', sans-serif; cursor: pointer; }
+.ps-bg-tile.on { border-color: #e86a0c; background: rgba(232,106,12,.16); color: #fff; }
+.ps-bg-tile i { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 6px; border: 1px solid rgba(255,255,255,.16); overflow: hidden; }
+.ps-bg-tile b { position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 999px; opacity: .9; }

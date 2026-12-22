@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
 import logoWhiteUrl from '../assets/ntcgo-logo-white.png';
 import { useCustomCards } from '../lib/art';
 import { NarutoHoloCard } from './NarutoHoloCard';
@@ -135,21 +136,90 @@ function BackgroundSvgOverlay({ templateId }: { templateId: PromoTemplateId }) {
   }
 }
 
+
+type PopupKind = 'card' | 'text' | 'size' | 'link' | 'bg' | 'layout' | null;
+
+function holoVarsFor(item: PromoCardItem): CSSProperties {
+  const px = 50 + item.foilTiltX * 42;
+  const py = 50 + item.foilTiltY * 42;
+  return {
+    '--pointer-x': px.toFixed(1) + '%',
+    '--pointer-y': py.toFixed(1) + '%',
+    '--background-x': (37 + (px / 100) * 26).toFixed(1) + '%',
+    '--background-y': (37 + (py / 100) * 26).toFixed(1) + '%',
+    '--pointer-from-center': Math.min(1, Math.hypot(item.foilTiltX, item.foilTiltY)).toFixed(3),
+    '--pointer-from-top': (py / 100).toFixed(3),
+    '--pointer-from-left': (px / 100).toFixed(3),
+    '--card-opacity': item.showFoil ? '1' : '0',
+  } as CSSProperties;
+}
+
+function StudioModal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return createPortal(
+    <div className="ps-modal-backdrop" onPointerDown={onClose}>
+      <div className="ps-modal" role="dialog" aria-modal="true" aria-label={title} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="ps-modal-head">
+          <h3>{title}</h3>
+          <button type="button" className="adm-btn primary ps-modal-done" onClick={onClose}>Done</button>
+        </div>
+        <div className="ps-modal-body">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function Swatches({ value, onPick }: { value: string; onPick: (c: string) => void }) {
+  return (
+    <div className="ps-swatches">
+      {SWATCH_COLORS.map((c) => (
+        <button key={c} type="button" className={'ps-swatch' + (value === c ? ' on' : '')} style={{ background: c }} aria-label={c} onClick={() => onPick(c)} />
+      ))}
+      <input type="color" className="ps-color-input" value={value} onChange={(e) => onPick(e.target.value)} aria-label="Custom color" />
+    </div>
+  );
+}
+
+function WeightSeg({ value, onPick }: { value: PromoFontWeight; onPick: (w: PromoFontWeight) => void }) {
+  return (
+    <div className="set-seg" role="radiogroup" aria-label="Poppins weight">
+      {WEIGHT_OPTIONS.map(([w, lbl]) => (
+        <button key={w} type="button" className={value === w ? 'on' : ''} style={{ fontWeight: w }} onClick={() => onPick(w)}>{lbl}</button>
+      ))}
+    </div>
+  );
+}
+
+function Slider({ label, min, max, step = 1, value, onChange, onReset }: {
+  label: string; min: number; max: number; step?: number; value: number; onChange: (v: number) => void; onReset?: () => void;
+}) {
+  return (
+    <label className="ps-field">
+      <span>
+        {label}
+        {onReset && <button type="button" className="ps-mini-reset" onClick={onReset}>Reset</button>}
+      </span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
+}
+
 export function AdminPromoStudio() {
   const customCards = useCustomCards();
   const catalog = useMemo(() => getPromoCardCatalog(customCards), [customCards]);
   const catalogMap = useMemo(() => new Map(catalog.map((e) => [e.artId, e])), [catalog]);
 
   const [doc, setDoc] = useState<PromoDoc>(() => createPreset('two-card'));
-  const [selectedId, setSelectedId] = useState<string | null>('card-1');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [snapMode, setSnapMode] = useState<boolean>(true);
   const [guides, setGuides] = useState<GuideLines>({ x: null, y: null });
   const [exporting, setExporting] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [cardQuery, setCardQuery] = useState('');
   const [cardFilter, setCardFilter] = useState<'featured' | 'leaders' | 'all'>('featured');
+  const [popup, setPopup] = useState<PopupKind>(null);
 
-  // Responsive 4:5 stage scaling so 1080x1350 renders 1:1 with the exported PNG on iPhone 16
+  // Stage fits BOTH available width and height (4:5) so the whole poster is always visible.
   const stageWrapRef = useRef<HTMLDivElement>(null);
   const [stageScale, setStageScale] = useState(0.32);
   useEffect(() => {
@@ -157,7 +227,8 @@ export function AdminPromoStudio() {
     if (!el) return;
     const update = () => {
       const w = el.clientWidth;
-      if (w > 0) setStageScale(w / STAGE_W);
+      const h = el.clientHeight;
+      if (w > 0 && h > 0) setStageScale(Math.min(w / STAGE_W, h / STAGE_H));
     };
     update();
     const ro = new ResizeObserver(update);
@@ -170,10 +241,7 @@ export function AdminPromoStudio() {
     window.setTimeout(() => setStatus((cur) => (cur === msg ? null : cur)), 3200);
   }, []);
 
-  const selected = useMemo(
-    () => doc.items.find((it) => it.id === selectedId) ?? null,
-    [doc.items, selectedId],
-  );
+  const selected = useMemo(() => doc.items.find((it) => it.id === selectedId) ?? null, [doc.items, selectedId]);
   const partnerItem = useMemo(
     () => (selected?.lockedTo ? doc.items.find((it) => it.id === selected.lockedTo) ?? null : null),
     [doc.items, selected],
@@ -186,7 +254,6 @@ export function AdminPromoStudio() {
     }));
   }, []);
 
-  /** Symmetrically link two items so dragging either moves both together in line. */
   const linkPair = useCallback((idA: string, idB: string) => {
     if (idA === idB) return;
     setDoc((prev) => ({
@@ -194,7 +261,6 @@ export function AdminPromoStudio() {
       items: prev.items.map((it) => {
         if (it.id === idA) return { ...it, lockedTo: idB };
         if (it.id === idB) return { ...it, lockedTo: idA };
-        // Clear any stale links pointing to either A or B
         if (it.lockedTo === idA || it.lockedTo === idB) return { ...it, lockedTo: null };
         return it;
       }),
@@ -210,7 +276,6 @@ export function AdminPromoStudio() {
     flashStatus('Pair unlocked');
   }, [flashStatus]);
 
-  /** Centers a caption box directly under a card and locks them together. */
   const alignAndLockUnder = useCallback((cardId: string, boxId: string) => {
     setDoc((prev) => {
       const card = prev.items.find((it) => it.id === cardId);
@@ -230,14 +295,14 @@ export function AdminPromoStudio() {
     flashStatus('Aligned & locked together');
   }, [flashStatus]);
 
-  // Dragging with Snap / Free and symmetric locked-pair movement
-  const dragRef = useRef<DragState | null>(null);
+  // Dragging with Snap / Free, locked-pair movement, and tap-vs-drag detection
+  const dragRef = useRef<(DragState & { moved: boolean; wasSelected: boolean }) | null>(null);
   const itemsRef = useRef(doc.items);
   itemsRef.current = doc.items;
+  const lastTapRef = useRef<{ id: string; t: number }>({ id: '', t: 0 });
 
   const onItemPointerDown = (e: RPointerEvent<HTMLDivElement>, item: PromoItem) => {
     e.stopPropagation();
-    setSelectedId(item.id);
     const partner = item.lockedTo ? itemsRef.current.find((it) => it.id === item.lockedTo) : null;
     dragRef.current = {
       itemId: item.id,
@@ -248,7 +313,10 @@ export function AdminPromoStudio() {
       startY: item.y,
       partnerStartX: partner?.x ?? 0,
       partnerStartY: partner?.y ?? 0,
+      moved: false,
+      wasSelected: item.id === selectedId,
     };
+    setSelectedId(item.id);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -260,6 +328,10 @@ export function AdminPromoStudio() {
     const d = dragRef.current;
     if (!d) return;
     e.stopPropagation();
+    if (!d.moved) {
+      if (Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) <= 6) return;
+      d.moved = true;
+    }
     const rawDx = (e.clientX - d.startClientX) / stageScale;
     const rawDy = (e.clientY - d.startClientY) / stageScale;
     let nextX = d.startX + rawDx;
@@ -274,14 +346,11 @@ export function AdminPromoStudio() {
         const hh = moving.height / 2;
         const xTargets: number[] = [STAGE_W / 2];
         const yTargets: number[] = [STAGE_H / 2];
-
         for (const other of itemsRef.current) {
           if (other.id === d.itemId || other.id === d.partnerId) continue;
           xTargets.push(other.x - other.width / 2, other.x, other.x + other.width / 2);
           yTargets.push(other.y - other.height / 2, other.y, other.y + other.height / 2);
         }
-
-        // Check left, center, right edges of moving item against every X target
         let bestXDist = SNAP_THRESHOLD + 1;
         for (const target of xTargets) {
           for (const offset of [-hw, 0, hw]) {
@@ -294,8 +363,6 @@ export function AdminPromoStudio() {
           }
         }
         if (bestXDist > SNAP_THRESHOLD) guideX = null;
-
-        // Check top, middle, bottom edges of moving item against every Y target
         let bestYDist = SNAP_THRESHOLD + 1;
         for (const target of yTargets) {
           for (const offset of [-hh, 0, hh]) {
@@ -326,88 +393,52 @@ export function AdminPromoStudio() {
     }));
   };
 
-  const onItemPointerUp = (e: RPointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return;
+  const onItemPointerUp = (e: RPointerEvent<HTMLDivElement>, item: PromoItem) => {
+    const d = dragRef.current;
+    if (!d) return;
     dragRef.current = null;
     setGuides({ x: null, y: null });
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (d.moved || e.type === 'pointercancel') return;
+    // Tap
+    if (item.kind === 'card') {
+      setPopup('card');
+      return;
     }
+    const now = Date.now();
+    if (d.wasSelected && lastTapRef.current.id === item.id && now - lastTapRef.current.t < 350) setPopup('text');
+    lastTapRef.current = { id: item.id, t: now };
   };
 
-  // Add / duplicate / reorder / delete items
   const addItem = (kind: PromoItem['kind']) => {
     const count = doc.items.filter((i) => i.kind === kind).length + 1;
     let item: PromoItem;
     if (kind === 'card') {
       const w = 360;
       item = {
-        id: nextId('card'),
-        kind: 'card',
-        label: `Card ${count}`,
-        x: 540,
-        y: 560,
-        width: w,
-        height: Math.round(w * CARD_ASPECT),
-        rotation: 0,
-        cardKey: 'ST01-001-CUSTOM',
-        foilTiltX: 0.2,
-        foilTiltY: -0.2,
-        showFoil: true,
+        id: nextId('card'), kind: 'card', label: 'Card ' + count, x: 540, y: 560, width: w, height: Math.round(w * CARD_ASPECT),
+        rotation: 0, cardKey: 'ST01-001-CUSTOM', foilTiltX: 0.2, foilTiltY: -0.2, showFoil: true, tiltY: 0, tiltX: 0,
       };
     } else if (kind === 'caption') {
       item = {
-        id: nextId('cap'),
-        kind: 'caption',
-        label: `Box ${count}`,
-        x: 540,
-        y: 910,
-        width: 440,
-        height: 146,
-        rotation: 0,
-        topText: 'Win 5 Online Matches\nwith your Leader',
-        highlightText: 'UNLOCK ALT ART',
-        accentText: 'REWARD',
-        accentColor: '#e86a0c',
-        fontWeight: 400,
-        fontSize: 21,
+        id: nextId('cap'), kind: 'caption', label: 'Box ' + count, x: 540, y: 910, width: 440, height: 146, rotation: 0,
+        topText: 'Win 5 Online Matches\nwith your Leader', highlightText: 'UNLOCK ALT ART', accentText: 'REWARD',
+        accentColor: '#e86a0c', fontWeight: 400, fontSize: 21,
       };
     } else if (kind === 'cta') {
       item = {
-        id: nextId('cta'),
-        kind: 'cta',
-        label: `CTA ${count}`,
-        x: 540,
-        y: 1185,
-        width: 430,
-        height: 76,
-        rotation: 0,
-        text: 'narutotcgonline.com',
-        fontWeight: 800,
-        fontSize: 29,
-        bgColor: '#e86a0c',
-        textColor: '#ffffff',
+        id: nextId('cta'), kind: 'cta', label: 'CTA ' + count, x: 540, y: 1185, width: 430, height: 76, rotation: 0,
+        text: 'narutotcgonline.com', fontWeight: 800, fontSize: 29, bgColor: '#e86a0c', textColor: '#ffffff',
       };
     } else {
       item = {
-        id: nextId('txt'),
-        kind: 'text',
-        label: `Text ${count}`,
-        x: 540,
-        y: 230,
-        width: 860,
-        height: 78,
-        rotation: 0,
-        text: 'NEW EVENT LIVE',
-        fontWeight: 800,
-        fontSize: 54,
-        color: '#ffffff',
-        letterSpacing: 3,
-        uppercase: true,
+        id: nextId('txt'), kind: 'text', label: 'Text ' + count, x: 540, y: 230, width: 860, height: 78, rotation: 0,
+        text: 'NEW EVENT LIVE', fontWeight: 800, fontSize: 54, color: '#ffffff', letterSpacing: 3, uppercase: true,
       };
     }
     setDoc((prev) => ({ ...prev, items: [...prev.items, item] }));
     setSelectedId(item.id);
+    setPopup(kind === 'card' ? 'card' : null);
   };
 
   const duplicateSelected = () => {
@@ -429,11 +460,10 @@ export function AdminPromoStudio() {
     const id = selected.id;
     setDoc((prev) => ({
       ...prev,
-      items: prev.items
-        .filter((it) => it.id !== id)
-        .map((it) => (it.lockedTo === id ? { ...it, lockedTo: null } : it)),
+      items: prev.items.filter((it) => it.id !== id).map((it) => (it.lockedTo === id ? { ...it, lockedTo: null } : it)),
     }));
     setSelectedId(null);
+    setPopup(null);
   };
 
   const moveLayer = (dir: -1 | 1) => {
@@ -484,148 +514,93 @@ export function AdminPromoStudio() {
   const filteredCards = useMemo(() => {
     const q = cardQuery.trim().toLowerCase();
     return catalog.filter((entry) => {
-      if (q) {
-        return (
-          entry.label.toLowerCase().includes(q) ||
-          entry.artId.toLowerCase().includes(q) ||
-          entry.tag.toLowerCase().includes(q)
-        );
-      }
-      if (cardFilter === 'featured') {
-        return ['Gold Holo', 'Custom Alt', 'Alt Art', 'Leader'].includes(entry.tag);
-      }
-      if (cardFilter === 'leaders') {
-        return entry.card.type === 'leader';
-      }
+      if (q) return entry.label.toLowerCase().includes(q) || entry.artId.toLowerCase().includes(q) || entry.tag.toLowerCase().includes(q);
+      if (cardFilter === 'featured') return ['Gold Holo', 'Custom Alt', 'Alt Art', 'Leader'].includes(entry.tag);
+      if (cardFilter === 'leaders') return entry.card.type === 'leader';
       return true;
     });
   }, [catalog, cardQuery, cardFilter]);
 
+  const applyPreset = (kind: 'one-card' | 'two-card' | 'three-card') => {
+    setDoc(createPreset(kind));
+    setSelectedId(null);
+    setPopup(null);
+  };
+
   const tpl = getPromoTemplate(doc.templateId);
+  const selCard = selected?.kind === 'card' ? selected : null;
+  const closePopup = () => setPopup(null);
 
   return (
-    <div className="ps-wrap">
-      {/* Top Toolbar: Snap/Free, Presets, Export */}
-      <section className="adm-sec ps-bar">
-        <div className="ps-bar-row">
-          <div className="set-seg ps-snap-seg" role="radiogroup" aria-label="Placement mode">
-            <button type="button" className={snapMode ? 'on' : ''} onClick={() => setSnapMode(true)}>Snap</button>
-            <button type="button" className={!snapMode ? 'on' : ''} onClick={() => setSnapMode(false)}>Free</button>
-          </div>
-
-          <div className="ps-presets">
-            <button type="button" className="hm-chip" onClick={() => { setDoc(createPreset('one-card')); setSelectedId('card-1'); }}>1-Card</button>
-            <button type="button" className="hm-chip" onClick={() => { setDoc(createPreset('two-card')); setSelectedId('card-1'); }}>2-Card</button>
-            <button type="button" className="hm-chip" onClick={() => { setDoc(createPreset('three-card')); setSelectedId('card-2'); }}>3-Card</button>
-          </div>
-
-          <button type="button" className="adm-btn primary ps-export-btn" disabled={exporting} onClick={() => void handleExport()}>
-            <ShareSvg />
-            <span>{exporting ? 'Rendering…' : 'Export HQ PNG'}</span>
-          </button>
+    <div className="ps-wrap ps-studio">
+      {/* 1. Top utility bar */}
+      <div className="ps-topbar">
+        <div className="set-seg ps-snap-seg" role="radiogroup" aria-label="Placement mode">
+          <button type="button" className={snapMode ? 'on' : ''} onClick={() => setSnapMode(true)}>Snap</button>
+          <button type="button" className={!snapMode ? 'on' : ''} onClick={() => setSnapMode(false)}>Free</button>
         </div>
+        <button type="button" className="adm-btn ps-top-btn" onClick={() => setPopup('bg')}>BG</button>
+        <button type="button" className="adm-btn ps-top-btn" onClick={() => setPopup('layout')}>Layout</button>
+        {status && <span className="ps-status">{status}</span>}
+        <button type="button" className="adm-btn primary ps-top-btn ps-export-btn" disabled={exporting} onClick={() => void handleExport()}>
+          <ShareSvg />
+          <span>{exporting ? 'Rendering…' : 'Export'}</span>
+        </button>
+      </div>
 
-        <div className="ps-add-row">
-          <button type="button" className="adm-btn" onClick={() => addItem('card')}>+ Card</button>
-          <button type="button" className="adm-btn" onClick={() => addItem('caption')}>+ Box</button>
-          <button type="button" className="adm-btn" onClick={() => addItem('text')}>+ Text</button>
-          <button type="button" className="adm-btn" onClick={() => addItem('cta')}>+ CTA</button>
-          {status && <span className="ps-status">{status}</span>}
-        </div>
-      </section>
-
-      {/* Live 1080x1350 Interactive Stage */}
-      <div className="ps-stage-shell">
+      {/* 2. Centered poster stage */}
+      <div className="ps-stage-shell" ref={stageWrapRef}>
         <div
-          ref={stageWrapRef}
           className="ps-stage-aspect"
+          style={{ width: STAGE_W * stageScale, height: STAGE_H * stageScale }}
           onPointerDown={() => setSelectedId(null)}
         >
-          <div
-            className="ps-stage"
-            style={{
-              width: STAGE_W,
-              height: STAGE_H,
-              transform: `scale(${stageScale})`,
-              background: tpl.stageBg,
-            }}
-          >
+          <div className="ps-stage" style={{ width: STAGE_W, height: STAGE_H, transform: 'scale(' + stageScale + ')', background: tpl.stageBg }}>
             <BackgroundSvgOverlay templateId={tpl.id} />
-
             {tpl.hasFrame && (
-              <div
-                className="ps-frame"
-                style={{
-                  border: `${tpl.frameWidth}px solid ${tpl.frameBorder}`,
-                  boxShadow: tpl.frameInsetShadow,
-                }}
-              />
+              <div className="ps-frame" style={{ border: tpl.frameWidth + 'px solid ' + tpl.frameBorder, boxShadow: tpl.frameInsetShadow }} />
             )}
-
-            <img
-              className="ps-logo"
-              src={logoWhiteUrl}
-              alt=""
-              draggable={false}
-              style={{ top: tpl.logoTop, width: tpl.logoWidth, filter: tpl.logoFilter }}
-            />
-
+            <img className="ps-logo" src={logoWhiteUrl} alt="" draggable={false} style={{ top: tpl.logoTop, width: tpl.logoWidth, filter: tpl.logoFilter }} />
             <div className="ps-side ps-side-l" style={{ color: tpl.sideColor }}>Naruto TCG Online</div>
             <div className="ps-side ps-side-r" style={{ color: tpl.sideColor }}>Naruto TCG Online</div>
-
             <div className="ps-x-badge" style={{ left: tpl.xBadgeLeft, color: tpl.xBadgeColor }}>
               <svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true">
                 <path d={X_LOGO_PATH} fill={tpl.xSvgFill} />
               </svg>
               <span>@NarutoTCGOnline</span>
             </div>
-
             <div className="ps-legal" style={{ right: tpl.legalRight, bottom: tpl.legalBottom, color: tpl.legalColor }}>
               Unofficial Fan-Made<br />Simulator
             </div>
 
-            {/* Snap Alignment Guide Lines */}
             {guides.x !== null && <div className="ps-guide-v" style={{ left: guides.x }} />}
             {guides.y !== null && <div className="ps-guide-h" style={{ top: guides.y }} />}
 
-            {/* Poster Items */}
             {doc.items.map((item) => {
               const isSel = item.id === selectedId;
               const isLinkedToSel = Boolean(selected?.lockedTo && selected.lockedTo === item.id);
+              const isCard = item.kind === 'card';
               const itemStyle: CSSProperties = {
                 left: item.x - item.width / 2,
                 top: item.y - item.height / 2,
                 width: item.width,
                 height: item.height,
-                transform: item.rotation ? `rotate(${item.rotation}deg)` : undefined,
+                transform: isCard
+                  ? 'perspective(900px) rotateY(' + (item.tiltY || 0) + 'deg) rotateX(' + (item.tiltX || 0) + 'deg) rotateZ(' + item.rotation + 'deg)'
+                  : item.rotation ? 'rotate(' + item.rotation + 'deg)' : undefined,
               };
-
               return (
                 <div
                   key={item.id}
-                  className={`ps-item${isSel ? ' sel' : ''}${isLinkedToSel ? ' linked-peer' : ''}`}
+                  className={'ps-item' + (isSel ? ' sel' : '') + (isLinkedToSel ? ' linked-peer' : '')}
                   style={itemStyle}
                   onPointerDown={(e) => onItemPointerDown(e, item)}
                   onPointerMove={onItemPointerMove}
-                  onPointerUp={onItemPointerUp}
-                  onPointerCancel={onItemPointerUp}
+                  onPointerUp={(e) => onItemPointerUp(e, item)}
+                  onPointerCancel={(e) => onItemPointerUp(e, item)}
                 >
                   {item.kind === 'card' && (() => {
                     const entry = catalogMap.get(item.cardKey);
-                    const px = 50 + item.foilTiltX * 42;
-                    const py = 50 + item.foilTiltY * 42;
-                    const bgX = 37 + (px / 100) * 26;
-                    const bgY = 37 + (py / 100) * 26;
-                    const holoVars = {
-                      '--pointer-x': `${px.toFixed(1)}%`,
-                      '--pointer-y': `${py.toFixed(1)}%`,
-                      '--background-x': `${bgX.toFixed(1)}%`,
-                      '--background-y': `${bgY.toFixed(1)}%`,
-                      '--pointer-from-center': Math.min(1, Math.hypot(item.foilTiltX, item.foilTiltY)).toFixed(3),
-                      '--pointer-from-top': (py / 100).toFixed(3),
-                      '--pointer-from-left': (px / 100).toFixed(3),
-                      '--card-opacity': item.showFoil ? '1' : '0',
-                    } as CSSProperties;
                     return (
                       <NarutoHoloCard
                         card={entry?.card}
@@ -633,37 +608,18 @@ export function AdminPromoStudio() {
                         active={false}
                         glossOverride={item.showFoil ? undefined : 'common'}
                         className="ps-holo-card"
-                        style={holoVars}
+                        style={holoVarsFor(item)}
                       >
-                        {entry?.artUrl && (
-                          <img className="ps-card-img" src={entry.artUrl} alt={entry.label} draggable={false} />
-                        )}
+                        {entry?.artUrl && <img className="ps-card-img" src={entry.artUrl} alt={entry.label} draggable={false} />}
                       </NarutoHoloCard>
                     );
                   })()}
 
                   {item.kind === 'caption' && (
-                    <div
-                      className="ps-caption-box"
-                      style={{
-                        fontFamily: "'Poppins', sans-serif",
-                        ['--ps-cap-accent' as string]: item.accentColor,
-                      }}
-                    >
-                      <div
-                        className="ps-cap-top"
-                        style={{ fontWeight: item.fontWeight, fontSize: item.fontSize }}
-                      >
-                        {item.topText}
-                      </div>
+                    <div className="ps-caption-box" style={{ fontFamily: "'Poppins', sans-serif", ['--ps-cap-accent' as string]: item.accentColor }}>
+                      <div className="ps-cap-top" style={{ fontWeight: item.fontWeight, fontSize: item.fontSize }}>{item.topText}</div>
                       {(item.highlightText || item.accentText) && (
-                        <div
-                          className="ps-cap-bot"
-                          style={{
-                            fontWeight: item.fontWeight === 300 ? 400 : 800,
-                            fontSize: Math.round(item.fontSize * 1.06),
-                          }}
-                        >
+                        <div className="ps-cap-bot" style={{ fontWeight: item.fontWeight === 300 ? 400 : 800, fontSize: Math.round(item.fontSize * 1.06) }}>
                           {item.highlightText && <span>{item.highlightText} </span>}
                           {item.accentText && <span style={{ color: item.accentColor }}>{item.accentText}</span>}
                         </div>
@@ -690,22 +646,14 @@ export function AdminPromoStudio() {
                   {item.kind === 'cta' && (
                     <div
                       className="ps-cta-pill"
-                      style={{
-                        fontFamily: "'Poppins', sans-serif",
-                        fontWeight: item.fontWeight,
-                        fontSize: item.fontSize,
-                        background: item.bgColor,
-                        color: item.textColor,
-                      }}
+                      style={{ fontFamily: "'Poppins', sans-serif", fontWeight: item.fontWeight, fontSize: item.fontSize, background: item.bgColor, color: item.textColor }}
                     >
                       {item.text}
                     </div>
                   )}
 
                   {item.lockedTo && (
-                    <span className="ps-link-dot" title="Locked pair" aria-hidden="true">
-                      <LinkSvg />
-                    </span>
+                    <span className="ps-link-dot" title="Locked pair" aria-hidden="true"><LinkSvg /></span>
                   )}
                 </div>
               );
@@ -714,473 +662,256 @@ export function AdminPromoStudio() {
         </div>
       </div>
 
-      {/* Background Template Swatch Strip (All 9 Social Media Manager Templates) */}
-      <section className="adm-sec ps-bg-strip-sec">
-        <h3>Background Template</h3>
-        <div className="ps-bg-strip">
-          {PROMO_TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`ps-bg-chip${doc.templateId === t.id ? ' on' : ''}`}
-              onClick={() => setDoc((prev) => ({ ...prev, templateId: t.id }))}
-            >
-              <i style={{ background: t.swatch }} />
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {/* 3. Bottom tool dock */}
+      <div className="ps-dock">
+        {selected ? (
+          <>
+            <span className="ps-dock-name">{selected.label}{partnerItem ? ' 🔗' : ''}</span>
+            <div className="ps-dock-actions">
+              {selCard ? (
+                <button type="button" className="adm-btn primary" onClick={() => setPopup('card')}>Card &amp; Shine</button>
+              ) : (
+                <button type="button" className="adm-btn primary" onClick={() => setPopup('text')}>Edit Text</button>
+              )}
+              <button type="button" className="adm-btn" onClick={() => setPopup('size')}>{selCard ? 'Size' : 'Size/Tilt'}</button>
+              <button type="button" className="adm-btn" onClick={() => setPopup('link')}><LinkSvg /> Link</button>
+              <button type="button" className="adm-btn" onClick={() => moveLayer(1)}>Order</button>
+              <button type="button" className="adm-btn ps-danger" onClick={deleteSelected}>Delete</button>
+            </div>
+          </>
+        ) : (
+          <span className="ps-dock-hint">Tap any item to edit · Drag to move</span>
+        )}
+      </div>
 
-      {/* Selected Item Inspector */}
-      {selected ? (
-        <section className="adm-sec ps-inspector">
-          <div className="ps-ins-head">
-            <h3>{selected.label}</h3>
-            <div className="ps-ins-actions">
-              <button type="button" className="hm-chip" onClick={() => updateItem(selected.id, { x: STAGE_W / 2 })}>Center X</button>
-              <button type="button" className="hm-chip" onClick={() => moveLayer(-1)}>Back</button>
-              <button type="button" className="hm-chip" onClick={() => moveLayer(1)}>Front</button>
-              <button type="button" className="hm-chip" onClick={duplicateSelected}>Copy</button>
-              <button type="button" className="hm-chip set-danger" onClick={deleteSelected}>Delete</button>
+      {/* Card, 3D Tilt & Shine pop-up */}
+      {popup === 'card' && selCard && (
+        <StudioModal title={selCard.label + ' · 3D Tilt & Shine'} onClose={closePopup}>
+          <div className="ps-mini-stage">
+            <div
+              className="ps-mini-card"
+              style={{ transform: 'perspective(900px) rotateY(' + (selCard.tiltY || 0) + 'deg) rotateX(' + (selCard.tiltX || 0) + 'deg) rotateZ(' + selCard.rotation + 'deg)' }}
+            >
+              {(() => {
+                const entry = catalogMap.get(selCard.cardKey);
+                return (
+                  <NarutoHoloCard
+                    card={entry?.card}
+                    artId={selCard.cardKey}
+                    active={false}
+                    glossOverride={selCard.showFoil ? undefined : 'common'}
+                    className="ps-holo-card"
+                    style={holoVarsFor(selCard)}
+                  >
+                    {entry?.artUrl && <img className="ps-card-img" src={entry.artUrl} alt={entry.label} draggable={false} />}
+                  </NarutoHoloCard>
+                );
+              })()}
             </div>
           </div>
 
-          {/* Lock / Link Pair Control */}
-          <div className="ps-lock-box">
-            {partnerItem ? (
-              <div className="ps-lock-row">
-                <span className="ps-lock-pill"><LinkSvg /> Locked with <b>{partnerItem.label}</b></span>
-                <button type="button" className="adm-btn" onClick={() => unlinkItem(selected.id)}><UnlinkSvg /> Unlink</button>
-              </div>
-            ) : (
-              <div className="ps-lock-row">
-                <label className="ps-lock-select-wrap">
-                  <span>Lock Together With</span>
-                  <select
-                    className="pvp-input adm-select"
-                    value=""
-                    onChange={(e) => { if (e.target.value) linkPair(selected.id, e.target.value); }}
-                  >
-                    <option value="">Select item to lock…</option>
-                    {doc.items
-                      .filter((it) => it.id !== selected.id)
-                      .map((it) => (
-                        <option key={it.id} value={it.id}>
-                          {it.label}{it.lockedTo ? ' (re-link)' : ''}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                {selected.kind === 'caption' && doc.items.some((it) => it.kind === 'card') && (
-                  <button
-                    type="button"
-                    className="adm-btn"
-                    onClick={() => {
-                      // Pick nearest card horizontally
-                      const cards = doc.items.filter((it) => it.kind === 'card');
-                      const nearest = cards.sort((a, b) => Math.abs(a.x - selected.x) - Math.abs(b.x - selected.x))[0];
-                      if (nearest) alignAndLockUnder(nearest.id, selected.id);
-                    }}
-                  >
-                    <LinkSvg /> Align &amp; Lock Under Card
-                  </button>
-                )}
-              </div>
-            )}
+          <div className="ps-tilt-presets">
+            <button type="button" className="adm-btn" onClick={() => updateItem(selCard.id, { tiltY: -18 } as Partial<PromoCardItem>)}>Tilt Left ↙</button>
+            <button type="button" className={'adm-btn' + (!selCard.tiltY && !selCard.tiltX ? ' on' : '')} onClick={() => updateItem(selCard.id, { tiltY: 0, tiltX: 0 } as Partial<PromoCardItem>)}>Flat</button>
+            <button type="button" className="adm-btn" onClick={() => updateItem(selCard.id, { tiltY: 18 } as Partial<PromoCardItem>)}>Tilt Right ↘</button>
           </div>
 
-          {/* Transform Sliders */}
-          <div className="ps-grid-2">
-            <label className="ps-field">
-              <span>Width ({Math.round(selected.width)}px)</span>
-              <input
-                type="range"
-                min={selected.kind === 'card' ? 180 : 180}
-                max={selected.kind === 'card' ? 680 : 1000}
-                value={selected.width}
-                onChange={(e) => {
-                  const w = Number(e.target.value);
-                  if (selected.kind === 'card') {
-                    updateItem(selected.id, { width: w, height: Math.round(w * CARD_ASPECT) });
-                  } else {
-                    updateItem(selected.id, { width: w });
-                  }
-                }}
-              />
-            </label>
+          <Slider label={'3D Tilt Inward / Outward (' + (selCard.tiltY || 0) + '°)'} min={-30} max={30} value={selCard.tiltY || 0}
+            onChange={(v) => updateItem(selCard.id, { tiltY: v } as Partial<PromoCardItem>)} />
+          <Slider label={'3D Tilt Up / Down (' + (selCard.tiltX || 0) + '°)'} min={-25} max={25} value={selCard.tiltX || 0}
+            onChange={(v) => updateItem(selCard.id, { tiltX: v } as Partial<PromoCardItem>)} />
+          <Slider label={'2D Spin (' + selCard.rotation + '°)'} min={-25} max={25} value={selCard.rotation}
+            onChange={(v) => updateItem(selCard.id, { rotation: v })} />
+          <Slider label={'Card Size (' + Math.round(selCard.width) + 'px)'} min={180} max={680} value={selCard.width}
+            onChange={(w) => updateItem(selCard.id, { width: w, height: Math.round(w * CARD_ASPECT) })} />
 
-            <label className="ps-field">
-              <span>
-                Rotation ({selected.rotation}°)
-                {selected.rotation !== 0 && (
-                  <button type="button" className="ps-mini-reset" onClick={() => updateItem(selected.id, { rotation: 0 })}>0°</button>
-                )}
-              </span>
-              <input
-                type="range"
-                min={-25}
-                max={25}
-                step={1}
-                value={selected.rotation}
-                onChange={(e) => updateItem(selected.id, { rotation: Number(e.target.value) })}
-              />
-            </label>
-          </div>
-
-          {/* Card-Specific Controls */}
-          {selected.kind === 'card' && (
-            <div className="ps-type-controls">
-              <div className="ps-card-foil-row">
-                <label className="evt-check">
-                  <input
-                    type="checkbox"
-                    checked={selected.showFoil}
-                    onChange={(e) => updateItem(selected.id, { showFoil: e.target.checked } as Partial<PromoCardItem>)}
-                  />
-                  <span>In-Game 4-Layer Holo Foil &amp; Emboss</span>
-                </label>
-              </div>
-
-              {selected.showFoil && (
-                <div className="ps-grid-2">
-                  <label className="ps-field">
-                    <span>Sheen Angle X ({Math.round(selected.foilTiltX * 100)}%)</span>
-                    <input
-                      type="range"
-                      min={-1}
-                      max={1}
-                      step={0.05}
-                      value={selected.foilTiltX}
-                      onChange={(e) => updateItem(selected.id, { foilTiltX: Number(e.target.value) } as Partial<PromoCardItem>)}
-                    />
-                  </label>
-                  <label className="ps-field">
-                    <span>Sheen Angle Y ({Math.round(selected.foilTiltY * 100)}%)</span>
-                    <input
-                      type="range"
-                      min={-1}
-                      max={1}
-                      step={0.05}
-                      value={selected.foilTiltY}
-                      onChange={(e) => updateItem(selected.id, { foilTiltY: Number(e.target.value) } as Partial<PromoCardItem>)}
-                    />
-                  </label>
-                </div>
-              )}
-
-              <div className="ps-picker-head">
-                <input
-                  className="pvp-input"
-                  type="search"
-                  placeholder="Search card or variant (Naruto, Gold, Custom, ST01…)"
-                  value={cardQuery}
-                  onChange={(e) => setCardQuery(e.target.value)}
-                />
-                <div className="ps-filter-chips">
-                  {(['featured', 'leaders', 'all'] as const).map((f) => (
-                    <button key={f} type="button" className={`hm-chip${cardFilter === f ? ' on' : ''}`} onClick={() => setCardFilter(f)}>
-                      {f === 'featured' ? 'Alts & Leaders' : f === 'leaders' ? 'Leaders' : 'All Cards'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="ps-card-grid">
-                {filteredCards.slice(0, 48).map((entry) => (
-                  <button
-                    key={entry.artId}
-                    type="button"
-                    className={`ps-card-opt${selected.cardKey === entry.artId ? ' on' : ''}`}
-                    onClick={() => updateItem(selected.id, { cardKey: entry.artId } as Partial<PromoCardItem>)}
-                  >
-                    <img src={entry.artUrl} alt={entry.label} loading="lazy" />
-                    <span>{entry.label}</span>
-                    {entry.tag && <small>{entry.tag}</small>}
-                  </button>
-                ))}
-              </div>
+          <label className="evt-check ps-foil-check">
+            <input type="checkbox" checked={selCard.showFoil} onChange={(e) => updateItem(selCard.id, { showFoil: e.target.checked } as Partial<PromoCardItem>)} />
+            <span>In-Game 4-Layer Holo Foil &amp; Emboss</span>
+          </label>
+          {selCard.showFoil && (
+            <div className="ps-grid-2">
+              <Slider label={'Sheen Angle X (' + Math.round(selCard.foilTiltX * 100) + '%)'} min={-1} max={1} step={0.05} value={selCard.foilTiltX}
+                onChange={(v) => updateItem(selCard.id, { foilTiltX: v } as Partial<PromoCardItem>)} />
+              <Slider label={'Sheen Angle Y (' + Math.round(selCard.foilTiltY * 100) + '%)'} min={-1} max={1} step={0.05} value={selCard.foilTiltY}
+                onChange={(v) => updateItem(selCard.id, { foilTiltY: v } as Partial<PromoCardItem>)} />
             </div>
           )}
 
-          {/* Caption Box Controls */}
-          {selected.kind === 'caption' && (
-            <div className="ps-type-controls">
-              <label className="ps-field">
-                <span>Top Description (2 lines max looks cleanest)</span>
-                <textarea
-                  className="pvp-input"
-                  rows={2}
-                  value={selected.topText}
-                  onChange={(e) => updateItem(selected.id, { topText: e.target.value } as Partial<PromoCaptionItem>)}
-                />
-              </label>
+          <div className="ps-picker-head">
+            <span className="ps-sub-title">Change Card / Variant</span>
+            <input className="pvp-input" type="search" placeholder="Search card or variant (Naruto, Gold, Custom, ST01…)" value={cardQuery} onChange={(e) => setCardQuery(e.target.value)} />
+            <div className="ps-filter-chips">
+              {(['featured', 'leaders', 'all'] as const).map((f) => (
+                <button key={f} type="button" className={'hm-chip' + (cardFilter === f ? ' on' : '')} onClick={() => setCardFilter(f)}>
+                  {f === 'featured' ? 'Alts & Leaders' : f === 'leaders' ? 'Leaders' : 'All Cards'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="ps-card-grid">
+            {filteredCards.slice(0, 48).map((entry) => (
+              <button key={entry.artId} type="button" className={'ps-card-opt' + (selCard.cardKey === entry.artId ? ' on' : '')}
+                onClick={() => updateItem(selCard.id, { cardKey: entry.artId } as Partial<PromoCardItem>)}>
+                <img src={entry.artUrl} alt={entry.label} loading="lazy" />
+                <span>{entry.label}</span>
+                {entry.tag && <small>{entry.tag}</small>}
+              </button>
+            ))}
+          </div>
+        </StudioModal>
+      )}
 
+      {/* Edit Text / Box / CTA pop-up */}
+      {popup === 'text' && selected && selected.kind !== 'card' && (
+        <StudioModal title={'Edit ' + selected.label} onClose={closePopup}>
+          {selected.kind === 'caption' && (
+            <>
+              <label className="ps-field">
+                <span>Top Description</span>
+                <textarea className="pvp-input" rows={2} value={selected.topText} onChange={(e) => updateItem(selected.id, { topText: e.target.value } as Partial<PromoCaptionItem>)} />
+              </label>
               <div className="ps-grid-2">
                 <label className="ps-field">
                   <span>Bottom Highlight</span>
-                  <input
-                    className="pvp-input"
-                    type="text"
-                    value={selected.highlightText}
-                    onChange={(e) => updateItem(selected.id, { highlightText: e.target.value } as Partial<PromoCaptionItem>)}
-                  />
+                  <input className="pvp-input" type="text" value={selected.highlightText} onChange={(e) => updateItem(selected.id, { highlightText: e.target.value } as Partial<PromoCaptionItem>)} />
                 </label>
                 <label className="ps-field">
                   <span>Accent Word</span>
-                  <input
-                    className="pvp-input"
-                    type="text"
-                    value={selected.accentText}
-                    onChange={(e) => updateItem(selected.id, { accentText: e.target.value } as Partial<PromoCaptionItem>)}
-                  />
+                  <input className="pvp-input" type="text" value={selected.accentText} onChange={(e) => updateItem(selected.id, { accentText: e.target.value } as Partial<PromoCaptionItem>)} />
                 </label>
               </div>
-
-              <div className="ps-grid-2">
-                <div className="ps-field">
-                  <span>Poppins Weight</span>
-                  <div className="set-seg" role="radiogroup" aria-label="Font weight">
-                    {WEIGHT_OPTIONS.map(([w, lbl]) => (
-                      <button
-                        key={w}
-                        type="button"
-                        className={selected.fontWeight === w ? 'on' : ''}
-                        onClick={() => updateItem(selected.id, { fontWeight: w } as Partial<PromoCaptionItem>)}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <label className="ps-field">
-                  <span>Font Size ({selected.fontSize}px)</span>
-                  <input
-                    type="range"
-                    min={15}
-                    max={34}
-                    value={selected.fontSize}
-                    onChange={(e) => updateItem(selected.id, { fontSize: Number(e.target.value) } as Partial<PromoCaptionItem>)}
-                  />
-                </label>
-              </div>
-
-              <div className="ps-grid-2">
-                <label className="ps-field">
-                  <span>Box Height ({Math.round(selected.height)}px)</span>
-                  <input
-                    type="range"
-                    min={96}
-                    max={260}
-                    value={selected.height}
-                    onChange={(e) => updateItem(selected.id, { height: Number(e.target.value) })}
-                  />
-                </label>
-                <div className="ps-field">
-                  <span>Accent Color</span>
-                  <div className="ps-swatches">
-                    {SWATCH_COLORS.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        className={`ps-swatch${selected.accentColor === c ? ' on' : ''}`}
-                        style={{ background: c }}
-                        aria-label={c}
-                        onClick={() => updateItem(selected.id, { accentColor: c } as Partial<PromoCaptionItem>)}
-                      />
-                    ))}
-                    <input
-                      type="color"
-                      className="ps-color-input"
-                      value={selected.accentColor}
-                      onChange={(e) => updateItem(selected.id, { accentColor: e.target.value } as Partial<PromoCaptionItem>)}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
+            </>
           )}
-
-          {/* Headline / Text Controls */}
+          {selected.kind !== 'caption' && (
+            <label className="ps-field">
+              <span>Text</span>
+              <input className="pvp-input" type="text" value={selected.text} onChange={(e) => updateItem(selected.id, { text: e.target.value } as Partial<PromoTextItem>)} />
+            </label>
+          )}
+          <div className="ps-grid-2">
+            <div className="ps-field">
+              <span>Poppins Weight</span>
+              <WeightSeg value={selected.fontWeight} onPick={(w) => updateItem(selected.id, { fontWeight: w } as Partial<PromoTextItem>)} />
+            </div>
+            <Slider label={'Font Size (' + selected.fontSize + 'px)'} min={selected.kind === 'text' ? 20 : 14} max={selected.kind === 'text' ? 110 : 44}
+              value={selected.fontSize} onChange={(v) => updateItem(selected.id, { fontSize: v } as Partial<PromoTextItem>)} />
+          </div>
+          {selected.kind === 'caption' && (
+            <div className="ps-field"><span>Accent Color</span><Swatches value={selected.accentColor} onPick={(c) => updateItem(selected.id, { accentColor: c } as Partial<PromoCaptionItem>)} /></div>
+          )}
           {selected.kind === 'text' && (
-            <div className="ps-type-controls">
-              <label className="ps-field">
-                <span>Text</span>
-                <textarea
-                  className="pvp-input"
-                  rows={2}
-                  value={selected.text}
-                  onChange={(e) => updateItem(selected.id, { text: e.target.value } as Partial<PromoTextItem>)}
-                />
+            <>
+              <div className="ps-field"><span>Color</span><Swatches value={selected.color} onPick={(c) => updateItem(selected.id, { color: c } as Partial<PromoTextItem>)} /></div>
+              <label className="evt-check">
+                <input type="checkbox" checked={selected.uppercase} onChange={(e) => updateItem(selected.id, { uppercase: e.target.checked } as Partial<PromoTextItem>)} />
+                <span>UPPERCASE</span>
               </label>
-
-              <div className="ps-grid-2">
-                <div className="ps-field">
-                  <span>Poppins Weight</span>
-                  <div className="set-seg" role="radiogroup" aria-label="Font weight">
-                    {WEIGHT_OPTIONS.map(([w, lbl]) => (
-                      <button
-                        key={w}
-                        type="button"
-                        className={selected.fontWeight === w ? 'on' : ''}
-                        onClick={() => updateItem(selected.id, { fontWeight: w } as Partial<PromoTextItem>)}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <label className="ps-field">
-                  <span>Font Size ({selected.fontSize}px)</span>
-                  <input
-                    type="range"
-                    min={20}
-                    max={116}
-                    value={selected.fontSize}
-                    onChange={(e) => updateItem(selected.id, { fontSize: Number(e.target.value) } as Partial<PromoTextItem>)}
-                  />
-                </label>
-              </div>
-
-              <div className="ps-grid-2">
-                <label className="ps-field">
-                  <span>Letter Spacing ({selected.letterSpacing}px)</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={12}
-                    step={0.5}
-                    value={selected.letterSpacing}
-                    onChange={(e) => updateItem(selected.id, { letterSpacing: Number(e.target.value) } as Partial<PromoTextItem>)}
-                  />
-                </label>
-                <div className="ps-field">
-                  <span>Style</span>
-                  <label className="evt-check">
-                    <input
-                      type="checkbox"
-                      checked={selected.uppercase}
-                      onChange={(e) => updateItem(selected.id, { uppercase: e.target.checked } as Partial<PromoTextItem>)}
-                    />
-                    <span>Uppercase</span>
-                  </label>
-                </div>
-              </div>
-
+            </>
+          )}
+          {selected.kind === 'cta' && (
+            <>
+              <div className="ps-field"><span>Pill Color</span><Swatches value={selected.bgColor} onPick={(c) => updateItem(selected.id, { bgColor: c } as Partial<PromoCtaItem>)} /></div>
               <div className="ps-field">
                 <span>Text Color</span>
-                <div className="ps-swatches">
-                  {SWATCH_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      className={`ps-swatch${selected.color === c ? ' on' : ''}`}
-                      style={{ background: c }}
-                      aria-label={c}
-                      onClick={() => updateItem(selected.id, { color: c } as Partial<PromoTextItem>)}
-                    />
+                <div className="set-seg" role="radiogroup" aria-label="CTA text color">
+                  <button type="button" className={selected.textColor === '#ffffff' ? 'on' : ''} onClick={() => updateItem(selected.id, { textColor: '#ffffff' } as Partial<PromoCtaItem>)}>White</button>
+                  <button type="button" className={selected.textColor === '#0f172a' ? 'on' : ''} onClick={() => updateItem(selected.id, { textColor: '#0f172a' } as Partial<PromoCtaItem>)}>Dark</button>
+                </div>
+              </div>
+            </>
+          )}
+        </StudioModal>
+      )}
+
+      {/* Size / Tilt pop-up */}
+      {popup === 'size' && selected && (
+        <StudioModal title={selected.label + ' · Size'} onClose={closePopup}>
+          <Slider label={'Width (' + Math.round(selected.width) + 'px)'} min={120} max={selected.kind === 'card' ? 680 : 1000} value={selected.width}
+            onChange={(w) => updateItem(selected.id, selected.kind === 'card' ? { width: w, height: Math.round(w * CARD_ASPECT) } : { width: w })} />
+          {selected.kind === 'caption' && (
+            <Slider label={'Box Height (' + Math.round(selected.height) + 'px)'} min={96} max={260} value={selected.height} onChange={(h) => updateItem(selected.id, { height: h })} />
+          )}
+          <Slider label={'Rotation (' + selected.rotation + '°)'} min={-25} max={25} value={selected.rotation} onChange={(v) => updateItem(selected.id, { rotation: v })}
+            onReset={selected.rotation !== 0 ? () => updateItem(selected.id, { rotation: 0 }) : undefined} />
+        </StudioModal>
+      )}
+
+      {/* Link / Lock Together pop-up */}
+      {popup === 'link' && selected && (
+        <StudioModal title={selected.label + ' · Lock Together'} onClose={closePopup}>
+          {partnerItem ? (
+            <div className="ps-lock-row">
+              <span className="ps-lock-pill"><LinkSvg /> Locked with <b>{partnerItem.label}</b></span>
+              <button type="button" className="adm-btn" onClick={() => unlinkItem(selected.id)}><UnlinkSvg /> Unlink</button>
+            </div>
+          ) : (
+            <>
+              <label className="ps-lock-select-wrap">
+                <span>Lock Together With</span>
+                <select className="pvp-input adm-select" value="" onChange={(e) => { if (e.target.value) linkPair(selected.id, e.target.value); }}>
+                  <option value="">Select item to lock…</option>
+                  {doc.items.filter((it) => it.id !== selected.id).map((it) => (
+                    <option key={it.id} value={it.id}>{it.label}{it.lockedTo ? ' (re-link)' : ''}</option>
                   ))}
-                  <input
-                    type="color"
-                    className="ps-color-input"
-                    value={selected.color}
-                    onChange={(e) => updateItem(selected.id, { color: e.target.value } as Partial<PromoTextItem>)}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* CTA Pill Controls */}
-          {selected.kind === 'cta' && (
-            <div className="ps-type-controls">
-              <label className="ps-field">
-                <span>CTA Label</span>
-                <input
-                  className="pvp-input"
-                  type="text"
-                  value={selected.text}
-                  onChange={(e) => updateItem(selected.id, { text: e.target.value } as Partial<PromoCtaItem>)}
-                />
+                </select>
               </label>
-
-              <div className="ps-grid-2">
-                <div className="ps-field">
-                  <span>Poppins Weight</span>
-                  <div className="set-seg" role="radiogroup" aria-label="Font weight">
-                    {WEIGHT_OPTIONS.map(([w, lbl]) => (
-                      <button
-                        key={w}
-                        type="button"
-                        className={selected.fontWeight === w ? 'on' : ''}
-                        onClick={() => updateItem(selected.id, { fontWeight: w } as Partial<PromoCtaItem>)}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <label className="ps-field">
-                  <span>Font Size ({selected.fontSize}px)</span>
-                  <input
-                    type="range"
-                    min={18}
-                    max={44}
-                    value={selected.fontSize}
-                    onChange={(e) => updateItem(selected.id, { fontSize: Number(e.target.value) } as Partial<PromoCtaItem>)}
-                  />
-                </label>
-              </div>
-
-              <div className="ps-grid-2">
-                <div className="ps-field">
-                  <span>Pill Color</span>
-                  <div className="ps-swatches">
-                    {['#e86a0c', '#ef4444', '#0284c7', '#16a34a', '#ffd86a', '#ffffff', '#0f172a'].map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        className={`ps-swatch${selected.bgColor === c ? ' on' : ''}`}
-                        style={{ background: c }}
-                        aria-label={c}
-                        onClick={() => updateItem(selected.id, { bgColor: c } as Partial<PromoCtaItem>)}
-                      />
-                    ))}
-                    <input
-                      type="color"
-                      className="ps-color-input"
-                      value={selected.bgColor}
-                      onChange={(e) => updateItem(selected.id, { bgColor: e.target.value } as Partial<PromoCtaItem>)}
-                    />
-                  </div>
-                </div>
-                <div className="ps-field">
-                  <span>Text Color</span>
-                  <div className="set-seg" role="radiogroup" aria-label="CTA text color">
-                    <button
-                      type="button"
-                      className={selected.textColor === '#ffffff' ? 'on' : ''}
-                      onClick={() => updateItem(selected.id, { textColor: '#ffffff' } as Partial<PromoCtaItem>)}
-                    >
-                      White
-                    </button>
-                    <button
-                      type="button"
-                      className={selected.textColor === '#0f172a' ? 'on' : ''}
-                      onClick={() => updateItem(selected.id, { textColor: '#0f172a' } as Partial<PromoCtaItem>)}
-                    >
-                      Dark
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+              {selected.kind === 'caption' && doc.items.some((it) => it.kind === 'card') && (
+                <button type="button" className="adm-btn" onClick={() => {
+                  const cards = doc.items.filter((it) => it.kind === 'card');
+                  const nearest = cards.sort((a, b) => Math.abs(a.x - selected.x) - Math.abs(b.x - selected.x))[0];
+                  if (nearest) alignAndLockUnder(nearest.id, selected.id);
+                }}><LinkSvg /> Align &amp; Lock Under Card</button>
+              )}
+              {selected.kind === 'card' && doc.items.some((it) => it.kind === 'caption') && (
+                <button type="button" className="adm-btn" onClick={() => {
+                  const boxes = doc.items.filter((it) => it.kind === 'caption');
+                  const nearest = boxes.sort((a, b) => Math.abs(a.x - selected.x) - Math.abs(b.x - selected.x))[0];
+                  if (nearest) alignAndLockUnder(selected.id, nearest.id);
+                }}><LinkSvg /> Align &amp; Lock Box Under This Card</button>
+              )}
+            </>
           )}
-        </section>
-      ) : (
-        <section className="adm-sec ps-empty-ins">
-          <p className="hm-note">Tap any card, box, headline, or CTA on the poster to drag, resize, lock pairs, or edit its Poppins weight.</p>
-        </section>
+          <div className="ps-modal-actions">
+            <button type="button" className="adm-btn" onClick={() => updateItem(selected.id, { x: STAGE_W / 2 })}>Center X</button>
+            <button type="button" className="adm-btn" onClick={() => moveLayer(1)}>Front</button>
+            <button type="button" className="adm-btn" onClick={() => moveLayer(-1)}>Back</button>
+            <button type="button" className="adm-btn" onClick={() => { duplicateSelected(); closePopup(); }}>Duplicate</button>
+          </div>
+        </StudioModal>
+      )}
+
+      {/* Backgrounds pop-up */}
+      {popup === 'bg' && (
+        <StudioModal title="Backgrounds" onClose={closePopup}>
+          <div className="ps-bg-grid">
+            {PROMO_TEMPLATES.map((t) => (
+              <button key={t.id} type="button" className={'ps-bg-tile' + (doc.templateId === t.id ? ' on' : '')}
+                onClick={() => setDoc((prev) => ({ ...prev, templateId: t.id }))}>
+                <i style={{ background: t.stageBg }}><b style={{ background: t.swatch }} /></i>
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+        </StudioModal>
+      )}
+
+      {/* Layout & Add pop-up */}
+      {popup === 'layout' && (
+        <StudioModal title="Presets & Add Item" onClose={closePopup}>
+          <span className="ps-sub-title">Layout Presets</span>
+          <div className="ps-modal-actions">
+            <button type="button" className="adm-btn" onClick={() => applyPreset('one-card')}>1-Card</button>
+            <button type="button" className="adm-btn" onClick={() => applyPreset('two-card')}>2-Card</button>
+            <button type="button" className="adm-btn" onClick={() => applyPreset('three-card')}>3-Card</button>
+          </div>
+          <span className="ps-sub-title">Add Item</span>
+          <div className="ps-modal-actions">
+            {([['card', '+ Card'], ['caption', '+ Box'], ['text', '+ Text'], ['cta', '+ CTA']] as const).map(([k, lbl]) => (
+              <button key={k} type="button" className="adm-btn" onClick={() => { addItem(k); if (k !== 'card') setPopup(null); }}>{lbl}</button>
+            ))}
+          </div>
+        </StudioModal>
       )}
     </div>
   );

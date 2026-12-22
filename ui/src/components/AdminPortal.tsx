@@ -457,7 +457,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
         {err && <p className="pvp-err adm-msg" role="alert">{err}</p>}
         {notice && <p className="adm-ok adm-msg" role="status">{notice}</p>}
 
-        {tab !== null && <div className="adm-body">
+        {tab !== null && <div className={'adm-body' + (tab === 'promo' ? ' adm-body--fixed' : '')}>
           {tab === 'events' && (
             <section className="adm-sec win-reward-launch">
               <h3>Custom Leader Win Rewards {rewardsLive && <b className="win-reward-live">Live</b>}</h3>

@@ -34,6 +34,8 @@ export interface PromoCardItem extends PromoItemBase {
   foilTiltX: number; // -1..1
   foilTiltY: number; // -1..1
   showFoil: boolean;
+  tiltY: number; // -30..30 deg, 3D left/right perspective
+  tiltX: number; // -25..25 deg, 3D up/down perspective
 }
 
 export interface PromoCaptionItem extends PromoItemBase {
@@ -162,6 +164,8 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
           foilTiltX: 0.25,
           foilTiltY: -0.2,
           showFoil: true,
+          tiltY: 0,
+          tiltX: 0,
         },
         {
           id: 'cap-1',
@@ -234,6 +238,8 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
           foilTiltX: -0.25,
           foilTiltY: -0.15,
           showFoil: true,
+          tiltY: 0,
+          tiltX: 0,
         },
         {
           id: 'card-2',
@@ -248,6 +254,8 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
           foilTiltX: 0.15,
           foilTiltY: -0.2,
           showFoil: true,
+          tiltY: 0,
+          tiltX: 0,
         },
         {
           id: 'card-3',
@@ -262,6 +270,8 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
           foilTiltX: 0.3,
           foilTiltY: -0.15,
           showFoil: true,
+          tiltY: 0,
+          tiltX: 0,
         },
         {
           id: 'txt-bot',
@@ -328,12 +338,14 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
         y: 542,
         width: w,
         height: h,
-        rotation: 0,
+        rotation: -1.5,
         lockedTo: 'cap-1',
         cardKey: 'ST01-001-CUSTOM',
         foilTiltX: -0.22,
         foilTiltY: -0.18,
         showFoil: true,
+        tiltY: 10,
+        tiltX: 0,
       },
       {
         id: 'card-2',
@@ -343,12 +355,14 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
         y: 542,
         width: w,
         height: h,
-        rotation: 0,
+        rotation: 1.5,
         lockedTo: 'cap-2',
         cardKey: 'ST02-001-CUSTOM',
         foilTiltX: 0.22,
         foilTiltY: -0.18,
         showFoil: true,
+        tiltY: -10,
+        tiltX: 0,
       },
       {
         id: 'cap-1',
@@ -830,6 +844,117 @@ function drawCtaItem(ctx: CanvasRenderingContext2D, item: PromoCtaItem) {
   ctx.restore();
 }
 
+type Pt = { x: number; y: number };
+
+/** Projects a flat card point through CSS-style `perspective(900px) rotateY(tiltY) rotateX(tiltX) rotateZ(rotation)`. */
+function projectCardPoint(x: number, y: number, tiltX: number, tiltY: number, rot: number): Pt {
+  const d = Math.PI / 180;
+  const rz = rot * d;
+  const rx = tiltX * d;
+  const ry = tiltY * d;
+  // rotateZ
+  const x1 = x * Math.cos(rz) - y * Math.sin(rz);
+  const y1 = x * Math.sin(rz) + y * Math.cos(rz);
+  // rotateX
+  const y2 = y1 * Math.cos(rx);
+  const z2 = y1 * Math.sin(rx);
+  // rotateY
+  const x3 = x1 * Math.cos(ry) + z2 * Math.sin(ry);
+  const z3 = -x1 * Math.sin(ry) + z2 * Math.cos(ry);
+  const w = 1 - z3 / 900;
+  return { x: x3 / w, y: y2 / w };
+}
+
+/** Draws one source triangle of `src` onto the destination triangle via an affine transform + clip. */
+function drawTriangle(
+  ctx: CanvasRenderingContext2D,
+  src: HTMLCanvasElement,
+  s: [Pt, Pt, Pt],
+  t: [Pt, Pt, Pt],
+) {
+  const [s0, s1, s2] = s;
+  const [d0, d1, d2] = t;
+  const den = s0.x * (s1.y - s2.y) + s1.x * (s2.y - s0.y) + s2.x * (s0.y - s1.y);
+  if (Math.abs(den) < 1e-9) return;
+  const a = (d0.x * (s1.y - s2.y) + d1.x * (s2.y - s0.y) + d2.x * (s0.y - s1.y)) / den;
+  const c = (d0.x * (s2.x - s1.x) + d1.x * (s0.x - s2.x) + d2.x * (s1.x - s0.x)) / den;
+  const e = (d0.x * (s1.x * s2.y - s2.x * s1.y) + d1.x * (s2.x * s0.y - s0.x * s2.y) + d2.x * (s0.x * s1.y - s1.x * s0.y)) / den;
+  const b = (d0.y * (s1.y - s2.y) + d1.y * (s2.y - s0.y) + d2.y * (s0.y - s1.y)) / den;
+  const dd = (d0.y * (s2.x - s1.x) + d1.y * (s0.x - s2.x) + d2.y * (s1.x - s0.x)) / den;
+  const f = (d0.y * (s1.x * s2.y - s2.x * s1.y) + d1.y * (s2.x * s0.y - s0.x * s2.y) + d2.y * (s0.x * s1.y - s1.x * s0.y)) / den;
+
+  // Expand the clip ~0.7px outward from the centroid to hide hairline seams between triangles.
+  const cx = (d0.x + d1.x + d2.x) / 3;
+  const cy = (d0.y + d1.y + d2.y) / 3;
+  const grow = (p: Pt): Pt => {
+    const vx = p.x - cx;
+    const vy = p.y - cy;
+    const len = Math.hypot(vx, vy) || 1;
+    return { x: p.x + (vx / len) * 0.7, y: p.y + (vy / len) * 0.7 };
+  };
+  const [g0, g1, g2] = [grow(d0), grow(d1), grow(d2)];
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(g0.x, g0.y);
+  ctx.lineTo(g1.x, g1.y);
+  ctx.lineTo(g2.x, g2.y);
+  ctx.closePath();
+  ctx.clip();
+  ctx.transform(a, b, c, dd, e, f);
+  ctx.drawImage(src, 0, 0);
+  ctx.restore();
+}
+
+/** Warps a rendered card with true 3D perspective into a padded canvas centered on the item. */
+function warpCardPerspective(
+  src: HTMLCanvasElement,
+  item: PromoCardItem,
+): { canvas: HTMLCanvasElement; dx: number; dy: number } {
+  const W = item.width;
+  const H = item.height;
+  const N = 48; // mesh density (perspective is near-linear inside each small cell)
+  const grid: Pt[][] = [];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let j = 0; j <= N; j++) {
+    const row: Pt[] = [];
+    for (let i = 0; i <= N; i++) {
+      const p = projectCardPoint((i / N - 0.5) * W, (j / N - 0.5) * H, item.tiltX || 0, item.tiltY || 0, item.rotation || 0);
+      row.push(p);
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+    grid.push(row);
+  }
+  const pad = 60; // room for the soft drop shadow
+  const dx = Math.floor(minX) - pad;
+  const dy = Math.floor(minY) - pad;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(maxX) - dx + pad;
+  canvas.height = Math.ceil(maxY) - dy + pad;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(-dx, -dy);
+  const sw = src.width / N;
+  const sh = src.height / N;
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      const s00 = { x: i * sw, y: j * sh };
+      const s10 = { x: (i + 1) * sw, y: j * sh };
+      const s01 = { x: i * sw, y: (j + 1) * sh };
+      const s11 = { x: (i + 1) * sw, y: (j + 1) * sh };
+      drawTriangle(ctx, src, [s00, s10, s11], [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1]]);
+      drawTriangle(ctx, src, [s00, s11, s01], [grid[j][i], grid[j + 1][i + 1], grid[j + 1][i]]);
+    }
+  }
+  return { canvas, dx, dy };
+}
+
 /** Exports the full 1080x1350 HQ PNG Blob directly from a 2D canvas (iOS Safari safe, zero blur). */
 export async function exportPromoPosterPng(
   doc: PromoDoc,
@@ -866,7 +991,16 @@ export async function exportPromoPosterPng(
       ctx.shadowColor = 'rgba(0,0,0,0.62)';
       ctx.shadowBlur = 34;
       ctx.shadowOffsetY = 16;
-      ctx.drawImage(cardCanvas, -item.width / 2, -item.height / 2, item.width, item.height);
+      const tilted = Math.abs(item.tiltY || 0) > 0.2 || Math.abs(item.tiltX || 0) > 0.2;
+      if (tilted) {
+        // Warp bakes in rotateZ itself, so undo the flat 2D rotation applied above.
+        if (item.rotation) ctx.rotate((-item.rotation * Math.PI) / 180);
+        ctx.shadowOffsetX = -(item.tiltY || 0) * 0.9;
+        const warped = warpCardPerspective(cardCanvas, item);
+        ctx.drawImage(warped.canvas, warped.dx, warped.dy);
+      } else {
+        ctx.drawImage(cardCanvas, -item.width / 2, -item.height / 2, item.width, item.height);
+      }
     } else if (item.kind === 'caption') {
       drawCaptionItem(ctx, item);
     } else if (item.kind === 'text') {
