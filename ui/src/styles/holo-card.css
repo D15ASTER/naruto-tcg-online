@@ -847,11 +847,19 @@
    Uses the same single art foil mask (cutout minus border) as the shine layers, so masked-out areas and the Border Foil stay untouched. Visible at rest. */
 .naruto-holo-card[data-foil='rainbow'] .card__rainbow-tint {
   position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(115deg, #ff2a6d 0%, #ff8c00 16%, #ffe600 33%, #00e676 50%, #00d4ff 66%, #7c4dff 83%, #ff2a6d 100%);
-  background-size: 300% 300%;
+  background: repeating-linear-gradient(130deg,
+    #ff2a6d 0%,
+    #ff8a00 7%,
+    #ffe600 14%,
+    #00e676 21%,
+    #00d4ff 28%,
+    #4d6bff 35%,
+    #b83dff 42%,
+    #ff2a6d 50%);
+  background-size: 200% 200%;
   background-position: var(--background-x) var(--background-y);
   mix-blend-mode: color;
-  opacity: .9;
+  opacity: .95;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
