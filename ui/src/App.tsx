@@ -15,7 +15,7 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
-import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, type Cosmetics } from './lib/art';
+import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, PLAYMATS, type Cosmetics } from './lib/art';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession, type PvpStateMsg } from './lib/pvp';
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
@@ -245,6 +245,10 @@ export function App() {
     }
   }, [pvp.status, pvp.stateMsg, mode]);
   const oppCosmetics: Cosmetics | null = isPvp && pvp.stateMsg ? { ...DEFAULT_COSMETICS, ...pvp.stateMsg.opponentCosmetics, cardSkins: pvp.stateMsg.opponentCosmetics.cardSkins ?? {} } : null;
+  const youPlaymat = cosmetics.playmat ?? 'leaf';
+  // Opponent half: PvP shows their synced playmat (older clients -> leaf); Solo bot picks by leader, falling back to Final Valley.
+  const botMat = ({ 'N-012': 'uchiha', 'ST03-001': 'sand', 'N-001': 'leaf' } as Record<string, string>)[s.players[AI].leaderId] ?? 'valley';
+  const oppPlaymat = isPvp ? (PLAYMATS.some((m) => m.id === oppCosmetics?.playmat) ? oppCosmetics!.playmat! : 'leaf') : botMat === youPlaymat ? (youPlaymat === 'valley' ? 'rain' : 'valley') : botMat;
   const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics, s.ruleset) : oppCosmetics && owner === AI ? cardDisplayId(id, oppCosmetics, s.ruleset) : rulesetArtId(id, s.ruleset));
   const skinProps = (id: string, owner: PlayerId) => {
     const c = owner === YOU ? cosmetics : owner === AI ? oppCosmetics : null;
@@ -666,7 +670,7 @@ export function App() {
   return (<>{adminBar}
     <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'slash' || c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
       <main className="frame" ref={frameRef} onClick={(e) => { if ((fxOn || exOn) && !(e.target as Element).closest('.card, .char, button, .hand-peek, .popover, .sheet')) fxOn ? setFxSel(null) : setExSel(null); }} data-playmat={cosmetics.playmat ?? 'leaf'}>
-        <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')}>
+        <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')} data-playmat={oppPlaymat}>
           <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button></div>
           {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>
         </section>
@@ -693,7 +697,7 @@ export function App() {
           <div className="center-leader you">{lifeOf(YOU)}{leaderOf(YOU)}</div>
         </section>
 
-        <section className={'side you' + (s.activePlayer === YOU ? ' active' : '')}><div className="arena">{charRow(YOU)}</div>{supportRow(YOU)}{resbar(YOU)}</section>
+        <section className={'side you' + (s.activePlayer === YOU ? ' active' : '')} data-playmat={youPlaymat}><div className="arena">{charRow(YOU)}</div>{supportRow(YOU)}{resbar(YOU)}</section>
 
         <section className="hand" aria-label="Your hand">
           <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>

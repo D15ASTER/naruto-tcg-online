@@ -110,6 +110,7 @@ export function sanitizeCosmetics(raw: unknown): PlayerCosmetics {
   if (typeof obj.summon === 'string' && obj.summon.length <= 32) out.summon = obj.summon;
   if (typeof obj.chakra === 'string' && obj.chakra.length <= 32) out.chakra = obj.chakra;
   if (typeof obj.sleeve === 'string' && obj.sleeve.length <= 32) out.sleeve = obj.sleeve;
+  if (typeof obj.playmat === 'string' && obj.playmat.length <= 32) out.playmat = obj.playmat;
   if (obj.cardSkins && typeof obj.cardSkins === 'object' && !Array.isArray(obj.cardSkins)) {
     const clean: Record<string, string> = {};
     for (const [k, v] of Object.entries(obj.cardSkins as Record<string, unknown>)) {

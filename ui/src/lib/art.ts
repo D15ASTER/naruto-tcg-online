@@ -414,7 +414,7 @@ export const PLAYMATS = [
   { id: 'sand', name: 'Chunin Exams Arena', sub: 'Sunlit sandstone · Packed earth & bronze' },
   { id: 'valley', name: 'Final Valley', sub: 'Misty canyon · Waterfall slate & rain' },
   { id: 'uchiha', name: 'Uchiha Blood Moon', sub: 'Crimson moonlight · Charcoal stone & tomoe' },
-  { id: 'akatsuki', name: 'Akatsuki Dusk', sub: 'Midnight plum · Iconic scarlet clouds' },
+  { id: 'akatsuki', name: 'Akatsuki', sub: 'Pure black · Akatsuki cloud monogram' },
   { id: 'seal', name: 'Tailed Beast Chamber', sub: 'Flooded stone · Glowing Eight Trigrams seal' },
   { id: 'ichiraku', name: 'Ichiraku Counter', sub: 'Warm cedar wood · Lacquer & ramen steam' },
   { id: 'rain', name: 'Hidden Rain Village', sub: 'Amegakure steel · Wet slate & rain' },

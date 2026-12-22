@@ -70,7 +70,7 @@ export function deckToPayload(d: StarterDeck, ruleset: Ruleset = 'gencon26'): De
 }
 
 export function cosmeticsToPayload(c: Cosmetics): PlayerCosmetics {
-  return { summon: c.summon, chakra: c.chakra, sleeve: c.sleeve, cardSkins: c.cardSkins };
+  return { summon: c.summon, chakra: c.chakra, sleeve: c.sleeve, cardSkins: c.cardSkins, playmat: c.playmat };
 }
 
 export function inviteUrl(code: string): string {

@@ -23,6 +23,7 @@ export interface PlayerCosmetics {
   chakra?: string;
   sleeve?: string;
   cardSkins?: Record<string, string>;
+  playmat?: string;
 }
 
 export type ClientMessage =
