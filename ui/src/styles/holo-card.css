@@ -842,3 +842,21 @@
 }
 .reduced-fx .card__border-foil,
 .reduced-fx .card__border-foil-glare { display: none; }
+
+/* ---------- Rainbow Rare: rainbow color override (hue/saturation only, luminance kept) on the foil area only, plus Secret Rare prismatic shine ----------
+   Uses the same single art foil mask (cutout minus border) as the shine layers, so masked-out areas and the Border Foil stay untouched. Visible at rest. */
+.naruto-holo-card[data-foil='rainbow'] .card__rainbow-tint {
+  position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, #ff2a6d 0%, #ff8c00 16%, #ffe600 33%, #00e676 50%, #00d4ff 66%, #7c4dff 83%, #ff2a6d 100%);
+  background-size: 300% 300%;
+  background-position: var(--background-x) var(--background-y);
+  mix-blend-mode: color;
+  opacity: .9;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.naruto-holo-card[data-foil='rainbow']:is(:hover, .is-interacting, .is-active),
+.hm-pick:hover .naruto-holo-card[data-foil='rainbow'], .card:hover > .naruto-holo-card[data-foil='rainbow'] {
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.55), 0 0 14px rgba(0,212,255,.55), 0 0 30px rgba(255,42,109,.38), 0 0 44px rgba(124,77,255,.32);
+}
+.reduced-fx .card__rainbow-tint { display: none; }

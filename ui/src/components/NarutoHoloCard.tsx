@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
-import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, type BaseFinish } from '../lib/art';
+import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, hasRainbowRare, type BaseFinish } from '../lib/art';
 import { subscribeSiteData } from '../lib/siteConfig';
 import { buildUnifiedEmboss, getCachedUnifiedEmboss, buildArtMaskMinusBorder, getCachedArtMaskMinusBorder } from '../lib/embossEdgeStroke';
 
@@ -132,7 +132,9 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
   const adminGloss = glossOverride ?? getHoloGlossOverride(artId ?? card?.id ?? '');
   const chromeColorway: ChromeColorway | undefined = chromeOverride ?? (adminGloss && adminGloss !== 'auto' ? CHROME_STORAGE_TO_COLORWAY[adminGloss] : undefined);
-  const gold = !chromeOverride && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId)));
+  const gold = !chromeOverride && !rainbow && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId)));
+  // Rainbow Rare: picked in Card Studio (live preview passes 'rainbow-rare'; saved as a marker asset). Any explicit admin gloss wins over the marker.
+  const rainbow = !chromeOverride && (adminGloss === 'rainbow-rare' || ((!adminGloss || adminGloss === 'auto') && hasRainbowRare(artId ?? card?.id ?? '')));
   const effId = (artId ?? card?.id ?? '').toUpperCase();
   const lowName = (card?.name?.en ?? '').toLowerCase();
   const swirlKind = gold
@@ -141,7 +143,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       : effId.startsWith('ST03-001') || effId.includes('GAARA') || lowName.includes('gaara') ? 'gaara'
       : undefined)
     : undefined;
-  const gloss = (gold || chromeColorway) ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
+  const gloss = (gold || chromeColorway || rainbow) ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
   const ref = useRef<HTMLDivElement>(null);
   // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
   const maskUrl = maskOverrideUrl === undefined ? getHoloMaskUrl(artId ?? card?.id ?? '') : maskOverrideUrl ?? undefined;
@@ -214,7 +216,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
 
   return (
     <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (maskUrl ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={style}
-      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={gold ? 'gold-holo' : chromeColorway ? 'chrome' : undefined} data-chrome={chromeColorway} data-base-finish={baseFinish} data-swirl={swirlKind}
+      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={gold ? 'gold-holo' : chromeColorway ? 'chrome' : rainbow ? 'rainbow' : undefined} data-chrome={chromeColorway} data-base-finish={baseFinish} data-swirl={swirlKind}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
@@ -233,6 +235,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
         return (
           <>
             {chromeColorway && <i className={'card__chrome-tint' + artCut} aria-hidden="true" style={artStyle} />}
+            {rainbow && <i className={'card__rainbow-tint' + artCut} aria-hidden="true" style={artStyle} />}
             <i className={'card__shine' + artCut} aria-hidden="true" style={artStyle} />
             {(gold || chromeColorway) && <i className={'card__gold-sweep' + artCut} aria-hidden="true" style={artStyle} />}
             {foilOn && <i className={(maskUrl ? 'card__glare card__glare--gloss' : 'card__glare') + artCut} aria-hidden="true" style={artStyle} />}

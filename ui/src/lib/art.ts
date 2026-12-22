@@ -420,3 +420,8 @@ export const PLAYMATS = [
   { id: 'rain', name: 'Hidden Rain Village', sub: 'Amegakure steel · Wet slate & rain' },
   { id: 'hokage-gold', name: '24K Hokage Lacquer', sub: 'Obsidian urushi · Brushed gold-leaf filigree' },
 ];
+
+/** Rainbow Rare holo choice. The server gloss whitelist rejects new keys, so it is saved as a tiny holo_mask marker asset named artId + '__rainbow' (no Worker change). */
+export const getRainbowRareIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId + '__rainbow').map((a) => a.id);
+export const hasRainbowRare = (artId: string): boolean => !!artId && getRainbowRareIds(artId).length > 0;
+export const RAINBOW_MARKER_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
