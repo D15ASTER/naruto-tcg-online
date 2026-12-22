@@ -48,22 +48,18 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
   useEffect(() => {
     if (!enabled || !maskUrl || invertedMasks.has(maskUrl)) return;
     let alive = true;
-    // Uncached: wait until the preview pull-up animation (~280ms) settles before baking.
-    const t = setTimeout(() => {
-      let job = invertedPending.get(maskUrl);
+    let job = invertedPending.get(maskUrl);
       if (!job) {
         job = buildInvertedMask(maskUrl);
         invertedPending.set(maskUrl, job);
       }
-      job.then(() => { if (alive) bump((n) => n + 1); }, () => {});
-    }, 320);
-    return () => { alive = false; clearTimeout(t); };
+    job.then(() => { if (alive) bump((n) => n + 1); }, () => {});
+    return () => { alive = false; };
   }, [maskUrl, enabled]);
   return enabled && maskUrl ? invertedMasks.get(maskUrl) : undefined;
 }
 
 const invertedPending = new Map<string, Promise<void>>();
-const DELAY = 320; // ms after mount: past the ~280ms preview pull-up animation
 async function buildInvertedMask(maskUrl: string): Promise<void> {
   try {
         let src = maskUrl;
@@ -79,8 +75,7 @@ async function buildInvertedMask(maskUrl: string): Promise<void> {
         ctx.fillRect(0, 0, c.width, c.height);
         ctx.globalCompositeOperation = 'destination-out'; // native: white alpha becomes 255 - mask alpha
         ctx.drawImage(img, 0, 0);
-        const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png')); // blob URL: cheap for iOS to decode vs base64
-        invertedMasks.set(maskUrl, blob ? URL.createObjectURL(blob) : c.toDataURL('image/png'));
+        invertedMasks.set(maskUrl, c.toDataURL('image/png'));
   } catch { /* leave secondary gloss hidden rather than unmasked */ }
   finally { invertedPending.delete(maskUrl); }
 }
@@ -88,16 +83,10 @@ async function buildInvertedMask(maskUrl: string): Promise<void> {
 function useUnifiedEmbossUrl(embossUrl: string | undefined, maskUrl: string | undefined, borderMaskUrl: string | undefined, defer: boolean): string | undefined {
   const [, bump] = useState(0);
   useEffect(() => {
-    if (!embossUrl || getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl)) return;
+    if (defer || !embossUrl || getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl)) return; // thumbnails never bake
     let alive = true;
-    const run = () => { void buildUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl).then(() => { if (alive) bump((n) => n + 1); }).catch(() => {}); };
-    // Grid thumbnails: wait for idle so opening a gallery doesn't run dozens of canvas composites at once (plain emboss shows meanwhile).
-    let cancelIdle = () => {};
-    if (defer && !getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl)) {
-      if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(run, { timeout: 1500 }); cancelIdle = () => cancelIdleCallback(id); }
-      else { const id = setTimeout(run, 200); cancelIdle = () => clearTimeout(id); }
-    } else { const id = setTimeout(run, DELAY); cancelIdle = () => clearTimeout(id); } // active preview: bake after the pull-up animation settles
-    return () => { alive = false; cancelIdle(); };
+    void buildUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl).then(() => { if (alive) bump((n) => n + 1); }).catch(() => {});
+    return () => { alive = false; };
   }, [embossUrl, maskUrl, borderMaskUrl, defer]);
   return embossUrl ? getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl) : undefined;
 }
@@ -106,15 +95,10 @@ function useUnifiedEmbossUrl(embossUrl: string | undefined, maskUrl: string | un
 function useArtMaskMinusBorder(maskUrl: string | undefined, borderMaskUrl: string | undefined, defer: boolean): string | undefined {
   const [, bump] = useState(0);
   useEffect(() => {
-    if (!borderMaskUrl || getCachedArtMaskMinusBorder(maskUrl, borderMaskUrl)) return;
+    if (defer || !borderMaskUrl || getCachedArtMaskMinusBorder(maskUrl, borderMaskUrl)) return; // thumbnails never bake
     let alive = true;
-    const run = () => { void buildArtMaskMinusBorder(maskUrl, borderMaskUrl).then(() => { if (alive) bump((n) => n + 1); }); };
-    let cancelIdle = () => {};
-    if (defer) {
-      if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(run, { timeout: 1500 }); cancelIdle = () => cancelIdleCallback(id); }
-      else { const id = setTimeout(run, 200); cancelIdle = () => clearTimeout(id); }
-    } else { const id = setTimeout(run, DELAY + 120); cancelIdle = () => clearTimeout(id); } // active preview: bake after the pull-up animation settles
-    return () => { alive = false; cancelIdle(); };
+    void buildArtMaskMinusBorder(maskUrl, borderMaskUrl).then(() => { if (alive) bump((n) => n + 1); });
+    return () => { alive = false; };
   }, [maskUrl, borderMaskUrl, defer]);
   return borderMaskUrl ? getCachedArtMaskMinusBorder(maskUrl, borderMaskUrl) : undefined;
 }
@@ -170,10 +154,12 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   const tier = gloss ?? rarity ?? resolveHoloRarity(card, artId);
   const foilOn = gold || !!chromeColorway || tier !== 'common';
   const finishExcludedOnly = !!maskUrl && foilOn;
-  const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl);
-  const unifiedEmbossUrl = useUnifiedEmbossUrl(embossUrl, maskUrl, borderFoil?.maskUrl, !active);
+  // Studio previews pass override props; emboss placement sets active=false but still needs the full baked layers.
+  const fullLayers = !!active || [maskOverrideUrl, embossOverrideUrl, glossOverride, baseFinishOverride, borderFoilOverride].some((v) => v !== undefined);
+  const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl && fullLayers);
+  const unifiedEmbossUrl = useUnifiedEmbossUrl(embossUrl, maskUrl, borderFoil?.maskUrl, !fullLayers);
   const artBorderUrl = borderFoil && borderFoil.color !== 'none' ? borderFoil.maskUrl : undefined;
-  const bakedArtMaskUrl = useArtMaskMinusBorder(maskUrl, artBorderUrl, !active);
+  const bakedArtMaskUrl = useArtMaskMinusBorder(maskUrl, artBorderUrl, !fullLayers);
   const rect = useRef<DOMRect | null>(null);
   const pt = useRef({ x: 0, y: 0 });
   const raf = useRef(0);

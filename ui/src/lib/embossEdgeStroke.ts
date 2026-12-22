@@ -183,10 +183,8 @@ async function build(embossUrl: string, maskUrl: string | undefined, borderMaskU
   }
   octx.putImageData(imgData, 0, 0);
 
-  // Blob URLs instead of huge base64 data URLs: iOS Safari re-parses/decodes big data: mask-images slowly.
-  const blob = await new Promise<Blob | null>((ok) => out.toBlob(ok, 'image/webp', 0.92));
-  const url = blob && blob.type === 'image/webp' ? URL.createObjectURL(blob)
-    : await new Promise<string>((ok) => out.toBlob((b) => ok(b ? URL.createObjectURL(b) : out.toDataURL('image/png')), 'image/png'));
+  const webp = out.toDataURL('image/webp', 0.92);
+  const url = webp.startsWith('data:image/webp') ? webp : out.toDataURL('image/png');
   if (cache.size >= MAX_CACHE) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
@@ -229,8 +227,7 @@ export function buildArtMaskMinusBorder(maskUrl: string | undefined, borderMaskU
         }
         ctx.globalCompositeOperation = 'destination-out'; // native: alpha *= 1 - border alpha
         ctx.drawImage(borderImg, 0, 0, W, H);
-        const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
-        const url = blob ? URL.createObjectURL(blob) : c.toDataURL('image/png');
+        const url = c.toDataURL('image/png');
         if (cutCache.size >= MAX_CACHE) { const oldest = cutCache.keys().next().value; if (oldest !== undefined) cutCache.delete(oldest); }
         cutCache.set(key, url);
         return url;

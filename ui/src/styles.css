@@ -317,8 +317,6 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .hm-list .tot { border: 0; justify-content: space-between; }
 .hm-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 12px; }
 .hm-gallery .card { width: 100%; aspect-ratio: 63 / 88; }
-/* Isolate each grid tile's layout; no paint containment, so card shadows/glows are never clipped. */
-.hm-gallery > * { contain: layout; }
 .hm-gallery-sections { display: flex; flex-direction: column; gap: 16px; }
 .hm-sfs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .hm-sfs-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 13px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: rgba(255,255,255,.92); font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
@@ -1579,3 +1577,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .hme-tool-row.hme-tool-row-5 { grid-template-columns: repeat(5, 1fr); }
 .hme-wand-bubble { position: absolute; z-index: 3; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.75), inset 0 0 0 1.5px rgba(0,0,0,.55); pointer-events: none; }
 .hme-wand-bubble::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #e86a0c; box-shadow: 0 0 0 1px #fff; }
+
+/* Card preview open: fade only (no transform) on the wrapper around the 3D card, and stop painting the gallery/menu behind the opaque backdrop. */
+.inspector { animation-name: fade; }
+.frame:has(> .scrim > .inspector) > :not(.scrim) { visibility: hidden; }
