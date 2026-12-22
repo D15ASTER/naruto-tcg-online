@@ -8,9 +8,10 @@ import { HoloMaskEditor, type HoloEditorMode } from './HoloMaskEditor';
 import { CustomCardCreator } from './CustomCardCreator';
 import { DevSkinsPanel } from './DevSkinsPanel';
 import { CutInEditor } from './CutInEditor';
+import { AltArtRegistrar } from './AltArtRegistrar';
 import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'news' | 'bugs' | 'site';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site';
 
 interface AdminBugReport {
   id: string;
@@ -390,7 +391,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
   };
 
   const GROUPS: readonly [string, readonly [Tab, string, typeof ShieldIcon][]][] = [
-    ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['devskins', 'Dev Skins', SparklesIcon], ['cutin', 'Cut-In', FrameIcon], ['cards', 'Custom Cards', ScrollIcon]]],
+    ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['devskins', 'Dev Skins', SparklesIcon], ['cutin', 'Cut-In', FrameIcon], ['altart', 'Register Alt Art', LayersIcon], ['cards', 'Custom Cards', ScrollIcon]]],
     ['Management', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
   ];
   const sectionName = GROUPS.flatMap(([, items]) => items).find(([k]) => k === tab)?.[1];
@@ -622,6 +623,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
           )}
 
           {tab === 'cutin' && <CutInEditor />}
+          {tab === 'altart' && <AltArtRegistrar />}
           {tab === 'cards' && <CustomCardCreator fail={failMsg} flash={(m) => { setNotice(m); setErr(null); }} onEditMask={(id) => { setMaskArtId(id); setTab('masks'); }} />}
           {tab === 'site' && (
             <section className="adm-sec">

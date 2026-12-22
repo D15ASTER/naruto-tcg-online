@@ -13,7 +13,7 @@ import { AdminPortal } from './components/AdminPortal';
 import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, fetchOpenQueues, type OpenQueue, type PvpSession } from './lib/pvp';
-import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
+import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, getAltArt, getAltArts, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref; ruleset?: Ruleset; tutorial?: boolean }
@@ -835,7 +835,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
               <b>{getCardDisplayName(requireCard(base))} <small>{idPrefix(base)}{requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
               <div className="cs-opts">
                 {opt(base, 'Default')}
-                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id)).map((id) => opt(id, (isDevOnlySkin(id) ? (isGoldHoloId(id) ? 'Gold Holo · Dev' : CUSTOM_ALT_LEADER_SKINS.has(id) ? 'Custom' : 'Alt Art · Dev') : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
+                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id)).map((id) => opt(id, (isDevOnlySkin(id) ? (isGoldHoloId(id) ? 'Gold Holo · Dev' : CUSTOM_ALT_LEADER_SKINS.has(id) ? 'Custom' : 'Alt Art · Dev') : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : getAltArt(id)?.label ?? 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
               </div>
             </div>
           );
@@ -901,9 +901,13 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   });
   const colorRank: Record<string, number> = { red: 0, blue: 1, green: 2 };
   const matchesQuery = ({ card, base, art }: GalleryEntry) => !q || (getCardDisplayName(card) ?? '').toLowerCase().includes(q) || base.id.toLowerCase().includes(q) || art.toLowerCase().includes(q);
+  // Registered Alt Arts are listed right after their one base card (and its official variants).
+  const alts = getAltArts();
+  const gallery = alts.length ? GALLERY.flatMap((e, i) => GALLERY[i + 1]?.base.id === e.base.id && GALLERY[i + 1]?.art !== e.base.id ? [e]
+    : [e, ...alts.filter((a) => a.baseId === e.base.id).map((a) => ({ key: a.id, card: e.base, base: e.base, art: a.id }))]) : GALLERY;
   const rawList = activeType === 'unreleased'
     ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter((e) => (color === 'all' || e.base.color === color) && matchesQuery(e))
-    : [...GALLERY, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || !isDevOnlySkin(e.art)) &&
+    : [...gallery, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || !isDevOnlySkin(e.art)) &&
       (color === 'all' || e.base.color === color) &&
       (activeType === 'all' || (activeType === 'custom' ? CUSTOM_ALT_LEADER_SKINS.has(e.art) : activeType === 'ex' ? e.base.type === 'ex_character' : e.base.type === activeType)) &&
       matchesQuery(e));

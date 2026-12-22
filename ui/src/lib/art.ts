@@ -52,6 +52,7 @@ export function setCustomAssets(list: CustomAssetItem[]): void {
   customAssets = list;
   customById.clear();
   for (const item of list) customById.set(item.id, item);
+  syncAltArtSkins();
 }
 
 export const getCustomAssets = (kind?: CustomAssetItem['kind']): CustomAssetItem[] =>
@@ -300,7 +301,8 @@ export function loadCosmetics(): Cosmetics {
       playmat: d.playmat !== undefined && !PLAYMATS.some((m) => m.id === d.playmat) ? undefined : d.playmat }]));
     const raw = { ...DEFAULT_COSMETICS, ...saved, sleeve: isValidSleeveId(saved.sleeve) ? saved.sleeve : 'none' } as Cosmetics;
     const cleanSkins: Record<string, string> = {};
-    for (const [k, v] of Object.entries(raw.cardSkins ?? {})) if (CARD_SKIN_OPTIONS[k]?.includes(v)) cleanSkins[k] = v;
+    // Registered Alt Arts (asset_ ids) load from the server after this runs, so keep them; a deleted one falls back to base art in cardArtFor.
+    for (const [k, v] of Object.entries(raw.cardSkins ?? {})) if (CARD_SKIN_OPTIONS[k]?.includes(v) || v.startsWith('asset_')) cleanSkins[k] = v;
     return { ...raw, cardSkins: cleanSkins, playmat: PLAYMATS.some((m) => m.id === raw.playmat) ? raw.playmat : 'leaf' };
   } catch { return DEFAULT_COSMETICS; }
 }
@@ -406,7 +408,11 @@ export function withoutGoldLeaders(c: Cosmetics, keepAlt: boolean): Cosmetics {
   return cardSkins === c.cardSkins && byDeck === c.byDeck ? c : { ...c, cardSkins, byDeck };
 }
 export const cardDisplayId = (cardId: string, c: Cosmetics, ruleset: Ruleset = 'gencon26') => c.cardSkins?.[cardId] ?? rulesetArtId(cardId, ruleset);
-export const cardArtFor = (cardId: string, c: Cosmetics, ruleset: Ruleset = 'gencon26') => artOf(cardDisplayId(cardId, c, ruleset)) ?? artOf(cardId);
+export const cardArtFor = (cardId: string, c: Cosmetics, ruleset: Ruleset = 'gencon26') => {
+  const shown = cardDisplayId(cardId, c, ruleset);
+  // A deleted registered Alt Art falls back to the base card art.
+  return artOf(shown) ?? (shown.startsWith('asset_') ? artOf(rulesetArtId(cardId, ruleset)) : undefined) ?? artOf(cardId);
+};
 /** Equipped Leader Alt Art skin for a Leader id (null when Default or not a Leader with skins). */
 export const leaderSkin = (leaderId: string, c: Cosmetics) => (getCard(leaderId)?.type === 'leader' && c.cardSkins?.[leaderId]) || null;
 
@@ -443,3 +449,25 @@ export function getCutInCrop(artId: string): (CutInCrop & { imageUrl?: string })
 /** Framing shared by the in-game cut-in and the Admin preview (CSS vars read by .cutin img). */
 export const cutInCropStyle = (c: CutInCrop | null): React.CSSProperties | undefined =>
   c ? ({ '--ci-x': c.x + '%', '--ci-y': c.y + '%', '--ci-z': c.zoom / 100 } as React.CSSProperties) : undefined;
+
+/** Registered Alt Arts: admin-uploaded card images stored as holo_mask assets named `alt__<baseCardId>__<label>~<rand>` (no Worker change).
+ *  The asset id (asset_<12-hex>) is the skin/art id; it maps only to the one base card encoded in its name. */
+export interface AltArt { id: string; baseId: string; label: string; url: string }
+const ALT_RE = /^alt__(.+?)__(.*?)(?:~[a-z0-9]{4})?$/;
+export function getAltArts(): AltArt[] {
+  return customAssets.filter((a) => a.kind === 'holo_mask' && a.name.startsWith('alt__') && a.url).flatMap((a) => {
+    const m = ALT_RE.exec(a.name);
+    return m && getCard(m[1]) ? [{ id: a.id, baseId: m[1], label: m[2] || 'Alt Art', url: new URL(a.url, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href }] : [];
+  });
+}
+export const getAltArt = (id?: string): AltArt | undefined => (id?.startsWith('asset_') ? getAltArts().find((a) => a.id === id) : undefined);
+export function altArtName(baseId: string, label: string): string {
+  const clean = (label.trim() || 'Alt Art').replace(/[_~]+/g, ' ').trim().slice(0, Math.max(1, 48 - 5 - baseId.length - 2 - 5));
+  return `alt__${baseId}__${clean}~${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
+}
+const STATIC_SKINS: Record<string, string[]> = Object.fromEntries(Object.entries(CARD_SKIN_OPTIONS).map(([k, v]) => [k, [...v]]));
+/** Mirror registered Alt Arts into CARD_SKIN_OPTIONS so every skin/gallery/studio list picks them up. */
+function syncAltArtSkins(): void {
+  for (const k of Object.keys(CARD_SKIN_OPTIONS)) { if (STATIC_SKINS[k]) CARD_SKIN_OPTIONS[k] = [...STATIC_SKINS[k]]; else delete CARD_SKIN_OPTIONS[k]; }
+  for (const a of getAltArts()) (CARD_SKIN_OPTIONS[a.baseId] ??= []).push(a.id);
+}

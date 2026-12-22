@@ -1701,3 +1701,16 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .app.duel .turn-clock .phase-line > span:first-child { order: 1; }
 .app.duel .turn-clock .phase-line > span:last-child:not(:first-child) { order: 3; }
 .app.duel .turn-clock .turn-notice { order: 4; }
+
+/* Register Alt Art (Admin Portal > Card Studio) */
+.aar .adm-sec-head { margin-top: 14px; }
+.aar-pick { max-height: 46dvh; overflow-y: auto; }
+.aar-base { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid rgba(255,255,255,.08); border-radius: var(--r-md, 10px); background: var(--surface-1, #111827); }
+.aar-base img { width: 40px; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 4px; }
+.aar-base > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.aar-base small { opacity: .7; font-variant-numeric: tabular-nums; }
+.aar-chips { margin-top: 8px; }
+.aar-stage { display: flex; justify-content: center; margin: 10px 0; }
+.aar-frame { position: relative; width: min(62vw, 240px); aspect-ratio: 63 / 88; overflow: hidden; border-radius: 7px; background: #000; box-shadow: 0 0 0 1px rgba(255,140,40,.45), 0 6px 16px rgba(0,0,0,.55); touch-action: none; cursor: grab; display: grid; place-items: center; color: rgba(255,255,255,.45); font-size: 12px; }
+.aar-frame img { position: absolute; max-width: none; display: block; }
+.aar-list { display: flex; flex-direction: column; gap: 8px; }
