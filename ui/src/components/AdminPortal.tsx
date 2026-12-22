@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { WinRewardModal } from './WinRewardModal';
 import { UNRELEASED_CARDS } from '../lib/art';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CARDS } from '../../../data/cards';
@@ -80,6 +81,8 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 
 export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; onClose: () => void }) {
   const [tab, setTab] = useState<Tab | null>(null); // null = menu
+  const [rewardPreview, setRewardPreview] = useState(false);
+
   const [maskArtId, setMaskArtId] = useState<string | undefined>();
   const failMsg = useCallback((m: string) => { setErr(m); setNotice(null); }, []);
   const [busy, setBusy] = useState(false);
@@ -96,7 +99,18 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
   const [leaders, setLeaders] = useState<LeaderboardRow[]>([]);
   // Site data (Assets, Card Overrides, Config)
   const [siteData, setSiteData] = useState<PublicSiteData>(getSiteData);
-  const [cfg, setCfg] = useState<SiteConfig>(getSiteData().config);
+  const [rewardConfirm, setRewardConfirm] = useState(false);
+  const rewardsLive = siteData.config.win_rewards_live === true;
+  const launchRewards = async () => {
+    setBusy(true); setErr(null);
+    try {
+      await apiFetch('/api/admin/config', { method: 'PUT', body: JSON.stringify({ win_rewards_live: true }) });
+      const fresh = await refreshSiteData(true);
+      setSiteData(fresh); setCfg(fresh.config); setRewardConfirm(false);
+      flash('Custom Leader Win Rewards are live for everyone');
+    } catch (ex) { setErr(ex instanceof Error ? ex.message : 'Launch failed'); }
+    finally { setBusy(false); }
+  };  const [cfg, setCfg] = useState<SiteConfig>(getSiteData().config);
 
   // News broadcast
   const [newsTag, setNewsTag] = useState('UPDATE');
@@ -433,8 +447,25 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                 </div>
               </section>
             ))}
+            <section className="adm-sec win-reward-launch">
+              <h3>Custom Leader Win Rewards {rewardsLive && <b className="win-reward-live">Live</b>}</h3>
+              <p className="hm-note">{rewardsLive ? 'Live for everyone: Custom Naruto (5 Red Online Wins) and Custom Sasuke (5 Blue Online Wins).' : 'Hidden from players until you send it live. Online wins are already being counted.'}</p>
+              {!rewardsLive && rewardConfirm ? (
+                <div className="win-reward-launch-row">
+                  <span>Send live for everyone? This can’t be undone.</span>
+                  <button type="button" className="adm-btn" disabled={busy} onClick={() => void launchRewards()}>Confirm Send Live</button>
+                  <button type="button" className="adm-btn" onClick={() => setRewardConfirm(false)}>Cancel</button>
+                </div>
+              ) : (
+                <div className="win-reward-launch-row">
+                  <button type="button" className="adm-btn" onClick={() => setRewardPreview(true)}>Preview Pop-Up</button>
+                  {!rewardsLive && <button type="button" className="adm-btn primary" onClick={() => setRewardConfirm(true)}>Send Live</button>}
+                </div>
+              )}
+            </section>
           </div>
         )}
+        {rewardPreview && createPortal(<WinRewardModal authUser={currentUser} preview onClose={() => setRewardPreview(false)} />, document.body)}
 
 
         {err && <p className="pvp-err adm-msg" role="alert">{err}</p>}

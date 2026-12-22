@@ -16,9 +16,9 @@ import type { AiDifficulty } from '../../engine';
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { TutorialOverlay, TUTORIAL_SEED } from './TutorialOverlay';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
-import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, PLAYMATS, type Cosmetics } from './lib/art';
+import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutLockedCustomLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, PLAYMATS, type Cosmetics } from './lib/art';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession, type PvpStateMsg } from './lib/pvp';
-import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, type AuthUser } from './lib/auth';
+import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
@@ -250,7 +250,13 @@ export function App() {
   const goldLeadersOk = canUseGoldLeaders(authUser) || (!authReady && Boolean(getSessionToken()));
   const devOk = authUser?.role === 'admin' || (!authReady && Boolean(getSessionToken()));
   const baseShownCosmetics = goldLeadersOk ? cosmeticsAll : withoutGoldLeaders(altLeadersOk ? cosmeticsAll : withoutAltLeaders(cosmeticsAll), altLeadersOk);
-  const shownCosmeticsAll = devOk ? baseShownCosmetics : withoutDevSkins(baseShownCosmetics);
+  // Online Win Reward lock: un-earned Custom Naruto / Custom Sasuke never render or go out in PvP payloads.
+  // Before launch (win_rewards_live off) only admins may use them; afterwards earned wins (or admin) unlock them.
+  const rewardsLive = siteData.config.win_rewards_live === true;
+  const customNarutoOk = authUser?.role === 'admin' || (rewardsLive && canUseCustomNaruto(authUser)) || (!authReady && Boolean(getSessionToken()));
+  const customSasukeOk = authUser?.role === 'admin' || (rewardsLive && canUseCustomSasuke(authUser)) || (!authReady && Boolean(getSessionToken()));
+  const rewardShownCosmetics = customNarutoOk && customSasukeOk ? baseShownCosmetics : withoutLockedCustomLeaders(baseShownCosmetics, customNarutoOk, customSasukeOk);
+  const shownCosmeticsAll = devOk ? rewardShownCosmetics : withoutDevSkins(rewardShownCosmetics);
   const cosmetics = deckCosmetics(setup.you, shownCosmeticsAll); // the active deck's cosmetics
   const [customDecks, setCustomDecksState] = useState(loadCustomDecks);
   DECKS = allDecks(customDecks.filter((d) => validateDeck(d).ok)); // only legal custom decks are playable

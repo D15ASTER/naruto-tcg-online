@@ -367,7 +367,10 @@ export const isGoldHoloId = (id?: string): boolean => !!id && GOLD_LEADER_SKINS.
 /** Dev/admin-only Leader variants (never shown or unlockable for regular accounts). */
 /** Dev-only Custom Alt Art Leaders (own Custom tab). */
 export const CUSTOM_ALT_LEADER_SKINS = new Set(['ST01-001-CUSTOM', 'ST02-001-CUSTOM', 'ST03-001-CUSTOM']);
-export const DEV_ONLY_SKINS = new Set(['ST03-001-GOLD', ...CUSTOM_ALT_LEADER_SKINS]);
+/** Online Win Reward Custom Leaders, unlocked by 5 Online PvP wins with a Red / Blue deck. */
+export const WIN_REWARD_LEADER_SKINS = new Set(['ST01-001-CUSTOM', 'ST02-001-CUSTOM']);
+/** Admin-only skins: Gold Gaara + Custom Gaara (Custom Naruto / Sasuke are Online Win Rewards). */
+export const DEV_ONLY_SKINS = new Set(['ST03-001-GOLD', 'ST03-001-CUSTOM']);
 export const isDevOnlySkin = (id?: string): boolean => !!id && DEV_ONLY_SKINS.has(id);
 /** Copy of cosmetics with dev-only skins stripped for non-admin accounts. */
 export function withoutDevSkins(c: Cosmetics): Cosmetics {
@@ -405,6 +408,19 @@ export function withoutGoldLeaders(c: Cosmetics, keepAlt: boolean): Cosmetics {
   let byDeck = c.byDeck;
   if (byDeck && Object.values(byDeck).some((d) => fix(d.cardSkins) !== d.cardSkins))
     byDeck = Object.fromEntries(Object.entries(byDeck).map(([k, d]) => [k, { ...d, cardSkins: fix(d.cardSkins) }]));
+  return cardSkins === c.cardSkins && byDeck === c.byDeck ? c : { ...c, cardSkins, byDeck };
+}
+/** Copy of cosmetics with un-earned Online Win Reward Custom Leaders (ST01-001-CUSTOM / ST02-001-CUSTOM) unequipped. */
+export function withoutLockedCustomLeaders(c: Cosmetics, keepNaruto: boolean, keepSasuke: boolean): Cosmetics {
+  const locked = (v: string) => (v === 'ST01-001-CUSTOM' && !keepNaruto) || (v === 'ST02-001-CUSTOM' && !keepSasuke);
+  const strip = (skins?: Record<string, string>) => {
+    if (!skins || !Object.values(skins).some(locked)) return skins;
+    return Object.fromEntries(Object.entries(skins).filter(([, v]) => !locked(v)));
+  };
+  const cardSkins = strip(c.cardSkins);
+  let byDeck = c.byDeck;
+  if (byDeck && Object.values(byDeck).some((d) => strip(d.cardSkins) !== d.cardSkins))
+    byDeck = Object.fromEntries(Object.entries(byDeck).map(([k, d]) => [k, { ...d, cardSkins: strip(d.cardSkins) }]));
   return cardSkins === c.cardSkins && byDeck === c.byDeck ? c : { ...c, cardSkins, byDeck };
 }
 export const cardDisplayId = (cardId: string, c: Cosmetics, ruleset: Ruleset = 'gencon26') => c.cardSkins?.[cardId] ?? rulesetArtId(cardId, ruleset);

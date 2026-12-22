@@ -19,6 +19,7 @@ export interface SiteConfig {
   x_url: string;
   github_url: string;
   donation_url: string;
+  win_rewards_live?: boolean;
 }
 
 export interface CardOverride {
@@ -28,6 +29,7 @@ export interface CardOverride {
 }
 
 export interface PublicSiteData {
+  winRewardsLive?: boolean;
   config: SiteConfig;
   assets: CustomAssetItem[];
   cardOverrides: Record<string, CardOverride>;
@@ -74,6 +76,7 @@ export function applySiteData(next: PublicSiteData): void {
     cardOverrides: next.cardOverrides ?? {},
     news: next.news ?? null,
     donationUrl: typeof next.donationUrl === 'string' ? next.donationUrl : (cfg.donation_url || ''),
+    winRewardsLive: cfg.win_rewards_live === true,
   };
   setCustomAssets(currentData.assets);
   setHoloGlossOverrides(next.holoGlossOverrides);

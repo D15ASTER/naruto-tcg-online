@@ -19,8 +19,11 @@ CREATE TABLE IF NOT EXISTS users (
         referred_by TEXT,
         referral_count INTEGER NOT NULL DEFAULT 0,
         alt_leaders_unlocked INTEGER NOT NULL DEFAULT 0,
-        username_changes INTEGER NOT NULL DEFAULT 0
+        username_changes INTEGER NOT NULL DEFAULT 0,
+        red_wins INTEGER NOT NULL DEFAULT 0,
+        blue_wins INTEGER NOT NULL DEFAULT 0
       );
+-- Online Win Rewards: red_wins / blue_wins count Online PvP wins with a Red / Blue Leader (5 unlocks Custom Naruto / Custom Sasuke).
 -- Referral unlock for Leader Alt Arts (live D1 migrated with ALTER TABLE; every account that existed before was grandfathered with alt_leaders_unlocked = 1).
 
 CREATE TABLE IF NOT EXISTS sessions (

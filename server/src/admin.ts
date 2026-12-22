@@ -1,7 +1,8 @@
 // Public site config/assets hydration, match persistence, and Admin Portal API (/api/admin/*).
-import { authenticateRequest, computeEloDelta, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
+import { authenticateRequest, computeEloDelta, ensureWinRewardColumns, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
 import type { CfD1Database, Env } from './cf-types';
 import type { Format } from '../../engine/types';
+import { getCard } from '../../data/cards';
 import type { Seat } from './protocol';
 
 export type AnnouncementType = 'info' | 'warning' | 'maintenance';
@@ -34,6 +35,7 @@ export interface SiteConfig {
   x_url: string;
   github_url: string;
   donation_url: string;
+  win_rewards_live: boolean;
 }
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
@@ -45,6 +47,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   x_url: 'https://x.com/NarutoTCGOnline',
   github_url: 'https://github.com/D15ASTER/naruto-tcg-sim',
   donation_url: '',
+  win_rewards_live: false,
 };
 
 export interface CompletedMatchInput {
@@ -56,6 +59,16 @@ export interface CompletedMatchInput {
   p2Name: string;
   winnerSeat: Seat;
   reason?: string;
+  winnerLeaderId?: string | null;
+}
+
+/** Online Win Reward color for a Leader: 'red' (Naruto N-001 / red Leaders) or 'blue' (Sasuke N-012 / blue Leaders). */
+export function leaderWinColor(leaderId?: string | null): 'red' | 'blue' | null {
+  if (!leaderId) return null;
+  if (leaderId === 'N-001') return 'red';
+  if (leaderId === 'N-012') return 'blue';
+  const color = getCard(leaderId)?.color;
+  return color === 'red' || color === 'blue' ? color : null;
 }
 
 const MAX_UPLOAD_BYTES = 450 * 1024;
@@ -111,6 +124,9 @@ export async function getSiteConfig(db: CfD1Database): Promise<SiteConfig> {
         break;
       case 'donation_url':
         cfg.donation_url = row.value || '';
+        break;
+      case 'win_rewards_live':
+        cfg.win_rewards_live = row.value === 'true' || row.value === '1';
         break;
     }
   }
@@ -343,6 +359,7 @@ export async function handlePublicConfig(
       holoSecondaryGlossOverrides,
       news,
       donationUrl: config.donation_url || '',
+      winRewardsLive: config.win_rewards_live === true,
     },
   };
 }
@@ -424,6 +441,12 @@ export async function recordCompletedMatch(db: CfD1Database, input: CompletedMat
         db.prepare('UPDATE users SET wins = wins + 1, elo = ?, last_seen_at = ? WHERE id = ?').bind(winnerNew, now, winnerUserId),
         db.prepare('UPDATE users SET losses = losses + 1, elo = ?, last_seen_at = ? WHERE id = ?').bind(loserNew, now, loserUserId),
       ]);
+      // Online Win Reward progress: count this win toward the winner's Red / Blue Leader wins.
+      const colorWin = leaderWinColor(input.winnerLeaderId);
+      if (colorWin) {
+        await ensureWinRewardColumns(db);
+        await db.prepare(`UPDATE users SET ${colorWin}_wins = ${colorWin}_wins + 1 WHERE id = ?`).bind(winnerUserId).run().catch(() => { /* non-fatal */ });
+      }
     }
   }
 }
@@ -664,6 +687,8 @@ export async function handleAdminRequest(
     if (typeof payload.announcement_enabled === 'boolean') {
       updates.push(['announcement_enabled', payload.announcement_enabled ? 'true' : 'false']);
     }
+    // Online Win Rewards launch is one-way: admins can only set it live, never back off.
+    if (payload.win_rewards_live === true) updates.push(['win_rewards_live', 'true']);
     if (typeof payload.maintenance_mode === 'boolean') {
       updates.push(['maintenance_mode', payload.maintenance_mode ? 'true' : 'false']);
     }

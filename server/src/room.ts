@@ -253,6 +253,7 @@ export class RoomEngine {
       p2UserId: s1.userId ?? null,
       p2Name: s1.name,
       winnerSeat: playerToSeat(this.state.winner),
+      winnerLeaderId: (this.state.winner === 'p1' ? s0 : s1).deck.leaderId,
       reason: reason ?? this.state.winReason ?? 'win',
     });
   }

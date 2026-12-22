@@ -18,6 +18,8 @@ export interface AuthUser {
   referralCount?: number;
   altLeadersUnlocked?: boolean;
   usernameChanges?: number;
+  redWins?: number;
+  blueWins?: number;
 }
 
 const SESSION_KEY = 'naruto_tcg_session_v1';
@@ -72,6 +74,10 @@ export const canUseAltLeaders = (u: AuthUser | null | undefined) => Boolean(u &&
 export const GOLD_LEADER_REFERRAL_GOAL = 5;
 /** Gold Holo Leaders: 5 referrals, or admin. No founder grandfathering (unlike Alt Art Leaders). */
 export const canUseGoldLeaders = (u: AuthUser | null | undefined) => Boolean(u && (u.role === 'admin' || (u.referralCount ?? 0) >= GOLD_LEADER_REFERRAL_GOAL));
+export const CUSTOM_LEADER_WIN_GOAL = 5;
+/** Online Win Reward Leaders: 5 Online PvP wins with a Red (Custom Naruto) / Blue (Custom Sasuke) deck, or admin. */
+export const canUseCustomNaruto = (u: AuthUser | null | undefined) => Boolean(u && (u.role === 'admin' || (u.redWins ?? 0) >= CUSTOM_LEADER_WIN_GOAL));
+export const canUseCustomSasuke = (u: AuthUser | null | undefined) => Boolean(u && (u.role === 'admin' || (u.blueWins ?? 0) >= CUSTOM_LEADER_WIN_GOAL));
 export const inviteLink = (username: string) => 'https://narutotcgonline.com/?ref=' + encodeURIComponent(username);
 export async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back below */ }

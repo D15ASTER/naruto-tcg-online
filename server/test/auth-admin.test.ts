@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_DECKS } from '../../data/starter-decks';
-import { parseDataUrlImage, type CompletedMatchInput } from '../src/admin';
+import { leaderWinColor, parseDataUrlImage, type CompletedMatchInput } from '../src/admin';
 import {
   computeEloDelta,
   generateSessionToken,
@@ -104,6 +104,16 @@ describe('Admin asset validation & RoomEngine match end callback', () => {
     expect(room.handleResign(1)).toEqual({ ok: true });
     expect(ended).toHaveLength(2);
     expect(ended[1].winnerSeat).toBe(0);
+    // Online Win Rewards: the winner's Leader is reported so Red / Blue wins can be counted.
+    expect(ended[0].winnerLeaderId).toBe(starter.leaderId);
+    expect(ended[1].winnerLeaderId).toBe(starter.leaderId);
+  });
+
+  it('maps Leader ids to Online Win Reward colors', () => {
+    expect(leaderWinColor('N-001')).toBe('red');
+    expect(leaderWinColor('N-012')).toBe('blue');
+    expect(leaderWinColor('ST03-001')).toBe(null);
+    expect(leaderWinColor(undefined)).toBe(null);
   });
 });
 

@@ -21,6 +21,8 @@ export interface UserRow {
   referral_count?: number;
   alt_leaders_unlocked?: number;
   username_changes?: number;
+  red_wins?: number;
+  blue_wins?: number;
 }
 
 export interface PublicUser {
@@ -38,6 +40,8 @@ export interface PublicUser {
   referralCount: number;
   altLeadersUnlocked: boolean;
   usernameChanges: number;
+  redWins: number;
+  blueWins: number;
 }
 
 export const DEFAULT_ADMIN_EMAIL = 'collinsellsinternet@gmail.com';
@@ -170,6 +174,19 @@ export function computeEloDelta(winnerElo: number, loserElo: number, k = 24): { 
   };
 }
 
+let winColsReady: Promise<void> | null = null;
+/** Adds users.red_wins / users.blue_wins (Online Win Rewards) if the live D1 has not been migrated yet. Runs once per isolate. */
+export function ensureWinRewardColumns(db: CfD1Database): Promise<void> {
+  winColsReady ??= (async () => {
+    const info = await db.prepare('PRAGMA table_info(users)').all<{ name: string }>();
+    const have = new Set((info.results ?? []).map((c) => c.name));
+    for (const col of ['red_wins', 'blue_wins']) {
+      if (!have.has(col)) await db.prepare(`ALTER TABLE users ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`).run().catch(() => { /* added concurrently */ });
+    }
+  })().catch(() => { winColsReady = null; });
+  return winColsReady;
+}
+
 export function toPublicUser(row: UserRow): PublicUser {
   return {
     id: row.id,
@@ -186,6 +203,8 @@ export function toPublicUser(row: UserRow): PublicUser {
     referralCount: row.referral_count ?? 0,
     altLeadersUnlocked: row.alt_leaders_unlocked === 1 || row.role === 'admin',
     usernameChanges: Number(row.username_changes ?? 0),
+    redWins: Number(row.red_wins ?? 0),
+    blueWins: Number(row.blue_wins ?? 0),
   };
 }
 
@@ -212,6 +231,7 @@ export async function authenticateRequest(
   request: Request,
   opts: { touchLastSeen?: boolean; allowQueryToken?: boolean } = {},
 ): Promise<AuthResult> {
+  await ensureWinRewardColumns(env.DB);
   const token = extractBearerToken(request, opts.allowQueryToken === true);
   if (!token) return { ok: false, status: 401, error: 'Authentication required' };
 
@@ -220,7 +240,7 @@ export async function authenticateRequest(
 
   const row = await env.DB.prepare(
     `SELECT u.id, u.username, u.username_lower, u.email, u.email_lower, u.password_hash,
-            u.role, u.banned, u.ban_reason, u.wins, u.losses, u.elo, u.created_at, u.last_seen_at, u.referral_count, u.alt_leaders_unlocked, u.username_changes,
+            u.role, u.banned, u.ban_reason, u.wins, u.losses, u.elo, u.created_at, u.last_seen_at, u.referral_count, u.alt_leaders_unlocked, u.username_changes, u.red_wins, u.blue_wins,
             s.expires_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
@@ -263,6 +283,7 @@ export async function handleRegister(
   request: Request,
   env: Env,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
+  await ensureWinRewardColumns(env.DB);
   let payload: Record<string, unknown>;
   try {
     payload = (await request.json()) as Record<string, unknown>;
@@ -348,6 +369,8 @@ export async function handleRegister(
     referralCount: 0,
     altLeadersUnlocked: role === 'admin',
     usernameChanges: 0,
+    redWins: 0,
+    blueWins: 0,
   };
 
   return { status: 201, body: { token, user } };
@@ -357,6 +380,7 @@ export async function handleLogin(
   request: Request,
   env: Env,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
+  await ensureWinRewardColumns(env.DB);
   let payload: Record<string, unknown>;
   try {
     payload = (await request.json()) as Record<string, unknown>;
@@ -373,7 +397,7 @@ export async function handleLogin(
   const identLower = rawIdentifier.toLowerCase();
   const row = await env.DB.prepare(
     `SELECT id, username, username_lower, email, email_lower, password_hash,
-            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked, username_changes
+            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked, username_changes, red_wins, blue_wins
      FROM users
      WHERE username_lower = ? OR (email_lower IS NOT NULL AND email_lower = ?)
      LIMIT 1`,
@@ -470,7 +494,7 @@ export async function handleChangeUsername(
 
   const row = await env.DB.prepare(
     `SELECT id, username, username_lower, email, email_lower, password_hash,
-            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked, username_changes
+            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked, username_changes, red_wins, blue_wins
      FROM users WHERE id = ?`,
   ).bind(id).first<UserRow>();
   if (!row) return { status: 401, body: { error: 'Account not found' } };
@@ -504,7 +528,7 @@ export async function handleChangeUsername(
 
   const fresh = await env.DB.prepare(
     `SELECT id, username, username_lower, email, email_lower, password_hash,
-            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked, username_changes
+            role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referral_count, alt_leaders_unlocked, username_changes, red_wins, blue_wins
      FROM users WHERE id = ?`,
   ).bind(id).first<UserRow>();
   return { status: 200, body: { ok: true, user: toPublicUser(fresh ?? { ...row, username, username_changes: changes + 1 }) } };

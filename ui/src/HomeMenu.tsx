@@ -1,5 +1,5 @@
 import { tutorialDone, markTutorialDone } from './TutorialOverlay';
-import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, getCardForRuleset, requireCard, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET, type CardData, type Ruleset } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
 import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
@@ -9,11 +9,12 @@ import { chaseTier, chaseFoil } from './RarityDemo';
 import { NarutoHoloCard } from './components/NarutoHoloCard';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
+import { WinRewardModal, winRewardLaunchKey, winRewardSeenKey, type WinRewardId } from './components/WinRewardModal';
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
-import { apiFetch, deleteAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, type AuthUser } from './lib/auth';
-import { getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
+import { apiFetch, deleteAccount, fetchCurrentUser, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, copyText, inviteLink, type AuthUser } from './lib/auth';
+import { getSiteData, getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, fetchLobby, type OpenQueue, type PvpSession } from './lib/pvp';
-import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, getAltArt, getAltArts, PLAYMATS, useCustomCards, UNRELEASED_CARDS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
+import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, getAltArt, getAltArts, PLAYMATS, useCustomCards, UNRELEASED_CARDS, WIN_REWARD_LEADER_SKINS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref; ruleset?: Ruleset; tutorial?: boolean }
@@ -111,6 +112,34 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       setWelcomeDismissedFor(authUser.id);
     }
   };
+  // Online Win Reward reveal: show once per earned Custom Leader (5+ Red / Blue Online PvP wins), after the intro pop-ups.
+  const [winReward, setWinReward] = useState<WinRewardId | null>(null);
+  const [winRewardLaunch, setWinRewardLaunch] = useState(false);
+  // 'launch' = announce once when Win Rewards go live; otherwise the earned card to celebrate (once each).
+  const unseenReward = ((): { id: WinRewardId; launch: boolean } | null => {
+    if (!authUser || authUser.role === 'admin' || siteData.config.win_rewards_live !== true) return null;
+    const seen = (k: string) => { try { return Boolean(localStorage.getItem(k)); } catch { return true; } };
+    const earned: [WinRewardId, number][] = [['ST01-001-CUSTOM', authUser.redWins ?? 0], ['ST02-001-CUSTOM', authUser.blueWins ?? 0]];
+    if (!seen(winRewardLaunchKey(authUser.id))) return { id: earned.find(([, w]) => w >= 5)?.[0] ?? 'ST01-001-CUSTOM', launch: true };
+    for (const [id, wins] of earned) if (wins >= 5 && !seen(winRewardSeenKey(id, authUser.id))) return { id, launch: false };
+    return null;
+  })();
+  const unseenKey = unseenReward ? unseenReward.id + unseenReward.launch : '';
+  useEffect(() => {
+    if (unseenReward && view === 'main' && modal === null && !showAdmin && !winReward && tutorialDone()) { setWinRewardLaunch(unseenReward.launch); setWinReward(unseenReward.id); }
+  }, [unseenKey, view, modal, showAdmin, winReward]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Refresh win counts when returning from an Online PvP match.
+  const wasPvp = useRef(false);
+  const signedIn = Boolean(authUser);
+  useEffect(() => {
+    if (pvp.status === 'playing') wasPvp.current = true;
+    else if (pvp.status === 'idle' && wasPvp.current) {
+      wasPvp.current = false;
+      if (signedIn) void fetchCurrentUser().then((u) => { if (u) onAuthUser(u); });
+    }
+  }, [pvp.status, signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const markRefPromoSeen = () => {
     if (authUser) {
       try { localStorage.setItem('ntcgo_ref_promo_seen_v1:' + authUser.id, '1'); } catch { /* ignore */ }
@@ -332,6 +361,14 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       )}
       {modal === 'refPromo' && authUser && (
         <ReferralPreviewModal authUser={authUser} firstLogin onClose={markRefPromoSeen} />
+      )}
+      {winReward && authUser && (
+        <WinRewardModal authUser={authUser} cardId={winReward} reward onClose={() => {
+          if (winRewardLaunch) { try { localStorage.setItem(winRewardLaunchKey(authUser.id), '1'); } catch { /* ignore */ } }
+          for (const [id, wins] of [['ST01-001-CUSTOM', authUser.redWins ?? 0], ['ST02-001-CUSTOM', authUser.blueWins ?? 0]] as [WinRewardId, number][])
+            if (wins >= 5 && (winRewardLaunch || id === winReward)) { try { localStorage.setItem(winRewardSeenKey(id, authUser.id), '1'); } catch { /* ignore */ } }
+          setWinReward(null);
+        }} />
       )}
       {modal === 'news' && siteData.news && (
         <NewsModal news={siteData.news} onClose={() => { markNewsSeen(); setModal(null); }} />
@@ -728,6 +765,12 @@ const TABS = [['cover', 'Cover'], ['summon', 'Summon'], ['chakra', 'Chakra'], ['
 function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose }: { deckKey: string; decks: StarterDeck[]; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; authUser: AuthUser | null; onClose: () => void }) {
   const [inviteCopied, setInviteCopied] = useState(false);
   const [refPreview, setRefPreview] = useState<string | null>(null);
+  const [winPreview, setWinPreview] = useState<WinRewardId | null>(null);
+  const rewardsLive = getSiteData().config.win_rewards_live === true;
+  const customNarutoOk = authUser?.role === 'admin' || (rewardsLive && canUseCustomNaruto(authUser));
+  const customSasukeOk = authUser?.role === 'admin' || (rewardsLive && canUseCustomSasuke(authUser));
+  const rewardLocked = (id: string) => (id === 'ST01-001-CUSTOM' && !customNarutoOk) || (id === 'ST02-001-CUSTOM' && !customSasukeOk);
+  const rewardWins = (id: string) => Math.min((id === 'ST02-001-CUSTOM' ? authUser?.blueWins : authUser?.redWins) ?? 0, 5);
   const altLeadersOk = canUseAltLeaders(authUser);
   const goldLeadersOk = canUseGoldLeaders(authUser);
   const refs = authUser?.referralCount ?? 0;
@@ -820,12 +863,14 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
           let shown = saved; // locked picks render as the best unlocked tier; the saved preference is kept
           if (!goldLeadersOk && isGoldHoloId(shown)) shown = altLeadersOk ? shown.slice(0, -5) : base;
           if (!altLeadersOk && ALT_LEADER_SKINS.includes(shown)) shown = base;
+          if (rewardLocked(shown)) shown = base;
           const sel = shown;
           const opt = (id: string, label: string) => {
-            const locked = (!altLeadersOk && ALT_LEADER_SKINS.includes(id)) || (!goldLeadersOk && isGoldHoloId(id));
+            const reward = WIN_REWARD_LEADER_SKINS.has(id);
+            const locked = (!altLeadersOk && ALT_LEADER_SKINS.includes(id)) || (!goldLeadersOk && isGoldHoloId(id)) || rewardLocked(id);
             return (
-            <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} onClick={() => { if (locked) { setRefPreview(id); return; } set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } }); }}>
-              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>{locked && <i className="cs-lock">{isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
+            <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} onClick={() => { if (locked) { if (reward) setWinPreview(id as WinRewardId); else setRefPreview(id); return; } set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } }); }}>
+              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>{locked && <i className="cs-lock">{reward ? rewardWins(id) + '/5 ' + (id === 'ST02-001-CUSTOM' ? 'Blue' : 'Red') + ' Wins' : isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
               <small>{label}{sel === id ? ' · Equipped' : ''}</small>
             </button>
             );
@@ -835,7 +880,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
               <b>{getCardDisplayName(requireCard(base))} <small>{idPrefix(base)}{requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
               <div className="cs-opts">
                 {opt(base, 'Default')}
-                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id)).map((id) => opt(id, (isDevOnlySkin(id) ? (isGoldHoloId(id) ? 'Gold Holo · Dev' : CUSTOM_ALT_LEADER_SKINS.has(id) ? 'Custom' : 'Alt Art · Dev') : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : getAltArt(id)?.label ?? 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
+                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id) || (rewardsLive && WIN_REWARD_LEADER_SKINS.has(id))).map((id) => opt(id, (WIN_REWARD_LEADER_SKINS.has(id) ? 'Custom' : isDevOnlySkin(id) ? (isGoldHoloId(id) ? 'Gold Holo · Dev' : CUSTOM_ALT_LEADER_SKINS.has(id) ? 'Custom' : 'Alt Art · Dev') : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : getAltArt(id)?.label ?? 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
               </div>
             </div>
           );
@@ -845,6 +890,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
     </div>
   </div>
   {refPreview && <ReferralPreviewModal authUser={authUser} cardId={refPreview} onClose={() => setRefPreview(null)} />}
+  {winPreview && <WinRewardModal authUser={authUser} cardId={winPreview} onClose={() => setWinPreview(null)} />}
   </>);
 }
 
@@ -911,7 +957,7 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   }) : GALLERY;
   const rawList = activeType === 'unreleased'
     ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter((e) => (color === 'all' || e.base.color === color) && matchesQuery(e))
-    : [...gallery, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || !isDevOnlySkin(e.art)) &&
+    : [...gallery, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || (!isDevOnlySkin(e.art) && !CUSTOM_ALT_LEADER_SKINS.has(e.art))) &&
       (color === 'all' || e.base.color === color) &&
       (activeType === 'all' || (activeType === 'custom' ? CUSTOM_ALT_LEADER_SKINS.has(e.art) : activeType === 'ex' ? e.base.type === 'ex_character' : e.base.type === activeType)) &&
       matchesQuery(e));
