@@ -903,8 +903,12 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   const matchesQuery = ({ card, base, art }: GalleryEntry) => !q || (getCardDisplayName(card) ?? '').toLowerCase().includes(q) || base.id.toLowerCase().includes(q) || art.toLowerCase().includes(q);
   // Registered Alt Arts are listed right after their one base card (and its official variants).
   const alts = getAltArts();
-  const gallery = alts.length ? GALLERY.flatMap((e, i) => GALLERY[i + 1]?.base.id === e.base.id && GALLERY[i + 1]?.art !== e.base.id ? [e]
-    : [e, ...alts.filter((a) => a.baseId === e.base.id).map((a) => ({ key: a.id, card: e.base, base: e.base, art: a.id }))]) : GALLERY;
+  const placed = new Set<string>();
+  const gallery = alts.length ? GALLERY.flatMap((e, i) => {
+    if (GALLERY[i + 1]?.base.id === e.base.id || placed.has(e.base.id)) return [e];
+    placed.add(e.base.id);
+    return [e, ...alts.filter((a) => a.baseId === e.base.id).map((a) => ({ key: a.id, card: e.base, base: e.base, art: a.id }))];
+  }) : GALLERY;
   const rawList = activeType === 'unreleased'
     ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter((e) => (color === 'all' || e.base.color === color) && matchesQuery(e))
     : [...gallery, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || !isDevOnlySkin(e.art)) &&
