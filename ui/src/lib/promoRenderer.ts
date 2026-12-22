@@ -374,7 +374,7 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
         y: 912,
         width: 416,
         height: 146,
-        rotation: 0,
+        rotation: -1.5,
         lockedTo: 'card-1',
         tiltY: 10,
         tiltX: 0,
@@ -393,7 +393,7 @@ export function createPreset(kind: 'one-card' | 'two-card' | 'three-card'): Prom
         y: 912,
         width: 416,
         height: 146,
-        rotation: 0,
+        rotation: 1.5,
         lockedTo: 'card-2',
         tiltY: -10,
         tiltX: 0,
@@ -853,7 +853,12 @@ function drawCtaItem(ctx: CanvasRenderingContext2D, item: PromoCtaItem) {
 type Pt = { x: number; y: number };
 
 /** Projects a flat card point through CSS-style `perspective(900px) rotateY(tiltY) rotateX(tiltX) rotateZ(rotation)`. */
-function projectCardPoint(x: number, y: number, tiltX: number, tiltY: number, rot: number): Pt {
+function projectCardPoint(x: number, y: number, tiltX: number, tiltY: number, rot: number, pivot: Pt = { x: 0, y: 0 }): Pt {
+  if (pivot.x || pivot.y) {
+    // Rotate/tilt around a shared pivot (e.g. the linked card's center), then shift back.
+    const p = projectCardPoint(x - pivot.x, y - pivot.y, tiltX, tiltY, rot);
+    return { x: p.x + pivot.x, y: p.y + pivot.y };
+  }
   const d = Math.PI / 180;
   const rz = rot * d;
   const rx = tiltX * d;
@@ -916,6 +921,8 @@ function warpCardPerspective(
   src: HTMLCanvasElement,
   item: PromoItem,
   srcPad = 0, // srcPad: transparent padding (in item px) baked around the item in src
+  pivot: Pt = { x: 0, y: 0 }, // shared 3D pivot in item-local px (linked card's center)
+  angles: { rotation: number; tiltX: number; tiltY: number } = { rotation: item.rotation || 0, tiltX: item.tiltX || 0, tiltY: item.tiltY || 0 },
 ): { canvas: HTMLCanvasElement; dx: number; dy: number } {
   const W = item.width + srcPad * 2;
   const H = item.height + srcPad * 2;
@@ -928,7 +935,7 @@ function warpCardPerspective(
   for (let j = 0; j <= N; j++) {
     const row: Pt[] = [];
     for (let i = 0; i <= N; i++) {
-      const p = projectCardPoint((i / N - 0.5) * W, (j / N - 0.5) * H, item.tiltX || 0, item.tiltY || 0, item.rotation || 0);
+      const p = projectCardPoint((i / N - 0.5) * W, (j / N - 0.5) * H, angles.tiltX, angles.tiltY, angles.rotation, pivot);
       row.push(p);
       minX = Math.min(minX, p.x);
       minY = Math.min(minY, p.y);
@@ -1008,28 +1015,51 @@ export async function exportPromoPosterPng(
       } else {
         ctx.drawImage(cardCanvas, -item.width / 2, -item.height / 2, item.width, item.height);
       }
-    } else if (Math.abs(item.tiltY || 0) > 0.2 || Math.abs(item.tiltX || 0) > 0.2) {
-      // Tilted text/box/CTA: render flat (with room for shadow) then project with the card 3D mesh.
-      const pad = 60;
-      const scale = 1.5;
-      const flat = document.createElement('canvas');
-      flat.width = Math.ceil((item.width + pad * 2) * scale);
-      flat.height = Math.ceil((item.height + pad * 2) * scale);
-      const fctx = flat.getContext('2d')!;
-      fctx.scale(scale, scale);
-      fctx.translate(item.width / 2 + pad, item.height / 2 + pad);
-      if (item.kind === 'caption') drawCaptionItem(fctx, item);
-      else if (item.kind === 'text') drawTextItem(fctx, item);
-      else drawCtaItem(fctx, item);
-      if (item.rotation) ctx.rotate((-item.rotation * Math.PI) / 180); // warp bakes in rotateZ
-      const warped = warpCardPerspective(flat, item, pad);
-      ctx.drawImage(warped.canvas, warped.dx, warped.dy);
-    } else if (item.kind === 'caption') {
-      drawCaptionItem(ctx, item);
-    } else if (item.kind === 'text') {
-      drawTextItem(ctx, item);
-    } else if (item.kind === 'cta') {
-      drawCtaItem(ctx, item);
+    } else {
+      // Card-linked text/box/CTA shares its card's rotation + 3D tilt and pivots around the card's center.
+      const linked = item.lockedTo ? doc.items.find((c) => c.id === item.lockedTo && c.kind === 'card') : undefined;
+      const ang = linked ? { rotation: linked.rotation || 0, tiltX: linked.tiltX || 0, tiltY: linked.tiltY || 0 }
+        : { rotation: item.rotation || 0, tiltX: item.tiltX || 0, tiltY: item.tiltY || 0 };
+      const pivot = linked ? { x: linked.x - item.x, y: linked.y - item.y } : { x: 0, y: 0 };
+      const tilted = Math.abs(ang.tiltY) > 0.2 || Math.abs(ang.tiltX) > 0.2;
+      if (linked && (tilted || Math.abs(ang.rotation) > 0.01)) {
+        const pad = 60;
+        const scale = 1.5;
+        const flat = document.createElement('canvas');
+        flat.width = Math.ceil((item.width + pad * 2) * scale);
+        flat.height = Math.ceil((item.height + pad * 2) * scale);
+        const fctx = flat.getContext('2d')!;
+        fctx.scale(scale, scale);
+        fctx.translate(item.width / 2 + pad, item.height / 2 + pad);
+        if (item.kind === 'caption') drawCaptionItem(fctx, item);
+        else if (item.kind === 'text') drawTextItem(fctx, item);
+        else drawCtaItem(fctx, item);
+        // Undo the item's own flat rotation; the mesh applies the card's rotation around the shared pivot.
+        if (item.rotation) ctx.rotate((-item.rotation * Math.PI) / 180);
+        const warped = warpCardPerspective(flat, item, pad, pivot, ang);
+        ctx.drawImage(warped.canvas, warped.dx, warped.dy);
+      } else if (tilted) {
+        const pad = 60;
+        const scale = 1.5;
+        const flat = document.createElement('canvas');
+        flat.width = Math.ceil((item.width + pad * 2) * scale);
+        flat.height = Math.ceil((item.height + pad * 2) * scale);
+        const fctx = flat.getContext('2d')!;
+        fctx.scale(scale, scale);
+        fctx.translate(item.width / 2 + pad, item.height / 2 + pad);
+        if (item.kind === 'caption') drawCaptionItem(fctx, item);
+        else if (item.kind === 'text') drawTextItem(fctx, item);
+        else drawCtaItem(fctx, item);
+        if (item.rotation) ctx.rotate((-item.rotation * Math.PI) / 180); // warp bakes in rotateZ
+        const warped = warpCardPerspective(flat, item, pad);
+        ctx.drawImage(warped.canvas, warped.dx, warped.dy);
+      } else if (item.kind === 'caption') {
+        drawCaptionItem(ctx, item);
+      } else if (item.kind === 'text') {
+        drawTextItem(ctx, item);
+      } else if (item.kind === 'cta') {
+        drawCtaItem(ctx, item);
+      }
     }
 
     ctx.restore();

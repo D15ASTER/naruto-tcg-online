@@ -262,17 +262,17 @@ export function AdminPromoStudio() {
     [doc.items, selected],
   );
 
-  /** A non-card item linked to a card takes that card's 3D tilt. */
+  /** A non-card item linked to a card takes that card's rotation and 3D tilt 1:1. */
   const followCardTilt = (items: PromoItem[]): PromoItem[] =>
     items.map((it) => {
       const card = it.kind !== 'card' && it.lockedTo ? items.find((c) => c.id === it.lockedTo && c.kind === 'card') : undefined;
-      return card && card.kind === 'card' ? { ...it, tiltY: card.tiltY || 0, tiltX: card.tiltX || 0 } : it;
+      return card && card.kind === 'card' ? { ...it, rotation: card.rotation || 0, tiltY: card.tiltY || 0, tiltX: card.tiltX || 0 } : it;
     });
 
   const updateItem = useCallback((id: string, patch: Partial<PromoItem>) => {
     setDoc((prev) => {
       let items = prev.items.map((it) => (it.id === id ? ({ ...it, ...patch } as PromoItem) : it));
-      if ('tiltY' in patch || 'tiltX' in patch) items = followCardTilt(items);
+      if ('tiltY' in patch || 'tiltX' in patch || 'rotation' in patch) items = followCardTilt(items);
       const next = { ...prev, items };
       return mirrorRef.current ? mirrorFrom(next, id) : next;
     });
@@ -348,7 +348,8 @@ export function AdminPromoStudio() {
             tiltY: -(src.tiltY || 0), tiltX: src.tiltX || 0, showFoil: src.showFoil, foilTiltX: -src.foilTiltX, foilTiltY: src.foilTiltY } as PromoItem;
         }
         if (srcBox && dstBox && it.id === dstBox.id) {
-          const m = { ...it, x: STAGE_W - srcBox.x, y: srcBox.y, width: srcBox.width, height: srcBox.height, rotation: -srcBox.rotation,
+          const m = { ...it, x: STAGE_W - srcBox.x, y: srcBox.y, width: srcBox.width, height: srcBox.height,
+            rotation: dstBox.kind === 'card' ? dstBox.rotation : -(src.rotation || 0),
             tiltY: dstBox.kind === 'card' ? dstBox.tiltY : -(src.tiltY || 0), tiltX: dstBox.kind === 'card' ? dstBox.tiltX : src.tiltX || 0 };
           return ('fontSize' in srcBox && 'fontSize' in m ? { ...m, fontSize: srcBox.fontSize } : m) as PromoItem;
         }
@@ -720,14 +721,20 @@ export function AdminPromoStudio() {
               const isSel = item.id === selectedId;
               const isLinkedToSel = Boolean(selected?.lockedTo && selected.lockedTo === item.id);
               const isCard = item.kind === 'card';
+              const linkedCard = !isCard && item.lockedTo ? doc.items.find((c) => c.id === item.lockedTo && c.kind === 'card') : undefined;
+              const ang = linkedCard ?? item;
               const itemStyle: CSSProperties = {
                 left: item.x - item.width / 2,
                 top: item.y - item.height / 2,
                 width: item.width,
                 height: item.height,
-                transform: isCard || item.tiltY || item.tiltX
-                  ? 'perspective(900px) rotateY(' + (item.tiltY || 0) + 'deg) rotateX(' + (item.tiltX || 0) + 'deg) rotateZ(' + item.rotation + 'deg)'
+                transform: isCard || linkedCard || item.tiltY || item.tiltX
+                  ? 'perspective(900px) rotateY(' + (ang.tiltY || 0) + 'deg) rotateX(' + (ang.tiltX || 0) + 'deg) rotateZ(' + (ang.rotation || 0) + 'deg)'
                   : item.rotation ? 'rotate(' + item.rotation + 'deg)' : undefined,
+                // Pivot at the linked card's center so card + box move as one rigid 3D plane.
+                transformOrigin: linkedCard
+                  ? 50 + ((linkedCard.x - item.x) / item.width) * 100 + '% ' + (50 + ((linkedCard.y - item.y) / item.height) * 100) + '%'
+                  : undefined,
               };
               return (
                 <div
@@ -955,18 +962,20 @@ export function AdminPromoStudio() {
               </label>
             </>
           )}
+          {partnerItem?.kind === 'card' ? (
+            <span className="ps-dock-hint">Rotation &amp; 3D tilt locked 1:1 to linked {partnerItem.label} ({partnerItem.rotation || 0}°)</span>
+          ) : (
+            <>
           <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Rotation (' + selected.rotation + '°)'} min={-45} max={45} value={selected.rotation}
             onChange={(v) => updateItem(selected.id, { rotation: v })}
             onReset={() => { if (selected.rotation !== 0) { pushHistory(); updateItem(selected.id, { rotation: 0 }); } }} />
-          {partnerItem?.kind === 'card' ? (
-            <span className="ps-dock-hint">3D tilt follows linked {partnerItem.label}</span>
-          ) : (
             <div className="ps-grid-2">
               <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'3D Tilt Left / Right (' + (selected.tiltY || 0) + '°)'} min={-30} max={30} value={selected.tiltY || 0}
                 onChange={(v) => updateItem(selected.id, { tiltY: v })} />
               <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'3D Tilt Up / Down (' + (selected.tiltX || 0) + '°)'} min={-25} max={25} value={selected.tiltX || 0}
                 onChange={(v) => updateItem(selected.id, { tiltX: v })} />
             </div>
+            </>
           )}
 
           {selected.kind === 'cta' && (
@@ -992,8 +1001,12 @@ export function AdminPromoStudio() {
           {selected.kind === 'caption' && (
             <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Box Height (' + Math.round(selected.height) + 'px)'} min={96} max={260} value={selected.height} onChange={(h) => updateItem(selected.id, { height: h })} />
           )}
-          <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Rotation (' + selected.rotation + '°)'} min={selected.kind === 'card' ? -25 : -45} max={selected.kind === 'card' ? 25 : 45} value={selected.rotation} onChange={(v) => updateItem(selected.id, { rotation: v })}
-            onReset={() => { if (selected.rotation !== 0) { pushHistory(); updateItem(selected.id, { rotation: 0 }); } }} />
+          {selected.kind !== 'card' && partnerItem?.kind === 'card' ? (
+            <span className="ps-dock-hint">Rotation &amp; 3D tilt locked 1:1 to linked {partnerItem.label} ({partnerItem.rotation || 0}°)</span>
+          ) : (
+            <Slider onGestureStart={beginGesture} onGestureEnd={endGesture} label={'Rotation (' + selected.rotation + '°)'} min={selected.kind === 'card' ? -25 : -45} max={selected.kind === 'card' ? 25 : 45} value={selected.rotation} onChange={(v) => updateItem(selected.id, { rotation: v })}
+              onReset={() => { if (selected.rotation !== 0) { pushHistory(); updateItem(selected.id, { rotation: 0 }); } }} />
+          )}
         </StudioModal>
       )}
 
