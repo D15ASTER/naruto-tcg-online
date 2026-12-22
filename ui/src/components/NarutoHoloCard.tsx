@@ -237,6 +237,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
           <>
             {chromeColorway && <i className={'card__chrome-tint' + artCut} aria-hidden="true" style={artStyle} />}
             {rainbow && <i className={'card__rainbow-tint' + artCut} aria-hidden="true" style={artStyle} />}
+            {rainbow && <i className={'card__rainbow-sheen' + artCut} aria-hidden="true" style={artStyle} />}
             <i className={'card__shine' + artCut} aria-hidden="true" style={artStyle} />
             {(gold || chromeColorway) && <i className={'card__gold-sweep' + artCut} aria-hidden="true" style={artStyle} />}
             {foilOn && <i className={(maskUrl ? 'card__glare card__glare--gloss' : 'card__glare') + artCut} aria-hidden="true" style={artStyle} />}
