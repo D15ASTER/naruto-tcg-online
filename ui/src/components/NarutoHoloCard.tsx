@@ -48,18 +48,22 @@ function useInvertedMaskUrl(maskUrl: string | undefined, enabled: boolean): stri
   useEffect(() => {
     if (!enabled || !maskUrl || invertedMasks.has(maskUrl)) return;
     let alive = true;
-    let job = invertedPending.get(maskUrl);
-    if (!job) {
-      job = buildInvertedMask(maskUrl);
-      invertedPending.set(maskUrl, job);
-    }
-    job.then(() => { if (alive) bump((n) => n + 1); }, () => {});
-    return () => { alive = false; };
+    // Uncached: wait until the preview pull-up animation (~280ms) settles before baking.
+    const t = setTimeout(() => {
+      let job = invertedPending.get(maskUrl);
+      if (!job) {
+        job = buildInvertedMask(maskUrl);
+        invertedPending.set(maskUrl, job);
+      }
+      job.then(() => { if (alive) bump((n) => n + 1); }, () => {});
+    }, 320);
+    return () => { alive = false; clearTimeout(t); };
   }, [maskUrl, enabled]);
   return enabled && maskUrl ? invertedMasks.get(maskUrl) : undefined;
 }
 
 const invertedPending = new Map<string, Promise<void>>();
+const DELAY = 320; // ms after mount: past the ~280ms preview pull-up animation
 async function buildInvertedMask(maskUrl: string): Promise<void> {
   try {
         let src = maskUrl;
@@ -71,10 +75,10 @@ async function buildInvertedMask(maskUrl: string): Promise<void> {
         const c = document.createElement('canvas');
         c.width = img.naturalWidth; c.height = img.naturalHeight;
         const ctx = c.getContext('2d')!;
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.globalCompositeOperation = 'destination-out'; // native: white alpha becomes 255 - mask alpha
         ctx.drawImage(img, 0, 0);
-        const px = ctx.getImageData(0, 0, c.width, c.height), d = px.data;
-        for (let i = 0; i < d.length; i += 4) { d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = 255 - d[i + 3]; }
-        ctx.putImageData(px, 0, 0);
         const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png')); // blob URL: cheap for iOS to decode vs base64
         invertedMasks.set(maskUrl, blob ? URL.createObjectURL(blob) : c.toDataURL('image/png'));
   } catch { /* leave secondary gloss hidden rather than unmasked */ }
@@ -92,7 +96,7 @@ function useUnifiedEmbossUrl(embossUrl: string | undefined, maskUrl: string | un
     if (defer && !getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl)) {
       if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(run, { timeout: 1500 }); cancelIdle = () => cancelIdleCallback(id); }
       else { const id = setTimeout(run, 200); cancelIdle = () => clearTimeout(id); }
-    } else run();
+    } else { const id = setTimeout(run, DELAY); cancelIdle = () => clearTimeout(id); } // active preview: bake after the pull-up animation settles
     return () => { alive = false; cancelIdle(); };
   }, [embossUrl, maskUrl, borderMaskUrl, defer]);
   return embossUrl ? getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl) : undefined;
@@ -109,7 +113,7 @@ function useArtMaskMinusBorder(maskUrl: string | undefined, borderMaskUrl: strin
     if (defer) {
       if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(run, { timeout: 1500 }); cancelIdle = () => cancelIdleCallback(id); }
       else { const id = setTimeout(run, 200); cancelIdle = () => clearTimeout(id); }
-    } else run();
+    } else { const id = setTimeout(run, DELAY + 120); cancelIdle = () => clearTimeout(id); } // active preview: bake after the pull-up animation settles
     return () => { alive = false; cancelIdle(); };
   }, [maskUrl, borderMaskUrl, defer]);
   return borderMaskUrl ? getCachedArtMaskMinusBorder(maskUrl, borderMaskUrl) : undefined;

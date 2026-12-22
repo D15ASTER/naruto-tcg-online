@@ -217,22 +217,18 @@ export function buildArtMaskMinusBorder(maskUrl: string | undefined, borderMaskU
       const W = 630, H = 880;
       const c = document.createElement('canvas');
       c.width = W; c.height = H;
-      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      const ctx = c.getContext('2d')!;
       try {
-        let art: Uint8ClampedArray | null = null;
-        if (maskUrl) {
-          ctx.drawImage(await loadImage(maskUrl), 0, 0, W, H);
-          art = ctx.getImageData(0, 0, W, H).data;
+        const borderImg = await loadImage(borderMaskUrl);
+        const maskImg = maskUrl ? await loadImage(maskUrl) : null;
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, W, H);
+        if (maskImg) { // keep white only where the cutout mask is opaque
+          ctx.globalCompositeOperation = 'destination-in';
+          ctx.drawImage(maskImg, 0, 0, W, H);
         }
-        ctx.clearRect(0, 0, W, H);
-        ctx.drawImage(await loadImage(borderMaskUrl), 0, 0, W, H);
-        const border = ctx.getImageData(0, 0, W, H).data;
-        const out = ctx.createImageData(W, H);
-        for (let i = 0; i < out.data.length; i += 4) {
-          out.data[i] = 255; out.data[i + 1] = 255; out.data[i + 2] = 255;
-          out.data[i + 3] = Math.round((art ? art[i + 3] : 255) * (1 - border[i + 3] / 255));
-        }
-        ctx.putImageData(out, 0, 0);
+        ctx.globalCompositeOperation = 'destination-out'; // native: alpha *= 1 - border alpha
+        ctx.drawImage(borderImg, 0, 0, W, H);
         const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
         const url = blob ? URL.createObjectURL(blob) : c.toDataURL('image/png');
         if (cutCache.size >= MAX_CACHE) { const oldest = cutCache.keys().next().value; if (oldest !== undefined) cutCache.delete(oldest); }
