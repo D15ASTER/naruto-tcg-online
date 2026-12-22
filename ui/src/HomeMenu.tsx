@@ -20,6 +20,15 @@ const RULESET_KEY = 'naruto_tcg_ruleset_v1';
 const loadRuleset = (): Ruleset => { try { return localStorage.getItem(RULESET_KEY) === 'jumpfesta27' ? 'jumpfesta27' : 'gencon26'; } catch { return 'gencon26'; } };
 const saveRuleset = (r: Ruleset) => { try { localStorage.setItem(RULESET_KEY, r); } catch { /* ignore */ } };
 type View = 'main' | 'decks' | 'gallery' | 'rules';
+type DeckFormat = StarterDeck['format'];
+const FORMAT_KEY = 'naruto_tcg_format_v1';
+const loadFormat = (): DeckFormat => { try { return localStorage.getItem(FORMAT_KEY) === 'classic' ? 'classic' : 'standard'; } catch { return 'standard'; } };
+const saveFormat = (f: DeckFormat) => { try { localStorage.setItem(FORMAT_KEY, f); } catch { /* ignore */ } };
+const fmtName = (f: DeckFormat) => (f === 'standard' ? 'Vanilla' : 'Classic');
+const rsName = (r: Ruleset) => (r === 'jumpfesta27' ? "Jump Festa '27" : "GenCon '26");
+/** 30-card decks play only Classic, 50-card decks play only Vanilla. */
+const inFormat = (d: StarterDeck, f: DeckFormat) => d.format === f && deckCount(d) === (f === 'classic' ? 30 : 50);
+const noDeckMsg = (f: DeckFormat) => 'No ' + (f === 'classic' ? '30-card Classic' : '50-card Vanilla') + ' decks';
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
 const fmt = (f: string) => (f === 'standard' ? 'Vanilla · 50' : 'Classic · 30');
 const Icon = ({ n, className }: { n: 'emblem' | 'gear' | 'duel'; className?: string }) => {
@@ -36,7 +45,11 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | null>(initialRoomCode ? (authUser ? 'pvp' : 'auth') : null);
+  const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
+  const [battleMode, setBattleMode] = useState<'setup' | 'pvp'>('pvp');
+  const [battleFormat, setBattleFormat] = useState<DeckFormat>(loadFormat);
+  const [battleRuleset, setBattleRuleset] = useState<Ruleset>(loadRuleset);
+  const [preFromBattle, setPreFromBattle] = useState(false);
   const [authPrompt, setAuthPrompt] = useState<string | null>(initialRoomCode && !authUser ? 'Sign in or create a free account to join room ' + initialRoomCode + ' — Solo Duel is always open for guests.' : null);
   const [pendingPvp, setPendingPvp] = useState<boolean>(Boolean(initialRoomCode && !authUser));
   const [showAdmin, setShowAdmin] = useState(false);
@@ -116,7 +129,8 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       setModal('auth');
       return;
     }
-    setModal('pvp');
+    setBattleMode('pvp'); setPreFromBattle(false);
+    setModal('prebattle');
   };
   const [inspect, setInspect] = useState<{ card: CardData; art: string } | null>(null);
   const [coverFor, setCoverFor] = useState<string | null>(null);
@@ -176,7 +190,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </div>
         <div className="hm-cta">
           <div className="hm-cta-row">
-            <button type="button" className="hm-solo" onClick={() => setModal('setup')}><Icon n="duel" /><span>Solo Duel</span><ChevronRightIcon className="hm-chev" /></button>
+            <button type="button" className="hm-solo" onClick={() => { setBattleMode('setup'); setPreFromBattle(false); setModal('prebattle'); }}><Icon n="duel" /><span>Solo Duel</span><ChevronRightIcon className="hm-chev" /></button>
             <button type="button" className="hm-pvp" onClick={openPvp}><PvpClashIcon className="hm-ico" /><span>Online PvP</span><ChevronRightIcon className="hm-chev" /></button>
           </div>
           {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
@@ -241,8 +255,13 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </div>
       </>}
 
-      {modal === 'setup' && <SetupSheet decks={PLAYABLE} setup={setup} cosmetics={cosmetics} onStart={onStart} onClose={() => setModal(null)} />}
-      {modal === 'pvp' && <PvpSheet deck={deck} pvp={pvp} authUser={authUser} initialCode={initialRoomCode} onQuickMatch={onPvpQuickMatch} onJoinRoom={onPvpJoinRoom} onCancel={onPvpCancel} onClose={() => { if (pvp.status !== 'idle') onPvpCancel(); setModal(null); }} />}
+      {modal === 'prebattle' && (
+        <PreBattleSheet mode={battleMode} format={battleFormat} ruleset={battleRuleset}
+          onContinue={(f, r) => { saveFormat(f); saveRuleset(r); setBattleFormat(f); setBattleRuleset(r); setModal(battleMode); }}
+          onClose={() => setModal(preFromBattle ? battleMode : null)} />
+      )}
+      {modal === 'setup' && <SetupSheet decks={PLAYABLE} setup={setup} cosmetics={cosmetics} format={battleFormat} ruleset={battleRuleset} onChangeFormat={() => { setPreFromBattle(true); setModal('prebattle'); }} onStart={onStart} onClose={() => setModal(null)} />}
+      {modal === 'pvp' && <PvpSheet deck={deck} decks={PLAYABLE} format={battleFormat} ruleset={battleRuleset} onSelectDeck={onSelectDeck} cosmetics={cosmetics} onChangeFormat={() => { setPreFromBattle(true); setModal('prebattle'); }} pvp={pvp} authUser={authUser} initialCode={initialRoomCode} onQuickMatch={onPvpQuickMatch} onJoinRoom={onPvpJoinRoom} onCancel={onPvpCancel} onClose={() => { if (pvp.status !== 'idle') onPvpCancel(); setModal(null); }} />}
       {modal === 'auth' && (
         <AuthSheet
           user={authUser}
@@ -252,7 +271,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             if (u && pendingPvp) {
               setPendingPvp(false);
               setAuthPrompt(null);
-              setModal('pvp');
+              setModal('prebattle');
             } else if (u) {
               setModal(null);
             }
@@ -477,10 +496,12 @@ function Segment<T extends string>({ label, value, options, onChange }: { label:
   );
 }
 
-function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: StarterDeck[]; value: string; onPick: (k: string) => void; label: string; only?: string; cosmetics: Cosmetics }) {
+function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: StarterDeck[]; value: string; onPick: (k: string) => void; label: string; only?: DeckFormat; cosmetics: Cosmetics }) {
+  const shown = decks.filter((d) => !only || inFormat(d, only));
+  if (only && shown.length === 0) return <p className="fr-empty" role="status">{noDeckMsg(only)}</p>;
   return (
     <div className="decks" role="radiogroup" aria-label={label}>
-      {decks.filter((d) => !only || d.format === only).map((d) => (
+      {shown.map((d) => (
         <button type="button" role="radio" aria-checked={value === d.key} key={d.key} className={'deck ' + (value === d.key ? 'on' : '')} onClick={() => onPick(d.key)}>
           <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · {getCardDisplayName(requireCard(d.leaderId))}</small></span>
         </button>
@@ -489,54 +510,81 @@ function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: S
   );
 }
 
-function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }: { decks: StarterDeck[]; setup: DuelSetup; cosmetics: Cosmetics; onStart: (o: DuelSetup) => void; onClose: () => void }) {
-  const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff(), turnOrder: 'rps' as TurnOrderPref, ruleset: setup.ruleset ?? loadRuleset() }));
+function FormatSummary({ format, ruleset, onClick }: { format: DeckFormat; ruleset: Ruleset; onClick: () => void }) {
+  return (
+    <button type="button" className="fr-summary" onClick={onClick} aria-label={'Format ' + fmtName(format) + ', rulings ' + rsName(ruleset) + '. Tap to change'}>
+      <span>{fmtName(format)}</span><i>·</i><span>{rsName(ruleset)}</span><em>Change</em>
+    </button>
+  );
+}
+
+function PreBattleSheet({ mode, format, ruleset, onContinue, onClose }:
+  { mode: 'setup' | 'pvp'; format: DeckFormat; ruleset: Ruleset; onContinue: (f: DeckFormat, r: Ruleset) => void; onClose: () => void }) {
+  const [f, setF] = useState<DeckFormat>(format);
+  const [r, setR] = useState<Ruleset>(ruleset);
+  const opts = <T extends string>(label: string, value: T, list: readonly (readonly [T, string, string])[], pick: (v: T) => void) => (
+    <div className="fr-group" role="radiogroup" aria-label={label}>
+      <span className="rs-label">{label}</span>
+      <div className="fr-opts">
+        {list.map(([k, t, d]) => (
+          <button type="button" role="radio" aria-checked={value === k} key={k} className={'fr-opt' + (value === k ? ' on' : '')} onClick={() => pick(k)}><b>{t}</b><small>{d}</small></button>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <div className="scrim hm-scrim fr-scrim" onClick={onClose}>
+      <div className="hm-sheet fr-sheet" role="dialog" aria-modal="true" aria-label="Format and Rulings" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title">{mode === 'setup' ? <SwordsIcon /> : <PvpClashIcon />}{mode === 'setup' ? 'Solo Duel' : 'Online PvP'}</span>} onClose={onClose} />
+        {opts('Format', f, [['standard', 'Vanilla', '50-Card Decks'], ['classic', 'Classic', '30-Card Decks']] as const, setF)}
+        {opts('Rulings', r, [['gencon26', "GenCon '26", 'Original Demo Rulings'], ['jumpfesta27', "Jump Festa '27", 'Updated Rulings']] as const, setR)}
+        <button type="button" className="btn hm-start fr-continue" onClick={() => onContinue(f, r)}>Continue</button>
+      </div>
+    </div>
+  );
+}
+
+function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, onChangeFormat, onStart, onClose }:
+  { decks: StarterDeck[]; setup: DuelSetup; cosmetics: Cosmetics; format: DeckFormat; ruleset: Ruleset; onChangeFormat: () => void; onStart: (o: DuelSetup) => void; onClose: () => void }) {
+  const pool = STARTER_DECKS.filter((d) => inFormat(d, format));
+  const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff(), turnOrder: 'rps' as TurnOrderPref }));
   const [sub, setSub] = useState<'you' | 'ai' | null>(null);
-  const deckOf = (k: string) => STARTER_DECKS.find((d) => d.key === k) ?? STARTER_DECKS[0];
-  const youDeck = deckOf(o.you);
-  const aiDeck = deckOf(o.ai);
-  const youFmt = youDeck.format;
+  // Keep both picks on decks that match the chosen Format (first match, or none).
+  useEffect(() => {
+    setO((p) => ({ ...p, you: pool.some((d) => d.key === p.you) ? p.you : (pool[0]?.key ?? ''), ai: pool.some((d) => d.key === p.ai) ? p.ai : (pool[0]?.key ?? '') }));
+  }, [format]); // eslint-disable-line react-hooks/exhaustive-deps
+  const youDeck = pool.find((d) => d.key === o.you);
+  const aiDeck = pool.find((d) => d.key === o.ai);
+  const ready = Boolean(youDeck && aiDeck);
   const diff = o.aiDifficulty ?? 'standard';
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-  const pickYou = (you: string) => {
-    const yf = deckOf(you).format;
-    setO({ ...o, you, ai: deckOf(o.ai).format === yf ? o.ai : (STARTER_DECKS.find((d) => d.format === yf && d.key !== you) ?? STARTER_DECKS[0]).key });
-    setSub(null);
-  };
+  const start = () => { if (youDeck && aiDeck) onStart({ ...o, turnOrder: 'rps', ruleset }); };
   return (
     <>
       <div className="scrim hm-scrim" onClick={onClose}>
         <div className="hm-sheet solo-sheet" role="dialog" aria-label="Solo Duel setup" onClick={(e) => e.stopPropagation()}>
           <SheetHead title={<span className="solo-head-title"><SwordsIcon />Solo Duel Setup</span>} onClose={onClose} />
+          <FormatSummary format={format} ruleset={ruleset} onClick={onChangeFormat} />
           <div className="solo-match" aria-label="Selected matchup">
-            <button type="button" className="solo-card" onClick={() => setSub('you')} aria-label={'Your deck: ' + youDeck.name + '. Tap to change'}>
+            <button type="button" className="solo-card" onClick={() => setSub('you')} aria-label={'Your deck: ' + (youDeck?.name ?? 'none') + '. Tap to change'}>
               <small>YOUR DECK</small>
-              <img src={deckCoverArt(youDeck.key, youDeck.leaderId, cosmetics)} alt="" />
-              <b>{youDeck.name}</b>
-              <span className="solo-pill">{youFmt === 'standard' ? 'Vanilla' : 'Classic'}</span>
+              {youDeck ? <img src={deckCoverArt(youDeck.key, youDeck.leaderId, cosmetics)} alt="" /> : <span className="solo-nodeck" aria-hidden="true" />}
+              <b>{youDeck?.name ?? 'No Deck'}</b>
+              <span className="solo-pill">{fmtName(format)}</span>
               <em>Tap to change</em>
             </button>
             <span className="solo-vs-badge">VS</span>
-            <button type="button" className="solo-card" onClick={() => setSub('ai')} aria-label={'AI opponent: ' + aiDeck.name + ', ' + diff + '. Tap to change'}>
+            <button type="button" className="solo-card" onClick={() => setSub('ai')} aria-label={'AI opponent: ' + (aiDeck?.name ?? 'none') + ', ' + fmtName(format) + ', ' + diff + '. Tap to change'}>
               <small>AI OPPONENT</small>
-              <img src={deckCoverArt(aiDeck.key, aiDeck.leaderId, cosmetics)} alt="" />
-              <b>{aiDeck.name}</b>
-              <span className="solo-pill">{cap(diff)}</span>
+              {aiDeck ? <img src={deckCoverArt(aiDeck.key, aiDeck.leaderId, cosmetics)} alt="" /> : <span className="solo-nodeck" aria-hidden="true" />}
+              <b>{aiDeck?.name ?? 'No Deck'}</b>
+              <span className="solo-pill">{fmtName(format)}</span>
               <em>Tap to change</em>
             </button>
           </div>
-          <div className="rs-picker">
-            <div className="rs-head">
-              <span className="rs-label">RULING SYSTEM</span>
-              <small className="rs-sub">{(o.ruleset ?? 'gencon26') === 'jumpfesta27' ? 'Updated Demo Rulings & HQ Scans' : 'Original Demo Rulings'}</small>
-            </div>
-            <div className="rs-seg" role="radiogroup" aria-label="Ruling system">
-              <button type="button" role="radio" aria-checked={(o.ruleset ?? 'gencon26') === 'gencon26'} className={'rs-btn' + ((o.ruleset ?? 'gencon26') === 'gencon26' ? ' on' : '')} onClick={() => { saveRuleset('gencon26'); setO({ ...o, ruleset: 'gencon26' }); }}>GenCon '26</button>
-              <button type="button" role="radio" aria-checked={o.ruleset === 'jumpfesta27'} className={'rs-btn' + (o.ruleset === 'jumpfesta27' ? ' on' : '')} onClick={() => { saveRuleset('jumpfesta27'); setO({ ...o, ruleset: 'jumpfesta27' }); }}>Jump Festa '27</button>
-            </div>
-          </div>
+          {pool.length === 0 && <p className="fr-empty" role="status">{noDeckMsg(format)}. Build one in Deck Builder or change Format.</p>}
           <div className="solo-acts">
-            <button type="button" className="btn hm-start" onClick={() => onStart({ ...o, turnOrder: 'rps', ruleset: o.ruleset ?? 'gencon26' })}><SwordsIcon />Start Duel</button>
+            <button type="button" className="btn hm-start" disabled={!ready} onClick={start}><SwordsIcon />Start Duel</button>
           </div>
         </div>
       </div>
@@ -553,8 +601,8 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, onStart, onClose }
             )}
             <div className="hm-scroll solo-pick">
               {sub === 'you'
-                ? <DeckPicker decks={STARTER_DECKS} label="Your deck" value={o.you} cosmetics={cosmetics} onPick={pickYou} />
-                : <DeckPicker decks={STARTER_DECKS} only={youFmt} label="Opponent deck" value={o.ai} cosmetics={cosmetics} onPick={(ai) => { setO({ ...o, ai }); setSub(null); }} />}
+                ? <DeckPicker decks={pool} only={format} label="Your deck" value={o.you} cosmetics={cosmetics} onPick={(you) => { setO({ ...o, you }); setSub(null); }} />
+                : <DeckPicker decks={pool} only={format} label="Opponent deck" value={o.ai} cosmetics={cosmetics} onPick={(ai) => { setO({ ...o, ai }); setSub(null); }} />}
             </div>
             {sub === 'ai' && <button type="button" className="btn hm-start" onClick={() => setSub(null)}>Done</button>}
           </div>
@@ -1155,11 +1203,15 @@ export function InspectorInfo({ card, onClose, onEdit, showStats, children }: { 
   );
 }
 
-function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, onCancel, onClose }:
-  { deck: StarterDeck; pvp: PvpSession; authUser: AuthUser | null; initialCode?: string | null; onQuickMatch: (name: string, ruleset: Ruleset) => void; onJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onCancel: () => void; onClose: () => void }) {
+function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onChangeFormat, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, onCancel, onClose }:
+  { deck: StarterDeck; decks: StarterDeck[]; format: DeckFormat; ruleset: Ruleset; onSelectDeck: (you: string) => void; cosmetics: Cosmetics; onChangeFormat: () => void; pvp: PvpSession; authUser: AuthUser | null; initialCode?: string | null; onQuickMatch: (name: string, ruleset: Ruleset) => void; onJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onCancel: () => void; onClose: () => void }) {
   const name = authUser?.username ?? loadPlayerName();
   const [code, setCode] = useState(() => initialCode ?? '');
-  const [ruleset, setRuleset] = useState<Ruleset>(loadRuleset);
+  const [pickDeck, setPickDeck] = useState(false);
+  const pool = decks.filter((d) => inFormat(d, format));
+  const deckOk = inFormat(deck, format);
+  // Active deck must match the chosen Format: switch to the first match, or block play.
+  useEffect(() => { if (!deckOk && pool[0]) onSelectDeck(pool[0].key); }, [format, deck.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [creating, setCreating] = useState(false);
   const [localErr, setLocalErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<'link' | 'code' | null>(null);
@@ -1172,6 +1224,7 @@ function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, 
     void navigator.clipboard?.writeText(text).then(() => { setCopied(kind); setTimeout(() => setCopied((c) => (c === kind ? null : c)), 1800); }).catch(() => {});
   };
   const handleCreate = async () => {
+    if (!deckOk) return;
     setLocalErr(null);
     setCreating(true);
     try {
@@ -1184,6 +1237,7 @@ function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, 
     }
   };
   const handleJoin = () => {
+    if (!deckOk) return;
     setLocalErr(null);
     const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (clean.length !== 4) { setLocalErr('Enter a 4-character room code'); return; }
@@ -1194,10 +1248,12 @@ function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, 
     <div className="scrim hm-scrim" onClick={onClose}>
       <div className="hm-sheet pvp-sheet" role="dialog" aria-label="Online PvP" onClick={(e) => e.stopPropagation()}>
         <SheetHead title="Online PvP" onClose={onClose} />
-        <div className="hm-kv">
-          <span>Active Deck</span>
-          <b>{deck.name} · {fmt(deck.format)}</b>
-        </div>
+        <FormatSummary format={format} ruleset={ruleset} onClick={onChangeFormat} />
+        <button type="button" className="hm-kv fr-deck" onClick={() => setPickDeck(true)} aria-label="Your deck. Tap to change">
+          <span>Your Deck</span>
+          <b>{deckOk ? deck.name + ' · ' + fmt(deck.format) : noDeckMsg(format)}<em>Change</em></b>
+        </button>
+        {!deckOk && <p className="fr-empty" role="status">{noDeckMsg(format)}. Build one in Deck Builder or change Format.</p>}
         <div className="hm-kv">
           <span>Account</span>
           <b>@{name}{authUser ? ` · ELO ${authUser.elo}` : ''}</b>
@@ -1229,37 +1285,37 @@ function PvpSheet({ deck, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, 
           </div>
         ) : (
           <>
-            <div className="rs-picker pvp-rs">
-              <div className="rs-head">
-                <span className="rs-label">RULING SYSTEM</span>
-                <small className="rs-sub">{ruleset === 'jumpfesta27' ? 'Updated Demo Rulings & HQ Scans' : 'Original Demo Rulings'}</small>
-              </div>
-              <div className="rs-seg" role="radiogroup" aria-label="Online ruling system">
-                <button type="button" role="radio" aria-checked={ruleset === 'gencon26'} className={'rs-btn' + (ruleset === 'gencon26' ? ' on' : '')} onClick={() => { saveRuleset('gencon26'); setRuleset('gencon26'); }}>GenCon '26</button>
-                <button type="button" role="radio" aria-checked={ruleset === 'jumpfesta27'} className={'rs-btn' + (ruleset === 'jumpfesta27' ? ' on' : '')} onClick={() => { saveRuleset('jumpfesta27'); setRuleset('jumpfesta27'); }}>Jump Festa '27</button>
-              </div>
-            </div>
             <div className="pvp-card">
               <div className="pvp-card-head"><b>Random Battle</b><small>Quick Match · {fmt(deck.format)} · {ruleset === 'jumpfesta27' ? "JF '27" : "GC '26"}</small></div>
-              <button type="button" className="btn" disabled={!configured || busy} onClick={() => { setLocalErr(null); onQuickMatch(name, ruleset); }}>
+              <button type="button" className="btn" disabled={!configured || busy || !deckOk} onClick={() => { if (!deckOk) return; setLocalErr(null); onQuickMatch(name, ruleset); }}>
                 <GlobeIcon /> {pvp.status === 'connecting' ? 'Connecting…' : 'Find Match'}
               </button>
             </div>
 
             <div className="pvp-card">
               <div className="pvp-card-head"><b>Private Room</b><small>Play a friend with a 4-letter code</small></div>
-              <button type="button" className="btn ghost" disabled={!configured || busy} onClick={handleCreate}>
+              <button type="button" className="btn ghost" disabled={!configured || busy || !deckOk} onClick={handleCreate}>
                 {creating ? 'Creating Room…' : 'Create Private Room'}
               </button>
               <div className="pvp-join-row">
                 <input className="pvp-input pvp-code-in" type="text" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
-                  placeholder="CODE" aria-label="4-letter room code" disabled={!configured || busy} onKeyDown={(e) => { if (e.key === 'Enter') handleJoin(); }} />
-                <button type="button" className="btn" disabled={!configured || busy || code.length !== 4} onClick={handleJoin}>Join</button>
+                  placeholder="CODE" aria-label="4-letter room code" disabled={!configured || busy || !deckOk} onKeyDown={(e) => { if (e.key === 'Enter') handleJoin(); }} />
+                <button type="button" className="btn" disabled={!configured || busy || !deckOk || code.length !== 4} onClick={handleJoin}>Join</button>
               </div>
             </div>
           </>
         )}
       </div>
+      {pickDeck && (
+        <div className="scrim hm-scrim solo-sub" onClick={() => setPickDeck(false)}>
+          <div className="hm-sheet" role="dialog" aria-label="Choose Your Deck" onClick={(e) => e.stopPropagation()}>
+            <SheetHead title="Choose Your Deck" onClose={() => setPickDeck(false)} />
+            <div className="hm-scroll solo-pick">
+              <DeckPicker decks={pool} only={format} label="Your deck" value={deck.key} cosmetics={cosmetics} onPick={(k) => { onSelectDeck(k); setPickDeck(false); }} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
