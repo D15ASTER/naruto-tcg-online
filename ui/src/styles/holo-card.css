@@ -843,28 +843,49 @@
 .reduced-fx .card__border-foil,
 .reduced-fx .card__border-foil-glare { display: none; }
 
-/* ---------- Rainbow Rare: rainbow color override (hue/saturation only, luminance kept) on the foil area only, plus Secret Rare prismatic shine ----------
+/* ---------- Rainbow Rare: luminous pearlescent Pokemon Hyper Rare rainbow wash on the foil area only, plus Secret Rare prismatic shine ----------
    Uses the same single art foil mask (cutout minus border) as the shine layers, so masked-out areas and the Border Foil stay untouched. Visible at rest. */
 .naruto-holo-card[data-foil='rainbow'] .card__rainbow-tint {
   position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
-  background: repeating-linear-gradient(130deg,
-    #ff2a6d 0%,
-    #ff8a00 7%,
-    #ffe600 14%,
-    #00e676 21%,
-    #00d4ff 28%,
-    #4d6bff 35%,
-    #b83dff 42%,
-    #ff2a6d 50%);
-  background-size: 200% 200%;
+  background: repeating-linear-gradient(128deg,
+    #ff708c 0%,
+    #ffa95c 10%,
+    #ffef70 20%,
+    #73f09c 30%,
+    #64e4ff 40%,
+    #8f9dff 50%,
+    #ed8aff 60%,
+    #ff708c 70%);
+  background-size: 160% 160%;
   background-position: var(--background-x) var(--background-y);
-  mix-blend-mode: color;
-  opacity: .95;
+  mix-blend-mode: hard-light;
+  opacity: .82;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
+.naruto-holo-card[data-foil='rainbow'] .card__shine {
+  background-image:
+    var(--holo-etch),
+    repeating-linear-gradient(118deg,
+      rgba(255,112,140,.34) 0%,
+      rgba(255,239,112,.42) 6%,
+      rgba(255,255,255,.86) 8.5%,
+      rgba(115,240,156,.42) 11%,
+      rgba(100,228,255,.46) 15%,
+      rgba(237,138,255,.40) 19%,
+      rgba(255,255,255,.82) 21.5%,
+      rgba(255,112,140,.34) 26%),
+    repeating-linear-gradient(-62deg,
+      rgba(0,0,0,.22) 0% 3%,
+      rgba(255,255,255,.52) 5.5%,
+      rgba(255,238,185,.30) 7.5%,
+      rgba(0,0,0,.22) 10% 14%);
+  background-blend-mode: overlay, screen, normal;
+  background-size: 6px 6px, 280% 280%, 240% 240%;
+  background-position: center, var(--background-x) var(--background-y), calc(100% - var(--background-x)) calc(100% - var(--background-y));
+}
 .naruto-holo-card[data-foil='rainbow']:is(:hover, .is-interacting, .is-active),
 .hm-pick:hover .naruto-holo-card[data-foil='rainbow'], .card:hover > .naruto-holo-card[data-foil='rainbow'] {
-  box-shadow: 0 0 0 1.5px rgba(255,255,255,.55), 0 0 14px rgba(0,212,255,.55), 0 0 30px rgba(255,42,109,.38), 0 0 44px rgba(124,77,255,.32);
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.65), 0 0 16px rgba(100,228,255,.55), 0 0 32px rgba(255,112,140,.38), 0 0 46px rgba(237,138,255,.34);
 }
 .reduced-fx .card__rainbow-tint { display: none; }
