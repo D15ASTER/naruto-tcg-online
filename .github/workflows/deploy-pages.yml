@@ -4,11 +4,12 @@ on:
   push:
     branches: ["main", "master"]
   workflow_dispatch:
+  # Runs the workflow file from main, so deploys stay on the main-only github-pages environment.
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -17,9 +18,16 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -31,6 +39,30 @@ jobs:
         run: npm run build
         env:
           VITE_PVP_SERVER_URL: https://naruto-tcg-pvp.narutotcgonline.workers.dev
+      # Each open PR from this repo is built into /pr-preview/pr-<n>/ on the same origin,
+      # so API CORS and protected-art origin checks work unchanged.
+      - name: Build open PR previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VITE_PVP_SERVER_URL: https://naruto-tcg-pvp.narutotcgonline.workers.dev
+        run: |
+          set -uo pipefail
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 50 \
+            --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number' > /tmp/prs.txt
+          while read -r n; do
+            [ -z "$n" ] && continue
+            dir="$RUNNER_TEMP/pr-$n"
+            if git fetch --no-tags origin "pull/$n/head" \
+              && git worktree add --detach "$dir" FETCH_HEAD \
+              && (cd "$dir" && npm ci && npm run build); then
+              mkdir -p "ui/dist/pr-preview/pr-$n"
+              cp -a "$dir/ui/dist/." "ui/dist/pr-preview/pr-$n/"
+              rm -f "ui/dist/pr-preview/pr-$n/CNAME"
+              echo "Built preview for PR #$n"
+            else
+              echo "::warning::Preview build failed for PR #$n; skipped"
+            fi
+          done < /tmp/prs.txt
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -42,7 +74,37 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
+    permissions:
+      pages: write
+      id-token: write
+      pull-requests: write
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Comment preview link on PR
+        if: github.event_name == 'pull_request_target' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          url="https://narutotcgonline.com/pr-preview/pr-$PR/"
+          code=000
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$url?v=$GITHUB_RUN_ID-$i")
+            [ "$code" = "200" ] && break
+            sleep 10
+          done
+          if [ "$code" = "200" ]; then
+            body=$(printf '<!-- pr-preview -->\nLive preview for [%s](%s). Commit: %s' "$PR" "$url" "$SHA")
+          else
+            body=$(printf '<!-- pr-preview -->\nPreview build for PR %s did not publish (HTTP %s). See the workflow run.' "$PR" "$code")
+          fi
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- pr-preview -->")) | .id' | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
