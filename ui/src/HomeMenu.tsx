@@ -1160,7 +1160,17 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
 
 function InviteRewardsReminder({ authUser, manual, onSignIn, onClose }: { authUser: AuthUser | null; manual?: boolean; onSignIn?: () => void; onClose: (optOut: boolean) => void }) {
   const [copied, setCopied] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
   const refs = authUser?.referralCount ?? 0;
+  const mini = (id: string, name: string, kind: string) => {
+    const base = LEADER_ALT_BASE[id.replace(/-GOLD$/, '')] ?? id;
+    return (
+      <button type="button" className="inv-remind-card" onClick={() => setPreview(id)} aria-label={'Preview ' + kind + ' ' + name}>
+        <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={summonArt(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard></span>
+        <small>{name}</small>
+      </button>
+    );
+  };
   const altOk = Boolean(authUser) && (canUseAltLeaders(authUser) || refs >= 1);
   const goldOk = refs >= 5;
   const link = authUser ? inviteLink(authUser.username) : '';
@@ -1168,6 +1178,7 @@ function InviteRewardsReminder({ authUser, manual, onSignIn, onClose }: { authUs
   const copy = async () => { if (await copyText(link)) { setCopied(true); setTimeout(() => setCopied(false), 1800); } };
   const share = () => { navigator.share({ title: 'Naruto TCG Online', text: 'Come play Naruto TCG Online with me! Sign up with my invite link:', url: link }).catch(() => { /* cancelled */ }); };
   return (
+    <>
     <div className="scrim ref-prev-scrim" onClick={() => onClose(false)}>
       <div className="inspector ref-prev inv-remind" role="dialog" aria-modal="true" aria-label="Invite Rewards" onClick={(e) => e.stopPropagation()}>
         <h3 className="ref-prev-title">Invite Friends, Unlock Exclusive Leaders</h3>
@@ -1177,6 +1188,11 @@ function InviteRewardsReminder({ authUser, manual, onSignIn, onClose }: { authUs
             <span className="inv-remind-badge">1 Referral</span>
             <div className="inv-remind-txt"><b>Alt Art Leaders</b><small>Naruto &amp; Sasuke</small></div>
             <span className="inv-remind-prog">{altOk ? <><CheckIcon /> Unlocked</> : Math.min(refs, 1) + ' / 1'}</span>
+            <div className="inv-remind-cards">
+              {mini('ST01-001', 'Naruto', 'Alt Art')}
+              {mini('ST02-001', 'Sasuke', 'Alt Art')}
+              <small className="inv-remind-tap">Tap a card<br />to preview</small>
+            </div>
           </div>
           <div className={'inv-remind-row' + (goldOk ? ' ok' : '')}>
             <span className="inv-remind-badge gold">5 Referrals</span>
@@ -1184,6 +1200,11 @@ function InviteRewardsReminder({ authUser, manual, onSignIn, onClose }: { authUs
               <span className="win-reward-bar inv-remind-bar"><i style={{ width: Math.min(refs, 5) * 20 + '%' }} /></span>
             </div>
             <span className="inv-remind-prog">{goldOk ? <><CheckIcon /> Unlocked</> : Math.min(refs, 5) + ' / 5'}</span>
+            <div className="inv-remind-cards">
+              {mini('ST01-001-GOLD', 'Naruto', 'Gold Holo')}
+              {mini('ST02-001-GOLD', 'Sasuke', 'Gold Holo')}
+              <small className="inv-remind-tap">Tap a card<br />to preview</small>
+            </div>
           </div>
         </div>
         {authUser ? (
@@ -1196,6 +1217,8 @@ function InviteRewardsReminder({ authUser, manual, onSignIn, onClose }: { authUs
         {!manual && <button type="button" className="inv-remind-optout" onClick={() => onClose(true)}>Don’t remind me again</button>}
       </div>
     </div>
+    {preview && <ReferralPreviewModal authUser={authUser} cardId={preview} onClose={() => setPreview(null)} />}
+    </>
   );
 }
 
