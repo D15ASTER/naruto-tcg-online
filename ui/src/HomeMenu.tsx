@@ -24,7 +24,7 @@ export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficult
 const RULESET_KEY = 'naruto_tcg_ruleset_v1';
 const loadRuleset = (): Ruleset => { try { return localStorage.getItem(RULESET_KEY) === 'jumpfesta27' ? 'jumpfesta27' : 'gencon26'; } catch { return 'gencon26'; } };
 const saveRuleset = (r: Ruleset) => { try { localStorage.setItem(RULESET_KEY, r); } catch { /* ignore */ } };
-type View = 'main' | 'decks' | 'gallery' | 'rules';
+type View = 'main' | 'decks' | 'gallery';
 type DeckFormat = StarterDeck['format'];
 const FORMAT_KEY = 'naruto_tcg_format_v1';
 const loadFormat = (): DeckFormat => { try { return localStorage.getItem(FORMAT_KEY) === 'classic' ? 'classic' : 'standard'; } catch { return 'standard'; } };
@@ -40,7 +40,7 @@ const Icon = ({ n, className }: { n: 'emblem' | 'gear' | 'duel'; className?: str
   const C = { emblem: EmblemIcon, gear: SettingsIcon, duel: SwordsIcon }[n];
   return <C className={className ?? 'hm-ico'} />;
 };
-const TileIcon = ({ v }: { v: 'decks' | 'gallery' | 'rules' }) => {
+const TileIcon = ({ v }: { v: 'decks' | 'gallery' }) => {
   const C = { decks: LayersIcon, gallery: GridIcon, rules: ScrollIcon }[v];
   return <C />;
 };
@@ -50,7 +50,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | 'inviteRemind' | 'tutorial' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
+  const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'rules' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | 'inviteRemind' | 'tutorial' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
   const [battleMode, setBattleMode] = useState<'setup' | 'pvp'>('pvp');
   const [battleFormat, setBattleFormat] = useState<DeckFormat>(loadFormat);
   const [battleRuleset, setBattleRuleset] = useState<Ruleset>(loadRuleset);
@@ -304,7 +304,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <b>News &amp; Announcements</b>
             <ChevronRightIcon className="hm-chev" />
           </button>
-          <button type="button" className="hm-tile hm-tab" onClick={() => setView('rules')}>
+          <button type="button" className="hm-tile hm-tab" onClick={() => setModal('rules')}>
             <span className="hm-badge"><ScrollIcon /></span><b>How to Play / Rules</b>
           </button>
           <button type="button" className="hm-tile hm-tab" onClick={() => setModal('settings')}>
@@ -338,7 +338,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       </> : <>
         <header className="hm-head sub">
           <button type="button" className="hm-back" onClick={() => (view === 'decks' && editing ? setEditing(null) : setView('main'))}><ChevronLeftIcon />{view === 'decks' && editing ? 'Decks' : 'Home'}</button>
-          <h1>{view === 'decks' && editing ? 'Deck Editor' : { decks: 'Deck Builder', gallery: 'Card Gallery', rules: 'Rules & Guide' }[view]}</h1>
+          <h1>{view === 'decks' && editing ? 'Deck Editor' : { decks: 'Deck Builder', gallery: 'Card Gallery' }[view]}</h1>
         </header>
         <div className="hm-scroll">
           {view === 'decks' && (editing
@@ -347,7 +347,6 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
                 onDuplicate={(d) => setEditing({ ...d, key: newDeckKey(), name: d.name + ' Copy', counts: { ...d.counts }, chakraIds: [...d.chakraIds] })} onNew={() => setEditing({ key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001', summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {} })}
                 onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }} />)}
           {view === 'gallery' && <Gallery authUser={authUser} liveEvents={liveEvents} isAdmin={authUser?.role === 'admin'} onInspect={(card, art) => setInspect({ card, art })} />}
-          {view === 'rules' && <Rules onTutorial={() => onStart({ ...setup, you: 'teamTen', ai: 'theTaka', aiDifficulty: 'casual', turnOrder: 'first', ruleset: 'gencon26', tutorial: true })} />}
         </div>
       </>}
 
@@ -473,6 +472,16 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           onSnooze={() => { try { sessionStorage.setItem('ntcgo_pwa_prompt_snoozed', '1'); } catch { /* ignore */ } setModal(null); }}
           onDismissForever={() => { try { localStorage.setItem('ntcgo_pwa_prompt_dismissed', '1'); } catch { /* ignore */ } setModal(null); }}
         />
+      )}
+      {modal === 'rules' && (
+        <div className="scrim hm-scrim" onClick={() => setModal(null)}>
+          <div className="hm-sheet set-sheet" role="dialog" aria-modal="true" aria-label="How to Play / Rules" onClick={(e) => e.stopPropagation()}>
+            <SheetHead title="How to Play / Rules" onClose={() => setModal(null)} />
+            <div className="set-body">
+              <Rules onTutorial={() => { setModal(null); onStart({ ...setup, you: 'teamTen', ai: 'theTaka', aiDifficulty: 'casual', turnOrder: 'first', ruleset: 'gencon26', tutorial: true }); }} />
+            </div>
+          </div>
+        </div>
       )}
       {modal === 'bug' && (
         <BugReportModal authUser={authUser} screen={view} onClose={() => setModal(null)} />
