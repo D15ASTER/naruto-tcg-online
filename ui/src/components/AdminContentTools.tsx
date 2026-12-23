@@ -1,6 +1,7 @@
 // Admin Portal self-serve content controls: Card Art & Errata Editor, Cosmetics Manager (Sleeves/Covers), and Multi-Post News Publisher.
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ArtImg } from './ProtectedArtCanvas';
+import { ArtImg, ProtectedArtCanvas, type ProtectedInfo } from './ProtectedArtCanvas';
 import { prepareProtectedArt } from '../protectedArt';
 
 const blobToDataUrl = (b: Blob) => new Promise<string>((resolve, reject) => {
@@ -9,17 +10,19 @@ const blobToDataUrl = (b: Blob) => new Promise<string>((resolve, reject) => {
   r.onerror = () => reject(new Error('Could not read image'));
   r.readAsDataURL(b);
 });
-import { CARDS } from '../../../data/cards';
+import { CARDS, getCard } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, UNRELEASED_CARDS } from '../lib/art';
+import { artOf, LEADER_ALT_BASE, UNRELEASED_CARDS } from '../lib/art';
 import {
+  getSiteData,
   refreshSiteData,
+  subscribeSiteData,
+  type PublicSiteData,
   type AccessRule,
   type CardOverride,
   type NewsAnnouncement,
   type NewsPost,
   type NewsPostCategory,
-  type PublicSiteData,
   type SiteConfig,
 } from '../lib/siteConfig';
 import { TrashIcon, UploadIcon, RefreshIcon, PencilIcon } from './Icons';
@@ -670,6 +673,196 @@ export function NewsPublisherPanel({
           <textarea className="pvp-input adm-textarea" rows={2} maxLength={2000} value={newsBody} onChange={(e) => setNewsBody(e.target.value)} placeholder="Optional one-time pop-up broadcast…" />
           <button type="submit" className="btn ghost" disabled={parentBusy || !newsTitle.trim() || !newsBody.trim()}>Publish Pop-up Broadcast</button>
         </form>
+      )}
+    </section>
+  );
+}
+
+// Protected Art section (Card Studio): list, protect, edit handle, swap, and remove Protected Artist Cards via the existing admin endpoints.
+type ProtItem = { key: string; id: string; kind: 'override' | 'altart'; name: string; handle: string; info: ProtectedInfo };
+
+const CUSTOM_LEADER_IDS = ['ST01-001-CUSTOM', 'ST02-001-CUSTOM', 'ST03-001-CUSTOM'];
+const altArtLabel = (name: string) => /^alt__(.+?)__(.*?)(?:~[a-z0-9]{4})?$/.exec(name)?.[2] || 'Alt Art';
+
+function protectedItems(d: PublicSiteData): ProtItem[] {
+  const nameOf = (id: string) => d.cardOverrides[id]?.displayName || getCard(id)?.name.en || (LEADER_ALT_BASE[id] ? (getCard(LEADER_ALT_BASE[id])?.name.en ?? id) + ' (Custom Leader)' : id);
+  const list: ProtItem[] = Object.entries(d.cardOverrides)
+    .filter(([, o]) => o.artistProtected && o.artUrl && o.tiles)
+    .map(([id, o]) => ({ key: 'o:' + id, id, kind: 'override', name: nameOf(id), handle: o.artistHandle ?? '', info: { url: o.artUrl!, tiles: o.tiles!, artistHandle: o.artistHandle } }));
+  // Protected registered Alt Arts (card_art assets are the storage behind overrides, so they are skipped).
+  for (const a of d.assets) if (a.artistProtected && a.tiles && a.kind === 'holo_mask' && a.name.startsWith('alt__'))
+    list.push({ key: 'a:' + a.id, id: a.id, kind: 'altart', name: altArtLabel(a.name), handle: a.artistHandle ?? '', info: { url: a.url, tiles: a.tiles, artistHandle: a.artistHandle } });
+  return list;
+}
+export const protectedArtCount = (d: PublicSiteData) => protectedItems(d).length;
+
+export function ProtectedArtPanel({ flash, fail }: { flash: (m: string) => void; fail: (m: string) => void }) {
+  const [data, setData] = useState<PublicSiteData>(getSiteData);
+  const [busy, setBusy] = useState(false);
+  const items = protectedItems(data);
+  useEffect(() => {
+    const unsub = subscribeSiteData(setData);
+    void refreshSiteData(true);
+    return unsub;
+  }, []);
+
+  // Protect form
+  const [search, setSearch] = useState('');
+  const pickable = useMemo(() => {
+    const base = [...CARDS, ...UNRELEASED_CARDS].map((c) => ({ id: c.id, name: c.name.en || c.id }));
+    return [...CUSTOM_LEADER_IDS.map((id) => ({ id, name: (getCard(LEADER_ALT_BASE[id])?.name.en ?? id) + ' (Custom Leader)' })), ...base];
+  }, []);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return q ? pickable.filter((c) => c.id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)) : pickable;
+  }, [pickable, search]);
+  const [cardId, setCardId] = useState(CUSTOM_LEADER_IDS[0]);
+  const chosen = filtered.some((c) => c.id === cardId) ? cardId : (filtered[0]?.id ?? cardId);
+  const [file, setFile] = useState<File | null>(null);
+  const [handle, setHandle] = useState('');
+  const [stamp, setStamp] = useState(true);
+
+  // Centered pop-ups for row actions
+  const [pop, setPop] = useState<{ item: ProtItem; action: 'handle' | 'swap' | 'remove' } | null>(null);
+  const [popHandle, setPopHandle] = useState('');
+  const [popFile, setPopFile] = useState<File | null>(null);
+  const [popStamp, setPopStamp] = useState(true);
+  const openPop = (item: ProtItem, action: 'handle' | 'swap' | 'remove') => { setPop({ item, action }); setPopHandle(item.handle); setPopFile(null); setPopStamp(true); };
+
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true);
+    try { const m = await fn(); await refreshSiteData(true); setPop(null); flash(m); }
+    catch (e) { fail(e instanceof Error ? e.message : 'Request failed'); }
+    finally { setBusy(false); }
+  };
+  const putOverride = (id: string, body: Record<string, unknown>) =>
+    apiFetch('/api/admin/card-overrides/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(body) });
+  const scrambled = async (f: File, h: string, bake: boolean) => {
+    const p = await prepareProtectedArt(f, { artistHandle: h, bakeStamp: bake });
+    return { artDataUrl: p.scrambledDataUrl, artistProtected: true, artistHandle: p.artistHandle, tiles: p.tiles };
+  };
+
+  const protect = (e: FormEvent) => {
+    e.preventDefault();
+    if (!file) { fail('Choose an image file to protect'); return; }
+    void run(async () => {
+      await putOverride(chosen, await scrambled(file, handle, stamp));
+      setFile(null);
+      return 'Protected ' + chosen;
+    });
+  };
+
+  const saveHandle = (it: ProtItem) => run(async () => {
+    if (it.kind === 'override') await putOverride(it.id, { artistProtected: true, artistHandle: popHandle.trim() });
+    else {
+      // No asset-update endpoint: re-upload the same scrambled sheet under the same name (server replaces it); the Alt Art gets a new asset id.
+      const blob = await (await fetch(it.info.url, { mode: 'cors' })).blob();
+      await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: data.assets.find((a) => a.id === it.id)?.name, dataUrl: await blobToDataUrl(blob), artistProtected: true, artistHandle: popHandle.trim(), tiles: it.info.tiles }) });
+    }
+    return 'Artist handle updated for ' + it.id;
+  });
+
+  const swap = (it: ProtItem) => {
+    if (!popFile) { fail('Choose a new image file'); return; }
+    void run(async () => {
+      const body = await scrambled(popFile, popHandle, popStamp);
+      if (it.kind === 'override') await putOverride(it.id, body);
+      else await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: data.assets.find((a) => a.id === it.id)?.name, dataUrl: body.artDataUrl, artistProtected: true, artistHandle: body.artistHandle, tiles: body.tiles }) });
+      return 'Swapped protected art for ' + it.id;
+    });
+  };
+
+  const remove = (it: ProtItem) => run(async () => {
+    if (it.kind === 'altart') await apiFetch('/api/admin/assets/' + encodeURIComponent(it.id), { method: 'DELETE' });
+    else {
+      // Clear only the protected art so name/errata/crop edits on the card survive.
+      try { await putOverride(it.id, { clearArt: true, artistProtected: false }); }
+      catch { await apiFetch('/api/admin/card-overrides/' + encodeURIComponent(it.id), { method: 'DELETE' }); }
+    }
+    return 'Removed protected art for ' + it.id;
+  });
+
+  return (
+    <section className="adm-sec">
+      <h3>Protected Art</h3>
+      <p className="hm-note">Artist cards stored privately as screen-only, scrambled 4×4 tile sheets. They never touch GitHub and render only on canvas in-game.</p>
+
+      <h4 className="adm-subhead">Protected Cards ({items.length})</h4>
+      {items.length === 0 && <p className="hm-note">No protected cards yet.</p>}
+      <div className="adm-pa-list">
+        {items.map((it) => (
+          <div key={it.key} className="adm-pa-row">
+            <div className="adm-pa-thumb"><ProtectedArtCanvas info={it.info} artId={it.id} alt={it.id} /></div>
+            <div className="adm-pa-meta">
+              <b>{it.id}</b>
+              <span>{it.name}{it.kind === 'altart' ? ' · Alt Art' : ''}</span>
+              <span className="adm-pa-handle">{it.handle ? 'Art by ' + it.handle : 'No artist credit'}</span>
+              <div className="adm-pa-actions">
+                <button type="button" className="hm-chip" disabled={busy} onClick={() => openPop(it, 'handle')}>Edit Handle</button>
+                <button type="button" className="hm-chip" disabled={busy} onClick={() => openPop(it, 'swap')}>Swap Protected Art</button>
+                <button type="button" className="hm-chip set-danger" disabled={busy} onClick={() => openPop(it, 'remove')}>Remove</button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <h4 className="adm-subhead">Protect a Card</h4>
+      <form className="adm-form" onSubmit={protect}>
+        <input className="pvp-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search card or custom leader by ID or name…" />
+        <select className="adm-select full" value={chosen} onChange={(e) => setCardId(e.target.value)}>
+          {filtered.map((c) => <option key={c.id} value={c.id}>{c.id} — {data.cardOverrides[c.id]?.displayName || c.name}{data.cardOverrides[c.id]?.artistProtected ? ' 🔒' : ''}</option>)}
+        </select>
+        <label className="hm-chip on adm-file-btn adm-pa-file"><UploadIcon /> {file ? file.name : 'Choose Image'}
+          <input type="file" accept="image/*" onChange={(e: ChangeEvent<HTMLInputElement>) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+        <label className="auth-field"><span>Artist Handle</span>
+          <input className="pvp-input" type="text" maxLength={40} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@samotdtcg" />
+        </label>
+        <label className="adm-check-row"><input type="checkbox" checked={stamp} onChange={(e) => setStamp(e.target.checked)} /> <span>Bake "Digital Only" Stamp</span></label>
+        <p className="hm-note">Downscales to ≤420×588 WebP, optionally stamps "DIGITAL ONLY · handle", and scrambles it into a 4×4 sheet before upload.</p>
+        <button type="submit" className="adm-btn primary" disabled={busy || !file}>{busy ? 'Saving…' : 'Scramble & Save'}</button>
+      </form>
+
+      {pop && createPortal(
+        <div className="adm-manage-backdrop" onClick={() => !busy && setPop(null)}>
+          <div className="adm-manage" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h4>{pop.action === 'handle' ? 'Edit Artist Handle' : pop.action === 'swap' ? 'Swap Protected Art' : 'Remove Protected Art'}</h4>
+            <div className="adm-pa-pop-head">
+              <div className="adm-pa-thumb"><ProtectedArtCanvas info={pop.item.info} artId={pop.item.id} alt={pop.item.id} /></div>
+              <div><b>{pop.item.id}</b><br /><span className="hm-note">{pop.item.name}</span></div>
+            </div>
+            {pop.action === 'handle' && (
+              <label className="auth-field"><span>Artist Handle</span>
+                <input className="pvp-input" type="text" maxLength={40} value={popHandle} onChange={(e) => setPopHandle(e.target.value)} placeholder="@samotdtcg" />
+              </label>
+            )}
+            {pop.action === 'swap' && (
+              <>
+                <label className="hm-chip on adm-file-btn adm-pa-file"><UploadIcon /> {popFile ? popFile.name : 'Choose New Image'}
+                  <input type="file" accept="image/*" onChange={(e: ChangeEvent<HTMLInputElement>) => setPopFile(e.target.files?.[0] ?? null)} />
+                </label>
+                <label className="auth-field"><span>Artist Handle</span>
+                  <input className="pvp-input" type="text" maxLength={40} value={popHandle} onChange={(e) => setPopHandle(e.target.value)} placeholder="@samotdtcg" />
+                </label>
+                <label className="adm-check-row"><input type="checkbox" checked={popStamp} onChange={(e) => setPopStamp(e.target.checked)} /> <span>Bake "Digital Only" Stamp</span></label>
+              </>
+            )}
+            {pop.action === 'remove' && (
+              <p className="hm-note">{pop.item.kind === 'altart'
+                ? 'This deletes this registered Alt Art and its protected art. Decks using it fall back to the base card art.'
+                : 'This removes the protected art for this card. It falls back to its default art. Other edits (name, crop, errata) are kept.'}</p>
+            )}
+            {pop.item.kind === 'altart' && pop.action !== 'remove' && <p className="hm-note">Note: saving gives this Alt Art a new asset id, so decks using it fall back to the base art until re-equipped.</p>}
+            <div className="adm-btn-row">
+              <button type="button" className="adm-btn" disabled={busy} onClick={() => setPop(null)}>Cancel</button>
+              {pop.action === 'handle' && <button type="button" className="adm-btn primary" disabled={busy} onClick={() => void saveHandle(pop.item)}>Save Handle</button>}
+              {pop.action === 'swap' && <button type="button" className="adm-btn primary" disabled={busy || !popFile} onClick={() => swap(pop.item)}>Scramble & Save</button>}
+              {pop.action === 'remove' && <button type="button" className="adm-btn set-danger solid" disabled={busy} onClick={() => void remove(pop.item)}>Remove</button>}
+            </div>
+          </div>
+        </div>,
+        document.body,
       )}
     </section>
   );

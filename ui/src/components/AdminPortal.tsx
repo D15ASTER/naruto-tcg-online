@@ -3,7 +3,7 @@ import { ArtImg } from './ProtectedArtCanvas';
 import { WinRewardModal } from './WinRewardModal';
 import { AdminEventsManager } from './AdminEventsManager';
 import { ProfanityPanel, UserManageModal } from './AdminModeration';
-import { CardEditorPanel, CosmeticsManagerPanel, NewsPublisherPanel } from './AdminContentTools';
+import { CardEditorPanel, CosmeticsManagerPanel, NewsPublisherPanel, ProtectedArtPanel, protectedArtCount } from './AdminContentTools';
 const AdminPromoStudio = lazy(() => import('./AdminPromoStudio').then((m) => ({ default: m.AdminPromoStudio })));
 import { UNRELEASED_CARDS } from '../lib/art';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -17,7 +17,7 @@ import { CutInEditor } from './CutInEditor';
 import { AltArtRegistrar } from './AltArtRegistrar';
 import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics' | 'protected';
 
 interface AdminBugReport {
   id: string;
@@ -208,8 +208,8 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     else if (tab === 'users') void loadUsers(userQuery);
     else if (tab === 'matches') void loadMatches();
     else if (tab === 'bugs') void loadBugs(bugFilter);
-    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'news' || tab === 'events' || tab === 'promo') void loadSite();
-  }, [tab, loadOverview, loadUsers, loadMatches, loadSite, loadBugs, bugFilter]);
+    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'news' || tab === 'events' || tab === 'promo' || tab === 'protected' || hub === 'studio') void loadSite();
+  }, [tab, hub, loadOverview, loadUsers, loadMatches, loadSite, loadBugs, bugFilter]);
 
   // Sync card override editor when selected card changes
   useEffect(() => {
@@ -414,7 +414,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
   const GROUPS = [
     ['mod', 'Moderation', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['bugs', 'Bugs', BugIcon], ['news', 'News & Links', NewsIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['site', 'Site', GlobeIcon]]],
-    ['studio', 'Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['border', 'Border Foil', FrameIcon], ['emboss', 'Embossing', LayersIcon], ['cutin', 'Cut-In', FrameIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['altart', 'Register Alt Art', LayersIcon], ['cards', 'Custom Cards', ScrollIcon], ['devskins', 'Dev Skins', SparklesIcon], ['assets', 'Assets & Cards', LayersIcon]]],
+    ['studio', 'Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['border', 'Border Foil', FrameIcon], ['emboss', 'Embossing', LayersIcon], ['cutin', 'Cut-In', FrameIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['altart', 'Register Alt Art', LayersIcon], ['protected', 'Protected Art', ShieldIcon], ['cards', 'Custom Cards', ScrollIcon], ['devskins', 'Dev Skins', SparklesIcon], ['assets', 'Assets & Cards', LayersIcon]]],
   ] as const;
   const hubItems = GROUPS.find(([id]) => id === hub)?.[2] ?? [];
 
@@ -464,6 +464,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                   <Icon />
                   <span>{label}</span>
                   {k === 'bugs' && openBugCount > 0 && <b className="adm-menu-badge">{openBugCount}</b>}
+                  {k === 'protected' && <b className="adm-menu-badge">{protectedArtCount(siteData)}</b>}
                 </button>
               ))}
             </div>
@@ -693,6 +694,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
           {tab === 'cutin' && <CutInEditor />}
           {tab === 'altart' && <AltArtRegistrar />}
           {tab === 'cardeditor' && <CardEditorPanel siteData={siteData} flash={flash} fail={failMsg} />}
+          {tab === 'protected' && <ProtectedArtPanel flash={flash} fail={failMsg} />}
           {tab === 'cosmetics' && <CosmeticsManagerPanel flash={flash} fail={failMsg} />}
           {tab === 'cards' && <CustomCardCreator fail={failMsg} flash={(m) => { setNotice(m); setErr(null); }} onEditMask={(id) => { setMaskArtId(id); setTab('masks'); }} />}
           {tab === 'site' && (
