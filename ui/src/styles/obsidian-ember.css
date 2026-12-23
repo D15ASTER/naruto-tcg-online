@@ -633,8 +633,236 @@ button:not(.card):not(:disabled):active { transform: scale(0.985); }
 
 .app.duel .frame {
   background:
-    radial-gradient(80% 34% at 50% 46%, rgba(232, 106, 12, 0.08), transparent 72%),
+    radial-gradient(80% 34% at 50% 46%, rgba(232, 106, 12, 0.1), transparent 72%),
     var(--light-field);
 }
 .app.mnt { background: var(--bg-void); }
-.adm-overlay, .adm-shell, .adm-manage { background: var(--bg-shell); }
+
+/* ---------- Duel board: glass chrome, razor-sharp card art ---------- */
+.app.duel .resbar,
+.app.duel .arena,
+.app.duel .center,
+.app.duel .duel-foot,
+.app.duel .hand-peek,
+.app.duel .ai-callout {
+  background: var(--glass-sheen), rgba(16, 18, 28, 0.55);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: var(--glass-rim), 0 10px 24px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+}
+.app.duel .center {
+  background: var(--glass-sheen), rgba(12, 14, 22, 0.62);
+}
+.app.duel .phase-line { color: var(--ink); }
+.app.duel .center.mine .phase-line { color: #ffd2a8; }
+.app.duel .slot, .app.duel .sslot {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+}
+.app.duel .duel-foot {
+  background: var(--glass-sheen), rgba(12, 14, 22, 0.7);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.app.duel .foot-btn { color: var(--ink-2); }
+.app.duel .foot-btn.auto.on { color: var(--ember-hi); }
+.app.duel .cta-bar .btn {
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 242, 224, 0.45),
+    0 8px 24px rgba(232, 106, 12, 0.28);
+}
+.app.duel .card,
+.app.duel .card img,
+.app.duel .card canvas,
+.app.duel .naruto-holo-card,
+.app.duel canvas.protected-art {
+  filter: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.app.duel .hand-peek p { color: var(--ink-2); }
+.popover, .sheet.journal, .drawer {
+  background: var(--glass-sheen), rgba(22, 26, 38, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--glass-rim), 0 18px 40px rgba(0, 0, 0, 0.5);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  color: var(--ink);
+}
+
+/* ---------- PvP lobby glass ---------- */
+.pvp-card, .pvp-q-row, .pvp-live, .fr-summary, .pvp-code-big {
+  background: var(--glass-sheen), var(--glass-strong);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--glass-rim);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  color: var(--ink);
+}
+.pvp-q-row { background: var(--glass-sheen), rgba(20, 23, 33, 0.5); }
+.pvp-q-who b, .pvp-card-head b { color: var(--ink); }
+.pvp-q-who small, .pvp-q-empty, .pvp-card small { color: var(--ink-2); }
+.pvp-q-badge {
+  background: rgba(200, 125, 59, 0.16);
+  border-color: rgba(200, 125, 59, 0.38);
+  color: var(--amber);
+}
+.pvp-live { color: var(--ink-2); }
+.pvp-q-refresh {
+  background: var(--glass-sheen), var(--glass);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--ink-2);
+  box-shadow: var(--glass-rim);
+}
+.fr-summary {
+  border-color: rgba(232, 106, 12, 0.32);
+  color: var(--ink);
+}
+.pvp-notice, .auth-prompt {
+  background: rgba(232, 106, 12, 0.12);
+  border-color: rgba(232, 106, 12, 0.32);
+  color: #ffd8b8;
+}
+
+/* ---------- Swap / Customize deck glass ---------- */
+.dc-sheet, .hm-cover, .hm-pick, .cs-row, .pm-pick {
+  color: var(--ink);
+}
+.hm-cover-opt img, .hm-pick .card {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+.hm-cover-opt.on img, .hm-pick.on {
+  box-shadow: 0 0 0 2px rgba(232, 106, 12, 0.7), 0 0 16px rgba(232, 106, 12, 0.28);
+}
+.cs-lock-note, .hm-note {
+  color: var(--ink-2);
+}
+
+/* ---------- Admin Portal + Card Studio glass ---------- */
+.adm-overlay {
+  background:
+    radial-gradient(80% 40% at 50% 0%, rgba(232, 106, 12, 0.18), transparent 58%),
+    radial-gradient(60% 36% at 90% 80%, rgba(48, 62, 108, 0.28), transparent 60%),
+    rgba(7, 8, 13, 0.92);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+.adm-shell {
+  background: transparent;
+  color: var(--ink);
+}
+.adm-head {
+  background: var(--glass-sheen), rgba(16, 18, 28, 0.62);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: var(--glass-rim);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+}
+.adm-title h2, .adm-sec-title, .adm-hub-card b, .adm-menu-tile span {
+  font-family: var(--font-display);
+  color: var(--ink);
+}
+.adm-title small, .adm-hub-card small, .adm-kpi small, .adm-row-main small {
+  color: var(--ink-2);
+}
+.adm-back, .adm-hub-seg, .adm-btn, .adm-select, .adm-hub-card, .adm-menu-tile,
+.adm-kpi, .adm-row, .adm-form, .adm-asset-card, .adm-news-live, .win-reward-launch,
+.evt-manager, .evt-card, .adm-manage, .hme-pick, .adm-pa-row {
+  background: var(--glass-sheen), var(--glass-strong);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--glass-rim), 0 10px 24px rgba(0, 0, 0, 0.28);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  color: var(--ink);
+}
+.adm-hub-card:active, .adm-menu-tile:active {
+  border-color: rgba(232, 106, 12, 0.45);
+}
+.adm-hub-card > svg, .adm-menu-tile svg, .adm-title svg { color: var(--ember-hi); }
+.adm-hub-seg button { color: var(--ink-2); font-family: var(--font-ui); }
+.adm-hub-seg button.on {
+  background:
+    linear-gradient(180deg, rgba(255, 242, 224, 0.3), transparent 36%),
+    linear-gradient(180deg, rgba(240, 138, 50, 0.94), rgba(232, 106, 12, 0.9));
+  color: #1a0c04;
+}
+.adm-btn.primary {
+  background:
+    linear-gradient(180deg, rgba(255, 242, 224, 0.3), transparent 36%),
+    linear-gradient(180deg, rgba(240, 138, 50, 0.94), rgba(232, 106, 12, 0.9));
+  color: #1a0c04;
+  border-color: rgba(255, 214, 170, 0.34);
+  box-shadow: inset 0 1.5px 1px rgba(255, 242, 224, 0.45), 0 8px 24px rgba(232, 106, 12, 0.28);
+}
+.adm-kpi b, .adm-nums, .adm-menu-badge { font-variant-numeric: tabular-nums; }
+.adm-kpi b, .adm-row-main b { color: var(--ink); }
+.adm-select { background: rgba(10, 12, 18, 0.7); color: var(--ink); }
+.adm-menu-badge {
+  background:
+    linear-gradient(180deg, rgba(255, 242, 224, 0.28), transparent 40%),
+    rgba(232, 106, 12, 0.9);
+  color: #1a0c04;
+}
+.adm-pa-thumb, .adm-ce-card-box, .adm-asset-card img, .hme-pick img {
+  filter: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.adm-ok { color: #b8f0cc; }
+.adm-manage-backdrop, .hme-tpl-overlay, .ps-modal-backdrop {
+  background: rgba(6, 8, 14, 0.55);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+.adm-search-row input,
+.adm-form input,
+.adm-form textarea,
+.adm-textarea,
+.adm-form .pvp-input {
+  background: rgba(10, 12, 18, 0.62);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+}
+.adm-ce-card-box {
+  background: var(--glass-sheen), var(--glass);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: var(--glass-rim);
+}
+.adm-ce-card-box img,
+.adm-ce-card-box canvas {
+  filter: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.hme-ws {
+  background:
+    radial-gradient(80% 36% at 50% 0%, rgba(232, 106, 12, 0.16), transparent 58%),
+    var(--light-field);
+  color: var(--ink);
+}
+.hme-bar {
+  background: var(--glass-sheen), rgba(16, 18, 28, 0.55);
+  box-shadow: var(--glass-rim);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+}
+.hme-zoom-pill,
+.hme-btn-sm {
+  background: var(--glass-sheen), rgba(16, 18, 28, 0.62);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: var(--glass-rim);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  color: var(--ink);
+}
+.hme-title b { font-family: var(--font-display); color: var(--ink); }
+.hme-title small { color: var(--ink-2); }
+.hme-viewport,
+.hme-preview,
+.hme-canvas,
+.hme-preview .naruto-holo-card,
+.hme-preview .naruto-holo-card img {
+  filter: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
