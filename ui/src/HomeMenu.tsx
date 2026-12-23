@@ -292,6 +292,11 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
         <nav className="hm-grid" aria-label="Menu">
+          <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>
+            <span className="hm-badge"><NewsIcon /></span>
+            <b>News &amp; Announcements</b>
+            <ChevronRightIcon className="hm-chev" />
+          </button>
           {([['decks', 'Deck Builder'], ['gallery', 'Card Gallery']] as const).map(([v, t]) => (
             <button type="button" key={v} className={'hm-tile t-' + v} onClick={() => setView(v)}>
               <span className="hm-badge"><TileIcon v={v} /></span>
@@ -299,11 +304,6 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
               <ChevronRightIcon className="hm-chev" />
             </button>
           ))}
-          <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>
-            <span className="hm-badge"><NewsIcon /></span>
-            <b>News &amp; Announcements</b>
-            <ChevronRightIcon className="hm-chev" />
-          </button>
           <button type="button" className="hm-tile hm-tab" onClick={() => setModal('rules')}>
             <span className="hm-badge"><ScrollIcon /></span><b>How to Play / Rules</b>
           </button>
