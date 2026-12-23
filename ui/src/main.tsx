@@ -4,6 +4,7 @@ import { App } from './App';
 import './styles.css';
 import './styles/holo-card.css';
 import './playmats.css';
+import './styles/obsidian-ember.css';
 import { loadFx } from './lib/sfx';
 import { captureRefCode } from './lib/auth';
 
