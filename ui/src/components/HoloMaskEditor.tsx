@@ -823,6 +823,10 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
 
   const copyEmbossStyle = () => {
     if (!embossUrl) return;
+    if (!embossGenRef.current) {
+      setMsg({ ok: false, text: 'No saved style metadata on this older emboss — pick a style or re-save once to copy it.' });
+      return;
+    }
     const styleName = EMBOSS_STYLES.find(([v]) => v === embossOpts.style)?.[1] ?? embossOpts.style;
     const label = (sel?.label ?? '') + ' · ' + styleName + (embossFlip ? ' · Flipped' : '');
     // Always copy only the emboss style parameters (never a raw masked PNG from another card) so Paste adapts cleanly to the target card's own cutout mask.

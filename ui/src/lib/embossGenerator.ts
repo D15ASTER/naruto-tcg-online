@@ -549,7 +549,7 @@ export function encodeEmbossOpts(o: EmbossOptions): string {
 }
 
 export function decodeEmbossOpts(s: string): EmbossOptions | null {
-  if (!/^[0-9a-z]{11}(1[0-9a-z]{4}|0)$/.test(s)) return null;
+  if (!/^[0-9a-z]{10}(1[0-9a-z]{4}|0)$/.test(s)) return null;
   const f = (t: string) => parseInt(t, 36);
   const style = EMBOSS_STYLES[f(s[0])]?.[0];
   if (!style) return null;
