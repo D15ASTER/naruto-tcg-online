@@ -1945,3 +1945,22 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
   border: 1px solid rgba(232,106,12,.7); background: linear-gradient(180deg, #2a2d33, #17191d); color: #fff;
   font: 800 14px/1 'Poppins', sans-serif; letter-spacing: .04em; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 12px rgba(232,106,12,.18); }
 .nh-close:active { background: #e86a0c; }
+
+/* Invite Rewards reminder (centered pop-up) */
+.inv-remind { width: min(360px, 100%); text-align: center; }
+.inv-remind-sub { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--surface-textSecondary, #c9c2b8); }
+.inv-remind-rows { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.inv-remind-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; text-align: left; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.inv-remind-row.ok { border-color: rgba(255,216,106,.45); background: rgba(255,216,106,.06); }
+.inv-remind-badge { flex: none; padding: 3px 8px; border-radius: 999px; font: 700 10.5px 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: rgba(232,106,12,.85); }
+.inv-remind-badge.gold { color: #1c0b00; background: linear-gradient(180deg, #ffe9a3, #d4a437); }
+.inv-remind-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-family: 'Barlow Semi Condensed', sans-serif; }
+.inv-remind-txt b { font-size: 14px; color: var(--surface-textPrimary, #fff); }
+.inv-remind-txt small { font-size: 11.5px; color: var(--surface-textMuted, #9a938a); }
+.inv-remind-bar { width: 100%; margin-top: 4px; }
+.inv-remind-prog { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 700 12px 'Barlow Semi Condensed', sans-serif; color: var(--surface-textSecondary, #c9c2b8); }
+.inv-remind-row.ok .inv-remind-prog { color: var(--brand-gold, #ffd86a); }
+.inv-remind-prog svg { width: 13px; height: 13px; }
+.inv-remind > .btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.inv-remind > .inv-remind-copy { background: #e86a0c; color: #fff; }
+.inv-remind-optout { padding: 4px; border: 0; background: none; cursor: pointer; font: 600 12px 'Barlow Semi Condensed', sans-serif; color: var(--surface-textMuted, #9a938a); text-decoration: underline; }

@@ -49,7 +49,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | 'tutorial' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
+  const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | 'inviteRemind' | 'tutorial' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
   const [battleMode, setBattleMode] = useState<'setup' | 'pvp'>('pvp');
   const [battleFormat, setBattleFormat] = useState<DeckFormat>(loadFormat);
   const [battleRuleset, setBattleRuleset] = useState<Ruleset>(loadRuleset);
@@ -136,6 +136,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   useEffect(() => { const off = subscribeEvents(() => setLiveEventsState(getLiveEvents())); void loadLiveEvents(); return off; }, []);
   const [newsWin, setNewsWin] = useState(false);
   const [newsEvent, setNewsEvent] = useState<GameEvent | null>(null);
+  const [newsInvite, setNewsInvite] = useState(false);
   const [eventPopup, setEventPopup] = useState<{ ev: GameEvent; unlock: boolean } | null>(null);
   const eventUserKey = authUser?.id ?? 'guest';
   const unseenEvent = ((): { ev: GameEvent; unlock: boolean } | null => {
@@ -150,6 +151,45 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   useEffect(() => {
     if (unseenEvent && view === 'main' && modal === null && !showAdmin && !winReward && !eventPopup && tutorialDone()) setEventPopup(unseenEvent);
   }, [unseenEventKey, view, modal, showAdmin, winReward]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Invite Rewards reminder: gentle, per-user cadence (every 3 days on Home, or 24h+ after a finished duel), never on top of another pop-up.
+  const inviteGate = useRef(false);
+  inviteGate.current = view === 'main' && modal === null && !showAdmin && !winReward && !eventPopup
+    && tutorialDone() && !needsWelcome && !needsRefPromo && !hasUnreadNews && !unseenReward && !unseenEvent && pvp.status === 'idle';
+  const inviteUserId = authUser?.id ?? '';
+  const inviteRefs = authUser?.referralCount ?? 0;
+  const inviteAdmin = authUser?.role === 'admin';
+  useEffect(() => {
+    if (!inviteUserId) return;
+    const key = 'ntcgo_invite_remind_v1:' + inviteUserId;
+    const adminKey = 'ntcgo_invite_reminder_admin_v1';
+    const read = (): { firstSeenAt?: number; lastShownAt?: number; optedOut?: boolean } => { try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { return {}; } };
+    const st = read();
+    const now = Date.now();
+    if (!st.firstSeenAt) { st.firstSeenAt = now; try { localStorage.setItem(key, JSON.stringify(st)); } catch { /* ignore */ } }
+    const H = 3600000;
+    const due = () => {
+      if (inviteAdmin) { try { if (!localStorage.getItem(adminKey)) return true; } catch { /* ignore */ } }
+      if (inviteRefs >= 5 || st.optedOut) return false;
+      let afterDuel = false;
+      try { afterDuel = Boolean(sessionStorage.getItem('ntcgo_invite_after_duel')); } catch { /* ignore */ }
+      if (!st.lastShownAt) return afterDuel || now - (st.firstSeenAt ?? now) >= 24 * H;
+      const since = now - st.lastShownAt;
+      return since >= 72 * H || (afterDuel && since >= 24 * H);
+    };
+    if (!due()) return;
+    const pwaPending = () => {
+      const standalone = window.matchMedia?.('(display-mode: standalone)').matches || Boolean((navigator as unknown as { standalone?: boolean }).standalone);
+      try { return !standalone && !localStorage.getItem('ntcgo_pwa_prompt_dismissed') && !sessionStorage.getItem('ntcgo_pwa_prompt_snoozed'); } catch { return false; }
+    };
+    const t = window.setTimeout(() => {
+      if (!inviteGate.current || pwaPending() || !due()) return;
+      try { sessionStorage.removeItem('ntcgo_invite_after_duel'); } catch { /* ignore */ }
+      if (inviteAdmin) { try { localStorage.setItem(adminKey, '1'); } catch { /* ignore */ } }
+      setModal('inviteRemind');
+    }, 1100);
+    return () => window.clearTimeout(t);
+  }, [inviteUserId, inviteRefs, inviteAdmin, modal, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Refresh win counts when returning from an Online PvP match.
   const wasPvp = useRef(false);
@@ -188,6 +228,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   const [inspect, setInspect] = useState<{ card: CardData; art: string } | null>(null);
   const [coverFor, setCoverFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<CustomDeck | null>(null);
+  inviteGate.current = inviteGate.current && !coverFor && !inspect && !editing;
   const DECKS = allDecks(customDecks);
   const PLAYABLE = allDecks(customDecks.filter((d) => validateDeck(d).ok));
   const deck = DECKS.find((d) => d.key === setup.you) ?? DECKS[0];
@@ -390,6 +431,18 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           setEventPopup(null);
         }} />
       )}
+      {modal === 'inviteRemind' && authUser && (
+        <InviteRewardsReminder authUser={authUser} onClose={(optOut) => {
+          try {
+            const key = 'ntcgo_invite_remind_v1:' + authUser.id;
+            const st = JSON.parse(localStorage.getItem(key) || '{}') || {};
+            st.lastShownAt = Date.now();
+            if (optOut) st.optedOut = true;
+            localStorage.setItem(key, JSON.stringify(st));
+          } catch { /* ignore */ }
+          setModal(null);
+        }} />
+      )}
       {modal === 'refPromo' && authUser && (
         <ReferralPreviewModal authUser={authUser} firstLogin onClose={markRefPromoSeen} />
       )}
@@ -405,10 +458,13 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <NewsModal news={siteData.news} winLive={siteData.config.win_rewards_live === true}
           events={liveEvents.filter((ev) => evaluateEventProgress(ev, authUser).active)}
           onOpenWin={() => setNewsWin(true)} onOpenEvent={setNewsEvent}
-          onClose={() => { markNewsSeen(); setNewsWin(false); setNewsEvent(null); setModal(null); }} />
+          onOpenInvite={() => setNewsInvite(true)} onClose={() => { markNewsSeen(); setNewsWin(false); setNewsEvent(null); setNewsInvite(false); setModal(null); }} />
       )}
       {modal === 'news' && newsWin && <WinRewardModal authUser={authUser} cardId={((authUser?.blueWins ?? 0) > (authUser?.redWins ?? 0)) ? 'ST02-001-CUSTOM' : 'ST01-001-CUSTOM'} onClose={() => setNewsWin(false)} />}
       {modal === 'news' && newsEvent && <EventRewardModal event={newsEvent} authUser={authUser} onClose={() => setNewsEvent(null)} />}
+      {modal === 'news' && newsInvite && (
+        <InviteRewardsReminder authUser={authUser} manual onSignIn={() => { setNewsInvite(false); setAuthPrompt('Sign in or create a free account to get your invite link and earn referral rewards.'); setModal('auth'); }} onClose={() => setNewsInvite(false)} />
+      )}
       {modal === 'pwa' && (
         <PwaInstallModal
           installEvt={installEvt}
@@ -1102,6 +1158,47 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   );
 }
 
+function InviteRewardsReminder({ authUser, manual, onSignIn, onClose }: { authUser: AuthUser | null; manual?: boolean; onSignIn?: () => void; onClose: (optOut: boolean) => void }) {
+  const [copied, setCopied] = useState(false);
+  const refs = authUser?.referralCount ?? 0;
+  const altOk = Boolean(authUser) && (canUseAltLeaders(authUser) || refs >= 1);
+  const goldOk = refs >= 5;
+  const link = authUser ? inviteLink(authUser.username) : '';
+  const canShare = Boolean(authUser) && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const copy = async () => { if (await copyText(link)) { setCopied(true); setTimeout(() => setCopied(false), 1800); } };
+  const share = () => { navigator.share({ title: 'Naruto TCG Online', text: 'Come play Naruto TCG Online with me! Sign up with my invite link:', url: link }).catch(() => { /* cancelled */ }); };
+  return (
+    <div className="scrim ref-prev-scrim" onClick={() => onClose(false)}>
+      <div className="inspector ref-prev inv-remind" role="dialog" aria-modal="true" aria-label="Invite Rewards" onClick={(e) => e.stopPropagation()}>
+        <h3 className="ref-prev-title">Invite Friends, Unlock Exclusive Leaders</h3>
+        <p className="inv-remind-sub">{authUser ? 'Share your invite link. Every friend who signs up counts toward your referral rewards.' : 'Sign in or create a free account to get your invite link and start earning referral rewards.'}</p>
+        <div className="inv-remind-rows">
+          <div className={'inv-remind-row' + (altOk ? ' ok' : '')}>
+            <span className="inv-remind-badge">1 Referral</span>
+            <div className="inv-remind-txt"><b>Alt Art Leaders</b><small>Naruto &amp; Sasuke</small></div>
+            <span className="inv-remind-prog">{altOk ? <><CheckIcon /> Unlocked</> : Math.min(refs, 1) + ' / 1'}</span>
+          </div>
+          <div className={'inv-remind-row' + (goldOk ? ' ok' : '')}>
+            <span className="inv-remind-badge gold">5 Referrals</span>
+            <div className="inv-remind-txt"><b>Gold Holo Leaders</b><small>24k Gold Naruto &amp; Sasuke</small>
+              <span className="win-reward-bar inv-remind-bar"><i style={{ width: Math.min(refs, 5) * 20 + '%' }} /></span>
+            </div>
+            <span className="inv-remind-prog">{goldOk ? <><CheckIcon /> Unlocked</> : Math.min(refs, 5) + ' / 5'}</span>
+          </div>
+        </div>
+        {authUser ? (
+          <button type="button" className="btn primary inv-remind-copy" onClick={copy}>{copied ? 'Copied!' : 'Copy Invite Link'}</button>
+        ) : (
+          <button type="button" className="btn primary inv-remind-copy" onClick={onSignIn}>Sign In / Create Account</button>
+        )}
+        {authUser && canShare && <button type="button" className="btn ghost" onClick={share}><ShareIcon /> Share Invite</button>}
+        <button type="button" className="btn ghost" onClick={() => onClose(false)}>{manual ? 'Close' : 'Maybe Later'}</button>
+        {!manual && <button type="button" className="inv-remind-optout" onClick={() => onClose(true)}>Don’t remind me again</button>}
+      </div>
+    </div>
+  );
+}
+
 function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authUser: AuthUser | null; cardId?: string; firstLogin?: boolean; onClose: () => void }) {
   const [pick, setPick] = useState(cardId ?? 'ST01-001-GOLD');
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
@@ -1492,16 +1589,16 @@ type NewsTab = 'all' | 'events' | 'news';
 const newsDate = (iso: string | null | undefined) => { const d = iso ? new Date(iso) : null; return d && !Number.isNaN(d.getTime()) ? (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() : ''; };
 
 /** Centered News & Announcements pop-up: All / Events / News tabs with framed text-only entry cards (no pictures). */
-function NewsModal({ news, winLive, events, onOpenWin, onOpenEvent, onClose }: {
+function NewsModal({ news, winLive, events, onOpenWin, onOpenEvent, onOpenInvite, onClose }: {
   news: NewsAnnouncement | null | undefined; winLive: boolean; events: GameEvent[];
-  onOpenWin: () => void; onOpenEvent: (ev: GameEvent) => void; onClose: () => void;
+  onOpenWin: () => void; onOpenEvent: (ev: GameEvent) => void; onOpenInvite: () => void; onClose: () => void;
 }) {
   const [tab, setTab] = useState<NewsTab>('all');
   const [openNews, setOpenNews] = useState(false);
-  const eventCount = (winLive ? 1 : 0) + events.length;
+  const eventCount = (winLive ? 1 : 0) + events.length + 1; // + ongoing Invite Rewards
   const showEvents = tab !== 'news';
   const showNews = tab !== 'events' && Boolean(news);
-  const empty = !(showEvents && eventCount) && !showNews;
+  const empty = false;
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
       <div className="hm-sheet news-hub" role="dialog" aria-modal="true" aria-label="News & Announcements" onClick={(e) => e.stopPropagation()}>
@@ -1529,6 +1626,13 @@ function NewsModal({ news, winLive, events, onOpenWin, onOpenEvent, onClose }: {
               <span className="nh-foot"><small>{ev.endsAt ? 'LIVE · Ends ' + newsDate(ev.endsAt) : 'LIVE NOW'}</small><em>View Event ›</em></span>
             </button>
           ))}
+          {showEvents && (
+            <button type="button" className="nh-card live" onClick={onOpenInvite}>
+              <span className="nh-top"><span className="nh-badge ev">EVENT</span><b>Invite Friends — Unlock Alt Art &amp; Gold Leaders</b></span>
+              <span className="nh-body">Refer 1 friend for Alt Art Leaders and 5 friends for 24k Gold Holo Leaders.</span>
+              <span className="nh-foot"><small>ONGOING</small><em>View Rewards ›</em></span>
+            </button>
+          )}
           {showNews && news && (
             <button type="button" className="nh-card" aria-expanded={openNews} onClick={() => setOpenNews((o) => !o)}>
               <span className="nh-top"><span className="nh-badge">{news.tag || 'NEWS'}</span><b>{news.title}</b></span>

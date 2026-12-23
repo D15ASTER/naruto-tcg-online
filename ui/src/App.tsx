@@ -288,6 +288,10 @@ export function App() {
     return chrome ? { chromeOverride: chrome } : {};
   };
   const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
+  // Flag a finished duel so the Home Invite Rewards reminder can use its "after a duel" cadence.
+  useEffect(() => {
+    if (screen === 'duel' && s.winner) { try { sessionStorage.setItem('ntcgo_invite_after_duel', '1'); } catch { /* ignore */ } }
+  }, [screen, s.winner]);
   useEffect(() => {
     document.documentElement.classList.toggle('duel-lock', screen === 'duel');
     document.body.classList.toggle('duel-lock', screen === 'duel');
