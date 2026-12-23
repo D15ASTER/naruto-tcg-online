@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { WinRewardModal } from './WinRewardModal';
 import { AdminEventsManager } from './AdminEventsManager';
+import { ProfanityPanel, UserManageModal } from './AdminModeration';
 const AdminPromoStudio = lazy(() => import('./AdminPromoStudio').then((m) => ({ default: m.AdminPromoStudio })));
 import { UNRELEASED_CARDS } from '../lib/art';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -14,7 +15,7 @@ import { CutInEditor } from './CutInEditor';
 import { AltArtRegistrar } from './AltArtRegistrar';
 import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity';
 
 interface AdminBugReport {
   id: string;
@@ -96,6 +97,8 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
   // Users
   const [userQuery, setUserQuery] = useState('');
   const [users, setUsers] = useState<AuthUser[]>([]);
+  const [userFilter, setUserFilter] = useState<'all' | 'newest' | 'banned' | 'flagged'>('all');
+  const [manageUser, setManageUser] = useState<string | null>(null);
   // Matches & Leaderboard
   const [matches, setMatches] = useState<AdminMatch[]>([]);
   const [leaders, setLeaders] = useState<LeaderboardRow[]>([]);
@@ -150,11 +153,11 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
   const loadUsers = useCallback(async (q = '') => {
     setBusy(true); setErr(null);
     try {
-      const data = await apiFetch<{ users: AuthUser[] }>('/api/admin/users?limit=50&q=' + encodeURIComponent(q));
+      const data = await apiFetch<{ users: AuthUser[] }>('/api/admin/users?limit=' + (userFilter === 'flagged' ? 100 : 50) + '&filter=' + userFilter + '&q=' + encodeURIComponent(q));
       setUsers(data.users ?? []);
     } catch (e) { setErr(e instanceof Error ? e.message : 'Failed to load users'); }
     finally { setBusy(false); }
-  }, []);
+  }, [userFilter]);
 
   const loadMatches = useCallback(async () => {
     setBusy(true); setErr(null);
@@ -408,7 +411,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
   const GROUPS: readonly [string, readonly [Tab, string, typeof ShieldIcon][]][] = [
     ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['devskins', 'Dev Skins', SparklesIcon], ['cutin', 'Cut-In', FrameIcon], ['altart', 'Register Alt Art', LayersIcon], ['cards', 'Custom Cards', ScrollIcon]]],
-    ['Management', [['overview', 'Overview', ShieldIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['users', 'Users', UserIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
+    ['Management', [['overview', 'Overview', ShieldIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
   ];
   const sectionName = GROUPS.flatMap(([, items]) => items).find(([k]) => k === tab)?.[1];
 
@@ -451,6 +454,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
             ))}
           </div>
         )}
+        {manageUser && <UserManageModal userId={manageUser} isSelf={manageUser === currentUser.id} onClose={() => setManageUser(null)} onChanged={() => { if (tab === 'users') void loadUsers(userQuery); }} flash={flash} />}
         {rewardPreview && createPortal(<WinRewardModal authUser={currentUser} preview onClose={() => setRewardPreview(false)} />, document.body)}
 
 
@@ -509,6 +513,11 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                 <input className="pvp-input" type="search" value={userQuery} onChange={(e) => setUserQuery(e.target.value)} placeholder="Search username or email…" />
                 <button type="submit" className="hm-chip on" disabled={busy}>Search</button>
               </form>
+              <div className="hm-chips adm-user-filters">
+                {(['all', 'newest', 'banned', 'flagged'] as const).map((f) => (
+                  <button key={f} type="button" className={'hm-chip' + (userFilter === f ? ' on' : '')} onClick={() => setUserFilter(f)}>{f[0].toUpperCase() + f.slice(1)}</button>
+                ))}
+              </div>
               <div className="adm-list">
                 {users.map((u) => (
                   <div key={u.id} className={'adm-row' + (u.banned ? ' banned' : '')}>
@@ -537,6 +546,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                       >
                         {u.banned ? 'Unban' : 'Ban'}
                       </button>
+                      <button type="button" className="hm-chip" onClick={() => setManageUser(u.id)}>Manage</button>
                     </div>
                   </div>
                 ))}
@@ -544,6 +554,8 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
               </div>
             </section>
           )}
+
+          {tab === 'profanity' && <ProfanityPanel currentUserId={currentUser.id} flash={flash} fail={failMsg} onManage={(id) => setManageUser(id)} />}
 
           {tab === 'matches' && (
             <section className="adm-sec">

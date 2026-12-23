@@ -1,6 +1,7 @@
 // Public site config/assets hydration, match persistence, and Admin Portal API (/api/admin/*).
-import { authenticateRequest, computeEloDelta, ensureWinRewardColumns, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
+import { authenticateRequest, computeEloDelta, ensureWinRewardColumns, loadProfanityRules, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
 import { handleAdminEvents } from './events';
+import { BUILT_IN_BLOCKED_COUNT, isUsernameBlocked, type ProfanityRules } from './profanity';
 import type { CfD1Database, Env } from './cf-types';
 import type { Format } from '../../engine/types';
 import { getCard } from '../../data/cards';
@@ -526,41 +527,29 @@ export async function handleAdminRequest(
     };
   }
 
-  // GET /api/admin/users?q=&limit=50
+  // GET /api/admin/users?q=&limit=50&filter=all|newest|banned|flagged
   if (method === 'GET' && pathname === '/api/admin/users') {
     const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+    const filter = url.searchParams.get('filter') ?? 'all';
     const limitRaw = Number.parseInt(url.searchParams.get('limit') ?? '50', 10);
     const limit = Math.min(100, Math.max(1, Number.isFinite(limitRaw) ? limitRaw : 50));
-
-    let res;
-    if (q) {
-      const like = `%${q}%`;
-      res = await env.DB.prepare(
-        `SELECT id, username, username_lower, email, email_lower, password_hash,
-                role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at
-         FROM users
-         WHERE username_lower LIKE ? OR (email_lower IS NOT NULL AND email_lower LIKE ?)
-         ORDER BY created_at DESC
-         LIMIT ?`,
-      )
-        .bind(like, like, limit)
-        .all<UserRow>();
-    } else {
-      res = await env.DB.prepare(
-        `SELECT id, username, username_lower, email, email_lower, password_hash,
-                role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at
-         FROM users
-         ORDER BY created_at DESC
-         LIMIT ?`,
-      )
-        .bind(limit)
-        .all<UserRow>();
+    const cols = `id, username, username_lower, email, email_lower, password_hash,
+                role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at,
+                referral_count, alt_leaders_unlocked, username_changes, red_wins, blue_wins`;
+    const where: string[] = [];
+    const binds: (string | number)[] = [];
+    if (q) { where.push('(username_lower LIKE ? OR (email_lower IS NOT NULL AND email_lower LIKE ?))'); binds.push(`%${q}%`, `%${q}%`); }
+    if (filter === 'banned') where.push('banned = 1');
+    // flagged scans every match (no LIMIT) so older flagged accounts aren't hidden.
+    const res = await env.DB.prepare(
+      `SELECT ${cols} FROM users ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC${filter === 'flagged' ? '' : ' LIMIT ?'}`,
+    ).bind(...binds, ...(filter === 'flagged' ? [] : [limit])).all<UserRow>();
+    let rows = res.results ?? [];
+    if (filter === 'flagged') {
+      const rules = await loadProfanityRules(env.DB);
+      rows = rows.filter((u) => isUsernameBlocked(u.username, { allowReserved: u.role === 'admin' }, rules));
     }
-
-    return {
-      status: 200,
-      body: { users: (res.results ?? []).map(toPublicUser) },
-    };
+    return { status: 200, body: { users: rows.map(toPublicUser) } };
   }
 
   // POST /api/admin/users/:id/role
@@ -602,6 +591,175 @@ export async function handleAdminRequest(
       await env.DB.prepare('UPDATE users SET banned = 0, ban_reason = NULL WHERE id = ?').bind(userId).run();
     }
     return { status: 200, body: { ok: true, id: userId, banned, reason } };
+  }
+
+  // ---- Moderation: live profanity rules, account cleanup, rename/unlocks, referral & win audit ----
+  const jsonBody = async (): Promise<Record<string, unknown> | null> => {
+    try { const v = (await request.json()) as unknown; return v && typeof v === 'object' ? (v as Record<string, unknown>) : null; }
+    catch { return null; }
+  };
+  const saveProfanity = (rules: ProfanityRules) =>
+    env.DB.prepare('INSERT INTO site_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .bind('profanity_config', JSON.stringify(rules), Date.now()).run();
+  const flaggedUsers = async () => {
+    const rules = await loadProfanityRules(env.DB);
+    const res = await env.DB.prepare('SELECT id, username, role, banned, created_at FROM users ORDER BY created_at DESC').all<UserRow>();
+    return (res.results ?? [])
+      .filter((u) => isUsernameBlocked(u.username, { allowReserved: u.role === 'admin' }, rules))
+      .map((u) => ({ id: u.id, username: u.username, reason: 'Matches the blocked-word filter', banned: u.banned === 1, created_at: u.created_at }));
+  };
+
+  if (pathname === '/api/admin/profanity' && (method === 'GET' || method === 'PUT')) {
+    if (method === 'GET') {
+      return { status: 200, body: { ...(await loadProfanityRules(env.DB)), builtInCount: BUILT_IN_BLOCKED_COUNT } };
+    }
+    const p = await jsonBody();
+    if (!p || !Array.isArray(p.extraBlocked) || !Array.isArray(p.extraAllowed)) {
+      return { status: 400, body: { error: 'extraBlocked and extraAllowed must be arrays' } };
+    }
+    const clean = (a: unknown[]): string[] | null => {
+      const out = new Set<string>();
+      for (const w of a) {
+        if (typeof w !== 'string') return null;
+        const t = w.trim().toLowerCase();
+        if (!t) continue;
+        if (t.length > 30 || !/^[a-z0-9_\- ]+$/.test(t)) return null;
+        out.add(t);
+      }
+      return out.size > 500 ? null : [...out];
+    };
+    const extraBlocked = clean(p.extraBlocked);
+    const extraAllowed = clean(p.extraAllowed);
+    if (!extraBlocked || !extraAllowed) return { status: 400, body: { error: 'Words must be 1-30 characters (letters, numbers, _ or -), max 500 per list' } };
+    const rules = { extraBlocked, extraAllowed };
+    await saveProfanity(rules);
+    return { status: 200, body: { ...rules, builtInCount: BUILT_IN_BLOCKED_COUNT } };
+  }
+
+  if (method === 'GET' && pathname === '/api/admin/profanity/scan') {
+    return { status: 200, body: { flagged: await flaggedUsers() } };
+  }
+
+  const userAct = pathname.match(/^\/api\/admin\/users\/([^/]+)\/(rename|unlocks|audit|adjust)$/);
+  const userDel = method === 'DELETE' ? pathname.match(/^\/api\/admin\/users\/([^/]+)$/) : null;
+  if (userAct || userDel) {
+    const userId = decodeURIComponent((userAct ?? userDel)![1]);
+    const target = await env.DB.prepare(
+      `SELECT id, username, username_lower, role, banned, wins, losses, created_at, referred_by, referral_count, alt_leaders_unlocked, username_changes, red_wins, blue_wins
+       FROM users WHERE id = ?`,
+    ).bind(userId).first<UserRow & { referred_by: string | null }>();
+    if (!target) return { status: 404, body: { error: 'User not found' } };
+    const action = userAct ? userAct[2] : 'delete';
+    const recount = (referrerId: string) =>
+      env.DB.prepare('UPDATE users SET referral_count = (SELECT COUNT(*) FROM users WHERE referred_by = ?) WHERE id = ?').bind(referrerId, referrerId);
+
+    if (action === 'delete') {
+      if (userId === admin.id) return { status: 400, body: { error: 'Cannot delete your own account' } };
+      if (target.role === 'admin') return { status: 400, body: { error: 'Admin accounts cannot be deleted' } };
+      const stmts = [
+        env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+        env.DB.prepare('UPDATE users SET referred_by = NULL WHERE referred_by = ?').bind(userId),
+        env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
+      ];
+      if (target.referred_by) stmts.push(recount(target.referred_by));
+      await env.DB.batch(stmts);
+      return { status: 200, body: { ok: true, id: userId } };
+    }
+
+    if (action === 'audit' && method === 'GET') {
+      const referrer = target.referred_by
+        ? await env.DB.prepare('SELECT id, username FROM users WHERE id = ?').bind(target.referred_by).first<{ id: string; username: string }>()
+        : null;
+      const refs = await env.DB.prepare('SELECT id, username, created_at, wins, losses, banned FROM users WHERE referred_by = ? ORDER BY created_at DESC')
+        .bind(userId).all<{ id: string; username: string; created_at: number; wins: number; losses: number; banned: number }>();
+      return {
+        status: 200,
+        body: {
+          user: {
+            id: target.id, username: target.username, role: target.role, banned: target.banned === 1,
+            wins: target.wins, losses: target.losses,
+            referralCount: target.referral_count ?? 0,
+            altLeadersUnlocked: target.alt_leaders_unlocked === 1 || target.role === 'admin',
+            usernameChanges: Number(target.username_changes ?? 0),
+            redWins: Number(target.red_wins ?? 0), blueWins: Number(target.blue_wins ?? 0),
+          },
+          referrer: referrer ?? null,
+          referred: (refs.results ?? []).map((r) => ({ ...r, banned: r.banned === 1 })),
+        },
+      };
+    }
+
+    const p = await jsonBody();
+    if (!p) return { status: 400, body: { error: 'Invalid JSON' } };
+
+    if (action === 'rename' && method === 'POST') {
+      const stmts = [];
+      let username = target.username;
+      if (p.username !== undefined && p.username !== null && String(p.username).trim() !== '') {
+        if (typeof p.username !== 'string' || !/^[a-zA-Z0-9_-]{3,18}$/.test(p.username.trim())) {
+          return { status: 400, body: { error: 'Username must be 3-18 characters (letters, numbers, _ or -)' } };
+        }
+        username = p.username.trim();
+        const taken = await env.DB.prepare('SELECT id FROM users WHERE (username_lower = ? OR LOWER(username) = ?) AND id != ? LIMIT 1')
+          .bind(username.toLowerCase(), username.toLowerCase(), userId).first<{ id: string }>();
+        if (taken) return { status: 409, body: { error: 'That username is already taken' } };
+        stmts.push(
+          env.DB.prepare('UPDATE users SET username = ?, username_lower = ? WHERE id = ?').bind(username, username.toLowerCase(), userId),
+          env.DB.prepare('UPDATE matches SET p1_name = ? WHERE p1_user_id = ?').bind(username, userId),
+          env.DB.prepare('UPDATE matches SET p2_name = ? WHERE p2_user_id = ?').bind(username, userId),
+        );
+      }
+      if (p.resetCooldown === true) stmts.push(env.DB.prepare('UPDATE users SET username_changes = 0 WHERE id = ?').bind(userId));
+      if (!stmts.length) return { status: 400, body: { error: 'Provide a username or resetCooldown' } };
+      await env.DB.batch(stmts);
+      return { status: 200, body: { ok: true, id: userId, username } };
+    }
+
+    const nonNeg = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1_000_000;
+
+    if (action === 'unlocks' && method === 'POST') {
+      const sets: string[] = [];
+      const vals: number[] = [];
+      // Gold Holo Leaders and event rewards are derived from referral_count / wins / red_wins / blue_wins, so grants set those counters to the goal.
+      const fields: [string, string, number | null][] = [
+        ['altLeadersUnlocked', 'alt_leaders_unlocked', null],
+        ['goldHolo', 'referral_count', 5],
+        ['customNaruto', 'red_wins', 5],
+        ['customSasuke', 'blue_wins', 5],
+      ];
+      for (const [key, col, goal] of fields) {
+        if (p[key] === undefined) continue;
+        if (typeof p[key] !== 'boolean') return { status: 400, body: { error: key + ' must be true or false' } };
+        if (goal === null) { sets.push(`${col} = ?`); vals.push(p[key] ? 1 : 0); }
+        else if (p[key]) { sets.push(`${col} = MAX(COALESCE(${col}, 0), ${goal})`); }
+        else { sets.push(`${col} = MIN(COALESCE(${col}, 0), ${goal - 1})`); }
+      }
+      if (!sets.length) return { status: 400, body: { error: 'Nothing to update' } };
+      await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, userId).run();
+      return { status: 200, body: { ok: true, id: userId } };
+    }
+
+    if (action === 'adjust' && method === 'POST') {
+      const stmts = [];
+      if (typeof p.revokeReferredUserId === 'string' && p.revokeReferredUserId) {
+        const child = await env.DB.prepare('SELECT id FROM users WHERE id = ? AND referred_by = ?').bind(p.revokeReferredUserId, userId).first<{ id: string }>();
+        if (!child) return { status: 404, body: { error: 'That account was not referred by this user' } };
+        stmts.push(env.DB.prepare('UPDATE users SET referred_by = NULL WHERE id = ?').bind(child.id), recount(userId));
+      }
+      const sets: string[] = [];
+      const vals: number[] = [];
+      for (const [key, col] of [['wins', 'wins'], ['losses', 'losses'], ['referralCount', 'referral_count']] as const) {
+        if (p[key] === undefined) continue;
+        if (!nonNeg(p[key])) return { status: 400, body: { error: key + ' must be a non-negative whole number' } };
+        sets.push(`${col} = ?`); vals.push(p[key] as number);
+      }
+      if (sets.length) stmts.push(env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, userId));
+      if (!stmts.length) return { status: 400, body: { error: 'Nothing to adjust' } };
+      await env.DB.batch(stmts);
+      const fresh = await env.DB.prepare('SELECT wins, losses, referral_count FROM users WHERE id = ?').bind(userId).first<{ wins: number; losses: number; referral_count: number }>();
+      return { status: 200, body: { ok: true, id: userId, wins: fresh?.wins, losses: fresh?.losses, referralCount: fresh?.referral_count ?? 0 } };
+    }
+    return { status: 405, body: { error: 'Method not allowed' } };
   }
 
   // GET /api/admin/matches?limit=50

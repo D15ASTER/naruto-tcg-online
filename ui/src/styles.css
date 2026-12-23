@@ -2013,3 +2013,16 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
   .app.duel .cta-bar .btn { font-size: 14px; }
   .app.duel .duel-foot { height: calc(var(--foot-h) + 6px); padding-bottom: 4px; }
 }
+
+/* Admin moderation: Profanity tab + centered Manage User pop-up */
+.adm-user-filters { margin: 8px 0; }
+.adm-mod-words { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.adm-mod-words h4, .adm-manage h4 { margin: 6px 0 0; font: 700 12px/1.2 'Poppins', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #e86a0c; }
+.adm-word-chip { min-height: 32px; font-size: 12.5px; }
+.adm-manage-backdrop { position: fixed; inset: 0; z-index: 10010; display: grid; place-items: center; padding: 16px; background: rgba(3,6,12,.72); backdrop-filter: blur(6px); }
+.adm-manage { width: min(440px, 100%); max-height: min(86dvh, 760px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid rgba(232,106,12,.35); background: #0a0f1c; color: var(--surface-textPrimary); font-family: 'Poppins', sans-serif; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.adm-manage .pvp-input { min-width: 0; }
+.adm-manage-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.adm-manage-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.adm-manage-nums label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--surface-textSecondary); }
+.adm-manage-nums .pvp-input { width: 100%; }

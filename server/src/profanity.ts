@@ -70,10 +70,25 @@ function collapseAllRepeats(s: string): string {
   return s.replace(/(.)\1+/g, '$1');
 }
 
-export function isUsernameBlocked(username: string, opts?: { allowReserved?: boolean }): boolean {
+/** Live admin-managed rules from site_config 'profanity_config' (Admin Portal > Profanity). */
+export interface ProfanityRules {
+  extraBlocked: string[];
+  extraAllowed: string[];
+}
+
+const normRule = (w: string) => decodeLeet(w.trim().toLowerCase()).replace(/[^a-z]/g, '');
+
+export function isUsernameBlocked(
+  username: string,
+  opts?: { allowReserved?: boolean },
+  customRules?: ProfanityRules,
+): boolean {
   const lower = username.trim().toLowerCase();
   if (!lower) return true;
-  if (ALLOWLIST.has(lower)) return false;
+  const extraAllowed = (customRules?.extraAllowed ?? []).map((w) => w.trim().toLowerCase()).filter(Boolean);
+  if (ALLOWLIST.has(lower) || extraAllowed.includes(lower)) return false;
+  const allow = new Set([...ALLOWLIST, ...extraAllowed.map(normRule).filter((w) => w.length >= 3)]);
+  const extraBlocked = (customRules?.extraBlocked ?? []).map(normRule).filter(Boolean);
 
   const decoded = decodeLeet(lower);
   const compact = decoded.replace(/[^a-z]/g, '');
@@ -82,13 +97,13 @@ export function isUsernameBlocked(username: string, opts?: { allowReserved?: boo
 
   // Strip allowlisted whole words before substring scanning so e.g. "DarkAssassin" or "Killua99" passes.
   let scrubbed = compact;
-  for (const ok of ALLOWLIST) {
+  for (const ok of allow) {
     if (ok.length >= 4 && scrubbed.includes(ok)) scrubbed = scrubbed.split(ok).join('');
   }
   const scrubbedOnce = collapseRepeats(scrubbed);
   const scrubbedMin = collapseAllRepeats(scrubbed);
 
-  for (const bad of SUBSTRING_BLOCKED) {
+  for (const bad of [...SUBSTRING_BLOCKED, ...extraBlocked.filter((w) => w.length > 3)]) {
     if (
       scrubbed.includes(bad) ||
       scrubbedOnce.includes(bad) ||
@@ -112,7 +127,7 @@ export function isUsernameBlocked(username: string, opts?: { allowReserved?: boo
   ]);
 
   for (const tok of allTokens) {
-    if (ALLOWLIST.has(tok)) continue;
+    if (allow.has(tok)) continue;
     if (TOKEN_BLOCKED.has(tok)) return true;
     if (!opts?.allowReserved && RESERVED_TOKENS.has(tok)) return true;
   }
@@ -124,5 +139,13 @@ export function isUsernameBlocked(username: string, opts?: { allowReserved?: boo
     }
   }
 
+  // Short custom blocked words (<= 3 letters) only match whole tokens, like TOKEN_BLOCKED.
+  for (const bad of extraBlocked) {
+    if (bad.length <= 3 && allTokens.has(bad) && !allow.has(bad)) return true;
+  }
+
   return false;
 }
+
+export const BUILT_IN_BLOCKED_COUNT = SUBSTRING_BLOCKED.length + TOKEN_BLOCKED.size + RESERVED_TOKENS.size;
+
