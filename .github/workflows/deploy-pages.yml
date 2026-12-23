@@ -4,9 +4,11 @@ on:
   push:
     branches: ["main", "master"]
   workflow_dispatch:
-  # Runs the workflow file from main, so deploys stay on the main-only github-pages environment.
-  pull_request_target:
-    types: [opened, synchronize, reopened, closed]
+  # Runs on main after PR Preview Trigger finishes, so deploys stay on the
+  # main-only github-pages environment without needing pull_request_target.
+  workflow_run:
+    workflows: ["PR Preview Trigger"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -83,12 +85,16 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
       - name: Comment preview link on PR
-        if: github.event_name == 'pull_request_target' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          set -euo pipefail
+          PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head "$HEAD_BRANCH" --limit 1 \
+            --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number' || true)
+          [ -z "$PR" ] && exit 0
           url="https://narutotcgonline.com/pr-preview/pr-$PR/"
           code=000
           for i in 1 2 3 4 5 6; do
@@ -97,9 +103,9 @@ jobs:
             sleep 10
           done
           if [ "$code" = "200" ]; then
-            body=$(printf '<!-- pr-preview -->\nLive preview for [%s](%s). Commit: %s' "$PR" "$url" "$SHA")
+            body=$(printf '<!-- pr-preview -->\nLive preview for PR #%s: %s\nCommit: `%s`' "$PR" "$url" "$HEAD_SHA")
           else
-            body=$(printf '<!-- pr-preview -->\nPreview build for PR %s did not publish (HTTP %s). See the workflow run.' "$PR" "$code")
+            body=$(printf '<!-- pr-preview -->\nPreview build for PR #%s did not publish (HTTP %s). See the workflow run.' "$PR" "$code")
           fi
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq '.[] | select(.body | startswith("<!-- pr-preview -->")) | .id' | head -n1)
