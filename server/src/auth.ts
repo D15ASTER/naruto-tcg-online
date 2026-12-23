@@ -1,3 +1,4 @@
+import { isUsernameBlocked } from './profanity';
 // Player authentication, password hashing (Web Crypto PBKDF2-SHA256), and session management.
 import type { CfD1Database, Env } from './cf-types';
 
@@ -140,11 +141,14 @@ export async function hashToken(token: string): Promise<string> {
   return bytesToHex(new Uint8Array(digest));
 }
 
-export function validateUsername(raw: unknown): { ok: true; value: string } | { ok: false; error: string } {
+export function validateUsername(raw: unknown, opts?: { allowReserved?: boolean }): { ok: true; value: string } | { ok: false; error: string } {
   if (typeof raw !== 'string') return { ok: false, error: 'Username is required' };
   const trimmed = raw.trim();
   if (!USERNAME_RE.test(trimmed)) {
     return { ok: false, error: 'Username must be 3-18 characters (letters, numbers, _ or -)' };
+  }
+  if (isUsernameBlocked(trimmed, opts)) {
+    return { ok: false, error: 'That username is not allowed. Please choose another.' };
   }
   return { ok: true, value: trimmed };
 }
@@ -486,7 +490,7 @@ export async function handleChangeUsername(
     return { status: 400, body: { error: 'Invalid JSON body' } };
   }
 
-  const uCheck = validateUsername(payload?.username);
+  const uCheck = validateUsername(payload?.username, { allowReserved: auth.user.role === 'admin' });
   if (!uCheck.ok) return { status: 400, body: { error: uCheck.error } };
   const username = uCheck.value;
   const usernameLower = username.toLowerCase();
