@@ -817,26 +817,23 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
 
   const copyEmbossStyle = () => {
     if (!embossUrl) return;
-    const gen = embossGenRef.current;
-    const label = (sel?.label ?? '') + ' · ' + (gen ? EMBOSS_STYLES.find(([v]) => v === embossOpts.style)?.[1] ?? embossOpts.style : 'Uploaded plate') + (embossFlip ? ' · Flipped' : '');
-    const clip: StyleClip = { opts: gen ? { ...embossOpts, flip: undefined } : null, flip: embossFlip, plate: gen ? null : embossUrl, label };
+    const styleName = EMBOSS_STYLES.find(([v]) => v === embossOpts.style)?.[1] ?? embossOpts.style;
+    const label = (sel?.label ?? '') + ' · ' + styleName + (embossFlip ? ' · Flipped' : '');
+    // Always copy only the emboss style parameters (never a raw masked PNG from another card) so Paste adapts cleanly to the target card's own cutout mask.
+    const clip: StyleClip = { opts: { ...embossOpts, flip: undefined }, flip: embossFlip, plate: null, label };
     setStyleClip(clip);
     try { sessionStorage.setItem(STYLE_CLIP_KEY, JSON.stringify(clip)); } catch { /* ignore */ }
-    setMsg({ ok: true, text: 'Copied!' });
+    setMsg({ ok: true, text: 'Style copied!' });
   };
   const pasteEmbossStyle = async () => {
-    if (!styleClip) return;
+    if (!styleClip?.opts) {
+      setMsg({ ok: false, text: 'Tap Copy Style again on the source card first.' });
+      return;
+    }
     setEmbossFlip(styleClip.flip);
     setCustomPlace(false); setPlacePin(null);
-    if (styleClip.opts) { runEmboss({ ...styleClip.opts }, styleClip.flip); setMsg({ ok: true, text: 'Style pasted. Save Emboss to keep it.' }); return; }
-    if (!styleClip.plate) return;
-    try {
-      // Uploaded plate: paste pixels 1:1; mirror if the target card's flip state differs.
-      embossGenRef.current = false;
-      setEmbossUrl(styleClip.plate);
-      setEmbossDirty(true); setPreview(true);
-      setMsg({ ok: true, text: 'Style pasted. Save Emboss to keep it.' });
-    } catch { /* ignore */ }
+    runEmboss({ ...styleClip.opts }, styleClip.flip);
+    setMsg({ ok: true, text: 'Style pasted to this card’s mask. Save Emboss to keep it.' });
   };
 
   const runEmboss = (next: EmbossOptions, flip = embossFlip) => {
