@@ -344,7 +344,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             : <DeckBuilder decks={DECKS} cosmetics={cosmetics} onEditCover={setCoverFor} onEdit={setEditing}
                 onDuplicate={(d) => setEditing({ ...d, key: newDeckKey(), name: d.name + ' Copy', counts: { ...d.counts }, chakraIds: [...d.chakraIds] })} onNew={() => setEditing({ key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001', summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {} })}
                 onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }} />)}
-          {view === 'gallery' && <Gallery isAdmin={authUser?.role === 'admin'} onInspect={(card, art) => setInspect({ card, art })} />}
+          {view === 'gallery' && <Gallery authUser={authUser} liveEvents={liveEvents} isAdmin={authUser?.role === 'admin'} onInspect={(card, art) => setInspect({ card, art })} />}
           {view === 'rules' && <Rules onTutorial={() => onStart({ ...setup, you: 'teamTen', ai: 'theTaka', aiDifficulty: 'casual', turnOrder: 'first', ruleset: 'gencon26', tutorial: true })} />}
         </div>
       </>}
@@ -1042,7 +1042,31 @@ const GALLERY_SECTIONS: readonly (readonly [string, string])[] = [
   ['chakra', 'Chakra'],
   ['summon', 'Summon Cards'],
 ];
-function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: CardData, art: string) => void }) {
+function Gallery({ authUser, liveEvents, isAdmin, onInspect }: { authUser: AuthUser | null; liveEvents: GameEvent[]; isAdmin: boolean; onInspect: (c: CardData, art: string) => void }) {
+  const [refPreview, setRefPreview] = useState<string | null>(null);
+  const [winPreview, setWinPreview] = useState<WinRewardId | null>(null);
+  const [eventPreview, setEventPreview] = useState<GameEvent | null>(null);
+  const rewardsLive = getSiteData().config.win_rewards_live === true;
+  const altLeadersOk = canUseAltLeaders(authUser);
+  const goldLeadersOk = canUseGoldLeaders(authUser);
+  const customNarutoOk = isAdmin || (rewardsLive && canUseCustomNaruto(authUser));
+  const customSasukeOk = isAdmin || (rewardsLive && canUseCustomSasuke(authUser));
+  const eventLocks = getLockedEventRewards(liveEvents, authUser);
+  const lockInfo = (art: string): { kind: 'ref' | 'win' | 'event'; badge: string; event?: GameEvent } | null => {
+    if (isAdmin) return null;
+    if (WIN_REWARD_LEADER_SKINS.has(art)) {
+      const ok = art === 'ST02-001-CUSTOM' ? customSasukeOk : customNarutoOk;
+      if (!ok) {
+        const w = Math.min((art === 'ST02-001-CUSTOM' ? authUser?.blueWins : authUser?.redWins) ?? 0, 5);
+        return { kind: 'win', badge: w + '/5 ' + (art === 'ST02-001-CUSTOM' ? 'Blue' : 'Red') + ' Wins' };
+      }
+    }
+    if (!goldLeadersOk && isGoldHoloId(art)) return { kind: 'ref', badge: '5 Refs' };
+    if (!altLeadersOk && ALT_LEADER_SKINS.includes(art)) return { kind: 'ref', badge: '1 Ref' };
+    const ev = eventLocks.get(rewardKey('leader_skin', art)) ?? eventLocks.get(rewardKey('cover', art));
+    if (ev) return { kind: 'event', badge: 'Locked', event: ev.event };
+    return null;
+  };
   const customCards = useCustomCards();
   const [type, setType] = useState<(typeof TYPES)[number][0] | 'unreleased' | 'custom'>('all');
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
@@ -1072,7 +1096,7 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
   }) : GALLERY;
   const rawList = activeType === 'unreleased'
     ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter((e) => (color === 'all' || e.base.color === color) && matchesQuery(e))
-    : [...gallery, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || (!isDevOnlySkin(e.art) && !CUSTOM_ALT_LEADER_SKINS.has(e.art))) &&
+    : [...gallery, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || (!isDevOnlySkin(e.art) && (!CUSTOM_ALT_LEADER_SKINS.has(e.art) || (rewardsLive && WIN_REWARD_LEADER_SKINS.has(e.art))))) &&
       (color === 'all' || e.base.color === color) &&
       (activeType === 'all' || (activeType === 'custom' ? CUSTOM_ALT_LEADER_SKINS.has(e.art) : activeType === 'ex' ? e.base.type === 'ex_character' : e.base.type === activeType)) &&
       matchesQuery(e));
@@ -1094,9 +1118,20 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
     const shownArt = isJf ? rulesetArtId(base.id, 'jumpfesta27') : art;
     const tier = art !== base.id ? chaseTier(art) : null;
     const holo = tier;
+    const lk = lockInfo(shownArt);
+    const onTap = () => {
+      if (lk) {
+        if (lk.kind === 'win') setWinPreview(shownArt as WinRewardId);
+        else if (lk.kind === 'event' && lk.event) setEventPreview(lk.event);
+        else setRefPreview(shownArt);
+        return;
+      }
+      onInspect(shownCard, shownArt);
+    };
     return (
-      <button type="button" key={key} className={'card ' + (isFoil(shownCard) ? 'foil' : '') + (holo ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => onInspect(shownCard, shownArt)} aria-label={(getCardDisplayName(shownCard) ?? key) + (isJf ? " Jump Festa '27" : tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '')}>
+      <button type="button" key={key} className={'card ' + (isFoil(shownCard) ? 'foil' : '') + (holo ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '') + (lk ? ' gal-locked' : '')} onClick={onTap} aria-label={(getCardDisplayName(shownCard) ?? key) + (isJf ? " Jump Festa '27" : tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '') + (lk ? ' (Locked)' : '')}>
         <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>
+        {lk && <i className="cs-lock">{lk.badge}</i>}
       </button>
     );
   };
@@ -1154,6 +1189,9 @@ function Gallery({ isAdmin, onInspect }: { isAdmin: boolean; onInspect: (c: Card
         })}
       </div>
       {list.length === 0 && <p className="hm-note">No cards match these filters.</p>}
+      {refPreview && <ReferralPreviewModal authUser={authUser} cardId={refPreview} onClose={() => setRefPreview(null)} />}
+      {winPreview && <WinRewardModal authUser={authUser} cardId={winPreview} onClose={() => setWinPreview(null)} />}
+      {eventPreview && <EventRewardModal event={eventPreview} authUser={authUser} onClose={() => setEventPreview(null)} />}
     </>
   );
 }
