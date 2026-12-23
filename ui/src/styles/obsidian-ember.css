@@ -1,5 +1,5 @@
-/* Liquid Glass rework — navigation/controls only.
-   Content (tiles, cards, rows, rules, modal interiors) stays solid obsidian.
+/* Liquid Glass rework — optical glass on navigation, controls, and menu tiles.
+   Card art, list rows, rules text, and modal reading content stay crisp.
    Grid, column counts, element order, and the ~430px shell stay as authored. */
 
 :root {
@@ -36,9 +36,23 @@
   --r-md: 10px;
   --r-lg: 14px;
 
+  /* Shared optical recipe matching the Home top pills */
+  --lg-menu-filter: blur(18px) saturate(180%) brightness(1.08);
+  --lg-menu-rim:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.40),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.10);
+  --lg-menu-depth: 0 10px 24px rgba(0, 0, 0, 0.32), 0 1px 0 rgba(255, 255, 255, 0.08);
+  --lg-menu-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 36%, transparent 58%);
+  --lg-menu-fill: rgba(18, 22, 32, 0.42);
+  --lg-ambient:
+    radial-gradient(90% 42% at 50% 0%, rgba(232, 106, 12, 0.16), transparent 58%),
+    radial-gradient(70% 38% at 88% 78%, rgba(56, 72, 120, 0.22), transparent 62%),
+    radial-gradient(58% 32% at 8% 86%, rgba(232, 106, 12, 0.10), transparent 56%),
+    #0c1018;
+
   /* .clear — high optical clarity over media-rich hero art */
   --lg-clear-fill: rgba(255, 255, 255, 0.10);
-  --lg-clear-filter: blur(14px) saturate(190%) brightness(1.08);
+  --lg-clear-filter: blur(18px) saturate(180%) brightness(1.08);
   --lg-clear-rim:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
     inset 0 -1px 0.5px rgba(255, 255, 255, 0.10);
@@ -54,9 +68,9 @@
 
   /* .glassProminent — luminous molten-ember tinted glass */
   --lg-prom-fill:
-    linear-gradient(180deg, rgba(255, 236, 210, 0.42) 0%, rgba(255, 196, 120, 0.12) 28%, transparent 46%),
-    linear-gradient(180deg, rgba(244, 154, 64, 0.78), rgba(232, 106, 12, 0.62) 54%, rgba(168, 68, 8, 0.70));
-  --lg-prom-filter: blur(16px) saturate(190%) brightness(1.10);
+    linear-gradient(135deg, rgba(255, 244, 228, 0.40) 0%, rgba(255, 196, 120, 0.12) 38%, transparent 58%),
+    linear-gradient(180deg, rgba(244, 154, 64, 0.62), rgba(232, 106, 12, 0.48) 54%, rgba(168, 68, 8, 0.56));
+  --lg-prom-filter: blur(18px) saturate(180%) brightness(1.08);
   --lg-prom-rim:
     inset 0 1.5px 0.5px rgba(255, 244, 228, 0.72),
     inset 0 -1px 0.5px rgba(255, 180, 90, 0.22);
@@ -281,7 +295,12 @@ body {
   background: linear-gradient(180deg, rgba(10, 11, 15, 0) 0, rgba(10, 11, 15, 0) calc(100% - 220px), rgba(10, 11, 15, 0.22) calc(100% - 175px), rgba(10, 11, 15, 0.62) calc(100% - 135px), rgba(10, 11, 15, 0.90) calc(100% - 95px), #0a0b0f calc(100% - 56px), #0a0b0f 100%);
 }
 .frame.home.lobby .hm-front > :not(.hm-plate) {
-  background: #0a0b0f;
+  background: var(--lg-ambient);
+}
+.frame.home:not(.lobby),
+.adm-overlay,
+.adm-shell {
+  background: var(--lg-ambient);
 }
 
 .frame.home.lobby .hm-plate small {
@@ -360,12 +379,12 @@ body {
   text-shadow: 0 1px 0 rgba(255, 230, 200, 0.28);
 }
 .frame.home.lobby .hm-pvp {
-  background: var(--lg-regular-fill);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--lg-menu-sheen), rgba(16, 20, 30, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: var(--ink);
-  box-shadow: var(--lg-regular-rim), var(--lg-regular-depth);
-  backdrop-filter: var(--lg-regular-filter);
-  -webkit-backdrop-filter: var(--lg-regular-filter);
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
 }
 .frame.home.lobby .hm-cta-row .hm-solo .hm-ico,
 .frame.home.lobby .hm-pvp .hm-ico { color: currentColor; }
@@ -383,27 +402,31 @@ body {
   -webkit-backdrop-filter: var(--lg-regular-filter);
 }
 
-/* Content tiles: solid obsidian, zero glass */
+/* Home menu tiles: same optical glass as the top pills */
 .frame.home.lobby .hm-tile,
 .frame.home.lobby .hm-tab {
-  border: var(--hairline);
-  background: #12151c;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: var(--lg-menu-sheen), var(--lg-menu-fill);
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
+  transition: transform 180ms var(--ease-spring), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), filter 180ms var(--ease-out);
 }
 .frame.home.lobby .hm-tile.t-decks,
 .frame.home.lobby .hm-tile.t-gallery,
 .frame.home.lobby .hm-tile.t-news {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: #181c26;
+  border-color: rgba(255, 255, 255, 0.26);
+  background: var(--lg-menu-sheen), rgba(22, 26, 38, 0.46);
 }
 .frame.home.lobby .hm-tile:hover {
-  border-color: rgba(255, 255, 255, 0.20);
-  background: #181c26;
+  border-color: rgba(255, 255, 255, 0.32);
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.52),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.14),
+    0 12px 28px rgba(0, 0, 0, 0.34);
 }
-.frame.home.lobby .hm-tile:active { transform: scale(0.985); }
+.frame.home.lobby .hm-tile:active { transform: scale(0.97); filter: brightness(0.96); }
 .frame.home.lobby .hm-tile b {
   font: 700 15px/1.1 var(--font-display);
   letter-spacing: 0.03em;
@@ -416,7 +439,7 @@ body {
 .frame.home.lobby .hm-tile.t-gallery .hm-badge,
 .frame.home.lobby .t-news .hm-badge { color: var(--ember-hi); }
 .frame.home.lobby .hm-tab {
-  background: #12151c;
+  background: var(--lg-menu-sheen), var(--lg-menu-fill);
 }
 .frame.home.lobby .hm-tab .hm-badge { color: var(--ink-2); }
 .frame.home.lobby .hm-tab.t-donate { border-color: rgba(200, 125, 59, 0.32); }
@@ -508,11 +531,11 @@ body {
 }
 .btn.ghost {
   color: var(--ink);
-  background: #181c26;
-  box-shadow: none;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  background: var(--lg-menu-sheen), var(--lg-menu-fill);
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
 }
 
 .hm-rule {
@@ -692,17 +715,24 @@ canvas.protected-art {
 }
 
 .hm-chip {
-  background: #181c26;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--lg-menu-sheen), var(--lg-menu-fill);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: var(--ink-2);
   font-family: var(--font-ui);
   letter-spacing: 0.03em;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
 }
 .hm-chip.on { color: #1a0c04; }
-.hm-kv, .pvp-card, .solo-card, .solo-vs, .set-group, .fr-opt {
+.hm-kv, .pvp-card, .solo-card, .solo-vs, .fr-opt {
+  background: var(--lg-menu-sheen), var(--lg-menu-fill);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
+}
+.set-group {
   background: #181c26;
   border: var(--hairline);
   box-shadow: none;
@@ -725,9 +755,12 @@ canvas.protected-art {
 .set-sec h4 { color: var(--ink-2); letter-spacing: 0.06em; }
 .set-label, .set-row > label { color: var(--ink); }
 .fr-opt.on {
-  border-color: var(--ember);
-  background: #181c26;
-  box-shadow: inset 0 0 0 1px rgba(232, 106, 12, 0.28);
+  border-color: rgba(255, 214, 170, 0.42);
+  background: var(--lg-prom-fill);
+  box-shadow: var(--lg-prom-rim), var(--lg-prom-depth);
+  backdrop-filter: var(--lg-prom-filter);
+  -webkit-backdrop-filter: var(--lg-prom-filter);
+  color: #1a0c04;
 }
 
 .db-leader, .db-step button {
@@ -784,14 +817,21 @@ canvas.protected-art {
 }
 .app.duel .hand-peek p { color: var(--ink-2); }
 
-/* ---------- PvP lobby: solid content cards, glass controls ---------- */
-.pvp-card, .pvp-q-row, .pvp-live, .fr-summary, .pvp-code-big {
-  background: #181c26;
-  border: var(--hairline);
+/* ---------- PvP lobby: optical glass action cards ---------- */
+.pvp-card, .pvp-q-row, .fr-summary, .pvp-code-big {
+  background: var(--lg-menu-sheen), var(--lg-menu-fill);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
+  color: var(--ink);
+}
+.pvp-live {
+  background: transparent;
+  border: 0;
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  color: var(--ink);
 }
 .pvp-q-row { background: #12151c; }
 .pvp-q-who b, .pvp-card-head b { color: var(--ink); }
@@ -803,12 +843,12 @@ canvas.protected-art {
 }
 .pvp-live { color: var(--ink-2); background: transparent; border: 0; }
 .pvp-q-refresh {
-  background: #12151c;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--lg-menu-sheen), var(--lg-menu-fill);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: var(--ink-2);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
 }
 .fr-summary {
   border-color: rgba(232, 106, 12, 0.32);
@@ -836,7 +876,7 @@ canvas.protected-art {
 
 /* ---------- Admin Portal + Card Studio ---------- */
 .adm-overlay {
-  background: #0a0b0f;
+  background: var(--lg-ambient);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -865,8 +905,7 @@ canvas.protected-art {
 .adm-hub-seg {
   border-radius: 999px;
 }
-.adm-btn, .adm-select, .adm-hub-card, .adm-menu-tile,
-.adm-kpi, .adm-row, .adm-form, .adm-asset-card, .adm-news-live, .win-reward-launch,
+.adm-select, .adm-kpi, .adm-row, .adm-form, .adm-asset-card, .adm-news-live, .win-reward-launch,
 .evt-manager, .evt-card, .adm-manage, .hme-pick, .adm-pa-row {
   background: #12151c;
   border: var(--hairline);
@@ -875,14 +914,35 @@ canvas.protected-art {
   -webkit-backdrop-filter: none;
   color: var(--ink);
 }
-.adm-hub-card, .adm-menu-tile { background: #181c26; }
-.adm-hub-card:active, .adm-menu-tile:active {
+.adm-btn, .adm-hub-card, .adm-menu-tile {
+  background: var(--lg-menu-sheen), var(--lg-menu-fill);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
+  color: var(--ink);
+  transition: transform 180ms var(--ease-spring), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+.adm-hub-card:hover, .adm-menu-tile:hover, .adm-btn:hover {
+  filter: brightness(1.08);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+.adm-hub-card:active, .adm-menu-tile:active, .adm-btn:active {
+  transform: scale(0.97);
+  filter: brightness(0.96);
   border-color: rgba(232, 106, 12, 0.45);
 }
 .adm-hub-card > svg, .adm-menu-tile svg, .adm-title svg { color: var(--ember-hi); }
 .adm-hub-seg button { color: var(--ink-2); font-family: var(--font-ui); background: transparent; }
 .adm-hub-seg button.on { color: #1a0c04; }
-.adm-btn.primary { color: #1a0c04; }
+.adm-btn.primary {
+  color: #1a0c04;
+  background: var(--lg-prom-fill);
+  border: 1px solid rgba(255, 214, 170, 0.38);
+  box-shadow: var(--lg-prom-rim), var(--lg-prom-depth);
+  backdrop-filter: var(--lg-prom-filter);
+  -webkit-backdrop-filter: var(--lg-prom-filter);
+}
 .adm-kpi b, .adm-nums, .adm-menu-badge { font-variant-numeric: tabular-nums; }
 .adm-kpi b, .adm-row-main b { color: var(--ink); }
 .adm-select { background: #181c26; color: var(--ink); }
@@ -971,6 +1031,8 @@ canvas.protected-art {
   .popover,
   .frame.home.lobby .hm-cta-row .hm-solo,
   .frame.home.lobby .hm-pvp,
+  .frame.home.lobby .hm-tile,
+  .frame.home.lobby .hm-tab,
   .btn,
   .btn.ghost,
   .db-new,
@@ -979,6 +1041,9 @@ canvas.protected-art {
   .nh-tab.on,
   .hm-chip,
   .hm-chip.on,
+  .hm-kv, .pvp-card, .solo-card, .solo-vs, .fr-opt, .fr-opt.on,
+  .pvp-q-row, .fr-summary, .pvp-code-big,
+  .adm-hub-card, .adm-menu-tile, .adm-btn,
   .adm-hub-seg button.on,
   .adm-btn.primary,
   .adm-back,
@@ -1016,8 +1081,13 @@ canvas.protected-art {
   .drawer,
   .popover,
   .frame.home.lobby .hm-pvp,
+  .frame.home.lobby .hm-tile,
+  .frame.home.lobby .hm-tab,
   .btn.ghost,
   .hm-chip,
+  .hm-kv, .pvp-card, .solo-card, .solo-vs, .fr-opt,
+  .pvp-q-row, .fr-summary, .pvp-code-big,
+  .adm-hub-card, .adm-menu-tile, .adm-btn,
   .adm-back,
   .sheet-x,
   .close,
@@ -1035,6 +1105,7 @@ canvas.protected-art {
   .rs-btn.on,
   .nh-tab.on,
   .hm-chip.on,
+  .fr-opt.on,
   .adm-hub-seg button.on,
   .adm-btn.primary {
     background: linear-gradient(180deg, #f08a32, #e86a0c 55%, #b84e08);
@@ -1065,6 +1136,10 @@ canvas.protected-art {
   .close,
   .adm-back,
   .hm-tile,
+  .adm-hub-card,
+  .adm-menu-tile,
+  .solo-card,
+  .fr-opt,
   .hm-gallery .card {
     transition: none;
   }
@@ -1082,6 +1157,8 @@ canvas.protected-art {
   .close:active,
   .adm-back:active,
   .frame.home.lobby .hm-tile:active,
+  .adm-hub-card:active,
+  .adm-menu-tile:active,
   .hm-gallery .card:hover,
   .hm-gallery .card:focus-visible {
     transform: none;
