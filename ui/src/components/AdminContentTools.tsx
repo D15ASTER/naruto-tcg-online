@@ -1,5 +1,14 @@
 // Admin Portal self-serve content controls: Card Art & Errata Editor, Cosmetics Manager (Sleeves/Covers), and Multi-Post News Publisher.
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { ArtImg } from './ProtectedArtCanvas';
+import { prepareProtectedArt } from '../protectedArt';
+
+const blobToDataUrl = (b: Blob) => new Promise<string>((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result));
+  r.onerror = () => reject(new Error('Could not read image'));
+  r.readAsDataURL(b);
+});
 import { CARDS } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
 import { artOf, UNRELEASED_CARDS } from '../lib/art';
@@ -85,6 +94,10 @@ export function CardEditorPanel({ siteData, flash, fail }: { siteData: PublicSit
   const [artDataUrl, setArtDataUrl] = useState<string | null>(null);
   const [artUrl, setArtUrl] = useState('');
   const [clearArt, setClearArt] = useState(false);
+  const [prot, setProt] = useState(false);
+  const [artistHandle, setArtistHandle] = useState('');
+  const [bakeStamp, setBakeStamp] = useState(true);
+  const [artFile, setArtFile] = useState<File | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -110,12 +123,17 @@ export function CardEditorPanel({ siteData, flash, fail }: { siteData: PublicSit
     setArtDataUrl(null);
     setArtUrl(cur?.artUrl && !cur.artAssetId ? cur.artUrl : '');
     setClearArt(false);
+    setProt(!!cur?.artistProtected);
+    setArtistHandle(cur?.artistHandle ?? '');
+    setBakeStamp(true);
+    setArtFile(null);
   }, [card, siteData.cardOverrides]);
 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
     try {
+      setArtFile(f);
       setArtDataUrl(await compressImageFile(f, 900));
       setArtUrl('');
       setClearArt(false);
@@ -132,6 +150,28 @@ export function CardEditorPanel({ siteData, flash, fail }: { siteData: PublicSit
     if (!card) return;
     setBusy(true);
     try {
+      const protExtra: Record<string, unknown> = {};
+      if (prot && !clearArt) {
+        const wasProt = !!ov?.artistProtected;
+        if (artDataUrl || !wasProt) {
+          // Scramble client-side: only the screen-only, stamped, 4x4 tile sheet is ever uploaded.
+          let src: string | Blob | null = artFile ?? artDataUrl;
+          if (!src && artUrl.trim()) throw new Error('Protected artist cards must be uploaded files, not external URLs.');
+          if (!src) {
+            const cur = artOf(card.id);
+            if (!cur) throw new Error('No art to protect');
+            const res = await fetch(cur, { mode: 'cors' });
+            if (!res.ok) throw new Error('Could not load the current art');
+            src = await res.blob();
+          }
+          const p = await prepareProtectedArt(typeof src === 'string' ? src : await blobToDataUrl(src), { artistHandle, bakeStamp });
+          Object.assign(protExtra, { artDataUrl: p.scrambledDataUrl, artistProtected: true, artistHandle: p.artistHandle, tiles: p.tiles });
+          delete protExtra.artUrl;
+        } else Object.assign(protExtra, { artistProtected: true, artistHandle: artistHandle.trim() });
+      } else if (ov?.artistProtected) {
+        if (!artDataUrl && !clearArt && !artUrl.trim()) throw new Error('Upload the original art again (Swap Art) to turn protection off.');
+        protExtra.artistProtected = false;
+      }
       await apiFetch('/api/admin/card-overrides/' + encodeURIComponent(card.id), {
         method: 'PUT',
         body: JSON.stringify({
@@ -145,6 +185,7 @@ export function CardEditorPanel({ siteData, flash, fail }: { siteData: PublicSit
           ...(artDataUrl ? { artDataUrl } : {}),
           ...(artUrl.trim() && !artDataUrl ? { artUrl: artUrl.trim() } : {}),
           ...(clearArt ? { clearArt: true } : {}),
+          ...protExtra,
         }),
       });
       await refreshSiteData(true);
@@ -188,7 +229,7 @@ export function CardEditorPanel({ siteData, flash, fail }: { siteData: PublicSit
 
         <div className="adm-ce-preview-row">
           <div className="adm-ce-card-box">
-            {previewSrc ? <img src={previewSrc} alt={card?.id} style={{ objectPosition: objPos }} /> : <span className="hm-note">Default art</span>}
+            {previewSrc ? <ArtImg src={previewSrc} alt={card?.id} style={{ objectPosition: objPos }} /> : <span className="hm-note">Default art</span>}
           </div>
           <div className="adm-ce-crop-col">
             <div className="adm-upload-row">
@@ -210,6 +251,18 @@ export function CardEditorPanel({ siteData, flash, fail }: { siteData: PublicSit
             <label className="adm-slider-row"><span>Crop Y: {posY}%</span><input type="range" min={0} max={100} value={posY} onChange={(e) => setPosY(Number(e.target.value))} /></label>
           </div>
         </div>
+
+        <label className="adm-check-row"><input type="checkbox" checked={prot} onChange={(e) => setProt(e.target.checked)} /> <span>Protected Artist Card</span></label>
+        {prot && (
+          <>
+            <label className="auth-field">
+              <span>Artist Handle</span>
+              <input className="pvp-input" type="text" maxLength={40} value={artistHandle} onChange={(e) => setArtistHandle(e.target.value)} placeholder="@samotdtcg" />
+            </label>
+            <label className="adm-check-row"><input type="checkbox" checked={bakeStamp} onChange={(e) => setBakeStamp(e.target.checked)} /> <span>Bake "Digital Only" Stamp</span></label>
+            <p className="hm-note">Downscaled to screen-only size and stored scrambled. Only the scrambled sheet is uploaded.</p>
+          </>
+        )}
 
         <label className="auth-field">
           <span>Unlock Requirement</span>
@@ -394,7 +447,7 @@ export function CosmeticsManagerPanel({ flash, fail }: { flash: (m: string) => v
       <div className="adm-list">
         {items.map((it) => (
           <div key={it.id} className="adm-row">
-            <img className="adm-cosm-thumb" src={it.url} alt={it.name} loading="lazy" />
+            <ArtImg className="adm-cosm-thumb" src={it.url} alt={it.name} loading="lazy" />
             <div className="adm-row-main">
               <b>{it.name}</b>
               <small>{it.kind === 'sleeve' ? 'Card Sleeve' : 'Deck Cover'}</small>

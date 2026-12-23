@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { ArtImg } from './components/ProtectedArtCanvas';
 import { handSupportBlock } from '../../engine/engine';
 import {
   applyAction, characterDamage, characterHealth, characterPower, chooseAction, createGame, deciderOf, getLegalActions,
@@ -719,7 +720,7 @@ export function App() {
           {(() => { const mid = !targeting && !fxOn && !exOn && (atk || s.chain.length > 0) ? (
             <div className="chain">
               {atk && <span className="atk">{nameOfUid(s, atk.attackerUid)} → {atk.targetKind === 'leader' ? 'Leader' : nameOfUid(s, atk.targetUid!)}</span>}
-              {s.chain.map((l, i) => <img key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
+              {s.chain.map((l, i) => <ArtImg key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
               <span className="prio">{s.priority === YOU ? 'Your priority' : s.priority === AI ? 'AI priority' : 'Resolving'}</span>
             </div>
           ) : <span className={'phase-line' + (isPvp ? ' pvp' : '')}>{(() => {
@@ -983,7 +984,7 @@ export function App() {
                   <>
                     <h3>{requireCard(s.pendingChoice.source).name.en}: Top of Deck</h3>
                     <div className="scry-preview">
-                      <img src={artOf(rulesetArtId(topId, s.ruleset)) ?? artOf(topId)} alt={topCard.name.en ?? topId} />
+                      <ArtImg src={artOf(rulesetArtId(topId, s.ruleset)) ?? artOf(topId)} alt={topCard.name.en ?? topId} />
                       <b>{topCard.name.en}</b>
                     </div>
                     <div className="actions">
@@ -998,7 +999,7 @@ export function App() {
                   <div className="choices">
                     {s.pendingChoice.options.map((o) => (
                       <button type="button" key={o.key} className="choice" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: o.key })}>
-                        <img src={artOf(rulesetArtId(o.cardId, s.ruleset)) ?? artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppLabel(oppName)} {o.zone}</small></span>
+                        <ArtImg src={artOf(rulesetArtId(o.cardId, s.ruleset)) ?? artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppLabel(oppName)} {o.zone}</small></span>
                       </button>
                     ))}
                   </div>
@@ -1075,7 +1076,7 @@ function MatchDrawer({ setup, reduced, onReduced, onStart, onClose }:
       <div className="decks">
         {DECKS.map((d) => (
           <button type="button" key={d.key} className={'deck ' + (o.you === d.key ? 'on' : '')} onClick={() => pickYou(d.key)}>
-            <img src={artOf(d.leaderId)} alt="" /><span>{d.name}<small>{d.format === 'standard' ? 'Vanilla · 50' : 'Classic · 30'}</small></span>
+            <ArtImg src={artOf(d.leaderId)} alt="" /><span>{d.name}<small>{d.format === 'standard' ? 'Vanilla · 50' : 'Classic · 30'}</small></span>
           </button>
         ))}
       </div>

@@ -1,5 +1,6 @@
 // Duel VFX: play/attack card-art cut-in banner + procedural summon smoke poof. Pure UI; reads engine events only.
 import { useEffect, useRef, useState } from 'react';
+import { ArtImg } from './ProtectedArtCanvas';
 import { characterDamage, type GameState, type PlayerId } from '../../../engine';
 import { getCard } from '../../../data/cards';
 import { getCutInCrop, cutInCropStyle } from '../lib/art';
@@ -221,7 +222,7 @@ export function DuelVfxOverlay({ s, you, reduced, artFor }:
     <canvas ref={canvas} className="smoke-canvas" aria-hidden="true" />
     {cut && !reduced && (
       <div key={cut.key} className={'cutin cutin-' + cut.color + (cut.mine ? '' : ' theirs')} aria-hidden="true">
-        <img src={getCutInCrop(cut.artId)?.imageUrl ?? cut.art} alt="" draggable={false} style={cutInCropStyle(getCutInCrop(cut.artId))} />
+        <ArtImg src={getCutInCrop(cut.artId)?.imageUrl ?? cut.art} alt="" draggable={false} style={cutInCropStyle(getCutInCrop(cut.artId))} />
         <b>{cut.word}</b>
       </div>
     )}

@@ -1,5 +1,7 @@
 // Admin Portal "Register Alt Art": upload + frame a custom card image mapped to one base card (inherits all its rules).
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { ArtImg } from './ProtectedArtCanvas';
+import { prepareProtectedArt } from '../protectedArt';
 import { CARDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
 import { artOf, summonArt, getAltArts, altArtName } from '../lib/art';
@@ -26,6 +28,9 @@ export function AltArtRegistrar() {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [crop, setCrop] = useState<Crop>(DEF);
   const [busy, setBusy] = useState(false);
+  const [prot, setProt] = useState(false);
+  const [artistHandle, setArtistHandle] = useState('');
+  const [bakeStamp, setBakeStamp] = useState(true);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [, bump] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -79,7 +84,13 @@ export function AltArtRegistrar() {
       }
       if (!dataUrl.startsWith('data:image/webp')) dataUrl = cv.toDataURL('image/png');
       if (bytes(dataUrl) > 440 * 1024) throw new Error('That image is too large even after compression. Try a smaller image.');
-      await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: altArtName(base.id, label), dataUrl }) });
+      let protFields: Record<string, unknown> = {};
+      if (prot) {
+        const p = await prepareProtectedArt(dataUrl, { artistHandle, bakeStamp });
+        dataUrl = p.scrambledDataUrl;
+        protFields = { artistProtected: true, artistHandle: p.artistHandle, tiles: p.tiles };
+      }
+      await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: altArtName(base.id, label), dataUrl, ...protFields }) });
       await refreshSiteData(true);
       bump((n) => n + 1);
       setImg(null); setCrop(DEF);
@@ -110,7 +121,7 @@ export function AltArtRegistrar() {
       <p className="hm-note">The Alt Art inherits this card's stats, traits, effects and rules. It maps only to this one card.</p>
       {base ? (
         <div className="aar-base">
-          <img src={thumb(base.id)} alt="" />
+          <ArtImg src={thumb(base.id)} alt="" />
           <div><b>{base.name.en || base.id}</b><small>{base.id} · {typeLabel(base)}</small></div>
           <button type="button" className="hm-chip" onClick={() => setBase(null)}>Change</button>
         </div>
@@ -118,7 +129,7 @@ export function AltArtRegistrar() {
         <div className="adm-search-row"><input className="pvp-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search card name or ID…" /></div>
         <div className="hme-grid aar-pick">{cards.map((c) => (
           <button type="button" key={c.id} className="hme-pick" onClick={() => { setBase(c); setQuery(''); }}>
-            <img src={thumb(c.id)} alt="" loading="lazy" /><b>{c.name.en || c.id}</b><small>{c.id} · {typeLabel(c)}</small>
+            <ArtImg src={thumb(c.id)} alt="" loading="lazy" /><b>{c.name.en || c.id}</b><small>{c.id} · {typeLabel(c)}</small>
           </button>
         ))}{cards.length === 0 && <p className="hm-note">No cards match.</p>}</div>
       </>)}
@@ -129,6 +140,13 @@ export function AltArtRegistrar() {
         <button type="button" key={t} className={'hm-chip' + (label === t ? ' on' : '')} onClick={() => setLabel(t)}>{t}</button>))}</div>
 
       <div className="adm-sec-head"><h3>3 · Upload &amp; Frame</h3></div>
+      <label className="adm-check-row"><input type="checkbox" checked={prot} onChange={(e) => setProt(e.target.checked)} /> <span>Protected Artist Card</span></label>
+      {prot && (
+        <>
+          <input className="pvp-input" type="text" maxLength={40} value={artistHandle} onChange={(e) => setArtistHandle(e.target.value)} placeholder="Artist handle (e.g. @samotdtcg)" />
+          <label className="adm-check-row"><input type="checkbox" checked={bakeStamp} onChange={(e) => setBakeStamp(e.target.checked)} /> <span>Bake "Digital Only" Stamp</span></label>
+        </>
+      )}
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
       <div className="aar-stage">
         <div ref={frameRef} className="aar-frame" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
@@ -154,7 +172,7 @@ export function AltArtRegistrar() {
       <div className="aar-list">
         {registered.map((a) => { const b = CARDS.find((c) => c.id === a.baseId)!; return (
           <div key={a.id} className="aar-base">
-            <img src={a.url} alt="" loading="lazy" />
+            <ArtImg src={a.url} alt="" loading="lazy" />
             <div><b>{a.label}</b><small>{b.id} · {b.name.en || b.id}</small></div>
             <button type="button" className="hm-chip danger" onClick={() => void remove(a.id)}>Delete</button>
           </div>

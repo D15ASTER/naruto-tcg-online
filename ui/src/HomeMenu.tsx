@@ -1,4 +1,5 @@
 import { tutorialDone, markTutorialDone } from './TutorialOverlay';
+import { ArtImg, getProtectedArt } from './components/ProtectedArtCanvas';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { CARDS, DECK_CARDS, LEADERS, getCardForRuleset, requireCard, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET, type CardData, type Ruleset } from '../../data/cards';
 import { FORMATS, type AiDifficulty } from '../../engine';
@@ -271,7 +272,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           </div>
         )}
         <section className="hm-hero">
-          <img className="hm-hero-art cover" src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
+          <ArtImg className="hm-hero-art cover" src={deckCoverArt(deck.key, leader.id, cosmetics)} alt="" />
         </section>
         <div className="hm-front">
           <div className="hm-plate">
@@ -645,7 +646,7 @@ function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: S
     <div className="decks" role="radiogroup" aria-label={label}>
       {shown.map((d) => (
         <button type="button" role="radio" aria-checked={value === d.key} key={d.key} className={'deck ' + (value === d.key ? 'on' : '')} onClick={() => onPick(d.key)}>
-          <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · {getCardDisplayName(requireCard(d.leaderId))}</small></span>
+          <ArtImg src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · {getCardDisplayName(requireCard(d.leaderId))}</small></span>
         </button>
       ))}
     </div>
@@ -710,7 +711,7 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, o
           <div className="solo-match" aria-label="Selected matchup">
             <button type="button" className="solo-card" onClick={() => setSub('you')} aria-label={'Your deck: ' + (youDeck?.name ?? 'none') + '. Tap to change'}>
               <small>YOUR DECK</small>
-              {youDeck ? <img src={deckCoverArt(youDeck.key, youDeck.leaderId, cosmetics)} alt="" /> : <span className="solo-nodeck" aria-hidden="true" />}
+              {youDeck ? <ArtImg src={deckCoverArt(youDeck.key, youDeck.leaderId, cosmetics)} alt="" /> : <span className="solo-nodeck" aria-hidden="true" />}
               <b>{youDeck?.name ?? 'No Deck'}</b>
               <span className="solo-pill">{fmtName(format)}</span>
               <em>Tap to change</em>
@@ -718,7 +719,7 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, o
             <span className="solo-vs-badge">VS</span>
             <button type="button" className="solo-card" onClick={() => setSub('ai')} aria-label={'AI opponent: ' + (aiDeck?.name ?? 'none') + ', ' + fmtName(format) + ', ' + diff + '. Tap to change'}>
               <small>AI OPPONENT</small>
-              {aiDeck ? <img src={deckCoverArt(aiDeck.key, aiDeck.leaderId, cosmetics)} alt="" /> : <span className="solo-nodeck" aria-hidden="true" />}
+              {aiDeck ? <ArtImg src={deckCoverArt(aiDeck.key, aiDeck.leaderId, cosmetics)} alt="" /> : <span className="solo-nodeck" aria-hidden="true" />}
               <b>{aiDeck?.name ?? 'No Deck'}</b>
               <span className="solo-pill">{fmtName(format)}</span>
               <em>Tap to change</em>
@@ -769,7 +770,7 @@ function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDel
           <section key={d.key} className="hm-deck">
             <div className="hm-deck-row">
               <button type="button" className={'deck ' + (open === d.key ? 'on' : '')} aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
-                <img src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {getCardDisplayName(requireCard(d.leaderId))}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i className={open === d.key ? 'open' : ''}>{open === d.key ? <ChevronDownIcon /> : <ChevronRightIcon />}</i>
+                <ArtImg src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {getCardDisplayName(requireCard(d.leaderId))}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i className={open === d.key ? 'open' : ''}>{open === d.key ? <ChevronDownIcon /> : <ChevronRightIcon />}</i>
               </button>
               <button type="button" className="hm-pencil" aria-label={'Customize deck ' + d.name} onClick={() => onEditCover(d.key)}><PencilIcon /></button>
             </div>
@@ -784,10 +785,10 @@ function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDel
             {open === d.key && custom && !v.ok && <p className="hm-note">Not legal for Solo Duel: {v.errors.join('; ')}</p>}
             {open === d.key && (
               <ul className="hm-list">
-                <li className="lead"><img src={artOf(d.leaderId)} alt="" /><span>{getCardDisplayName(requireCard(d.leaderId))} <small>Leader</small></span><b>×1</b></li>
+                <li className="lead"><ArtImg src={artOf(d.leaderId)} alt="" /><span>{getCardDisplayName(requireCard(d.leaderId))} <small>Leader</small></span><b>×1</b></li>
                 {Object.entries(d.counts).map(([id, n]) => {
                   const c = requireCard(id);
-                  return <li key={id}><img src={artOf(id)} alt="" /><span>{getCardDisplayName(c)} <small>{idPrefix(id)}{c.type.replace('_', ' ')}</small></span><b>×{n}</b></li>;
+                  return <li key={id}><ArtImg src={artOf(id)} alt="" /><span>{getCardDisplayName(c)} <small>{idPrefix(id)}{c.type.replace('_', ' ')}</small></span><b>×{n}</b></li>;
                 })}
                 <li className="tot"><span>Main deck</span><b>{total} cards</b></li>
               </ul>
@@ -824,7 +825,7 @@ function DeckEditor({ deck, onSave, onCancel }: { deck: CustomDeck; onSave: (d: 
       <div className="db-leaders" role="radiogroup" aria-label="Leader">
         {LEADERS.map((l) => (
           <button type="button" role="radio" aria-checked={d.leaderId === l.id} key={l.id} className={'db-leader ' + (d.leaderId === l.id ? 'on' : '')} onClick={() => setD({ ...d, leaderId: l.id })}>
-            <span className="db-leader-art"><img src={artOf(l.id)} alt="" /></span><span>{getCardDisplayName(l)}<small>{l.color} Leader</small></span>
+            <span className="db-leader-art"><ArtImg src={artOf(l.id)} alt="" /></span><span>{getCardDisplayName(l)}<small>{l.color} Leader</small></span>
           </button>
         ))}
       </div>
@@ -837,7 +838,7 @@ function DeckEditor({ deck, onSave, onCancel }: { deck: CustomDeck; onSave: (d: 
           const n = d.counts[c.id] ?? 0;
           return (
             <li key={c.id} className={n ? 'has' : ''}>
-              <img src={artOf(c.id)} alt="" loading="lazy" /><span>{getCardDisplayName(c)} <small>{idPrefix(c.id)}{c.type.replace('_', ' ')}</small></span>
+              <ArtImg src={artOf(c.id)} alt="" loading="lazy" /><span>{getCardDisplayName(c)} <small>{idPrefix(c.id)}{c.type.replace('_', ' ')}</small></span>
               <span className="db-step">
                 <button type="button" aria-label={'Remove ' + getCardDisplayName(c)} disabled={!n} onClick={() => setCount(c.id, -1)}>−</button>
                 <b>{n}</b>
@@ -884,7 +885,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
   const pickCover = (id: string) => onCosmetics({ ...cosmetics, deckCovers: { ...cosmetics.deckCovers, [cd.key]: id } });
   const tile = (id: string, src: string | undefined, label: string, on: boolean, onPick: () => void, holo?: string) => (
     <button type="button" role="radio" aria-checked={on} key={id || 'leader'} className={'hm-cover-opt ' + (on ? 'on' : '')} onClick={onPick}>
-      <span className={'hm-cover-img' + (holo ? ' chase foil-alt el-' + holo : '')}><img src={src} alt="" loading="lazy" /></span><small>{label}</small>
+      <span className={'hm-cover-img' + (holo ? ' chase foil-alt el-' + holo : '')}><ArtImg src={src} alt="" loading="lazy" /></span><small>{label}</small>
     </button>
   );
   // Full-card picker (portrait art) shared by Summon, Chakra and Sleeve tabs.
@@ -892,7 +893,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
     <div className="hm-gallery" role="radiogroup" aria-label={label}>
       {ids.map((id) => (
         <button type="button" role="radio" aria-checked={isOn(id)} key={id} className={'hm-pick ' + (isOn(id) ? 'on' : '')} onClick={() => onPick(id)}>
-          <span className={'card' + (label === 'Card sleeves' && id !== 'none' ? ' sleeved' : '')}><img src={src(id)} alt="" loading="lazy" decoding="async" /></span>
+          <span className={'card' + (label === 'Card sleeves' && id !== 'none' ? ' sleeved' : '')}><ArtImg src={src(id)} alt="" loading="lazy" decoding="async" /></span>
           <small>{name(id)}{isOn(id) ? ' · Equipped' : ''}</small>
         </button>
       ))}
@@ -917,12 +918,12 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
               const acc = checkAccessRule(cov.access, authUser);
               if (acc.hidden) return null;
               if (!acc.unlocked) {
-                return <button type="button" key={cov.id} className="hm-cover-opt cs-locked" onClick={() => setEventLockNote('Requires ' + acc.label + ' to unlock.')}><span className="hm-cover-img"><img src={cov.url} alt="" loading="lazy" /><i className="cs-lock">{acc.label}</i></span><small>{cov.name}</small></button>;
+                return <button type="button" key={cov.id} className="hm-cover-opt cs-locked" onClick={() => setEventLockNote('Requires ' + acc.label + ' to unlock.')}><span className="hm-cover-img"><ArtImg src={cov.url} alt="" loading="lazy" /><i className="cs-lock">{acc.label}</i></span><small>{cov.name}</small></button>;
               }
               return tile(cov.id, cov.url, cov.name, cur === cov.id, () => { setEventLockNote(null); pickCover(cov.id); });
             })}
             {allSummonIds.map((id) => { const lk = evLock('cover', id); return lk
-              ? <button type="button" key={id} className="hm-cover-opt cs-locked" onClick={() => setEventPreview(lk.event)}><span className="hm-cover-img"><img src={summonArt(id)} alt="" loading="lazy" /><i className="cs-lock">Locked</i></span><small>{assetDisplayName(id)}</small></button>
+              ? <button type="button" key={id} className="hm-cover-opt cs-locked" onClick={() => setEventPreview(lk.event)}><span className="hm-cover-img"><ArtImg src={summonArt(id)} alt="" loading="lazy" /><i className="cs-lock">Locked</i></span><small>{assetDisplayName(id)}</small></button>
               : tile(id, summonArt(id), assetDisplayName(id), !evLock('cover', cur) && (isSummonCover(cur) ? cur === id : deckCoverArt(cd.key, cd.leaderId, cosmetics) === summonArt(id)), () => { setEventLockNote(null); pickCover(id); }); })}
           </div>
         </section>
@@ -997,7 +998,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
             const locked = (!altLeadersOk && ALT_LEADER_SKINS.includes(id)) || (!goldLeadersOk && isGoldHoloId(id)) || rewardLocked(id) || Boolean(evLk);
             return (
             <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} onClick={() => { if (locked) { if (rewardLocked(id) && reward) setWinPreview(id as WinRewardId); else if (evLk) setEventPreview(evLk.event); else setRefPreview(id); return; } set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } }); }}>
-              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={artOf(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>{locked && <i className="cs-lock">{reward && rewardLocked(id) ? rewardWins(id) + '/5 ' + (id === 'ST02-001-CUSTOM' ? 'Blue' : 'Red') + ' Wins' : isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
+              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><ArtImg src={artOf(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>{locked && <i className="cs-lock">{reward && rewardLocked(id) ? rewardWins(id) + '/5 ' + (id === 'ST02-001-CUSTOM' ? 'Blue' : 'Red') + ' Wins' : isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
               <small>{label}{sel === id ? ' · Equipped' : ''}</small>
             </button>
             );
@@ -1477,6 +1478,7 @@ export function InspectorInfo({ card: rawCard, onClose, onEdit, showStats, child
         <div>
           <h2>{getCardDisplayName(card)}</h2>
           {!isUnreleased && getCardOverride(card.id)?.subtitle && <p className="insp-sub">{getCardOverride(card.id)!.subtitle}</p>}
+          {(() => { const pa = getProtectedArt(card.id); return pa?.artistHandle ? <p className="insp-sub insp-artist">Art by {pa.artistHandle}</p> : null; })()}
         </div>
         <div className="insp-head-acts">
           {onEdit && <button type="button" className="sheet-x insp-edit-btn" aria-label="Edit card details" onClick={onEdit}><PencilIcon /></button>}

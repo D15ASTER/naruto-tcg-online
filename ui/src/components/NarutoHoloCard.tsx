@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type PointerEvent as RPointerEvent, type ReactElement, type ReactNode } from 'react';
+import { ArtImg } from './ProtectedArtCanvas';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
 import { getHoloMaskUrl, getHoloEmbossUrl, getEmbossExtra, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, hasRainbowRare, type BaseFinish } from '../lib/art';
@@ -224,7 +225,9 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
-      {children}
+      {Children.map(children, (ch) => isValidElement(ch) && ch.type === 'img'
+        ? <ArtImg artId={artId ?? card?.id} {...(ch as ReactElement<ImgHTMLAttributes<HTMLImageElement>>).props} />
+        : ch)}
       {(!finishExcludedOnly || invertedMaskUrl) && (
         <i className={'card__base-finish card__base-finish--' + baseFinish} aria-hidden="true"
           style={finishExcludedOnly ? { WebkitMaskImage: `url("${invertedMaskUrl}")`, maskImage: `url("${invertedMaskUrl}")` } : undefined} />

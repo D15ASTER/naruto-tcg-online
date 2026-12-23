@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { ArtImg, isProtectedArt } from './ProtectedArtCanvas';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
 import logoWhiteUrl from '../assets/ntcgo-logo-white.png';
 import { useCustomCards } from '../lib/art';
@@ -639,7 +640,10 @@ export function AdminPromoStudio() {
     });
   };
 
+  const hasProtectedArt = doc.items.some((it) => it.kind === 'card' && isProtectedArt((it as PromoCardItem).cardKey));
+
   const handleExport = async () => {
+    if (hasProtectedArt) { flashStatus('Protected artist card — PNG export disabled'); return; }
     setExporting(true);
     setStatus(null);
     try {
@@ -723,10 +727,11 @@ export function AdminPromoStudio() {
         <button type="button" className="adm-btn ps-top-btn ps-hist-btn" aria-label="Undo" title="Undo" disabled={!pastRef.current.length} onClick={undo}><UndoSvg /></button>
         <button type="button" className="adm-btn ps-top-btn ps-hist-btn" aria-label="Redo" title="Redo" disabled={!futureRef.current.length} onClick={redo}><UndoSvg redo /></button>
         {status && <span className="ps-status">{status}</span>}
-        <button type="button" className="adm-btn primary ps-top-btn ps-export-btn" disabled={exporting} onClick={() => void handleExport()}>
+        <button type="button" className="adm-btn primary ps-top-btn ps-export-btn" disabled={exporting || hasProtectedArt} onClick={() => void handleExport()}>
           <ShareSvg />
           <span>{exporting ? 'Rendering…' : 'Export'}</span>
         </button>
+        {hasProtectedArt && <span className="ps-status">Protected artist card — PNG export disabled</span>}
       </div>
 
       {/* 2. Centered poster stage */}
@@ -797,7 +802,7 @@ export function AdminPromoStudio() {
                         className="ps-holo-card"
                         style={holoVarsFor(item)}
                       >
-                        {entry?.artUrl && <img className="ps-card-img" src={entry.artUrl} alt={entry.label} draggable={false} />}
+                        {entry?.artUrl && <ArtImg className="ps-card-img" src={entry.artUrl} alt={entry.label} draggable={false} />}
                       </NarutoHoloCard>
                     );
                   })()}
@@ -890,7 +895,7 @@ export function AdminPromoStudio() {
                     className="ps-holo-card"
                     style={holoVarsFor(selCard)}
                   >
-                    {entry?.artUrl && <img className="ps-card-img" src={entry.artUrl} alt={entry.label} draggable={false} />}
+                    {entry?.artUrl && <ArtImg className="ps-card-img" src={entry.artUrl} alt={entry.label} draggable={false} />}
                   </NarutoHoloCard>
                 );
               })()}
@@ -946,7 +951,7 @@ export function AdminPromoStudio() {
             {filteredCards.slice(0, 48).map((entry) => (
               <button key={entry.artId} type="button" className={'ps-card-opt' + (selCard.cardKey === entry.artId ? ' on' : '')}
                 onClick={() => { pushHistory(); updateItem(selCard.id, { cardKey: entry.artId } as Partial<PromoCardItem>); }}>
-                <img src={entry.artUrl} alt={entry.label} loading="lazy" />
+                <ArtImg src={entry.artUrl} alt={entry.label} loading="lazy" />
                 <span>{entry.label}</span>
                 {entry.tag && <small>{entry.tag}</small>}
               </button>

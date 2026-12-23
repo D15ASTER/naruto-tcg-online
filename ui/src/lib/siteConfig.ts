@@ -58,6 +58,9 @@ export interface CardOverride {
   traits?: string;
   genconNote?: string;
   jumpFestaNote?: string;
+  artistProtected?: boolean;
+  artistHandle?: string;
+  tiles?: number[];
 }
 
 export interface PublicSiteData {

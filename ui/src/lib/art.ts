@@ -24,6 +24,9 @@ export interface CustomAssetItem {
   url: string;
   access?: AccessRule;
   createdAt?: number;
+  artistProtected?: boolean;
+  artistHandle?: string;
+  tiles?: number[];
 }
 
 /** Admin-published custom Chakra / Summon cards (full framed 750x1050 renders from /api/custom-cards). */

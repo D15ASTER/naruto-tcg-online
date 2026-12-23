@@ -1,5 +1,6 @@
 // Admin Portal "Cut-In" tab: per-artwork crop (X / Y / Zoom) for the in-game diagonal cut-in banner.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import { ArtImg } from './ProtectedArtCanvas';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
 import { artOf, summonArt, CARD_SKIN_OPTIONS, UNRELEASED_CARDS, useCustomCards, getCutInCrop, getSavedCutInIds, hasCutInImage, cutInName, cutInCropStyle, CUTIN_DEFAULT, RAINBOW_MARKER_PNG, type CutInCrop } from '../lib/art';
@@ -109,7 +110,7 @@ export function CutInEditor() {
 
   const renderPick = (e: Entry) => (
     <button type="button" key={e.artId} className="hme-pick" onClick={() => pick(e)}>
-      <img src={artOf(e.artId) ?? summonArt(e.artId)} alt="" loading="lazy" />
+      <ArtImg src={artOf(e.artId) ?? summonArt(e.artId)} alt="" loading="lazy" />
       <b>{e.label}</b>
       <small>{e.artId}{e.tag ? ' · ' + e.tag : ''}</small>
       {getSavedCutInIds(e.artId).length > 0 && <span className="ci-saved">{hasCutInImage(e.artId) ? 'CUSTOM IMG' : 'CUT-IN'}</span>}

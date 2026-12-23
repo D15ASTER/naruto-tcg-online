@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
+import { ArtImg } from './ProtectedArtCanvas';
 import { requireCard } from '../../../data/cards';
 import { chaseFoil } from '../RarityDemo';
 import { summonArt, sleeveArt, LEADER_ALT_BASE } from '../lib/art';
@@ -42,7 +43,7 @@ export function EventRewardModal({ event, authUser, preview, reward, onClose }: 
         ) : (
           <div ref={art} className={'insp-art event-reward-art' + (event.rewardType === 'sleeve' ? ' sleeved' : '')} style={{ transform: tilt || undefined }}
             onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setTilt('')} onPointerUp={() => setTilt('')}>
-            <img src={event.rewardType === 'sleeve' ? sleeveArt(event.rewardId) : summonArt(event.rewardId)} alt={event.rewardLabel} draggable={false} />
+            <ArtImg src={event.rewardType === 'sleeve' ? sleeveArt(event.rewardId) : summonArt(event.rewardId)} alt={event.rewardLabel} draggable={false} />
           </div>
         )}
         <div className="ref-prev-info">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { ArtImg } from './ProtectedArtCanvas';
 import { createPortal } from 'react-dom';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
@@ -1039,7 +1040,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     const l = layerOf(e.artId);
     return (
       <button type="button" key={e.artId} className="hme-pick" onClick={() => setSel(e)}>
-        <img src={artOf(e.artId) ?? summonArt(e.artId)} alt="" loading="lazy" />
+        <ArtImg src={artOf(e.artId) ?? summonArt(e.artId)} alt="" loading="lazy" />
         <b>{e.label}</b>
         <small>{e.artId}{e.tag ? ' · ' + e.tag : ''}</small>
         {showLayers && (

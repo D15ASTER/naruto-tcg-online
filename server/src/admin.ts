@@ -363,6 +363,57 @@ export async function handleSubmitBug(request: Request, env: Env): Promise<{ sta
   return { status: 201, body: { ok: true, id, createdAt } };
 }
 
+
+// ---- Protected Artist Cards (scrambled 4x4 tile sheets stored privately in D1; metadata in site_config JSON) ----
+export interface ProtectedArtMeta { assetId: string; artistHandle: string; tiles: number[] }
+type ProtectedMap = Record<string, ProtectedArtMeta>;
+const readProtected = (db: CfD1Database) => readJsonConfig<ProtectedMap>(db, 'protected_art', {});
+
+function parseTiles(v: unknown): number[] | null {
+  if (!Array.isArray(v) || v.length !== 16) return null;
+  const t = v.map(Number);
+  return t.every((n) => Number.isInteger(n) && n >= 0 && n < 16) && new Set(t).size === 16 ? t : null;
+}
+const cleanHandle = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 40) : '');
+const protectedIds = (m: ProtectedMap) => new Set(Object.values(m).map((p) => p.assetId));
+
+function allowedArtSource(request: Request): boolean {
+  const src = request.headers.get('Origin') || request.headers.get('Referer') || '';
+  try {
+    const h = new URL(src).hostname.toLowerCase();
+    return h === 'narutotcgonline.com' || h.endsWith('.narutotcgonline.com') || h === 'd15aster.github.io' || h === 'localhost' || h === '127.0.0.1';
+  } catch { return false; }
+}
+
+/** GET /api/protected-art/:key — origin/referer locked; returns the scrambled tile sheet only. */
+export async function handleGetProtectedArt(request: Request, env: Env, key: string): Promise<Response> {
+  const deny = (status: number, error: string) => new Response(JSON.stringify({ error }), {
+    status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, noimageindex' },
+  });
+  if (!allowedArtSource(request)) return deny(403, 'Forbidden');
+  const map = await readProtected(env.DB);
+  const meta = map[key] ?? Object.values(map).find((p) => p.assetId === key);
+  if (!meta) return deny(404, 'Not found');
+  const row = await env.DB.prepare('SELECT mime_type, data_b64 FROM custom_assets WHERE id = ? LIMIT 1')
+    .bind(meta.assetId).first<{ mime_type: string; data_b64: string }>();
+  if (!row?.data_b64) return deny(404, 'Not found');
+  const bin = atob(row.data_b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const origin = request.headers.get('Origin') ?? '';
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      'Content-Type': row.mime_type || 'image/webp',
+      'Cache-Control': 'private, no-store',
+      'X-Robots-Tag': 'noindex, noimageindex',
+      'Content-Disposition': 'inline',
+      'Access-Control-Allow-Origin': origin || 'https://narutotcgonline.com',
+      'Vary': 'Origin',
+    },
+  });
+}
+
 export async function handlePublicConfig(
   request: Request,
   env: Env,
@@ -378,13 +429,18 @@ export async function handlePublicConfig(
     ).all<{ card_id: string; display_name: string; subtitle: string | null; notes: string | null; updated_at: number }>(),
   ]);
 
-  const assets = (assetsRes.results ?? []).map((a) => ({
+  const protectedMap = await readProtected(env.DB);
+  const protectedByAsset = new Map(Object.entries(protectedMap).map(([k, p]) => [p.assetId, { key: k, ...p }]));
+  const assets = (assetsRes.results ?? []).map((a) => {
+    const prot = protectedByAsset.get(a.id);
+    if (prot) return { id: a.id, kind: a.kind, name: a.name, url: `${origin}/api/protected-art/${encodeURIComponent(prot.key)}`, createdAt: a.created_at, artistProtected: true, artistHandle: prot.artistHandle, tiles: prot.tiles };
+    return ({
     id: a.id,
     kind: a.kind,
     name: a.name,
     url: a.image_url ? a.image_url : `${origin}/api/assets/${encodeURIComponent(a.id)}`,
     createdAt: a.created_at,
-  }));
+  }); });
 
   const cardOverrides: Record<string, { displayName: string; subtitle?: string; notes?: string }> = {};
   for (const ov of overridesRes.results ?? []) {
@@ -415,7 +471,11 @@ export async function handlePublicConfig(
   for (const cid of allCardIds) {
     const base = cardOverrides[cid];
     const extra = cardExtras[cid];
-    const artUrl = extra?.artAssetId
+    const prot = extra?.artAssetId ? protectedMap[cid] : undefined;
+    const isProt = !!prot && prot.assetId === extra?.artAssetId;
+    const artUrl = isProt
+      ? `${origin}/api/protected-art/${encodeURIComponent(cid)}`
+      : extra?.artAssetId
       ? `${origin}/api/assets/${encodeURIComponent(extra.artAssetId)}`
       : extra?.artUrl;
     mergedCardOverrides[cid] = {
@@ -423,6 +483,7 @@ export async function handlePublicConfig(
       ...(base?.subtitle ? { subtitle: base.subtitle } : {}),
       ...(base?.notes ? { notes: base.notes } : {}),
       ...(extra ? { ...extra, ...(artUrl ? { artUrl } : {}) } : {}),
+      ...(isProt ? { artistProtected: true, artistHandle: prot!.artistHandle, tiles: prot!.tiles } : {}),
     };
   }
 
@@ -453,6 +514,12 @@ export async function handleGetAsset(
   assetId: string,
   corsHeaders: Record<string, string>,
 ): Promise<Response> {
+  if (protectedIds(await readProtected(env.DB)).has(assetId)) {
+    return new Response(JSON.stringify({ error: 'Protected artist card' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store', ...corsHeaders },
+    });
+  }
   const row = await env.DB.prepare(
     'SELECT mime_type, data_b64, image_url FROM custom_assets WHERE id = ? LIMIT 1',
   )
@@ -1047,6 +1114,11 @@ export async function handleAdminRequest(
       await env.DB.prepare("DELETE FROM custom_assets WHERE kind = 'holo_mask' AND name = ?").bind(name).run();
     }
 
+    const wantsProtected = payload.artistProtected === true;
+    const protTiles = wantsProtected ? parseTiles(payload.tiles) : null;
+    if (wantsProtected && (!protTiles || !dataUrl || !name.startsWith('alt__'))) {
+      return { status: 400, body: { error: 'Protected artist cards need an uploaded scrambled image and a valid 4x4 tile order' } };
+    }
     const id = `asset_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const now = Date.now();
     await env.DB.prepare(
@@ -1055,6 +1127,11 @@ export async function handleAdminRequest(
     )
       .bind(id, kind, name, mimeType, dataB64, storedImageUrl, now, admin.id)
       .run();
+    if (wantsProtected && protTiles) {
+      const pm = await readProtected(env.DB);
+      pm[id] = { assetId: id, artistHandle: cleanHandle(payload.artistHandle), tiles: protTiles };
+      await writeJsonConfig(env.DB, 'protected_art', pm);
+    }
 
     const origin = url.origin;
     return {
@@ -1076,6 +1153,9 @@ export async function handleAdminRequest(
   if (method === 'DELETE' && assetDel) {
     const assetId = decodeURIComponent(assetDel[1]);
     await env.DB.prepare('DELETE FROM custom_assets WHERE id = ?').bind(assetId).run();
+    const pm = await readProtected(env.DB);
+    const pk = Object.keys(pm).filter((k) => pm[k].assetId === assetId);
+    if (pk.length) { for (const k of pk) delete pm[k]; await writeJsonConfig(env.DB, 'protected_art', pm); }
     return { status: 200, body: { ok: true, id: assetId } };
   }
 
@@ -1130,6 +1210,32 @@ export async function handleAdminRequest(
         }
         delete nextExtra.artAssetId;
         nextExtra.artUrl = u;
+      }
+    }
+
+    if ('artistProtected' in payload || nextExtra.artAssetId) {
+      const pm = await readProtected(env.DB);
+      const was = pm[cardId];
+      if (payload.artistProtected === true) {
+        if (!nextExtra.artAssetId) return { status: 400, body: { error: 'Protected artist cards need uploaded art (not an external URL)' } };
+        const tiles = parseTiles(payload.tiles);
+        if (tiles) {
+          pm[cardId] = { assetId: nextExtra.artAssetId, artistHandle: cleanHandle(payload.artistHandle), tiles };
+        } else if (was && was.assetId === nextExtra.artAssetId && !payload.artDataUrl) {
+          pm[cardId] = { ...was, artistHandle: 'artistHandle' in payload ? cleanHandle(payload.artistHandle) : was.artistHandle };
+        } else {
+          return { status: 400, body: { error: 'Protected artist cards need a valid 4x4 tile order' } };
+        }
+        await writeJsonConfig(env.DB, 'protected_art', pm);
+      } else if (was) {
+        if (was.assetId === nextExtra.artAssetId && payload.artistProtected !== false && !payload.artDataUrl) {
+          // protection untouched by an unrelated edit
+        } else if (was.assetId === nextExtra.artAssetId) {
+          return { status: 400, body: { error: 'Upload the original art again to turn protection off or replace protected art' } };
+        } else {
+          delete pm[cardId];
+          await writeJsonConfig(env.DB, 'protected_art', pm);
+        }
       }
     }
 
@@ -1208,6 +1314,8 @@ export async function handleAdminRequest(
       await env.DB.prepare('DELETE FROM custom_assets WHERE id = ?').bind(prevAsset).run();
     }
     delete extras[cardId];
+    const pmDel = await readProtected(env.DB);
+    if (pmDel[cardId]) { delete pmDel[cardId]; await writeJsonConfig(env.DB, 'protected_art', pmDel); }
     await Promise.all([
       env.DB.prepare('DELETE FROM card_overrides WHERE card_id = ?').bind(cardId).run(),
       writeJsonConfig(env.DB, 'card_override_extras', extras),

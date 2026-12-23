@@ -2097,3 +2097,10 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .adm-hub-seg button { min-height: 32px; padding: 0 11px; border: 0; border-radius: 99px; background: transparent; color: var(--surface-textSecondary); font: 700 12px/1 'Poppins', sans-serif; cursor: pointer; white-space: nowrap; }
 .adm-hub-seg button.on { background: #e86a0c; color: #fff; }
 .adm-head .adm-hub-seg ~ .sheet-x { margin-left: 0; }
+
+/* Protected Artist Card: canvas-only art, blocks long-press save / drag / selection. */
+canvas.protected-art { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.naruto-holo-card > canvas.protected-art, .hme-preview .naruto-holo-card canvas.protected-art { object-fit: fill; }
+.adm-check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; cursor: pointer; }
+.adm-check-row input { accent-color: #e86a0c; width: 16px; height: 16px; }
+.insp-artist { opacity: .75; font-size: 11px; }

@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { ArtImg } from './ProtectedArtCanvas';
 import { WinRewardModal } from './WinRewardModal';
 import { AdminEventsManager } from './AdminEventsManager';
 import { ProfanityPanel, UserManageModal } from './AdminModeration';
@@ -633,7 +634,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
               <div className="adm-asset-grid">
                 {siteData.assets.map((a) => (
                   <div key={a.id} className="adm-asset-card">
-                    <img src={a.url} alt={a.name} loading="lazy" />
+                    <ArtImg src={a.url} alt={a.name} loading="lazy" />
                     <div className="adm-asset-info">
                       <b>{a.name}</b>
                       <small>{a.kind}</small>
