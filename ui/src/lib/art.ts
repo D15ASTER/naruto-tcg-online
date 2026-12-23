@@ -10,9 +10,6 @@ import jfN019 from '../assets/cards/N-019-JF27.webp';
 import jfN021 from '../assets/cards/N-021-JF27.webp';
 import jfN020 from '../assets/cards/N-020-JF27.webp';
 import gaaraBaseArt from '../assets/cards/ST03-001-BASE.webp';
-import sasukeSpiralArt from '../assets/cards/ST02-001-SPIRAL.webp';
-import narutoSpiralArt from '../assets/cards/ST01-001-SPIRAL.webp';
-import gaaraSpiralArt from '../assets/cards/ST03-001-SPIRAL.webp';
 import { useEffect, useState } from 'react';
 import { getCard, requireCard, JUMP_FESTA_27_SCAN_SET, type CardData, type Ruleset } from '../../../data/cards';
 import { getCardOverride, type AccessRule } from './siteConfig';
@@ -294,9 +291,6 @@ export const artOf = (id: string) => {
   const ovArt = getCardOverride(id)?.artUrl;
   if (ovArt) return ovArt;
   if (JF27_ART[id]) return JF27_ART[id];
-  if (id === 'ST02-001-CUSTOM') return sasukeSpiralArt; // Dev-only Sasuke Blue Spiral Alt Art Leader
-  if (id === 'ST01-001-CUSTOM') return narutoSpiralArt;
-  if (id === 'ST03-001-CUSTOM') return gaaraSpiralArt;
   if (id === 'ST03-001') return gaaraBaseArt; // Base Gaara Leader (open to everyone, no referrals)
   if (id === 'ST03-001-GOLD') return LEADER_ALT_ART['ST03-001-ALT'];
   if (isGoldHoloId(id)) id = id.slice(0, -5); // Gold Holo Leaders reuse the Alt Art Leader image
@@ -304,8 +298,11 @@ export const artOf = (id: string) => {
   const custom = customCardById.get(id)?.imageUrl ?? customById.get(id)?.url;
   if (custom) return custom;
   const a = getCard(id)?.art;
-  return a ? ART['../../../data/' + a] : LEADER_ALT_ART[id];
+  if (a) return ART['../../../data/' + a];
+  // Super Alt Art Custom Leaders are Protected Artist Cards served from D1; until config loads, show the standard Alt Art.
+  return LEADER_ALT_ART[id] ?? LEADER_ALT_ART[CUSTOM_FALLBACK[id]];
 };
+const CUSTOM_FALLBACK: Record<string, string> = { 'ST01-001-CUSTOM': 'ST01-001', 'ST02-001-CUSTOM': 'ST02-001', 'ST03-001-CUSTOM': 'ST03-001-ALT' };
 /** Starter Deck Leader Alt Arts (ST01-001 Naruto, ST02-001 Sasuke, ST03-001-ALT Gaara): cosmetics only, not cards in cards.json. */
 const LEADER_ALT_ART: Record<string, string | undefined> = {
   'ST01-001': ART['../../../data/assets/leader-alt-arts/ST01-001.webp'],
