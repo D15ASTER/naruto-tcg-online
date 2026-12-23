@@ -153,13 +153,13 @@ body {
     linear-gradient(90deg, rgba(10, 12, 20, 0.55) 0%, rgba(10, 12, 20, 0) 22%, rgba(10, 12, 20, 0) 84%, rgba(10, 12, 20, 0.4) 100%);
 }
 .frame.home.lobby .hm-front > .hm-plate {
-  background: linear-gradient(180deg, rgba(10, 12, 20, 0) 0, rgba(10, 12, 20, 0) calc(100% - 210px), rgba(10, 12, 20, 0.22) calc(100% - 170px), rgba(10, 12, 20, 0.55) calc(100% - 135px), rgba(10, 12, 20, 0.78) calc(100% - 115px), rgba(10, 12, 20, 0.2) 100%);
+  background: linear-gradient(180deg, rgba(10, 12, 20, 0) 0, rgba(10, 12, 20, 0) calc(100% - 220px), rgba(10, 12, 20, 0.30) calc(100% - 175px), rgba(10, 12, 20, 0.68) calc(100% - 135px), rgba(10, 12, 20, 0.92) calc(100% - 95px), #0a0c14 calc(100% - 56px), #0a0c14 100%);
 }
 .frame.home.lobby .hm-front > :not(.hm-plate) {
   background:
-    radial-gradient(90% 36% at 50% 0%, rgba(232, 106, 12, 0.14), transparent 62%),
-    radial-gradient(70% 40% at 88% 80%, rgba(48, 62, 108, 0.22), transparent 64%),
-    rgba(10, 12, 20, 0.82);
+    radial-gradient(90% 36% at 50% 0%, rgba(232, 106, 12, 0.10), transparent 62%),
+    radial-gradient(70% 40% at 88% 80%, rgba(48, 62, 108, 0.18), transparent 64%),
+    #0a0c14;
 }
 
 .frame.home.lobby .hm-plate small {
