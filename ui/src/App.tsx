@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { handSupportBlock } from '../../engine/engine';
 import {
   applyAction, characterDamage, characterHealth, characterPower, chooseAction, createGame, deciderOf, getLegalActions,
   type Action, type CharacterState, type GameEvent, type GameEventType, type GameState, type PlayerId, type RpsChoice,
@@ -299,6 +300,9 @@ export function App() {
   }, [screen]);
   const [hd, setHd] = useState<{ uid: string; cardId: string; x0: number; y0: number; x: number; y: number; moved: boolean; zone: string | null } | null>(null);
   const [peek, setPeek] = useState<string | null>(null);
+  const [peekHint, setPeekHint] = useState<string | null>(null);
+  useEffect(() => { setPeekHint(null); }, [peek, sel]);
+  useEffect(() => { if (!peekHint) return; const t = setTimeout(() => setPeekHint(null), 2200); return () => clearTimeout(t); }, [peekHint]);
   const [sound, setSound] = useState(sfx.sfxOn);
   const [autoPass, setAutoPass] = useState(sfx.loadAutoPass);
   const [log, setLog] = useState<string[]>([]);
@@ -812,10 +816,17 @@ export function App() {
                   <small>{[c.stats.power != null && 'PWR ' + c.stats.power, c.stats.health != null && 'HP ' + c.stats.health, c.support && 'Support · ' + c.support.cost + ' Chakra'].filter(Boolean).join(' · ')}</small>
                 </div>
                 {snip && <p>{snip}</p>}
+                {peekHint && <div className="peek-hint" role="status">{peekHint}</div>}
                 <div className="peek-acts">
                   {acts.filter((a) => !isFx(a) && a.type !== 'SUMMON_EX').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
                   {acts.some((a) => a.type === 'SUMMON_EX') && <button type="button" className="btn" onClick={() => startEx(acts, h.cardId)}>EX Summon</button>}
-                  {acts.some(isFx) && <button type="button" className="btn" onClick={() => startFx(acts)}>Activate Effect</button>}
+                  {acts.some(isFx) ? <button type="button" className="btn" onClick={() => startFx(acts)}>Activate Effect</button>
+                    : c.support && (() => {
+                      const blk = handSupportBlock(s, YOU, h.uid);
+                      if (blk !== 'noChakra' && blk !== 'noSlot' && blk !== 'noTarget') return null;
+                      const msg = blk === 'noChakra' ? 'Not enough Chakra (need ' + c.support!.cost + ')' : blk === 'noSlot' ? 'No open Support slot' : 'No valid target';
+                      return <button type="button" className="btn dim" aria-disabled="true" onClick={() => setPeekHint(msg)}>Activate Effect</button>;
+                    })()}
                   <button type="button" className="btn ghost" onClick={() => { setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); setPeek(null); }}>Inspect</button>
                 </div>
               </div>
@@ -882,11 +893,18 @@ export function App() {
                 );
               })()}
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>
-                {selActs.length > 0 && <div className="actions">
+                {peekHint && <div className="peek-hint" role="status">{peekHint}</div>}
+                {(selActs.length > 0 || (sel.zone === 'hand' && sel.owner === YOU && sel.uid && selCard.support && ['noChakra', 'noSlot', 'noTarget'].includes(handSupportBlock(s, YOU, sel.uid) ?? ''))) && <div className="actions">
                   {selActs.some((a) => a.type === 'DECLARE_ATTACK') && <button type="button" className="btn" onClick={() => { setTgt(sel); setSel(null); }}>Attack</button>}
                   {selActs.filter((a) => a.type !== 'DECLARE_ATTACK' && !isFx(a) && a.type !== 'SUMMON_EX').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
                   {selActs.some((a) => a.type === 'SUMMON_EX') && <button type="button" className="btn" onClick={() => startEx(selActs, sel!.cardId)}>EX Summon</button>}
-                  {selActs.some(isFx) && <button type="button" className="btn" onClick={() => startFx(selActs)}>Activate Effect</button>}
+                  {selActs.some(isFx) ? <button type="button" className="btn" onClick={() => startFx(selActs)}>Activate Effect</button>
+                    : sel.zone === 'hand' && sel.owner === YOU && sel.uid && selCard.support && (() => {
+                      const blk = handSupportBlock(s, YOU, sel.uid);
+                      if (blk !== 'noChakra' && blk !== 'noSlot' && blk !== 'noTarget') return null;
+                      const msg = blk === 'noChakra' ? 'Not enough Chakra (need ' + selCard.support!.cost + ')' : blk === 'noSlot' ? 'No open Support slot' : 'No valid target';
+                      return <button type="button" className="btn dim" aria-disabled="true" onClick={() => setPeekHint(msg)}>Activate Effect</button>;
+                    })()}
                 </div>}
               </InspectorInfo>
             </div>
