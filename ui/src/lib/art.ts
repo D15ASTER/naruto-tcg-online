@@ -15,13 +15,14 @@ import narutoSpiralArt from '../assets/cards/ST01-001-SPIRAL.webp';
 import gaaraSpiralArt from '../assets/cards/ST03-001-SPIRAL.webp';
 import { useEffect, useState } from 'react';
 import { getCard, requireCard, JUMP_FESTA_27_SCAN_SET, type CardData, type Ruleset } from '../../../data/cards';
-import { getCardOverride } from './siteConfig';
+import { getCardOverride, type AccessRule } from './siteConfig';
 
 export interface CustomAssetItem {
   id: string;
-  kind: 'sleeve' | 'summon' | 'chakra' | 'holo_mask';
+  kind: 'sleeve' | 'summon' | 'chakra' | 'holo_mask' | 'cover' | 'card_art';
   name: string;
   url: string;
+  access?: AccessRule;
   createdAt?: number;
 }
 
@@ -287,6 +288,8 @@ export const rulesetArtId = (cardId: string, ruleset: Ruleset = 'gencon26'): str
   ruleset === 'jumpfesta27' && JUMP_FESTA_27_SCAN_SET.has(cardId) ? cardId + '-JF27' : cardId;
 
 export const artOf = (id: string) => {
+  const ovArt = getCardOverride(id)?.artUrl;
+  if (ovArt) return ovArt;
   if (JF27_ART[id]) return JF27_ART[id];
   if (id === 'ST02-001-CUSTOM') return sasukeSpiralArt; // Dev-only Sasuke Blue Spiral Alt Art Leader
   if (id === 'ST01-001-CUSTOM') return narutoSpiralArt;
@@ -347,7 +350,10 @@ export const setDeckCosmetics = (c: Cosmetics, deckKey: string, patch: DeckCosme
 export const isSummonCover = (id?: string): boolean =>
   !!id && (SUMMON_ALTS.includes(id) || customById.get(id)?.kind === 'summon');
 /** Per-deck cover: always a full-art Extra Summon option. A chosen full-art cover wins; otherwise (none chosen, or a legacy card cover incl. S-001/PCC0-S-001/SP-001) a Leader-matched default. */
+export const getCustomCovers = () => customAssets.filter((a) => a.kind === 'cover');
 export const deckCoverArt = (deckKey: string, leaderId: string, c: Cosmetics) => {
+  const customCover = c.deckCovers?.[deckKey];
+  if (customCover && customById.get(customCover)?.kind === 'cover') return customById.get(customCover)!.url;
   const id = c.deckCovers?.[deckKey];
   if (isSummonCover(id)) return summonArt(id!);
   const base = LEADER_ALT_BASE[leaderId] ?? leaderId;
@@ -361,7 +367,7 @@ export const SLEEVES = ['naruto', 'jiraiya', 'sakura', 'shikamaru', 'deidara', '
 export const getAllSleeves = () => [
   { id: 'none', name: 'None (Official Backs)', src: CARD_BACKS.character },
   ...SLEEVES,
-  ...customAssets.filter((a) => a.kind === 'sleeve').map((a) => ({ id: a.id, name: a.name, src: a.url })),
+  ...customAssets.filter((a) => a.kind === 'sleeve').map((a) => ({ id: a.id, name: a.name, src: a.url, access: a.access })),
 ];
 /** True when a real sleeve is equipped ('none', unset or unknown ids mean no sleeve). */
 export const hasSleeve = (id?: string) => !!id && id !== 'none' && getAllSleeves().some((s) => s.id === id);

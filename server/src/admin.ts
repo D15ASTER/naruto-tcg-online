@@ -8,7 +8,39 @@ import { getCard } from '../../data/cards';
 import type { Seat } from './protocol';
 
 export type AnnouncementType = 'info' | 'warning' | 'maintenance';
-export type CustomAssetKind = 'sleeve' | 'summon' | 'chakra' | 'holo_mask';
+export type CustomAssetKind = 'sleeve' | 'summon' | 'chakra' | 'holo_mask' | 'cover' | 'card_art';
+export type AccessRule = 'public' | 'referrals:1' | 'referrals:5' | 'wins:5' | 'admin';
+export type NewsPostCategory = 'update' | 'event' | 'patch' | 'notice';
+
+export interface NewsPost {
+  id: string;
+  title: string;
+  category: NewsPostCategory;
+  body: string;
+  pinned?: boolean;
+  createdAt: string;
+}
+
+export interface CardOverrideExtra {
+  artAssetId?: string;
+  artUrl?: string;
+  objectPosition?: string;
+  unlock?: AccessRule;
+  effect?: string;
+  traits?: string;
+  genconNote?: string;
+  jumpFestaNote?: string;
+}
+
+export interface CardStudioPreset {
+  id: string;
+  name: string;
+  holo?: string;
+  finish?: string;
+  borderFoil?: { color: string; darkText?: boolean } | null;
+  emboss?: { enabled: boolean; opts?: Record<string, unknown>; flip?: boolean } | null;
+  updatedAt: string;
+}
 
 export interface NewsAnnouncement {
   id: string;
@@ -35,6 +67,7 @@ export interface SiteConfig {
   maintenance_mode: boolean;
   site_tagline: string;
   x_url: string;
+  discord_url: string;
   github_url: string;
   donation_url: string;
   win_rewards_live: boolean;
@@ -47,6 +80,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   maintenance_mode: false,
   site_tagline: '',
   x_url: 'https://x.com/NarutoTCGOnline',
+  discord_url: '',
   github_url: 'https://github.com/D15ASTER/naruto-tcg-sim',
   donation_url: '',
   win_rewards_live: false,
@@ -75,7 +109,9 @@ export function leaderWinColor(leaderId?: string | null): 'red' | 'blue' | null 
 
 const MAX_UPLOAD_BYTES = 450 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
-const ALLOWED_ASSET_KINDS = new Set<CustomAssetKind>(['sleeve', 'summon', 'chakra', 'holo_mask']);
+const ALLOWED_ASSET_KINDS = new Set<CustomAssetKind>(['sleeve', 'summon', 'chakra', 'holo_mask', 'cover', 'card_art']);
+const ALLOWED_ACCESS_RULES = new Set<AccessRule>(['public', 'referrals:1', 'referrals:5', 'wins:5', 'admin']);
+const ALLOWED_NEWS_CATS = new Set<NewsPostCategory>(['update', 'event', 'patch', 'notice']);
 const ALLOWED_ROLES = new Set<UserRole>(['player', 'mod', 'admin']);
 
 export function parseDataUrlImage(
@@ -153,6 +189,26 @@ async function writeGlossMap(db: CfD1Database, key: string, map: Record<string, 
   await db.prepare(
     'INSERT INTO site_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
   ).bind(key, JSON.stringify(map), Date.now()).run();
+}
+
+async function readJsonConfig<T>(db: CfD1Database, key: string, fallback: T): Promise<T> {
+  try {
+    const row = await db.prepare('SELECT value FROM site_config WHERE key = ?').bind(key).first<{ value: string }>();
+    if (!row?.value) return fallback;
+    return JSON.parse(row.value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeJsonConfig(db: CfD1Database, key: string, value: unknown): Promise<void> {
+  await db.prepare(
+    'INSERT INTO site_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+  ).bind(key, JSON.stringify(value), Date.now()).run();
+}
+
+function sanitizeAccessRule(v: unknown): AccessRule {
+  return typeof v === 'string' && ALLOWED_ACCESS_RULES.has(v as AccessRule) ? (v as AccessRule) : 'public';
 }
 
 async function readNewsAnnouncement(db: CfD1Database): Promise<NewsAnnouncement | null> {
@@ -346,20 +402,46 @@ export async function handlePublicConfig(
     if (row?.value) holoGlossOverrides = JSON.parse(row.value) as Record<string, string>;
   } catch { /* bad JSON -> no overrides */ }
 
-  const [holoSecondaryGlossOverrides, news] = await Promise.all([
+  const [holoSecondaryGlossOverrides, news, newsPosts, cardExtras, cosmeticRules] = await Promise.all([
     readGlossMap(env.DB, 'holo_secondary_gloss_overrides'),
     readNewsAnnouncement(env.DB),
+    readJsonConfig<NewsPost[]>(env.DB, 'news_posts', []),
+    readJsonConfig<Record<string, CardOverrideExtra>>(env.DB, 'card_override_extras', {}),
+    readJsonConfig<Record<string, AccessRule>>(env.DB, 'cosmetic_rules', {}),
   ]);
+
+  const mergedCardOverrides: Record<string, Record<string, unknown>> = {};
+  const allCardIds = new Set([...Object.keys(cardOverrides), ...Object.keys(cardExtras)]);
+  for (const cid of allCardIds) {
+    const base = cardOverrides[cid];
+    const extra = cardExtras[cid];
+    const artUrl = extra?.artAssetId
+      ? `${origin}/api/assets/${encodeURIComponent(extra.artAssetId)}`
+      : extra?.artUrl;
+    mergedCardOverrides[cid] = {
+      displayName: base?.displayName ?? '',
+      ...(base?.subtitle ? { subtitle: base.subtitle } : {}),
+      ...(base?.notes ? { notes: base.notes } : {}),
+      ...(extra ? { ...extra, ...(artUrl ? { artUrl } : {}) } : {}),
+    };
+  }
+
+  const assetsWithAccess = assets.map((a) => ({
+    ...a,
+    ...(cosmeticRules[a.id] ? { access: cosmeticRules[a.id] } : {}),
+  }));
 
   return {
     status: 200,
     body: {
       config,
-      assets,
-      cardOverrides,
+      assets: assetsWithAccess,
+      cardOverrides: mergedCardOverrides,
       holoGlossOverrides,
       holoSecondaryGlossOverrides,
       news,
+      newsPosts: Array.isArray(newsPosts) ? newsPosts : [],
+      cosmeticRules,
       donationUrl: config.donation_url || '',
       winRewardsLive: config.win_rewards_live === true,
     },
@@ -862,6 +944,10 @@ export async function handleAdminRequest(
       const v = payload.x_url.trim();
       if (!v || /^https:\/\//i.test(v)) updates.push(['x_url', v.slice(0, 200)]);
     }
+    if (typeof payload.discord_url === 'string') {
+      const v = payload.discord_url.trim();
+      if (!v || /^https:\/\//i.test(v)) updates.push(['discord_url', v.slice(0, 200)]);
+    }
     if (typeof payload.github_url === 'string') {
       const v = payload.github_url.trim();
       if (!v || /^https:\/\//i.test(v)) updates.push(['github_url', v.slice(0, 200)]);
@@ -1002,11 +1088,80 @@ export async function handleAdminRequest(
     try { payload = (await request.json()) as Record<string, unknown>; }
     catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
 
-    const displayName = typeof payload.displayName === 'string' ? payload.displayName.trim().slice(0, 80) : '';
-    if (!displayName) return { status: 400, body: { error: 'displayName is required' } };
-    const subtitle = typeof payload.subtitle === 'string' ? payload.subtitle.trim().slice(0, 120) || null : null;
-    const notes = typeof payload.notes === 'string' ? payload.notes.trim().slice(0, 300) || null : null;
+    const existingRow = await env.DB.prepare('SELECT display_name, subtitle, notes FROM card_overrides WHERE card_id = ?')
+      .bind(cardId).first<{ display_name: string; subtitle: string | null; notes: string | null }>();
+    const displayName = typeof payload.displayName === 'string' ? payload.displayName.trim().slice(0, 80) : (existingRow?.display_name ?? '');
+    const subtitle = 'subtitle' in payload
+      ? (typeof payload.subtitle === 'string' ? payload.subtitle.trim().slice(0, 120) || null : null)
+      : (existingRow?.subtitle ?? null);
+    const notes = 'notes' in payload
+      ? (typeof payload.notes === 'string' ? payload.notes.trim().slice(0, 300) || null : null)
+      : (existingRow?.notes ?? null);
     const now = Date.now();
+
+    const extras = await readJsonConfig<Record<string, CardOverrideExtra>>(env.DB, 'card_override_extras', {});
+    const prevExtra: CardOverrideExtra = { ...(extras[cardId] ?? {}) };
+    const nextExtra: CardOverrideExtra = { ...prevExtra };
+
+    if (payload.clearArt === true) {
+      if (prevExtra.artAssetId) {
+        await env.DB.prepare('DELETE FROM custom_assets WHERE id = ?').bind(prevExtra.artAssetId).run();
+      }
+      delete nextExtra.artAssetId;
+      delete nextExtra.artUrl;
+    } else if (typeof payload.artDataUrl === 'string' && payload.artDataUrl.trim()) {
+      const parsed = parseDataUrlImage(payload.artDataUrl.trim());
+      if (!parsed.ok) return { status: 400, body: { error: parsed.error } };
+      if (prevExtra.artAssetId) {
+        await env.DB.prepare('DELETE FROM custom_assets WHERE id = ?').bind(prevExtra.artAssetId).run();
+      }
+      const assetId = `asset_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+      await env.DB.prepare(
+        'INSERT INTO custom_assets (id, kind, name, mime_type, data_b64, image_url, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      ).bind(assetId, 'card_art', cardId, parsed.mimeType, parsed.dataB64, null, now, admin.id).run();
+      nextExtra.artAssetId = assetId;
+      delete nextExtra.artUrl;
+    } else if (typeof payload.artUrl === 'string') {
+      const u = payload.artUrl.trim();
+      if (u) {
+        if (!/^https:\/\//i.test(u) || u.length > 500) return { status: 400, body: { error: 'Art URL must be a valid https:// link' } };
+        if (prevExtra.artAssetId) {
+          await env.DB.prepare('DELETE FROM custom_assets WHERE id = ?').bind(prevExtra.artAssetId).run();
+        }
+        delete nextExtra.artAssetId;
+        nextExtra.artUrl = u;
+      }
+    }
+
+    if ('objectPosition' in payload) {
+      const pos = typeof payload.objectPosition === 'string' ? payload.objectPosition.trim().slice(0, 32) : '';
+      if (pos) nextExtra.objectPosition = pos; else delete nextExtra.objectPosition;
+    }
+    if ('unlock' in payload) {
+      const u = sanitizeAccessRule(payload.unlock);
+      if (u === 'public') delete nextExtra.unlock; else nextExtra.unlock = u;
+    }
+    if ('effect' in payload) {
+      const v = typeof payload.effect === 'string' ? payload.effect.trim().slice(0, 800) : '';
+      if (v) nextExtra.effect = v; else delete nextExtra.effect;
+    }
+    if ('traits' in payload) {
+      const v = typeof payload.traits === 'string' ? payload.traits.trim().slice(0, 160) : '';
+      if (v) nextExtra.traits = v; else delete nextExtra.traits;
+    }
+    if ('genconNote' in payload) {
+      const v = typeof payload.genconNote === 'string' ? payload.genconNote.trim().slice(0, 500) : '';
+      if (v) nextExtra.genconNote = v; else delete nextExtra.genconNote;
+    }
+    if ('jumpFestaNote' in payload) {
+      const v = typeof payload.jumpFestaNote === 'string' ? payload.jumpFestaNote.trim().slice(0, 500) : '';
+      if (v) nextExtra.jumpFestaNote = v; else delete nextExtra.jumpFestaNote;
+    }
+
+    const hasExtra = Object.keys(nextExtra).length > 0;
+    if (!displayName && !subtitle && !notes && !hasExtra) {
+      return { status: 400, body: { error: 'Provide at least one override field (name, art, crop, effect, traits, or ruling note)' } };
+    }
 
     await env.DB.prepare(
       `INSERT INTO card_overrides (card_id, display_name, subtitle, notes, updated_at, updated_by)
@@ -1021,6 +1176,13 @@ export async function handleAdminRequest(
       .bind(cardId, displayName, subtitle, notes, now, admin.id)
       .run();
 
+    if (hasExtra) extras[cardId] = nextExtra; else delete extras[cardId];
+    await writeJsonConfig(env.DB, 'card_override_extras', extras);
+
+    const artUrl = nextExtra.artAssetId
+      ? `${url.origin}/api/assets/${encodeURIComponent(nextExtra.artAssetId)}`
+      : nextExtra.artUrl;
+
     return {
       status: 200,
       body: {
@@ -1030,6 +1192,8 @@ export async function handleAdminRequest(
           displayName,
           ...(subtitle ? { subtitle } : {}),
           ...(notes ? { notes } : {}),
+          ...nextExtra,
+          ...(artUrl ? { artUrl } : {}),
         },
       },
     };
@@ -1038,8 +1202,219 @@ export async function handleAdminRequest(
   // DELETE /api/admin/card-overrides/:cardId
   if (ovMatch && method === 'DELETE') {
     const cardId = decodeURIComponent(ovMatch[1]).trim();
-    await env.DB.prepare('DELETE FROM card_overrides WHERE card_id = ?').bind(cardId).run();
+    const extras = await readJsonConfig<Record<string, CardOverrideExtra>>(env.DB, 'card_override_extras', {});
+    const prevAsset = extras[cardId]?.artAssetId;
+    if (prevAsset) {
+      await env.DB.prepare('DELETE FROM custom_assets WHERE id = ?').bind(prevAsset).run();
+    }
+    delete extras[cardId];
+    await Promise.all([
+      env.DB.prepare('DELETE FROM card_overrides WHERE card_id = ?').bind(cardId).run(),
+      writeJsonConfig(env.DB, 'card_override_extras', extras),
+    ]);
     return { status: 200, body: { ok: true, cardId } };
+  }
+
+  // GET / PUT /api/admin/presets  (Card Studio 4-Layer Presets — never stores masks or raw PNGs)
+  if (pathname === '/api/admin/presets' && (method === 'GET' || method === 'PUT')) {
+    if (method === 'GET') {
+      const presets = await readJsonConfig<CardStudioPreset[]>(env.DB, 'card_studio_presets', []);
+      return { status: 200, body: { presets: Array.isArray(presets) ? presets : [] } };
+    }
+    const body = await jsonBody();
+    if (!body || !Array.isArray(body.presets)) return { status: 400, body: { error: 'presets array is required' } };
+    const clean: CardStudioPreset[] = [];
+    for (const raw of body.presets.slice(0, 40)) {
+      if (!raw || typeof raw !== 'object') continue;
+      const r = raw as Record<string, unknown>;
+      const name = typeof r.name === 'string' ? r.name.trim().slice(0, 48) : '';
+      if (!name) continue;
+      const id = typeof r.id === 'string' && r.id.trim() ? r.id.trim().slice(0, 32) : `preset_${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
+      const preset: CardStudioPreset = {
+        id,
+        name,
+        ...(typeof r.holo === 'string' ? { holo: r.holo.slice(0, 32) } : {}),
+        ...(typeof r.finish === 'string' ? { finish: r.finish.slice(0, 16) } : {}),
+        updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : new Date().toISOString(),
+      };
+      if (r.borderFoil && typeof r.borderFoil === 'object') {
+        const bf = r.borderFoil as Record<string, unknown>;
+        if (typeof bf.color === 'string') {
+          preset.borderFoil = { color: bf.color.slice(0, 24), darkText: bf.darkText === true };
+        }
+      } else if (r.borderFoil === null) {
+        preset.borderFoil = null;
+      }
+      if (r.emboss && typeof r.emboss === 'object') {
+        const em = r.emboss as Record<string, unknown>;
+        const opts = em.opts && typeof em.opts === 'object' ? (em.opts as Record<string, unknown>) : undefined;
+        preset.emboss = {
+          enabled: em.enabled !== false,
+          ...(opts ? { opts } : {}),
+          flip: em.flip === true,
+        };
+      } else if (r.emboss === null) {
+        preset.emboss = null;
+      }
+      clean.push(preset);
+    }
+    await writeJsonConfig(env.DB, 'card_studio_presets', clean);
+    return { status: 200, body: { ok: true, presets: clean } };
+  }
+
+  // GET / POST / PUT / DELETE /api/admin/cosmetics  (Sleeves & Deck Covers with access rules)
+  if (pathname === '/api/admin/cosmetics' && method === 'GET') {
+    const [rows, rules] = await Promise.all([
+      env.DB.prepare("SELECT id, kind, name, image_url, created_at FROM custom_assets WHERE kind IN ('sleeve', 'cover') ORDER BY created_at DESC")
+        .all<{ id: string; kind: 'sleeve' | 'cover'; name: string; image_url: string | null; created_at: number }>(),
+      readJsonConfig<Record<string, AccessRule>>(env.DB, 'cosmetic_rules', {}),
+    ]);
+    const items = (rows.results ?? []).map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      name: a.name,
+      url: a.image_url ? a.image_url : `${url.origin}/api/assets/${encodeURIComponent(a.id)}`,
+      access: rules[a.id] ?? 'public',
+      createdAt: a.created_at,
+    }));
+    return { status: 200, body: { items } };
+  }
+
+  if (pathname === '/api/admin/cosmetics' && method === 'POST') {
+    const body = await jsonBody();
+    if (!body) return { status: 400, body: { error: 'Invalid JSON' } };
+    const kind = body.kind === 'cover' ? 'cover' : body.kind === 'sleeve' ? 'sleeve' : '';
+    if (!kind) return { status: 400, body: { error: 'kind must be sleeve or cover' } };
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 48) : '';
+    if (!name) return { status: 400, body: { error: 'Display name is required' } };
+    const access = sanitizeAccessRule(body.access);
+    const dataUrl = typeof body.dataUrl === 'string' ? body.dataUrl.trim() : '';
+    const imageUrl = typeof body.imageUrl === 'string' ? body.imageUrl.trim() : '';
+
+    let mimeType = 'text/url';
+    let dataB64 = '';
+    let storedImageUrl: string | null = null;
+    if (dataUrl) {
+      const parsed = parseDataUrlImage(dataUrl);
+      if (!parsed.ok) return { status: 400, body: { error: parsed.error } };
+      mimeType = parsed.mimeType;
+      dataB64 = parsed.dataB64;
+    } else if (imageUrl) {
+      if (!/^https:\/\//i.test(imageUrl) || imageUrl.length > 500) return { status: 400, body: { error: 'Image URL must be a valid https:// link' } };
+      storedImageUrl = imageUrl;
+    } else {
+      return { status: 400, body: { error: 'Upload an image or provide an https:// URL' } };
+    }
+
+    const id = `asset_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const now = Date.now();
+    await env.DB.prepare(
+      'INSERT INTO custom_assets (id, kind, name, mime_type, data_b64, image_url, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(id, kind, name, mimeType, dataB64, storedImageUrl, now, admin.id).run();
+
+    const rules = await readJsonConfig<Record<string, AccessRule>>(env.DB, 'cosmetic_rules', {});
+    if (access === 'public') delete rules[id]; else rules[id] = access;
+    await writeJsonConfig(env.DB, 'cosmetic_rules', rules);
+
+    return {
+      status: 201,
+      body: {
+        item: {
+          id,
+          kind,
+          name,
+          url: storedImageUrl ?? `${url.origin}/api/assets/${encodeURIComponent(id)}`,
+          access,
+          createdAt: now,
+        },
+      },
+    };
+  }
+
+  const cosmMatch = pathname.match(/^\/api\/admin\/cosmetics\/([^/]+)$/);
+  if (cosmMatch && method === 'PUT') {
+    const id = decodeURIComponent(cosmMatch[1]);
+    const body = await jsonBody();
+    if (!body) return { status: 400, body: { error: 'Invalid JSON' } };
+    const access = sanitizeAccessRule(body.access);
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 48) : '';
+    if (name) {
+      await env.DB.prepare('UPDATE custom_assets SET name = ? WHERE id = ?').bind(name, id).run();
+    }
+    const rules = await readJsonConfig<Record<string, AccessRule>>(env.DB, 'cosmetic_rules', {});
+    if (access === 'public') delete rules[id]; else rules[id] = access;
+    await writeJsonConfig(env.DB, 'cosmetic_rules', rules);
+    return { status: 200, body: { ok: true, id, access, ...(name ? { name } : {}) } };
+  }
+
+  if (cosmMatch && method === 'DELETE') {
+    const id = decodeURIComponent(cosmMatch[1]);
+    const rules = await readJsonConfig<Record<string, AccessRule>>(env.DB, 'cosmetic_rules', {});
+    delete rules[id];
+    await Promise.all([
+      env.DB.prepare('DELETE FROM custom_assets WHERE id = ?').bind(id).run(),
+      writeJsonConfig(env.DB, 'cosmetic_rules', rules),
+    ]);
+    return { status: 200, body: { ok: true, id } };
+  }
+
+  // Multi-Post News & Patch Notes Publisher (/api/admin/news/posts)
+  if (pathname === '/api/admin/news/posts' && method === 'GET') {
+    const posts = await readJsonConfig<NewsPost[]>(env.DB, 'news_posts', []);
+    return { status: 200, body: { posts: Array.isArray(posts) ? posts : [] } };
+  }
+
+  if (pathname === '/api/admin/news/posts' && method === 'POST') {
+    const body = await jsonBody();
+    if (!body) return { status: 400, body: { error: 'Invalid JSON' } };
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 100) : '';
+    const text = typeof body.body === 'string' ? body.body.trim().slice(0, 3000) : '';
+    const category: NewsPostCategory = typeof body.category === 'string' && ALLOWED_NEWS_CATS.has(body.category as NewsPostCategory)
+      ? (body.category as NewsPostCategory) : 'update';
+    const pinned = body.pinned === true;
+    if (!title || !text) return { status: 400, body: { error: 'Title and body are required' } };
+    const posts = await readJsonConfig<NewsPost[]>(env.DB, 'news_posts', []);
+    const post: NewsPost = {
+      id: `post_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+      title,
+      category,
+      body: text,
+      ...(pinned ? { pinned: true } : {}),
+      createdAt: new Date().toISOString(),
+    };
+    const next = [post, ...(Array.isArray(posts) ? posts : [])].slice(0, 50);
+    await writeJsonConfig(env.DB, 'news_posts', next);
+    return { status: 201, body: { ok: true, post, posts: next } };
+  }
+
+  const newsPostMatch = pathname.match(/^\/api\/admin\/news\/posts\/([^/]+)$/);
+  if (newsPostMatch && method === 'PUT') {
+    const id = decodeURIComponent(newsPostMatch[1]);
+    const body = await jsonBody();
+    if (!body) return { status: 400, body: { error: 'Invalid JSON' } };
+    const posts = await readJsonConfig<NewsPost[]>(env.DB, 'news_posts', []);
+    const idx = posts.findIndex((p) => p.id === id);
+    if (idx < 0) return { status: 404, body: { error: 'Post not found' } };
+    const cur = posts[idx];
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 100) : cur.title;
+    const text = typeof body.body === 'string' ? body.body.trim().slice(0, 3000) : cur.body;
+    const category: NewsPostCategory = typeof body.category === 'string' && ALLOWED_NEWS_CATS.has(body.category as NewsPostCategory)
+      ? (body.category as NewsPostCategory) : cur.category;
+    const pinned = typeof body.pinned === 'boolean' ? body.pinned : Boolean(cur.pinned);
+    if (!title || !text) return { status: 400, body: { error: 'Title and body are required' } };
+    const updated: NewsPost = { ...cur, title, category, body: text, ...(pinned ? { pinned: true } : { pinned: undefined }) };
+    if (!pinned) delete updated.pinned;
+    posts[idx] = updated;
+    await writeJsonConfig(env.DB, 'news_posts', posts);
+    return { status: 200, body: { ok: true, post: updated, posts } };
+  }
+
+  if (newsPostMatch && method === 'DELETE') {
+    const id = decodeURIComponent(newsPostMatch[1]);
+    const posts = await readJsonConfig<NewsPost[]>(env.DB, 'news_posts', []);
+    const next = posts.filter((p) => p.id !== id);
+    await writeJsonConfig(env.DB, 'news_posts', next);
+    return { status: 200, body: { ok: true, id, posts: next } };
   }
 
   // PUT /api/admin/news  { title, body, tag? }

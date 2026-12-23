@@ -14,9 +14,9 @@ import { conditionSummary, evaluateEventProgress, getLiveEvents, getLockedEventR
 import { WinRewardModal, winRewardLaunchKey, winRewardSeenKey, type WinRewardId } from './components/WinRewardModal';
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 import { apiFetch, deleteAccount, fetchCurrentUser, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, copyText, inviteLink, type AuthUser } from './lib/auth';
-import { getSiteData, getCardDisplayName, getCardOverride, refreshSiteData, subscribeSiteData, type NewsAnnouncement, type PublicSiteData } from './lib/siteConfig';
+import { checkAccessRule, getSiteData, getCardDisplayName, getCardOverride, refreshSiteData, resolveCardOverride, subscribeSiteData, type AccessRule, type NewsAnnouncement, type NewsPost, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, fetchLobby, type OpenQueue, type PvpSession } from './lib/pvp';
-import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, getAltArt, getAltArts, PLAYMATS, useCustomCards, UNRELEASED_CARDS, WIN_REWARD_LEADER_SKINS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
+import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, getCustomCovers, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, getAltArt, getAltArts, PLAYMATS, useCustomCards, UNRELEASED_CARDS, WIN_REWARD_LEADER_SKINS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref; ruleset?: Ruleset; tutorial?: boolean }
@@ -65,7 +65,8 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   const needsWelcome = Boolean(authUser && welcomeDismissedFor !== authUser.id && (() => { try { return !localStorage.getItem('ntcgo_welcome_seen_v1:' + authUser.id); } catch { return false; } })());
 
   const donationUrl = siteData.donationUrl || siteData.config.donation_url || '';
-  const hasUnreadNews = Boolean(siteData.news?.id && seenNewsId !== siteData.news.id);
+  const latestNewsId = siteData.newsPosts?.[0]?.id || siteData.news?.id || null;
+  const hasUnreadNews = Boolean(latestNewsId && seenNewsId !== latestNewsId);
 
   // Capture Android/Chrome beforeinstallprompt for the Add to Home Screen modal
   useEffect(() => {
@@ -210,9 +211,9 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     setModal(null);
   };
   const markNewsSeen = () => {
-    if (siteData.news?.id) {
-      try { localStorage.setItem('ntcgo_seen_news_id', siteData.news.id); } catch { /* ignore */ }
-      setSeenNewsId(siteData.news.id);
+    if (latestNewsId) {
+      try { localStorage.setItem('ntcgo_seen_news_id', latestNewsId); } catch { /* ignore */ }
+      setSeenNewsId(latestNewsId);
     }
   };
   const openPvp = () => {
@@ -388,7 +389,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         <SettingsSheet
           authUser={authUser}
           onAuthUser={onAuthUser}
-          hasNews={Boolean(siteData.news)}
+          hasNews={Boolean(siteData.news || (siteData.newsPosts && siteData.newsPosts.length > 0))}
           donationUrl={donationUrl}
           onOpenAuth={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }}
           onOpenAdmin={() => { setModal(null); setShowAdmin(true); }}
@@ -455,7 +456,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         }} />
       )}
       {modal === 'news' && (
-        <NewsModal news={siteData.news} winLive={siteData.config.win_rewards_live === true}
+        <NewsModal news={siteData.news} posts={siteData.newsPosts ?? []} winLive={siteData.config.win_rewards_live === true}
           events={liveEvents.filter((ev) => evaluateEventProgress(ev, authUser).active)}
           onOpenWin={() => setNewsWin(true)} onOpenEvent={setNewsEvent}
           onOpenInvite={() => setNewsInvite(true)} onClose={() => { markNewsSeen(); setNewsWin(false); setNewsEvent(null); setNewsInvite(false); setModal(null); }} />
@@ -907,13 +908,22 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
       <div className="hm-chips dc-tabs" role="tablist" aria-label="Cosmetic type">
         {TABS.map(([k, t]) => <button type="button" role="tab" aria-selected={tab === k} key={k} className={'hm-chip ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)}>{t}</button>)}
       </div>
-      {tab === 'cover' && (() => { const allSummonIds = [...SUMMON_ALTS, ...getCustomAssets('summon').map((a) => a.id)]; return <>
+      {tab === 'cover' && (() => { const allSummonIds = [...SUMMON_ALTS, ...getCustomAssets('summon').map((a) => a.id)]; const customCovers = getCustomCovers(); return <>
         <section className="hm-cover">
           <h3>Preview</h3>
+          {eventLockNote && <p className="hm-note evt-lock-note">{eventLockNote}</p>}
           <div className="hm-covers" role="radiogroup" aria-label="Preview">
+            {customCovers.map((cov) => {
+              const acc = checkAccessRule(cov.access, authUser);
+              if (acc.hidden) return null;
+              if (!acc.unlocked) {
+                return <button type="button" key={cov.id} className="hm-cover-opt cs-locked" onClick={() => setEventLockNote('Requires ' + acc.label + ' to unlock.')}><span className="hm-cover-img"><img src={cov.url} alt="" loading="lazy" /><i className="cs-lock">{acc.label}</i></span><small>{cov.name}</small></button>;
+              }
+              return tile(cov.id, cov.url, cov.name, cur === cov.id, () => { setEventLockNote(null); pickCover(cov.id); });
+            })}
             {allSummonIds.map((id) => { const lk = evLock('cover', id); return lk
               ? <button type="button" key={id} className="hm-cover-opt cs-locked" onClick={() => setEventPreview(lk.event)}><span className="hm-cover-img"><img src={summonArt(id)} alt="" loading="lazy" /><i className="cs-lock">Locked</i></span><small>{assetDisplayName(id)}</small></button>
-              : tile(id, summonArt(id), assetDisplayName(id), !evLock('cover', cur) && (isSummonCover(cur) ? cur === id : deckCoverArt(cd.key, cd.leaderId, cosmetics) === summonArt(id)), () => pickCover(id)); })}
+              : tile(id, summonArt(id), assetDisplayName(id), !evLock('cover', cur) && (isSummonCover(cur) ? cur === id : deckCoverArt(cd.key, cd.leaderId, cosmetics) === summonArt(id)), () => { setEventLockNote(null); pickCover(id); }); })}
           </div>
         </section>
       </>; })()}
@@ -934,11 +944,14 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
         <div className="hm-gallery" role="radiogroup" aria-label="Card sleeves">
           {getAllSleeves().map((sl) => {
             const id = sl.id;
+            const acc = checkAccessRule('access' in sl ? (sl.access as AccessRule | undefined) : undefined, authUser);
+            if (acc.hidden) return null;
             const lk = evLock('sleeve', id);
-            const on = !lk && sleeveArt(evLock('sleeve', dc.sleeve ?? 'none') ? 'none' : dc.sleeve) === sleeveArt(id);
+            const locked = Boolean(lk) || !acc.unlocked;
+            const on = !locked && sleeveArt(evLock('sleeve', dc.sleeve ?? 'none') ? 'none' : dc.sleeve) === sleeveArt(id);
             return (
-              <button type="button" role="radio" aria-checked={on} key={id} className={'hm-pick ' + (on ? 'on ' : '') + (lk ? 'cs-locked' : '')} onClick={() => { if (lk) { setEventLockNote(lk.reason); setEventPreview(lk.event); return; } setEventLockNote(null); set({ sleeve: id }); }}>
-                <span className={'card' + (id !== 'none' ? ' sleeved' : '')}><img src={sleeveArt(id)} alt="" loading="lazy" decoding="async" />{lk && <i className="cs-lock">Locked</i>}</span>
+              <button type="button" role="radio" aria-checked={on} key={id} className={'hm-pick ' + (on ? 'on ' : '') + (locked ? 'cs-locked' : '')} onClick={() => { if (lk) { setEventLockNote(lk.reason); setEventPreview(lk.event); return; } if (!acc.unlocked) { setEventLockNote('Requires ' + acc.label + ' to unlock.'); return; } setEventLockNote(null); set({ sleeve: id }); }}>
+                <span className={'card' + (id !== 'none' ? ' sleeved' : '')}><img src={sleeveArt(id)} alt="" loading="lazy" decoding="async" />{locked && <i className="cs-lock">{lk ? 'Locked' : acc.label}</i>}</span>
                 <small>{sleeveName(id)}{on ? ' · Equipped' : ''}</small>
               </button>
             );
@@ -1454,8 +1467,10 @@ async function refreshBuild() {
 }
 
 /** Shared Card Inspector detail panel (Gallery + Duel): name + close, traits, keyword-tagged effects. */
-export function InspectorInfo({ card, onClose, onEdit, showStats, children }: { card: CardData; onClose: () => void; onEdit?: () => void; showStats?: boolean; children?: ReactNode }) {
-  const isUnreleased = card.id.startsWith('UNRELEASED-');
+export function InspectorInfo({ card: rawCard, onClose, onEdit, showStats, children }: { card: CardData; onClose: () => void; onEdit?: () => void; showStats?: boolean; children?: ReactNode }) {
+  const isUnreleased = rawCard.id.startsWith('UNRELEASED-');
+  const card = isUnreleased ? rawCard : resolveCardOverride(rawCard);
+  const ov = getCardOverride(card.id);
   return (
     <div className="insp-body">
       <div className="insp-head">
@@ -1650,16 +1665,18 @@ type NewsTab = 'all' | 'events' | 'news';
 const newsDate = (iso: string | null | undefined) => { const d = iso ? new Date(iso) : null; return d && !Number.isNaN(d.getTime()) ? (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() : ''; };
 
 /** Centered News & Announcements pop-up: All / Events / News tabs with framed text-only entry cards (no pictures). */
-function NewsModal({ news, winLive, events, onOpenWin, onOpenEvent, onOpenInvite, onClose }: {
-  news: NewsAnnouncement | null | undefined; winLive: boolean; events: GameEvent[];
+function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, onOpenInvite, onClose }: {
+  news: NewsAnnouncement | null | undefined; posts?: NewsPost[]; winLive: boolean; events: GameEvent[];
   onOpenWin: () => void; onOpenEvent: (ev: GameEvent) => void; onOpenInvite: () => void; onClose: () => void;
 }) {
   const [tab, setTab] = useState<NewsTab>('all');
   const [openNews, setOpenNews] = useState(false);
+  const [openPostIds, setOpenPostIds] = useState<Record<string, boolean>>({});
+  const sortedPosts = [...posts].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.createdAt > a.createdAt ? 1 : -1));
   const eventCount = (winLive ? 1 : 0) + events.length + 1; // + ongoing Invite Rewards
   const showEvents = tab !== 'news';
-  const showNews = tab !== 'events' && Boolean(news);
-  const empty = false;
+  const showNews = tab !== 'events' && (Boolean(news) || sortedPosts.length > 0);
+  const empty = tab === 'news' && !showNews;
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
       <div className="hm-sheet news-hub" role="dialog" aria-modal="true" aria-label="News & Announcements" onClick={(e) => e.stopPropagation()}>
@@ -1694,6 +1711,20 @@ function NewsModal({ news, winLive, events, onOpenWin, onOpenEvent, onOpenInvite
               <span className="nh-foot"><small>ONGOING</small><em>View Rewards ›</em></span>
             </button>
           )}
+          {showNews && sortedPosts.map((p) => {
+            const isOpen = Boolean(openPostIds[p.id]);
+            const catLabel = p.category === 'patch' ? 'PATCH' : p.category.toUpperCase();
+            return (
+              <button type="button" key={p.id} className={'nh-card' + (p.pinned ? ' live' : '')} aria-expanded={isOpen} onClick={() => setOpenPostIds((prev) => ({ ...prev, [p.id]: !prev[p.id] }))}>
+                <span className="nh-top">
+                  <span className={'nh-badge' + (p.category === 'event' ? ' ev' : '')}>{p.pinned ? 'PINNED · ' : ''}{catLabel}</span>
+                  <b>{p.title}</b>
+                </span>
+                <span className={'nh-body' + (isOpen ? '' : ' clamp')}>{p.body}</span>
+                <span className="nh-foot"><small>{newsDate(p.createdAt)}</small>{p.body.length > 140 && <em className="muted">{isOpen ? 'Show Less ‹' : 'Read More ›'}</em>}</span>
+              </button>
+            );
+          })}
           {showNews && news && (
             <button type="button" className="nh-card" aria-expanded={openNews} onClick={() => setOpenNews((o) => !o)}>
               <span className="nh-top"><span className="nh-badge">{news.tag || 'NEWS'}</span><b>{news.title}</b></span>
@@ -1701,7 +1732,7 @@ function NewsModal({ news, winLive, events, onOpenWin, onOpenEvent, onOpenInvite
               <span className="nh-foot"><small>{newsDate(news.updatedAt)}</small>{news.body.length > 140 && <em className="muted">{openNews ? 'Show Less ‹' : 'Read More ›'}</em>}</span>
             </button>
           )}
-          {empty && <p className="nh-empty">{tab === 'events' ? 'No live events right now. Check back soon!' : tab === 'news' ? 'No news posts right now.' : 'Nothing new right now. Check back soon!'}</p>}
+          {empty && <p className="nh-empty">No news posts right now.</p>}
         </div>
         <button type="button" className="nh-close" onClick={onClose}>Close</button>
       </div>

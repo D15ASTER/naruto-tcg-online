@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { WinRewardModal } from './WinRewardModal';
 import { AdminEventsManager } from './AdminEventsManager';
 import { ProfanityPanel, UserManageModal } from './AdminModeration';
+import { CardEditorPanel, CosmeticsManagerPanel, NewsPublisherPanel } from './AdminContentTools';
 const AdminPromoStudio = lazy(() => import('./AdminPromoStudio').then((m) => ({ default: m.AdminPromoStudio })));
 import { UNRELEASED_CARDS } from '../lib/art';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -15,7 +16,7 @@ import { CutInEditor } from './CutInEditor';
 import { AltArtRegistrar } from './AltArtRegistrar';
 import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, LayersIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics';
 
 interface AdminBugReport {
   id: string;
@@ -411,7 +412,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
   const GROUPS: readonly [string, readonly [Tab, string, typeof ShieldIcon][]][] = [
     ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['devskins', 'Dev Skins', SparklesIcon], ['cutin', 'Cut-In', FrameIcon], ['altart', 'Register Alt Art', LayersIcon], ['cards', 'Custom Cards', ScrollIcon]]],
-    ['Management', [['overview', 'Overview', ShieldIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
+    ['Management', [['overview', 'Overview', ShieldIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
   ];
   const sectionName = GROUPS.flatMap(([, items]) => items).find(([k]) => k === tab)?.[1];
 
@@ -677,6 +678,8 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
           {tab === 'cutin' && <CutInEditor />}
           {tab === 'altart' && <AltArtRegistrar />}
+          {tab === 'cardeditor' && <CardEditorPanel siteData={siteData} flash={flash} fail={failMsg} />}
+          {tab === 'cosmetics' && <CosmeticsManagerPanel flash={flash} fail={failMsg} />}
           {tab === 'cards' && <CustomCardCreator fail={failMsg} flash={(m) => { setNotice(m); setErr(null); }} onEditMask={(id) => { setMaskArtId(id); setTab('masks'); }} />}
           {tab === 'site' && (
             <section className="adm-sec">
@@ -706,6 +709,10 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                   <input className="pvp-input" type="url" value={cfg.x_url} onChange={(e) => setCfg({ ...cfg, x_url: e.target.value })} />
                 </label>
                 <label className="auth-field">
+                  <span>Discord Invite URL (optional)</span>
+                  <input className="pvp-input" type="url" value={cfg.discord_url ?? ''} onChange={(e) => setCfg({ ...cfg, discord_url: e.target.value })} placeholder="https://discord.gg/..." />
+                </label>
+                <label className="auth-field">
                   <span>GitHub Repo URL</span>
                   <input className="pvp-input" type="url" value={cfg.github_url} onChange={(e) => setCfg({ ...cfg, github_url: e.target.value })} />
                 </label>
@@ -721,53 +728,23 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
           )}
 
           {tab === 'news' && (
-            <section className="adm-sec">
-              <div className="adm-sec-head">
-                <h3>Global News Broadcast</h3>
-                <button type="button" className="hm-chip" disabled={busy} onClick={() => void loadSite()}><RefreshIcon /> Refresh</button>
-              </div>
-              {siteData.news ? (
-                <div className="adm-news-live">
-                  <div className="adm-news-live-top">
-                    <span className="news-tag">{siteData.news.tag || 'NEWS'}</span>
-                    <small>Live · {new Date(siteData.news.updatedAt).toLocaleString()}</small>
-                  </div>
-                  <b>{siteData.news.title}</b>
-                  <p className="adm-news-body">{siteData.news.body}</p>
-                  <button type="button" className="hm-chip set-danger" disabled={busy} onClick={() => void handleClearNews()}>Clear Active Announcement</button>
-                </div>
-              ) : (
-                <p className="hm-note">No active news pop-up right now. Publishing a message below will pop up once for every player on their next load or login.</p>
-              )}
-
-              <form className="adm-form" onSubmit={handlePublishNews}>
-                <h4>Publish New Announcement</h4>
-                <div className="hm-chips">
-                  {(['UPDATE', 'PATCH NOTES', 'EVENT', 'MAINTENANCE', 'NEWS'] as const).map((t) => (
-                    <button key={t} type="button" className={'hm-chip ' + (newsTag === t ? 'on' : '')} onClick={() => setNewsTag(t)}>{t}</button>
-                  ))}
-                </div>
-                <label className="auth-field">
-                  <span>Title</span>
-                  <input className="pvp-input" type="text" maxLength={100} value={newsTitle} onChange={(e) => setNewsTitle(e.target.value)} placeholder="e.g. Launch Day Update — Online PvP Live!" />
-                </label>
-                <label className="auth-field">
-                  <span>Message</span>
-                  <textarea className="pvp-input adm-textarea" rows={5} maxLength={2000} value={newsBody} onChange={(e) => setNewsBody(e.target.value)} placeholder="Write your patch notes or announcement here…" />
-                </label>
-                {(newsTitle.trim() || newsBody.trim()) && (
-                  <div className="adm-news-live preview">
-                    <div className="adm-news-live-top">
-                      <span className="news-tag">{newsTag}</span>
-                      <small>Preview</small>
-                    </div>
-                    <b>{newsTitle.trim() || 'Untitled Announcement'}</b>
-                    <p className="adm-news-body">{newsBody.trim() || '…'}</p>
-                  </div>
-                )}
-                <button type="submit" className="btn" disabled={busy || !newsTitle.trim() || !newsBody.trim()}>Publish Globally</button>
-              </form>
-            </section>
+            <NewsPublisherPanel
+              siteData={siteData}
+              cfg={cfg}
+              setCfg={setCfg}
+              onSaveLinks={handleSaveSiteConfig}
+              onPublishBanner={handlePublishNews}
+              onClearBanner={handleClearNews}
+              newsTag={newsTag}
+              setNewsTag={setNewsTag}
+              newsTitle={newsTitle}
+              setNewsTitle={setNewsTitle}
+              newsBody={newsBody}
+              setNewsBody={setNewsBody}
+              busy={busy}
+              flash={flash}
+              fail={failMsg}
+            />
           )}
 
           {tab === 'bugs' && (

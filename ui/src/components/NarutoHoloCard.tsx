@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
 import { getHoloMaskUrl, getHoloEmbossUrl, getEmbossExtra, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, hasRainbowRare, type BaseFinish } from '../lib/art';
-import { subscribeSiteData } from '../lib/siteConfig';
+import { getCardObjectPosition, subscribeSiteData } from '../lib/siteConfig';
 import { buildUnifiedEmboss, getCachedUnifiedEmboss, buildArtMaskMinusBorder, getCachedArtMaskMinusBorder } from '../lib/embossEdgeStroke';
 
 export type HoloRarity = 'common' | 'rare' | 'super-rare' | 'secret-rare';
@@ -130,6 +130,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
+  const cardObjPos = getCardObjectPosition(artId ?? card?.id ?? '');
   const adminGloss = glossOverride ?? getHoloGlossOverride(artId ?? card?.id ?? '');
   const chromeColorway: ChromeColorway | undefined = chromeOverride ?? (adminGloss && adminGloss !== 'auto' ? CHROME_STORAGE_TO_COLORWAY[adminGloss] : undefined);
   const gold = !chromeOverride && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId)));

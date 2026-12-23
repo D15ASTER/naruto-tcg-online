@@ -1,12 +1,35 @@
-// Live public site config, custom art assets, and card name overrides hydrated from Cloudflare D1.
+// Live public site config, custom art assets, card overrides, cosmetics, and news posts hydrated from Cloudflare D1.
+import type { CardData } from '../../../data/cards';
 import { getApiBaseUrl } from './auth';
 import { setCustomAssets, setCustomCards, type CustomCardItem, setHoloGlossOverrides, setHoloSecondaryGlossOverrides, type CustomAssetItem } from './art';
+
+export type AccessRule = 'public' | 'referrals:1' | 'referrals:5' | 'wins:5' | 'admin';
+export type NewsPostCategory = 'update' | 'event' | 'patch' | 'notice';
 
 export interface NewsAnnouncement {
   id: string;
   title: string;
   body: string;
   tag?: string;
+  updatedAt: string;
+}
+
+export interface NewsPost {
+  id: string;
+  title: string;
+  category: NewsPostCategory;
+  body: string;
+  pinned?: boolean;
+  createdAt: string;
+}
+
+export interface CardStudioPreset {
+  id: string;
+  name: string;
+  holo?: string;
+  finish?: string;
+  borderFoil?: { color: string; darkText?: boolean } | null;
+  emboss?: { enabled: boolean; opts?: Record<string, unknown>; flip?: boolean } | null;
   updatedAt: string;
 }
 
@@ -17,6 +40,7 @@ export interface SiteConfig {
   maintenance_mode: boolean;
   site_tagline: string;
   x_url: string;
+  discord_url?: string;
   github_url: string;
   donation_url: string;
   win_rewards_live?: boolean;
@@ -26,6 +50,14 @@ export interface CardOverride {
   displayName: string;
   subtitle?: string;
   notes?: string;
+  artAssetId?: string;
+  artUrl?: string;
+  objectPosition?: string;
+  unlock?: AccessRule;
+  effect?: string;
+  traits?: string;
+  genconNote?: string;
+  jumpFestaNote?: string;
 }
 
 export interface PublicSiteData {
@@ -36,6 +68,8 @@ export interface PublicSiteData {
   holoGlossOverrides?: Record<string, string>;
   holoSecondaryGlossOverrides?: Record<string, string>;
   news?: NewsAnnouncement | null;
+  newsPosts?: NewsPost[];
+  cosmeticRules?: Record<string, AccessRule>;
   donationUrl?: string;
 }
 
@@ -47,12 +81,15 @@ export const DEFAULT_SITE_DATA: PublicSiteData = {
     maintenance_mode: false,
     site_tagline: '',
     x_url: 'https://x.com/NarutoTCGOnline',
+    discord_url: '',
     github_url: 'https://github.com/D15ASTER/naruto-tcg-online',
     donation_url: '',
   },
   assets: [],
   cardOverrides: {},
   news: null,
+  newsPosts: [],
+  cosmeticRules: {},
   donationUrl: '',
 };
 
@@ -75,6 +112,8 @@ export function applySiteData(next: PublicSiteData): void {
     assets: Array.isArray(next.assets) ? next.assets : [],
     cardOverrides: next.cardOverrides ?? {},
     news: next.news ?? null,
+    newsPosts: Array.isArray(next.newsPosts) ? next.newsPosts : [],
+    cosmeticRules: next.cosmeticRules ?? {},
     donationUrl: typeof next.donationUrl === 'string' ? next.donationUrl : (cfg.donation_url || ''),
     winRewardsLive: cfg.win_rewards_live === true,
   };
@@ -103,6 +142,43 @@ export function getCardDisplayName(card: { id: string; name: { en: string | null
 
 export function getCardOverride(cardId: string): CardOverride | undefined {
   return currentData.cardOverrides[cardId];
+}
+
+export function getCardObjectPosition(cardId?: string): string | undefined {
+  return cardId ? currentData.cardOverrides[cardId]?.objectPosition : undefined;
+}
+
+/** Apply live Admin card details/errata overrides to a CardData at render time without mutating data/. */
+export function resolveCardOverride(card: CardData): CardData {
+  const ov = currentData.cardOverrides[card.id];
+  if (!ov) return card;
+  const traits = ov.traits ? ov.traits.split(/[·,]/).map((s) => s.trim()).filter(Boolean) : card.traits;
+  const skills = ov.effect
+    ? [{ labels: [], text: { en: ov.effect, fr: null, ja: null } }]
+    : card.skills;
+  return {
+    ...card,
+    name: { ...card.name, en: ov.displayName || card.name.en },
+    traits,
+    skills,
+  };
+}
+
+/** Evaluate an Admin access rule against the current player. */
+export function checkAccessRule(
+  rule: AccessRule | undefined,
+  user: { role?: string; referralCount?: number; wins?: number; redWins?: number; blueWins?: number } | null | undefined,
+): { unlocked: boolean; hidden: boolean; label: string } {
+  if (!rule || rule === 'public') return { unlocked: true, hidden: false, label: 'Public' };
+  const isAdmin = user?.role === 'admin';
+  if (rule === 'admin') return { unlocked: isAdmin, hidden: !isAdmin, label: 'Admin Only' };
+  if (isAdmin) return { unlocked: true, hidden: false, label: rule };
+  const refs = user?.referralCount ?? 0;
+  const totalWins = Math.max(user?.wins ?? 0, (user?.redWins ?? 0) + (user?.blueWins ?? 0));
+  if (rule === 'referrals:1') return { unlocked: refs >= 1, hidden: false, label: '1+ Referral' };
+  if (rule === 'referrals:5') return { unlocked: refs >= 5, hidden: false, label: '5+ Referrals' };
+  if (rule === 'wins:5') return { unlocked: totalWins >= 5, hidden: false, label: '5+ Online Wins' };
+  return { unlocked: true, hidden: false, label: 'Public' };
 }
 
 /** Fetch admin-published custom Chakra / Summon cards into the art registry. */

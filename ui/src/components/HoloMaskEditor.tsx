@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
 import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getEmbossExtra, getEmbossExtraIds, embossExtraName, getSavedFrameFoil, frameFoilName, getMaskTemplates, maskTemplateName, getHoloGlossOverride, hasRainbowRare, getRainbowRareIds, RAINBOW_MARKER_PNG, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
-import { refreshSiteData } from '../lib/siteConfig';
+import { refreshSiteData, type CardStudioPreset } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, encodeEmbossOpts, decodeEmbossOpts, type EmbossOptions, type EmbossStyle, type EmbossZone } from '../lib/embossGenerator';
 
@@ -162,6 +163,10 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [loading, setLoading] = useState(false);
   const [gloss, setGloss] = useState<Gloss>('auto');
   const [baseFinish, setBaseFinish] = useState<BaseFinish>('matte');
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [presets, setPresets] = useState<CardStudioPreset[]>([]);
+  const [presetName, setPresetName] = useState('');
+  const [presetBusy, setPresetBusy] = useState(false);
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
   const isBorder = mode === 'border';
   const [borderColor, setBorderColor] = useState('#2aa8ff');
@@ -1049,6 +1054,172 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     );
   };
 
+
+  const loadPresets = async () => {
+    try {
+      const res = await apiFetch<{ presets: CardStudioPreset[] }>('/api/admin/presets');
+      setPresets(res.presets ?? []);
+    } catch { /* ignore */ }
+  };
+
+  const openPresetsModal = () => {
+    setPresetsOpen(true);
+    void loadPresets();
+  };
+
+  const saveCurrentAsPreset = async () => {
+    if (!sel || !presetName.trim()) return;
+    setPresetBusy(true);
+    try {
+      const curHolo = mode === 'holo' ? gloss : savedGloss(sel.artId);
+      const curFinish = mode === 'holo' ? baseFinish : getBaseFinish(sel.artId);
+      const curBorder = isBorder
+        ? { color: borderColor, darkText: borderDarkText }
+        : borderSaved ? { color: borderSaved.color, darkText: Boolean(borderSaved.darkText) } : null;
+      const hasEmboss = Boolean(embossUrl || getHoloEmbossUrl(sel.artId));
+      const nextPreset: CardStudioPreset = {
+        id: 'preset_' + Date.now().toString(36),
+        name: presetName.trim().slice(0, 48),
+        holo: curHolo,
+        finish: curFinish,
+        borderFoil: curBorder,
+        emboss: hasEmboss ? { enabled: true, opts: { ...embossOpts } as unknown as Record<string, unknown>, flip: embossFlip } : null,
+        updatedAt: new Date().toISOString(),
+      };
+      const nextList = [nextPreset, ...presets].slice(0, 40);
+      const res = await apiFetch<{ presets: CardStudioPreset[] }>('/api/admin/presets', {
+        method: 'PUT',
+        body: JSON.stringify({ presets: nextList }),
+      });
+      setPresets(res.presets ?? nextList);
+      setPresetName('');
+      setMsg({ ok: true, text: 'Saved 4-layer preset "' + nextPreset.name + '"' });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Preset save failed' });
+    } finally {
+      setPresetBusy(false);
+    }
+  };
+
+  const deletePreset = async (id: string) => {
+    setPresetBusy(true);
+    try {
+      const nextList = presets.filter((p) => p.id !== id);
+      const res = await apiFetch<{ presets: CardStudioPreset[] }>('/api/admin/presets', {
+        method: 'PUT',
+        body: JSON.stringify({ presets: nextList }),
+      });
+      setPresets(res.presets ?? nextList);
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Preset delete failed' });
+    } finally {
+      setPresetBusy(false);
+    }
+  };
+
+  const applyPresetToCard = async (p: CardStudioPreset) => {
+    if (!sel) return;
+    setPresetBusy(true);
+    setMsg(null);
+    try {
+      // Layer 1 & 2: Holo + Base Finish
+      const targetHolo = (p.holo as Gloss) || 'auto';
+      const targetFinish = (['matte', 'satin', 'gloss', 'none'].includes(p.finish ?? '') ? p.finish : 'matte') as BaseFinish;
+      setGloss(targetHolo);
+      setBaseFinish(targetFinish);
+      const isRainbow = targetHolo === 'rainbow-rare';
+      await apiFetch('/api/admin/holo-gloss', {
+        method: 'PUT',
+        body: JSON.stringify({
+          cardId: sel.artId,
+          gloss: targetHolo === 'auto' || isRainbow ? '' : targetHolo,
+          secondaryGloss: BASE_FINISH_STORED[targetFinish],
+        }),
+      });
+      if (isRainbow && !hasRainbowRare(sel.artId)) {
+        await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__rainbow', dataUrl: RAINBOW_MARKER_PNG }) });
+      }
+      if (!isRainbow) {
+        for (const id of getRainbowRareIds(sel.artId)) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+      }
+
+      // Layer 3: Border Foil (re-tints this card's OWN border mask if present; never copies another card's mask)
+      if (p.borderFoil) {
+        setBorderColor(p.borderFoil.color);
+        setBorderDarkText(Boolean(p.borderFoil.darkText));
+        const existingFrame = getSavedFrameFoil(sel.artId);
+        if (existingFrame?.maskUrl) {
+          const img = await new Promise<HTMLImageElement>((res, rej) => {
+            const el = new Image();
+            el.crossOrigin = 'anonymous';
+            el.onload = () => res(el);
+            el.onerror = () => rej(new Error('Could not load existing border mask'));
+            el.src = existingFrame.maskUrl;
+          });
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth || W;
+          c.height = img.naturalHeight || H;
+          c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+          const dataUrl = c.toDataURL('image/png');
+          const uploaded = await apiFetch<{ asset?: { id: string } }>('/api/admin/assets', {
+            method: 'POST',
+            body: JSON.stringify({ kind: 'holo_mask', name: frameFoilName(sel.artId, p.borderFoil.color, Boolean(p.borderFoil.darkText)), dataUrl }),
+          });
+          for (const id of existingFrame.ids) {
+            if (id !== uploaded.asset?.id) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+          }
+        }
+      }
+
+      // Layer 4: Emboss (ALWAYS adapts to target card's own holo mask; never removes embossing unless explicitly disabled)
+      if (p.emboss && p.emboss.enabled === false) {
+        await removeEmboss();
+      } else if (p.emboss && p.emboss.enabled && p.emboss.opts) {
+        const nextOpts = { ...embossOpts, ...(p.emboss.opts as Partial<EmbossOptions>) };
+        const flip = Boolean(p.emboss.flip);
+        let targetMask: HTMLCanvasElement | null = maskRef.current;
+        if (isBorder) {
+          const savedHoloMaskUrl = getHoloMaskUrl(sel.artId);
+          const mc = document.createElement('canvas');
+          mc.width = W; mc.height = H;
+          const mctx = mc.getContext('2d')!;
+          if (savedHoloMaskUrl) {
+            try {
+              const mimg = await new Promise<HTMLImageElement>((res, rej) => {
+                const el = new Image(); el.crossOrigin = 'anonymous'; el.onload = () => res(el); el.onerror = rej; el.src = savedHoloMaskUrl;
+              });
+              mctx.drawImage(mimg, 0, 0, W, H);
+            } catch {
+              mctx.fillStyle = '#fff'; mctx.fillRect(0, 0, W, H);
+            }
+          } else {
+            mctx.fillStyle = '#fff'; mctx.fillRect(0, 0, W, H);
+          }
+          targetMask = mc;
+        }
+        const plateUrl = generateEmbossPlate(targetMask, { ...nextOpts, flip });
+        setEmbossOpts(nextOpts);
+        setEmbossFlip(flip);
+        setEmbossUrl(plateUrl);
+        embossGenRef.current = true;
+        await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__emboss', dataUrl: plateUrl }) });
+        for (const id of getEmbossExtraIds(sel.artId, 'eo')) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+        const optsCode = encodeEmbossOpts(nextOpts);
+        if (flip || optsCode) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: embossExtraName(sel.artId, flip, optsCode), dataUrl: RAINBOW_MARKER_PNG }) });
+      }
+
+      await refreshSiteData(true);
+      bump((n) => n + 1);
+      touchRecent(sel.artId);
+      setPresetsOpen(false);
+      setMsg({ ok: true, text: 'Applied preset "' + p.name + '" to ' + sel.artId });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Failed to apply preset' });
+    } finally {
+      setPresetBusy(false);
+    }
+  };
+
   if (!sel) return (
     <section className="adm-sec hme">
       <div className="adm-sec-head">
@@ -1149,6 +1320,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
             <option value="emboss">Emboss</option>
           </select>
         )}
+        {(mode === 'holo' || mode === 'border' || mode === 'emboss') && <button type="button" className="hm-chip hme-btn-sm" onClick={openPresetsModal}>Presets</button>}
         {(mode === 'mask' || isBorder) && !preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
         {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Preview'}</button>}
       </header>
@@ -1427,6 +1599,44 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           </div>
         </form>
       </div>}
+          {presetsOpen && createPortal(
+        <div className="scrim hm-scrim" onClick={() => setPresetsOpen(false)}>
+          <div className="hm-sheet adm-preset-modal" role="dialog" aria-modal="true" aria-label="Card Studio 4-Layer Presets" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-sec-head">
+              <h3>4-Layer Presets</h3>
+              <button type="button" className="hm-chip" onClick={() => setPresetsOpen(false)}>Close</button>
+            </div>
+            <p className="hm-note">Save Holo + Base Finish + Border Foil + Emboss settings and apply them to any card in one tap. Cutout masks are never copied.</p>
+            <div className="adm-search-row">
+              <input className="pvp-input" type="text" maxLength={48} value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder="Preset name (e.g. Gold Rare)" />
+              <button type="button" className="hm-chip on" disabled={presetBusy || !presetName.trim()} onClick={() => void saveCurrentAsPreset()}>Save Current</button>
+            </div>
+            <div className="adm-list">
+              {presets.map((p) => (
+                <div key={p.id} className="adm-row">
+                  <div className="adm-row-main">
+                    <b>{p.name}</b>
+                    <small>
+                      {[
+                        p.holo ? 'Holo: ' + p.holo : '',
+                        p.finish ? 'Finish: ' + p.finish : '',
+                        p.borderFoil ? 'Border: ' + p.borderFoil.color : '',
+                        p.emboss?.enabled ? 'Emboss' : '',
+                      ].filter(Boolean).join(' · ') || 'Custom layers'}
+                    </small>
+                  </div>
+                  <div className="adm-row-acts">
+                    <button type="button" className="hm-chip on" disabled={presetBusy} onClick={() => void applyPresetToCard(p)}>Apply</button>
+                    <button type="button" className="hm-chip set-danger" disabled={presetBusy} onClick={() => void deletePreset(p.id)}>Delete</button>
+                  </div>
+                </div>
+              ))}
+              {presets.length === 0 && <p className="hm-note">No saved presets yet.</p>}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </section>
   );
 }
