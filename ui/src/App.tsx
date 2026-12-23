@@ -1017,9 +1017,20 @@ export function App() {
             : s.winReason === 'deck_out' ? 'Deck out' : s.winReason === 'self_damage' ? 'Self damage' : 'Leader Life reached 0';
           return (
             <div className="scrim">
-              <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')}>
-                <h2>{s.winner === YOU ? 'Victory' : 'Defeat'}</h2>
-                <p>{oppLabel(reason)} · Turn {s.turn}</p>
+              <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')} role="dialog" aria-label={s.winner === YOU ? 'Victory' : 'Defeat'}>
+                <div className="rs-hero">
+                  <span className="rs-aura" aria-hidden="true" />
+                  {s.winner === YOU && <span className="rs-embers" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>}
+                  <Card id={s.players[YOU].leaderId} {...skinProps(s.players[YOU].leaderId, YOU)} className="rs-leader" />
+                </div>
+                <div className="rs-banner"><h2>{s.winner === YOU ? 'Victory' : 'Defeat'}</h2></div>
+                <div className="rs-meta"><span className="rs-reason">{oppLabel(reason)}</span><span className="rs-vs">{oppLabel('vs. ' + oppName)}</span></div>
+                <div className="rs-stats">
+                  <div><small>Turns</small><b>{s.turn}</b></div>
+                  <div><small>Final Life</small><b>{s.players[YOU].life} – {s.players[AI].life}</b></div>
+                  <div><small>Enemy KOs</small><b>{s.events.filter((e) => e.type === 'ko' && e.player === AI).length}</b></div>
+                </div>
+                <div className="rs-actions">
                 {isPvp ? <>
                   {!pvp.stateMsg!.opponentConnected ? <p className="rm-note" role="status">Opponent left</p>
                     : !pvp.stateMsg!.yourRematchVote && pvp.stateMsg!.rematchVotes > 0 ? <p className="rm-note" role="status">{oppLabel(oppName + ' wants a rematch!')}</p> : null}
@@ -1032,8 +1043,12 @@ export function App() {
                   <button type="button" className="btn ghost" onClick={leavePvp}>Leave Room</button>
                 </> : <>
                   <button type="button" className="btn" onClick={() => start({ ...setup, tutorial: tutOn, seed: tutOn ? TUTORIAL_SEED : randomSeed() })}>Rematch</button>
-                  <button type="button" className="btn ghost" onClick={() => setDrawer(true)}>Change decks</button>
+                  <div className="rs-sub">
+                    <button type="button" className="btn ghost" onClick={() => setDrawer(true)}>Change Decks</button>
+                    <button type="button" className="btn ghost" onClick={() => setScreen('home')}>Home</button>
+                  </div>
                 </>}
+                </div>
               </div>
             </div>
           );

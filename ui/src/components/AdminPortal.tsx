@@ -85,6 +85,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 
 export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; onClose: () => void }) {
   const [tab, setTab] = useState<Tab | null>(null); // null = menu
+  const [hub, setHub] = useState<'mod' | 'studio' | null>(null); // null = hub choice
   const [rewardPreview, setRewardPreview] = useState(false);
 
   const [maskArtId, setMaskArtId] = useState<string | undefined>();
@@ -410,17 +411,17 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     finally { setBusy(false); }
   };
 
-  const GROUPS: readonly [string, readonly [Tab, string, typeof ShieldIcon][]][] = [
-    ['Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['emboss', 'Embossing', LayersIcon], ['border', 'Border Foil', FrameIcon], ['devskins', 'Dev Skins', SparklesIcon], ['cutin', 'Cut-In', FrameIcon], ['altart', 'Register Alt Art', LayersIcon], ['cards', 'Custom Cards', ScrollIcon]]],
-    ['Management', [['overview', 'Overview', ShieldIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['assets', 'Assets & Cards', LayersIcon], ['news', 'News', NewsIcon], ['bugs', 'Bugs', BugIcon], ['site', 'Site', GlobeIcon]]],
-  ];
-  const sectionName = GROUPS.flatMap(([, items]) => items).find(([k]) => k === tab)?.[1];
+  const GROUPS = [
+    ['mod', 'Moderation', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['bugs', 'Bugs', BugIcon], ['news', 'News & Links', NewsIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['site', 'Site', GlobeIcon]]],
+    ['studio', 'Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['border', 'Border Foil', FrameIcon], ['emboss', 'Embossing', LayersIcon], ['cutin', 'Cut-In', FrameIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['altart', 'Register Alt Art', LayersIcon], ['cards', 'Custom Cards', ScrollIcon], ['devskins', 'Dev Skins', SparklesIcon], ['assets', 'Assets & Cards', LayersIcon]]],
+  ] as const;
+  const hubItems = GROUPS.find(([id]) => id === hub)?.[2] ?? [];
 
   return createPortal(
     <div className="adm-overlay" role="dialog" aria-label="Admin Portal">
       <div className="adm-shell">
         <header className="adm-head">
-          {tab === null ? (
+          {tab === null && hub === null ? (
             <div className="adm-title">
               <ShieldIcon />
               <div>
@@ -430,29 +431,41 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
             </div>
           ) : (
             <>
-              <button type="button" className="adm-back" onClick={() => { setMaskArtId(undefined); setTab(null); setErr(null); setNotice(null); }}><ChevronLeftIcon /> Menu</button>
-              <h2 className="adm-sec-title">{sectionName}</h2>
+              <button type="button" className="adm-back" onClick={() => { setMaskArtId(undefined); if (tab === null) setHub(null); else setTab(null); setErr(null); setNotice(null); }}><ChevronLeftIcon /> Menu</button>
             </>
+          )}
+          {hub !== null && (
+            <div className="adm-hub-seg" role="group" aria-label="Admin section">
+              {GROUPS.map(([id, name]) => <button key={id} type="button" className={hub === id ? 'on' : ''} aria-pressed={hub === id}
+                onClick={() => { if (hub !== id) { setMaskArtId(undefined); setHub(id); setTab(null); setErr(null); setNotice(null); } }}>{name}</button>)}
+            </div>
           )}
           <button type="button" className="sheet-x" aria-label="Close Admin Portal" onClick={onClose}><CloseIcon /></button>
         </header>
 
-        {tab === null && (
-          <div className="adm-body adm-menu">
-            {GROUPS.map(([group, items]) => (
-              <section key={group} className="adm-sec">
-                <h3>{group}</h3>
-                <div className="adm-menu-grid">
-                  {items.map(([k, label, Icon]) => (
-                    <button key={k} type="button" className="adm-menu-tile" onClick={() => setTab(k)}>
-                      <Icon />
-                      <span>{label}</span>
-                      {k === 'bugs' && openBugCount > 0 && <b className="adm-menu-badge">{openBugCount}</b>}
-                    </button>
-                  ))}
-                </div>
-              </section>
+        {tab === null && hub === null && (
+          <div className="adm-body adm-hub">
+            {GROUPS.map(([id, name, items]) => (
+              <button key={id} type="button" className="adm-hub-card" onClick={() => setHub(id)}>
+                {id === 'mod' ? <ShieldIcon /> : <SparklesIcon />}
+                <b>{name}</b>
+                <small>{items.map(([, label]) => label).join(' · ')}</small>
+                {id === 'mod' && openBugCount > 0 && <em className="adm-menu-badge">{openBugCount} open</em>}
+              </button>
             ))}
+          </div>
+        )}
+        {tab === null && hub !== null && (
+          <div className="adm-body adm-menu">
+            <div className="adm-menu-grid">
+              {hubItems.map(([k, label, Icon]) => (
+                <button key={k} type="button" className="adm-menu-tile" onClick={() => setTab(k)}>
+                  <Icon />
+                  <span>{label}</span>
+                  {k === 'bugs' && openBugCount > 0 && <b className="adm-menu-badge">{openBugCount}</b>}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {manageUser && <UserManageModal userId={manageUser} isSelf={manageUser === currentUser.id} onClose={() => setManageUser(null)} onChanged={() => { if (tab === 'users') void loadUsers(userQuery); }} flash={flash} />}
