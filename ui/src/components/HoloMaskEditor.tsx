@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getSavedFrameFoil, frameFoilName, getMaskTemplates, maskTemplateName, getHoloGlossOverride, hasRainbowRare, getRainbowRareIds, RAINBOW_MARKER_PNG, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getEmbossExtra, getEmbossExtraIds, embossExtraName, getSavedFrameFoil, frameFoilName, getMaskTemplates, maskTemplateName, getHoloGlossOverride, hasRainbowRare, getRainbowRareIds, RAINBOW_MARKER_PNG, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
-import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, type EmbossOptions, type EmbossStyle, type EmbossZone } from '../lib/embossGenerator';
+import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, encodeEmbossOpts, decodeEmbossOpts, type EmbossOptions, type EmbossStyle, type EmbossZone } from '../lib/embossGenerator';
 
 const W = 360, H = 503; // 63:88 card ratio matching actual Naruto TCG art 1:1
 
@@ -42,6 +42,22 @@ function featherAlpha(src: Uint8ClampedArray, w: number, h: number, r: number): 
   for (let i = 0; i < n; i++) out[i] = Math.max(0, Math.min(255, Math.round(a[i])));
   return out;
 }
+const EW_ = 240, EH_ = 336; // compact eraser mask resolution (card ratio)
+const STYLE_CLIP_KEY = 'ntcgo_emboss_style_clip_v1';
+interface StyleClip { opts: EmbossOptions | null; flip: boolean; plate: string | null; label: string }
+function readStyleClip(): StyleClip | null {
+  try { return JSON.parse(sessionStorage.getItem(STYLE_CLIP_KEY) || 'null') as StyleClip | null; } catch { return null; }
+}
+const eraseIsEmpty = (c: HTMLCanvasElement) => !c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0);
+/** Horizontally mirror a baked plate (uploaded / legacy plates without saved generator settings). */
+async function mirrorPlate(url: string): Promise<string> {
+  const img = await loadImage(url);
+  const c = document.createElement('canvas'); c.width = 630; c.height = 880;
+  const ctx = c.getContext('2d')!;
+  ctx.translate(630, 0); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, 630, 880);
+  return c.toDataURL('image/png');
+}
+
 type Gloss = HoloRarity | 'gold-holo' | 'rainbow-rare' | 'auto';
 const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Base Only)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo'], ['rainbow-rare', 'Rainbow Rare']];
 const savedGloss = (artId: string): Gloss => { const v = getHoloGlossOverride(artId); return v && ['common', 'rare', 'super-rare', 'secret-rare', 'gold-holo'].includes(v) ? (v as Gloss) : hasRainbowRare(artId) ? 'rainbow-rare' : 'auto'; };
@@ -112,6 +128,19 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [openSec, setOpenSec] = useState<{ recent: boolean; completed: boolean; todo: boolean; jf27: boolean }>({ recent: true, completed: true, todo: true, jf27: true });
   const toggleSec = (k: 'recent' | 'completed' | 'todo' | 'jf27') => setOpenSec((s) => ({ ...s, [k]: !s[k] }));
   const embossFileRef = useRef<HTMLInputElement>(null);
+  // Emboss Studio extras: Flip Direction, eraser mask (painted areas lose emboss), Copy/Paste Style.
+  const [embossFlip, setEmbossFlip] = useState(false);
+  const embossGenRef = useRef(true); // false = uploaded / legacy plate without known generator settings
+  const eraseRef = useRef<HTMLCanvasElement | null>(null);
+  const eraseUndo = useRef<ImageData[]>([]);
+  const eraseLast = useRef<{ x: number; y: number } | null>(null);
+  const [eraseOn, setEraseOn] = useState(false);
+  const [eraseRestore, setEraseRestore] = useState(false);
+  const [eraseBrush, setEraseBrush] = useState(28);
+  const [eraseUrl, setEraseUrl] = useState<string | null>(null);
+  const [eraseDirty, setEraseDirty] = useState(false);
+  const [eraseUndoCount, setEraseUndoCount] = useState(0);
+  const [styleClip, setStyleClip] = useState<StyleClip | null>(readStyleClip);
   const [wandRestores, setWandRestores] = useState(false);
   const [brush, setBrush] = useState(24);
   const [brushOffset, setBrushOffset] = useState(32); // screen px the brush sits above the finger
@@ -265,7 +294,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     if (!sel) return;
     let alive = true;
     setLoading(true); setMsg(null); setPreview(mode !== 'mask' && mode !== 'border'); setFeather(0); resetView();
-    undoRef.current = []; setUndoCount(0); setLoops({ out: { pts: [], closed: false }, in: { pts: [], closed: false } }); setLoopKey('out'); bandBase.current = null; setGloss(savedGloss(sel.artId)); setBaseFinish(getBaseFinish(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false); setCustomPlace(false); setPlacePin(null);
+    undoRef.current = []; setUndoCount(0); setLoops({ out: { pts: [], closed: false }, in: { pts: [], closed: false } }); setLoopKey('out'); bandBase.current = null; setGloss(savedGloss(sel.artId)); setBaseFinish(getBaseFinish(sel.artId)); setEmbossUrl(getHoloEmbossUrl(sel.artId) ?? null); setEmbossDirty(false); void loadEmbossExtras(sel.artId); setCustomPlace(false); setPlacePin(null);
     (async () => {
       const art = mk(), mask = mk();
       const actx = art.getContext('2d')!, mctx = mask.getContext('2d')!;
@@ -304,7 +333,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       setLoading(false);
       render();
       if (mode !== 'mask') setPreviewUrl(exportMask()); // preview opened before the mask finished loading
-      if (mode === 'emboss' && !getHoloEmbossUrl(sel.artId)) { setEmbossUrl(generateEmbossPlate(mask, embossOpts)); setEmbossDirty(true); setPreviewUrl(exportMask()); }
+      if (mode === 'emboss' && !getHoloEmbossUrl(sel.artId)) { setEmbossUrl(generateEmbossPlate(mask, { ...embossOpts, flip: embossFlip })); setEmbossDirty(true); setPreviewUrl(exportMask()); }
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -719,9 +748,101 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     finally { setBusy(false); }
   };
 
-  const runEmboss = (next: EmbossOptions) => {
+  const eraseCanvas = () => {
+    if (!eraseRef.current) { const c = document.createElement('canvas'); c.width = EW_; c.height = EH_; eraseRef.current = c; }
+    return eraseRef.current;
+  };
+  const syncErase = () => { const c = eraseCanvas(); setEraseUrl(eraseIsEmpty(c) ? null : c.toDataURL('image/png')); };
+  const loadEmbossExtras = async (artId: string) => {
+    const extra = getEmbossExtra(artId);
+    const savedOpts = decodeEmbossOpts(extra.opts);
+    setEmbossFlip(extra.flip);
+    embossGenRef.current = !!savedOpts || !getHoloEmbossUrl(artId);
+    if (savedOpts) setEmbossOpts(savedOpts);
+    const c = eraseCanvas();
+    c.getContext('2d')!.clearRect(0, 0, EW_, EH_);
+    eraseUndo.current = []; setEraseUndoCount(0); setEraseDirty(false); setEraseOn(false); setEraseUrl(null);
+    if (extra.eraseUrl) {
+      try {
+        const img = await loadImage(extra.eraseUrl);
+        c.getContext('2d')!.drawImage(img, 0, 0, EW_, EH_);
+        syncErase();
+      } catch { /* keep empty */ }
+    }
+  };
+
+  const pushEraseUndo = () => {
+    const c = eraseCanvas();
+    eraseUndo.current.push(c.getContext('2d')!.getImageData(0, 0, EW_, EH_));
+    if (eraseUndo.current.length > 20) eraseUndo.current.shift();
+    setEraseUndoCount(eraseUndo.current.length);
+  };
+  const undoErase = () => {
+    const prev = eraseUndo.current.pop();
+    if (!prev) return;
+    eraseCanvas().getContext('2d')!.putImageData(prev, 0, 0);
+    setEraseUndoCount(eraseUndo.current.length); setEraseDirty(true); syncErase();
+  };
+  const clearErase = () => {
+    pushEraseUndo();
+    eraseCanvas().getContext('2d')!.clearRect(0, 0, EW_, EH_);
+    setEraseDirty(true); syncErase();
+  };
+  const erasePoint = (e: RPointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * EW_, y: ((e.clientY - r.top) / r.height) * EH_, k: EW_ / r.width };
+  };
+  const paintErase = (e: RPointerEvent<HTMLCanvasElement>, start: boolean) => {
+    const ctx = eraseCanvas().getContext('2d')!;
+    const pt = erasePoint(e);
+    const from = start || !eraseLast.current ? pt : eraseLast.current;
+    ctx.save();
+    ctx.globalCompositeOperation = eraseRestore ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff';
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = eraseBrush * pt.k;
+    ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
+    ctx.restore();
+    eraseLast.current = pt;
+    syncErase();
+  };
+
+  const flipEmbossDirection = async () => {
+    const next = !embossFlip;
+    setEmbossFlip(next);
+    if (embossGenRef.current) { runEmboss(embossOpts, next); return; }
+    if (!embossUrl) return;
+    try { setEmbossUrl(await mirrorPlate(embossUrl)); setEmbossDirty(true); } catch { setMsg({ ok: false, text: 'Could not flip this emboss.' }); }
+  };
+
+  const copyEmbossStyle = () => {
+    if (!embossUrl) return;
+    const gen = embossGenRef.current;
+    const label = (sel?.label ?? '') + ' · ' + (gen ? EMBOSS_STYLES.find(([v]) => v === embossOpts.style)?.[1] ?? embossOpts.style : 'Uploaded plate') + (embossFlip ? ' · Flipped' : '');
+    const clip: StyleClip = { opts: gen ? { ...embossOpts, flip: undefined } : null, flip: embossFlip, plate: gen ? null : embossUrl, label };
+    setStyleClip(clip);
+    try { sessionStorage.setItem(STYLE_CLIP_KEY, JSON.stringify(clip)); } catch { /* ignore */ }
+    setMsg({ ok: true, text: 'Copied!' });
+  };
+  const pasteEmbossStyle = async () => {
+    if (!styleClip) return;
+    setEmbossFlip(styleClip.flip);
+    setCustomPlace(false); setPlacePin(null);
+    if (styleClip.opts) { runEmboss({ ...styleClip.opts }, styleClip.flip); setMsg({ ok: true, text: 'Style pasted. Save Emboss to keep it.' }); return; }
+    if (!styleClip.plate) return;
+    try {
+      // Uploaded plate: paste pixels 1:1; mirror if the target card's flip state differs.
+      embossGenRef.current = false;
+      setEmbossUrl(styleClip.plate);
+      setEmbossDirty(true); setPreview(true);
+      setMsg({ ok: true, text: 'Style pasted. Save Emboss to keep it.' });
+    } catch { /* ignore */ }
+  };
+
+  const runEmboss = (next: EmbossOptions, flip = embossFlip) => {
     setEmbossOpts(next);
-    const url = generateEmbossPlate(maskRef.current, next);
+    embossGenRef.current = true;
+    const url = generateEmbossPlate(maskRef.current, { ...next, flip });
     setEmbossUrl(url);
     setEmbossDirty(true);
     setPreviewUrl(exportMask());
@@ -740,6 +861,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
+        embossGenRef.current = false;
         setEmbossUrl(reader.result);
         setEmbossDirty(true);
         setPreviewUrl(exportMask());
@@ -752,7 +874,18 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     if (!sel || !embossUrl) return;
     setBusy(true); setMsg(null);
     try {
-      await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__emboss', dataUrl: embossUrl }) });
+      // Eraser-only edits keep the saved plate as-is (it is a remote URL, not a data URL).
+      if (embossUrl.startsWith('data:')) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__emboss', dataUrl: embossUrl }) });
+      const post = (name: string, dataUrl: string) => apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl }) });
+      const del = async (ids: string[]) => { for (const id of ids) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' }); };
+      // Flip flag + generator settings marker (also lets Copy Style restore exact settings later).
+      await del(getEmbossExtraIds(sel.artId, 'eo'));
+      const optsCode = embossGenRef.current ? encodeEmbossOpts(embossOpts) : '';
+      if (embossFlip || optsCode) await post(embossExtraName(sel.artId, embossFlip, optsCode), RAINBOW_MARKER_PNG);
+      // Eraser mask (small PNG); none = remove any saved eraser.
+      if (eraseUrl) await post(sel.artId + '__ex', eraseUrl);
+      else await del(getEmbossExtraIds(sel.artId, 'ex'));
+      setEraseDirty(false);
       await refreshSiteData(true);
       setEmbossDirty(false);
       bump((n) => n + 1);
@@ -763,8 +896,8 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   };
   const removeEmboss = async () => {
     if (!sel) return;
-    const ids = getSavedHoloEmbossIds(sel.artId);
-    setEmbossUrl(null); setEmbossDirty(false);
+    const ids = [...getSavedHoloEmbossIds(sel.artId), ...getEmbossExtraIds(sel.artId, 'eo'), ...getEmbossExtraIds(sel.artId, 'ex')];
+    setEmbossUrl(null); setEmbossDirty(false); eraseCanvas().getContext('2d')!.clearRect(0, 0, EW_, EH_); setEraseUrl(null); setEraseDirty(false); setEmbossFlip(false);
     if (!ids.length) { setMsg({ ok: true, text: 'Cleared unsaved emboss.' }); return; }
     setBusy(true); setMsg(null);
     try {
@@ -1028,7 +1161,19 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         {!loading && msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
         {preview
           ? <div className="hme-preview">
-              <NarutoHoloCard active={!customPlace} card={sel.card} artId={sel.artId} maskOverrideUrl={mode === 'mask' ? previewUrl : undefined} embossOverrideUrl={mode === 'emboss' ? embossUrl : undefined} borderFoilOverride={isBorder ? (borderPreviewUrl ? { maskUrl: borderPreviewUrl, color: borderColor, darkText: borderDarkText } : null) : undefined} glossOverride={mode === 'holo' ? gloss : undefined} baseFinishOverride={mode === 'holo' ? baseFinish : undefined}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard>
+              <NarutoHoloCard active={!customPlace} card={sel.card} artId={sel.artId} maskOverrideUrl={mode === 'mask' ? previewUrl : undefined} embossOverrideUrl={mode === 'emboss' ? embossUrl : undefined} embossEraseOverrideUrl={mode === 'emboss' ? eraseUrl : undefined} borderFoilOverride={isBorder ? (borderPreviewUrl ? { maskUrl: borderPreviewUrl, color: borderColor, darkText: borderDarkText } : null) : undefined} glossOverride={mode === 'holo' ? gloss : undefined} baseFinishOverride={mode === 'holo' ? baseFinish : undefined}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard>
+              {showEmboss && eraseOn && !customPlace && (
+                <canvas
+                  className="hme-erase-layer"
+                  width={EW_}
+                  height={EH_}
+                  aria-label="Emboss eraser"
+                  onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); pushEraseUndo(); setEraseDirty(true); eraseLast.current = null; paintErase(e, true); }}
+                  onPointerMove={(e) => { if (eraseLast.current && e.currentTarget.hasPointerCapture(e.pointerId)) paintErase(e, false); }}
+                  onPointerUp={() => { eraseLast.current = null; }}
+                  onPointerCancel={() => { eraseLast.current = null; }}
+                />
+              )}
               {showEmboss && customPlace && (
                 <div
                   className="hme-place-layer"
@@ -1168,6 +1313,22 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
                 }}
               >{customPlace ? 'Done Placing' : 'Custom Place'}</button>
             </div>
+            <div className="hme-emboss-tools">
+              <button type="button" className={'hm-chip hme-btn-sm' + (embossFlip ? ' on' : '')} aria-pressed={embossFlip} disabled={!embossUrl} onClick={() => void flipEmbossDirection()}>Flip Direction</button>
+              <button type="button" className={'hm-chip hme-btn-sm' + (eraseOn ? ' on' : '')} aria-pressed={eraseOn} disabled={!embossUrl} onClick={() => { setEraseOn((v) => !v); setCustomPlace(false); setPreview(true); }}>Eraser</button>
+              <button type="button" className="hm-chip hme-btn-sm" disabled={!embossUrl} onClick={copyEmbossStyle}>Copy Style</button>
+              <button type="button" className="hm-chip hme-btn-sm" disabled={!styleClip} onClick={() => void pasteEmbossStyle()}>Paste Style</button>
+              {styleClip && <small className="hme-emboss-clip">Copied: {styleClip.label}</small>}
+            </div>
+            {eraseOn && (
+              <div className="hme-emboss-tools" role="group" aria-label="Eraser options">
+                <button type="button" className={'hm-chip hme-btn-sm' + (!eraseRestore ? ' on' : '')} aria-pressed={!eraseRestore} onClick={() => setEraseRestore(false)}>Erase</button>
+                <button type="button" className={'hm-chip hme-btn-sm' + (eraseRestore ? ' on' : '')} aria-pressed={eraseRestore} onClick={() => setEraseRestore(true)}>Restore</button>
+                <label className="hme-slider"><span>Brush <b>{eraseBrush}</b></span><input type="range" min={6} max={90} value={eraseBrush} onChange={(e) => setEraseBrush(+e.target.value)} /></label>
+                <button type="button" className="hm-chip hme-btn-sm" disabled={!eraseUndoCount} onClick={undoErase}>Undo</button>
+                <button type="button" className="hm-chip hme-btn-sm" disabled={!eraseUrl} onClick={clearErase}>Clear Eraser</button>
+              </div>
+            )}
           </div>
         ) : showGloss ? (
           <div className="hme-ctx hme-ctx-2col" role="group" aria-label="Base Card Finish and Foil Overlay">
@@ -1240,7 +1401,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
               }}>{embossOpts.zone === 'holo' ? 'Holo Only' : embossOpts.zone === 'cutout' ? 'Cutout Only' : 'Full Card'}</button>
               <button type="button" className="hm-chip hme-btn-sm" onClick={() => embossFileRef.current?.click()}>Upload</button>
               <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || (!embossUrl && !getSavedHoloEmbossIds(sel.artId).length)} onClick={() => void removeEmboss()}>Remove</button>
-              <button type="button" className="btn hme-save" disabled={busy || !embossUrl || (!embossDirty && !!getSavedHoloEmbossIds(sel.artId).length)} onClick={() => void saveEmboss()}>Save Emboss</button>
+              <button type="button" className="btn hme-save" disabled={busy || !embossUrl || (!embossDirty && !eraseDirty && !!getSavedHoloEmbossIds(sel.artId).length)} onClick={() => void saveEmboss()}>Save Emboss</button>
             </>
           ) : showGloss ? (
             <>

@@ -2,6 +2,7 @@ import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardDat
 import {
   artOf,
   CARD_SKIN_OPTIONS,
+  getEmbossExtra,
   getHoloEmbossUrl,
   getHoloGlossOverride,
   getHoloMaskUrl,
@@ -530,7 +531,7 @@ async function renderCardOffscreen(item: PromoCardItem): Promise<HTMLCanvasEleme
   // Build unified emboss (pattern + hairline cutout rim) if available
   const unifiedEmbossPromise =
     embossUrl
-      ? buildUnifiedEmboss(embossUrl, maskUrl, borderFoil?.maskUrl).catch(() => embossUrl)
+      ? buildUnifiedEmboss(embossUrl, maskUrl, borderFoil?.maskUrl, getEmbossExtra(artId).eraseUrl).catch(() => embossUrl)
       : Promise.resolve(undefined);
 
   const [artImg, borderMaskImg, unifiedUrl] = await Promise.all([

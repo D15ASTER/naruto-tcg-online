@@ -109,6 +109,32 @@ export function getHoloEmbossUrl(artId: string): string | undefined {
   return undefined;
 }
 export const getSavedHoloEmbossIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId + '__emboss').map((a) => a.id);
+/** Emboss Studio extras, stored as holo_mask assets (no Worker change): eraser mask image named artId + '__ex', and a
+ *  marker named artId + '__eo_' + flip + style chars holding the Flip Direction flag + generator settings (for Copy Style). */
+export interface EmbossExtra { flip: boolean; opts: string; eraseUrl?: string }
+const absUrl = (u: string) => new URL(u, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').href;
+const embossKeys = (artId: string) => isGoldHoloId(artId) ? [artId, artId.slice(0, -5)] : [artId];
+export function getEmbossExtra(artId: string): EmbossExtra {
+  const out: EmbossExtra = { flip: false, opts: '' };
+  if (!artId) return out;
+  for (const key of embossKeys(artId)) {
+    let eo: CustomAssetItem | undefined, ex: CustomAssetItem | undefined;
+    for (const a of customAssets) {
+      if (a.kind !== 'holo_mask') continue;
+      if (a.name.startsWith(key + '__eo_') && (!eo || (a.createdAt ?? 0) >= (eo.createdAt ?? 0))) eo = a;
+      if (a.name === key + '__ex' && (!ex || (a.createdAt ?? 0) >= (ex.createdAt ?? 0))) ex = a;
+    }
+    if (!eo && !ex) continue;
+    if (eo) { out.flip = eo.name[key.length + 5] === '1'; out.opts = eo.name.slice(key.length + 6); }
+    if (ex?.url) out.eraseUrl = absUrl(ex.url);
+    break;
+  }
+  return out;
+}
+/** Ids of a card's own extras (not the gold fallback), for overwrite / removal. */
+export const getEmbossExtraIds = (artId: string, part: 'eo' | 'ex'): string[] =>
+  customAssets.filter((a) => a.kind === 'holo_mask' && (part === 'ex' ? a.name === artId + '__ex' : a.name.startsWith(artId + '__eo_'))).map((a) => a.id);
+export const embossExtraName = (artId: string, flip: boolean, opts: string): string => (artId + '__eo_' + (flip ? '1' : '0') + opts).slice(0, 48);
 /** Border Foil mask + color, stored as a holo_mask asset named `<artId>__frame__<hex>` (no Worker change; name max 48 chars). */
 const framePrefix = (artId: string) => artId + '__frame__';
 export function getSavedFrameFoil(artId: string): { ids: string[]; maskUrl: string; color: string; darkText: boolean } | undefined {

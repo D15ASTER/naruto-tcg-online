@@ -80,24 +80,24 @@ function stampBoundaryStroke(
   }
 }
 
-export function getCachedUnifiedEmboss(embossUrl: string, maskUrl?: string, borderMaskUrl?: string): string | undefined {
-  return cache.get(`${embossUrl}|${maskUrl ?? ''}|${borderMaskUrl ?? ''}`);
+export function getCachedUnifiedEmboss(embossUrl: string, maskUrl?: string, borderMaskUrl?: string, eraseUrl?: string): string | undefined {
+  return cache.get(`${embossUrl}|${maskUrl ?? ''}|${borderMaskUrl ?? ''}|${eraseUrl ?? ''}`);
 }
 
-export async function buildUnifiedEmboss(embossUrl: string, maskUrl?: string, borderMaskUrl?: string): Promise<string> {
-  const key = `${embossUrl}|${maskUrl ?? ''}|${borderMaskUrl ?? ''}`;
+export async function buildUnifiedEmboss(embossUrl: string, maskUrl?: string, borderMaskUrl?: string, eraseUrl?: string): Promise<string> {
+  const key = `${embossUrl}|${maskUrl ?? ''}|${borderMaskUrl ?? ''}|${eraseUrl ?? ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const running = pending.get(key);
   if (running) return running;
-  const job = build(embossUrl, maskUrl, borderMaskUrl, key).finally(() => pending.delete(key));
+  const job = build(embossUrl, maskUrl, borderMaskUrl, key, eraseUrl).finally(() => pending.delete(key));
   pending.set(key, job);
   return job;
 }
 
 const pending = new Map<string, Promise<string>>();
 
-async function build(embossUrl: string, maskUrl: string | undefined, borderMaskUrl: string | undefined, key: string): Promise<string> {
+async function build(embossUrl: string, maskUrl: string | undefined, borderMaskUrl: string | undefined, key: string, eraseUrl?: string): Promise<string> {
 
   const W = 630;
   const H = 880;
@@ -172,6 +172,19 @@ async function build(embossUrl: string, maskUrl: string | undefined, borderMaskU
         if (m > 0) alphaOut[y * W + x] = Math.round(alphaOut[y * W + x] * (1 - m / 255));
       }
     } catch { /* ignore border mask load error */ }
+  }
+
+  // 4. Emboss Studio eraser: remove all emboss (pattern + cutout rim) where the painted eraser mask is opaque.
+  if (eraseUrl) {
+    try {
+      const eImg = await loadImage(eraseUrl);
+      sctx.clearRect(0, 0, W, H);
+      sctx.drawImage(eImg, 0, 0, W, H);
+      const ed = sctx.getImageData(0, 0, W, H).data;
+      for (let i = 0, p = 0; i < ed.length; i += 4, p++) {
+        if (alphaOut[p] > 0 && ed[i + 3] > 0) alphaOut[p] = Math.round(alphaOut[p] * (1 - ed[i + 3] / 255));
+      }
+    } catch { /* ignore eraser load error */ }
   }
 
   const out = document.createElement('canvas');

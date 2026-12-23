@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
-import { getHoloMaskUrl, getHoloEmbossUrl, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, hasRainbowRare, type BaseFinish } from '../lib/art';
+import { getHoloMaskUrl, getHoloEmbossUrl, getEmbossExtra, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, hasRainbowRare, type BaseFinish } from '../lib/art';
 import { subscribeSiteData } from '../lib/siteConfig';
 import { buildUnifiedEmboss, getCachedUnifiedEmboss, buildArtMaskMinusBorder, getCachedArtMaskMinusBorder } from '../lib/embossEdgeStroke';
 
@@ -80,15 +80,15 @@ async function buildInvertedMask(maskUrl: string): Promise<void> {
   finally { invertedPending.delete(maskUrl); }
 }
 
-function useUnifiedEmbossUrl(embossUrl: string | undefined, maskUrl: string | undefined, borderMaskUrl: string | undefined, defer: boolean): string | undefined {
+function useUnifiedEmbossUrl(embossUrl: string | undefined, maskUrl: string | undefined, borderMaskUrl: string | undefined, defer: boolean, eraseUrl?: string): string | undefined {
   const [, bump] = useState(0);
   useEffect(() => {
-    if (defer || !embossUrl || getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl)) return; // thumbnails never bake
+    if (defer || !embossUrl || getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl, eraseUrl)) return; // thumbnails never bake
     let alive = true;
-    void buildUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl).then(() => { if (alive) bump((n) => n + 1); }).catch(() => {});
+    void buildUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl, eraseUrl).then(() => { if (alive) bump((n) => n + 1); }).catch(() => {});
     return () => { alive = false; };
-  }, [embossUrl, maskUrl, borderMaskUrl, defer]);
-  return embossUrl ? getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl) : undefined;
+  }, [embossUrl, maskUrl, borderMaskUrl, defer, eraseUrl]);
+  return embossUrl ? getCachedUnifiedEmboss(embossUrl, maskUrl, borderMaskUrl, eraseUrl) : undefined;
 }
 
 /** Single pre-baked art-foil mask (cutout minus border) so gold/foil layers avoid per-frame double-mask compositing. */
@@ -125,8 +125,8 @@ export const CHROME_STORAGE_TO_COLORWAY: Record<string, ChromeColorway> = {
   'holospot-gold-shatter': 'obsidian-black',
 };
 
-export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, chromeOverride, baseFinishOverride, borderFoilOverride }:
-  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | 'gold-holo' | string | 'auto'; chromeOverride?: ChromeColorway | null; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string; darkText?: boolean } | null }) {
+export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, chromeOverride, baseFinishOverride, borderFoilOverride, embossEraseOverrideUrl }:
+  { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | 'gold-holo' | string | 'auto'; chromeOverride?: ChromeColorway | null; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string; darkText?: boolean } | null; embossEraseOverrideUrl?: string | null }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
   const [, bumpSite] = useState(0);
   useEffect(() => subscribeSiteData(() => bumpSite((n) => n + 1)), []);
@@ -160,7 +160,9 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   // Studio previews pass override props; emboss placement sets active=false but still needs the full baked layers.
   const fullLayers = !!active || [maskOverrideUrl, embossOverrideUrl, glossOverride, baseFinishOverride, borderFoilOverride].some((v) => v !== undefined);
   const invertedMaskUrl = useInvertedMaskUrl(maskUrl, !!maskUrl && fullLayers);
-  const unifiedEmbossUrl = useUnifiedEmbossUrl(embossUrl, maskUrl, borderFoil?.maskUrl, false);
+  // Emboss Studio eraser mask: undefined = saved per-card mask; null = none (studio preview before any erase).
+  const eraseUrl = embossEraseOverrideUrl === undefined ? getEmbossExtra(artId ?? card?.id ?? '').eraseUrl : embossEraseOverrideUrl ?? undefined;
+  const unifiedEmbossUrl = useUnifiedEmbossUrl(embossUrl, maskUrl, borderFoil?.maskUrl, false, eraseUrl);
   const artBorderUrl = borderFoil && borderFoil.color !== 'none' ? borderFoil.maskUrl : undefined;
   const bakedArtMaskUrl = useArtMaskMinusBorder(maskUrl, artBorderUrl, !fullLayers);
   const rect = useRef<DOMRect | null>(null);
