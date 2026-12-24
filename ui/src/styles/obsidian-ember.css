@@ -842,7 +842,7 @@ canvas.protected-art {
 .app.duel .side.you,
 .app.duel .side.you[data-playmat] {
   background:
-    linear-gradient(180deg, rgba(232, 106, 12, 0.05), rgba(232, 106, 12, 0.14)),
+    linear-gradient(180deg, rgba(232, 106, 12, 0.05), rgba(232, 106, 12, 0.10) 72%, transparent 100%),
     var(--pm-bg, transparent);
 }
 
@@ -1039,9 +1039,12 @@ canvas.protected-art {
 .app.duel .pile small { color: #c4cad6; }
 
 .app.duel .hand {
-  background:
-    linear-gradient(180deg, transparent 0%, rgba(6, 8, 12, 0.18) 28%, rgba(8, 10, 16, 0.72) 100%);
-  box-shadow: inset 0 18px 24px rgba(0, 0, 0, 0.28);
+  position: relative;
+  z-index: 2;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
 }
 .app.duel .in-hand {
   box-shadow:
@@ -1092,25 +1095,42 @@ canvas.protected-art {
   to { background-position: -20% 0; opacity: 0.35; }
 }
 
+.app.duel .cta-bar {
+  position: relative;
+  z-index: 3;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.app.duel .cta-bar .btn,
+.app.duel .cta-bar .btn.ghost,
 .app.duel .cta-bar .btn:not(.ghost) {
-  background: var(--lg-prom-fill);
-  border: 1px solid rgba(255, 214, 170, 0.38);
-  box-shadow: var(--lg-prom-rim), var(--lg-prom-depth);
+  clip-path: none;
+  border-radius: 999px;
   color: #ffffff;
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  backdrop-filter: var(--lg-prom-filter);
-  -webkit-backdrop-filter: var(--lg-prom-filter);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
 }
-.app.duel .cta-bar .btn.ghost,
-.app.duel:has(.center.theirs) .cta-bar .btn:not(.ghost) {
+.app.duel .cta-bar .btn:not(.ghost) {
+  background: var(--lg-prom-fill);
+  border: 1px solid rgba(255, 214, 170, 0.38);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.40),
+    inset 0 -1px 0.5px rgba(255, 180, 90, 0.22),
+    0 10px 22px rgba(0, 0, 0, 0.28);
+}
+.app.duel .cta-bar .btn.ghost {
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.10), transparent 50%),
-    rgba(22, 26, 36, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  color: #d5dbe6;
-  text-shadow: none;
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 38%, transparent 58%),
+    rgba(18, 22, 32, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.40),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.10),
+    0 10px 22px rgba(0, 0, 0, 0.28);
+  color: #ffffff;
 }
 
 .app.duel .duel-foot {
