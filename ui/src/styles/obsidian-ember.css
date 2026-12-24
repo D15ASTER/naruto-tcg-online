@@ -59,12 +59,13 @@
   --lg-clear-depth: 0 8px 22px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.08);
 
   /* .regular — floating nav, toolbars, segmented controls, modal shells */
-  --lg-regular-fill: rgba(18, 21, 28, 0.46);
-  --lg-regular-filter: blur(20px) saturate(180%) brightness(1.04);
+  --lg-regular-fill: rgba(18, 21, 28, 0.42);
+  --lg-regular-filter: blur(20px) saturate(180%) brightness(1.06);
   --lg-regular-rim:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
-    inset 0 -1px 0.5px rgba(255, 255, 255, 0.08);
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.10);
   --lg-regular-depth: 0 12px 28px rgba(0, 0, 0, 0.36), 0 1px 0 rgba(255, 255, 255, 0.06);
+  --lg-popup-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 38%, transparent 60%);
 
   /* .glassProminent — luminous molten-ember tinted glass */
   --lg-prom-fill:
@@ -183,7 +184,8 @@ body {
   box-shadow: var(--lg-prom-rim), var(--lg-prom-depth);
   backdrop-filter: var(--lg-prom-filter);
   -webkit-backdrop-filter: var(--lg-prom-filter);
-  color: #1a0c04;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 /* Interactive glass physics */
@@ -263,7 +265,7 @@ body {
 /* ---------- Home shell: crisp canvas, vibrant hero ---------- */
 .frame.home,
 .frame.home.lobby {
-  background: var(--bg-void);
+  background: var(--lg-ambient);
   color: var(--ink);
 }
 .frame.home:not(.lobby) {
@@ -285,17 +287,38 @@ body {
   color: var(--ink);
 }
 .frame.home.lobby .hm-seal { color: #d8d2c8; opacity: 0.05; }
-.frame.home.lobby .hm-hero { background: transparent; }
+/* Locked atmospheric backdrop: stays put while the menu scrolls over it. */
+.frame.home.lobby::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--lg-ambient);
+}
+.frame.home.lobby .hm-hero {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: transparent;
+  z-index: 1;
+  pointer-events: none;
+}
 .frame.home.lobby .hm-hero::after {
   background:
     linear-gradient(180deg, rgba(10, 11, 15, 0.55) 0%, rgba(10, 11, 15, 0.18) 10%, rgba(10, 11, 15, 0) 22%, rgba(10, 11, 15, 0) 100%),
     linear-gradient(90deg, rgba(10, 11, 15, 0.42) 0%, rgba(10, 11, 15, 0) 22%, rgba(10, 11, 15, 0) 84%, rgba(10, 11, 15, 0.32) 100%);
 }
 .frame.home.lobby .hm-front > .hm-plate {
-  background: linear-gradient(180deg, rgba(10, 11, 15, 0) 0, rgba(10, 11, 15, 0) calc(100% - 220px), rgba(10, 11, 15, 0.22) calc(100% - 175px), rgba(10, 11, 15, 0.62) calc(100% - 135px), rgba(10, 11, 15, 0.90) calc(100% - 95px), #0a0b0f calc(100% - 56px), #0a0b0f 100%);
+  background: linear-gradient(180deg, rgba(12, 16, 24, 0) 0, rgba(12, 16, 24, 0) calc(100% - 220px), rgba(12, 16, 24, 0.16) calc(100% - 170px), rgba(12, 16, 24, 0.34) calc(100% - 120px), rgba(12, 16, 24, 0.18) calc(100% - 48px), rgba(12, 16, 24, 0) 100%);
 }
-.frame.home.lobby .hm-front > :not(.hm-plate) {
-  background: var(--lg-ambient);
+.frame.home.lobby .hm-front,
+.frame.home.lobby .hm-front > :not(.hm-plate),
+.frame.home.lobby .hm-cta,
+.frame.home.lobby .hm-grid,
+.frame.home.lobby .hm-foot {
+  background: transparent;
 }
 .frame.home:not(.lobby),
 .adm-overlay,
@@ -375,8 +398,8 @@ body {
 .frame.home.lobby .hm-cta-row .hm-solo::after,
 .frame.home.lobby .hm-pvp::after { content: none; }
 .frame.home.lobby .hm-cta-row .hm-solo {
-  color: #1a0c04;
-  text-shadow: 0 1px 0 rgba(255, 230, 200, 0.28);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 .frame.home.lobby .hm-pvp {
   background: var(--lg-menu-sheen), rgba(16, 20, 30, 0.46);
@@ -388,7 +411,7 @@ body {
 }
 .frame.home.lobby .hm-cta-row .hm-solo .hm-ico,
 .frame.home.lobby .hm-pvp .hm-ico { color: currentColor; }
-.frame.home.lobby .hm-cta-row .hm-solo .hm-chev { color: rgba(26, 12, 4, 0.72); }
+.frame.home.lobby .hm-cta-row .hm-solo .hm-chev { color: #ffffff; }
 .frame.home.lobby .hm-pvp .hm-chev { color: #e8edf5; }
 
 .hm-resume {
@@ -588,7 +611,7 @@ body {
   border-radius: 999px;
 }
 .rs-btn { color: var(--ink-2); font-family: var(--font-ui); background: transparent; }
-.rs-btn.on { color: #1a0c04; }
+.rs-btn.on { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 
 /* Gallery cards stay crystal clear */
 .hm-gallery .card {
@@ -620,22 +643,26 @@ canvas.protected-art {
   color: var(--ink-2);
 }
 
-/* ---------- Modals: glass shell, solid interior content ---------- */
+/* ---------- Modals: optical Liquid Glass shells and card-effect panels ---------- */
 .hm-scrim, .scrim {
-  background: rgba(6, 8, 12, 0.62);
-  backdrop-filter: blur(10px) saturate(140%);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  background: rgba(6, 8, 12, 0.48);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
 }
-.hm-sheet, .sheet, .drawer, .popover {
+.hm-sheet, .sheet, .drawer, .popover,
+.insp-body, .hand-peek, .adm-manage, .ps-modal, .hme-tpl-modal {
+  background: var(--lg-popup-sheen), var(--lg-regular-fill);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: var(--lg-regular-rim), var(--lg-regular-depth);
+  backdrop-filter: var(--lg-regular-filter);
+  -webkit-backdrop-filter: var(--lg-regular-filter);
   color: var(--ink);
 }
-.insp-body {
-  background: #12151c;
-  border: var(--hairline);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+.insp-body, .hand-peek, .adm-manage, .ps-modal, .hme-tpl-modal {
   color: var(--ink);
+}
+.insp-body h2, .insp-body p, .insp-body p b, .hand-peek p, .hand-peek b {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 .sheet-head h3, .hm-sheet h3, .sheet h3 {
   font-family: var(--font-display);
@@ -643,12 +670,12 @@ canvas.protected-art {
   color: var(--ink);
 }
 .sheet-x, .close {
-  background: #181c26;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: var(--ink-2);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  background: var(--lg-menu-sheen), rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
 }
 
 .nh-tabs {
@@ -673,7 +700,8 @@ canvas.protected-art {
 .rs-btn.on,
 .hm-chip.on,
 .adm-hub-seg button.on {
-  color: #1a0c04;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   border-color: rgba(255, 214, 170, 0.4);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -706,12 +734,12 @@ canvas.protected-art {
 .nh-close {
   font-family: var(--font-display);
   letter-spacing: 0.05em;
-  background: #181c26;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--lg-menu-sheen), var(--lg-menu-fill);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: var(--ink);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  box-shadow: var(--lg-menu-rim), var(--lg-menu-depth);
+  backdrop-filter: var(--lg-menu-filter);
+  -webkit-backdrop-filter: var(--lg-menu-filter);
 }
 
 .hm-chip {
@@ -724,7 +752,7 @@ canvas.protected-art {
   backdrop-filter: var(--lg-menu-filter);
   -webkit-backdrop-filter: var(--lg-menu-filter);
 }
-.hm-chip.on { color: #1a0c04; }
+.hm-chip.on { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 .hm-kv, .pvp-card, .solo-card, .solo-vs, .fr-opt {
   background: var(--lg-menu-sheen), var(--lg-menu-fill);
   border: 1px solid rgba(255, 255, 255, 0.24);
@@ -760,7 +788,8 @@ canvas.protected-art {
   box-shadow: var(--lg-prom-rim), var(--lg-prom-depth);
   backdrop-filter: var(--lg-prom-filter);
   -webkit-backdrop-filter: var(--lg-prom-filter);
-  color: #1a0c04;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .db-leader, .db-step button {
@@ -906,7 +935,7 @@ canvas.protected-art {
   border-radius: 999px;
 }
 .adm-select, .adm-kpi, .adm-row, .adm-form, .adm-asset-card, .adm-news-live, .win-reward-launch,
-.evt-manager, .evt-card, .adm-manage, .hme-pick, .adm-pa-row {
+.evt-manager, .evt-card, .hme-pick, .adm-pa-row {
   background: #12151c;
   border: var(--hairline);
   box-shadow: none;
@@ -934,9 +963,10 @@ canvas.protected-art {
 }
 .adm-hub-card > svg, .adm-menu-tile svg, .adm-title svg { color: var(--ember-hi); }
 .adm-hub-seg button { color: var(--ink-2); font-family: var(--font-ui); background: transparent; }
-.adm-hub-seg button.on { color: #1a0c04; }
+.adm-hub-seg button.on { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 .adm-btn.primary {
-  color: #1a0c04;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   background: var(--lg-prom-fill);
   border: 1px solid rgba(255, 214, 170, 0.38);
   box-shadow: var(--lg-prom-rim), var(--lg-prom-depth);
@@ -1029,6 +1059,11 @@ canvas.protected-art {
   .sheet,
   .drawer,
   .popover,
+  .insp-body,
+  .hand-peek,
+  .adm-manage,
+  .ps-modal,
+  .hme-tpl-modal,
   .frame.home.lobby .hm-cta-row .hm-solo,
   .frame.home.lobby .hm-pvp,
   .frame.home.lobby .hm-tile,
@@ -1080,6 +1115,11 @@ canvas.protected-art {
   .sheet,
   .drawer,
   .popover,
+  .insp-body,
+  .hand-peek,
+  .adm-manage,
+  .ps-modal,
+  .hme-tpl-modal,
   .frame.home.lobby .hm-pvp,
   .frame.home.lobby .hm-tile,
   .frame.home.lobby .hm-tab,
