@@ -6,6 +6,9 @@ import './styles/holo-card.css';
 import './playmats.css';
 import './styles/obsidian-ember.css';
 import './styles/motion.css';
+import './styles/deck-builder.css';
+import './styles/gallery-news.css';
+import './styles/pause-menu.css';
 import { loadFx } from './lib/sfx';
 import { captureRefCode } from './lib/auth';
 
