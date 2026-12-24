@@ -3,9 +3,16 @@ import { DECK_CARDS, LEADERS, requireCard, type CardData } from '../../../data/c
 import { FORMATS } from '../../../engine';
 import { type StarterDeck } from '../../../data/starter-decks';
 import { deckCount, isCustomKey, newDeckKey, validateDeck, type CustomDeck } from '../lib/decks';
-import { artOf, deckCoverArt, type Cosmetics } from '../lib/art';
-import { getCardDisplayName } from '../lib/siteConfig';
+import {
+  ALT_LEADER_SKINS, CARD_SKIN_OPTIONS, CUSTOM_ALT_LEADER_SKINS, WIN_REWARD_LEADER_SKINS,
+  artOf, cardDisplayId, deckCoverArt, deckCosmetics, isDevOnlySkin, isGoldHoloId, setDeckCosmetics, type Cosmetics,
+} from '../lib/art';
+import { canUseAltLeaders, canUseCustomNaruto, canUseCustomSasuke, canUseGoldLeaders, type AuthUser } from '../lib/auth';
+import { getLockedEventRewards, rewardKey, type GameEvent } from '../lib/events';
+import { getCardDisplayName, getSiteData } from '../lib/siteConfig';
+import { chaseFoil } from '../RarityDemo';
 import { ArtImg } from './ProtectedArtCanvas';
+import { NarutoHoloCard } from './NarutoHoloCard';
 import {
   CheckIcon, ChevronDownIcon, ChevronLeftIcon, CloseIcon, CopyIcon, InfoIcon, MoreIcon,
   PencilIcon, PlusIcon, SearchIcon, TrashIcon,
@@ -25,6 +32,7 @@ type CostFilter = 'all' | '1' | '2' | 'none';
 type RarityFilter = 'all' | 'C' | 'R' | 'SR' | 'SB';
 type SetFilter = 'all' | 'DD01' | 'DD02' | 'SAMPLE';
 type MobilePane = 'pool' | 'deck';
+type LeaderArt = { id: string; label: string };
 
 const TYPE_CHIPS: readonly (readonly [TypeFilter, string])[] = [['all', 'All'], ['character', 'Characters'], ['ex_character', 'EX']];
 const COLOR_CHIPS: readonly ColorFilter[] = ['all', 'red', 'blue', 'green'];
@@ -34,8 +42,53 @@ const SET_CHIPS: readonly (readonly [SetFilter, string])[] = [['all', 'All sets'
 
 function costOf(c: CardData) { return c.support?.cost ?? null; }
 
-export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, onInspect, onHome }: {
-  decks: StarterDeck[]; cosmetics: Cosmetics; onEditCover: (k: string) => void;
+function artLabel(id: string, base: string) {
+  if (id === base) return 'Default';
+  if (WIN_REWARD_LEADER_SKINS.has(id) || CUSTOM_ALT_LEADER_SKINS.has(id)) return 'Custom';
+  if (isGoldHoloId(id)) return 'Gold Holo';
+  return 'Alt Art';
+}
+
+function unlockedLeaderArts(leaderId: string, authUser: AuthUser | null, liveEvents: GameEvent[]): LeaderArt[] {
+  const isAdmin = authUser?.role === 'admin';
+  const rewardsLive = getSiteData().config.win_rewards_live === true;
+  const altOk = canUseAltLeaders(authUser);
+  const goldOk = canUseGoldLeaders(authUser);
+  const customNarutoOk = isAdmin || (rewardsLive && canUseCustomNaruto(authUser));
+  const customSasukeOk = isAdmin || (rewardsLive && canUseCustomSasuke(authUser));
+  const eventLocks = getLockedEventRewards(liveEvents, authUser);
+  const locked = (id: string) => {
+    if (isAdmin) return false;
+    if (isDevOnlySkin(id)) return true;
+    if (CUSTOM_ALT_LEADER_SKINS.has(id) && !WIN_REWARD_LEADER_SKINS.has(id)) return true;
+    if (WIN_REWARD_LEADER_SKINS.has(id) && !(id === 'ST02-001-CUSTOM' ? customSasukeOk : customNarutoOk)) return true;
+    if (!goldOk && isGoldHoloId(id)) return true;
+    if (!altOk && ALT_LEADER_SKINS.includes(id)) return true;
+    return Boolean(eventLocks.get(rewardKey('leader_skin', id)));
+  };
+  return [leaderId, ...(CARD_SKIN_OPTIONS[leaderId] ?? [])]
+    .filter((id) => id === leaderId || !locked(id))
+    .map((id) => ({ id, label: artLabel(id, leaderId) }));
+}
+
+function shownLeaderArt(leaderId: string, deckKey: string, cosmetics: Cosmetics, authUser: AuthUser | null, liveEvents: GameEvent[]) {
+  const saved = cardDisplayId(leaderId, deckCosmetics(deckKey, cosmetics));
+  return unlockedLeaderArts(leaderId, authUser, liveEvents).some((a) => a.id === saved) ? saved : leaderId;
+}
+
+function LeaderFace({ card, artId }: { card: CardData; artId: string }) {
+  return (
+    <span className={'card db-leader-face' + chaseFoil(artId) + ' el-' + (card.color ?? 'red')}>
+      <NarutoHoloCard card={card} artId={artId}>
+        <ArtImg artId={artId} src={artOf(artId)} alt="" />
+      </NarutoHoloCard>
+    </span>
+  );
+}
+
+export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetics, onEditCover, onSave, onDelete, onInspect, onHome }: {
+  decks: StarterDeck[]; cosmetics: Cosmetics; authUser: AuthUser | null; liveEvents: GameEvent[];
+  onCosmetics: (c: Cosmetics) => void; onEditCover: (k: string) => void;
   onSave: (d: CustomDeck) => void; onDelete: (k: string) => void;
   onInspect: (card: CardData, art: string) => void; onHome: () => void;
 }) {
@@ -43,6 +96,7 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
   const [draft, setDraft] = useState<CustomDeck | null>(null);
   const [baseline, setBaseline] = useState<CustomDeck | null>(null);
   const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [type, setType] = useState<TypeFilter>('all');
   const [color, setColor] = useState<ColorFilter>('all');
   const [cost, setCost] = useState<CostFilter>('all');
@@ -51,9 +105,11 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
   const [pane, setPane] = useState<MobilePane>('pool');
   const [deckOpen, setDeckOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [picker, setPicker] = useState<'decks' | 'leaders' | 'rename' | null>(null);
+  const [picker, setPicker] = useState<'decks' | 'leaders' | 'arts' | 'rename' | null>(null);
+  const [pendingLeader, setPendingLeader] = useState<string | null>(null);
   const [rename, setRename] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const selected = decks.find((d) => d.key === selectedKey) ?? decks[0];
   const working: StarterDeck | CustomDeck | undefined = draft ?? selected;
@@ -67,6 +123,10 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
     window.addEventListener('mousedown', close);
     return () => window.removeEventListener('mousedown', close);
   }, [menuOpen]);
+
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
 
   useEffect(() => {
     if (selectedKey && !decks.some((d) => d.key === selectedKey) && !draft) setSelectedKey(decks[0]?.key ?? '');
@@ -88,6 +148,7 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
       setBaseline(null);
     }
     setPicker(null);
+    setPendingLeader(null);
     setMenuOpen(false);
     setPane('pool');
   };
@@ -98,6 +159,7 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
     setBaseline(cloneDeck(d));
     setSelectedKey(d.key);
     setPicker(null);
+    setPendingLeader(null);
     setMenuOpen(false);
     setPane('pool');
   };
@@ -111,6 +173,22 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
     ...cloneDeck(d), key: newDeckKey(), name: d.name + ' Copy',
   });
 
+  const ensureDraft = (): CustomDeck | null => {
+    if (draft) return draft;
+    if (!working || !confirmLeave()) return null;
+    if (isCustomKey(working.key)) {
+      const copy = cloneDeck(working);
+      setDraft(copy);
+      setBaseline(cloneDeck(working));
+      return copy;
+    }
+    const copy = { ...cloneDeck(working), key: newDeckKey(), name: working.name + ' Copy' };
+    setDraft(copy);
+    setBaseline(cloneDeck(copy));
+    setSelectedKey(copy.key);
+    return copy;
+  };
+
   const save = () => {
     if (!draft) return;
     const next = { ...draft, name: draft.name.trim() || 'Custom Deck' };
@@ -118,6 +196,14 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
     setDraft(next);
     setBaseline(cloneDeck(next));
     setSelectedKey(next.key);
+  };
+
+  const saveAndExit = () => {
+    if (draft) {
+      const next = { ...draft, name: draft.name.trim() || 'Custom Deck' };
+      onSave(next);
+    } else if (!confirmLeave()) return;
+    onHome();
   };
 
   const goHome = () => { if (confirmLeave()) onHome(); };
@@ -136,12 +222,14 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
   }
 
   const leader = requireCard(working.leaderId);
+  const leaderArt = shownLeaderArt(working.leaderId, working.key, cosmetics, authUser, liveEvents);
   const v = validateDeck(working);
   const total = deckCount(working);
   const size = FORMATS[working.format].deckSize;
   const max = FORMATS[working.format].maxCopies;
   const custom = isCustomKey(working.key);
   const persisted = decks.some((d) => d.key === working.key);
+  const artChoices = pendingLeader ? unlockedLeaderArts(pendingLeader, authUser, liveEvents) : [];
 
   const setCount = (id: string, delta: number) => {
     if (!draft) return;
@@ -149,6 +237,30 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
     const counts = { ...draft.counts };
     if (n) counts[id] = n; else delete counts[id];
     setDraft({ ...draft, counts });
+  };
+
+  const openLeaders = () => {
+    if (!ensureDraft()) return;
+    setPendingLeader(null);
+    setPicker('leaders');
+    setMenuOpen(false);
+  };
+
+  const pickLeader = (id: string) => {
+    const arts = unlockedLeaderArts(id, authUser, liveEvents);
+    if (arts.length <= 1) { applyLeader(id, id); return; }
+    setPendingLeader(id);
+    setPicker('arts');
+  };
+
+  const applyLeader = (leaderId: string, artId: string) => {
+    const d = draft ?? ensureDraft();
+    if (!d) return;
+    setDraft({ ...d, leaderId });
+    const skins = { ...(deckCosmetics(d.key, cosmetics).cardSkins ?? {}), [leaderId]: artId };
+    onCosmetics(setDeckCosmetics(cosmetics, d.key, { cardSkins: skins }));
+    setPicker(null);
+    setPendingLeader(null);
   };
 
   const q = query.trim().toLowerCase();
@@ -179,12 +291,12 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
     return acc;
   }, { c1: 0, c2: 0, none: 0 });
 
-  const inspect = (c: CardData) => onInspect(c, artOf(c.id) ?? c.id);
+  const inspect = (c: CardData) => onInspect(c, c.id === working.leaderId ? leaderArt : (artOf(c.id) ?? c.id));
 
   return (
     <div className={'db-shell' + (pane === 'deck' ? ' show-deck' : '') + (deckOpen ? ' deck-open' : '')}>
       <header className="db-head">
-        <button type="button" className="db-back" onClick={goHome}><ChevronLeftIcon /><span>Home</span></button>
+        <button type="button" className="db-back" onClick={goHome} aria-label="Back"><ChevronLeftIcon /></button>
         <button type="button" className="db-deck-pick" aria-haspopup="dialog" aria-expanded={picker === 'decks'} onClick={() => setPicker('decks')}>
           <ArtImg src={deckCoverArt(working.key, working.leaderId, cosmetics)} alt="" />
           <span>
@@ -193,7 +305,6 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
           </span>
           <ChevronDownIcon />
         </button>
-        <div className={'db-count' + (v.ok ? ' ok' : ' bad')} role="status">{total}/{size}<small>{v.ok ? 'Legal' : 'Incomplete'}</small></div>
         <div className="db-head-acts" ref={menuRef}>
           <button type="button" className="db-icon-btn" aria-label="Deck actions" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}><MoreIcon /></button>
           {menuOpen && (
@@ -206,19 +317,28 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
             </div>
           )}
         </div>
-        {editing ? (
-          <button type="button" className="db-save" onClick={save}><CheckIcon />SAVE</button>
-        ) : (
-          <button type="button" className="db-save" onClick={() => onDuplicate(working)}><CopyIcon />Duplicate</button>
-        )}
       </header>
 
+      <div className="db-split">
+        <button type="button" className="db-leader-preview" onClick={openLeaders} aria-label={'Change Leader, currently ' + (getCardDisplayName(leader) ?? leader.id)}>
+          <LeaderFace card={leader} artId={leaderArt} />
+          <small>{getCardDisplayName(leader)}</small>
+        </button>
+        <div className="db-acts">
+          <div className={'db-count' + (v.ok ? ' ok' : ' bad')} role="status">{total}/{size}<small>{v.ok ? 'Legal' : 'Incomplete'}</small></div>
+          <button type="button" className="db-act" onClick={openLeaders}>Change Leader</button>
+          {editing ? (
+            <button type="button" className="db-save" onClick={save}><CheckIcon />Save</button>
+          ) : (
+            <button type="button" className="db-save" onClick={() => onDuplicate(working)}><CopyIcon />Duplicate</button>
+          )}
+          <button type="button" className="db-act" onClick={saveAndExit}>Save &amp; Exit</button>
+        </div>
+      </div>
+
       <div className="db-tools">
-        <label className="db-search">
-          <SearchIcon />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cards" aria-label="Search cards" />
-        </label>
         <div className="db-chips" role="toolbar" aria-label="Card filters">
+          <button type="button" className={'db-chip db-search-btn' + (searchOpen || q ? ' on' : '')} aria-label="Search cards" aria-expanded={searchOpen} onClick={() => setSearchOpen((o) => !o)}><SearchIcon /></button>
           {TYPE_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (type === k ? ' on' : '')} onClick={() => setType(k)}>{t}</button>)}
           {COLOR_CHIPS.map((k) => <button type="button" key={k} className={'db-chip c-' + k + (color === k ? ' on' : '')} onClick={() => setColor(k)}>{k}</button>)}
           {COST_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (cost === k ? ' on' : '')} onClick={() => setCost(k)}>{t}</button>)}
@@ -226,6 +346,13 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
           {SET_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (setCode === k ? ' on' : '')} onClick={() => setSetCode(k)}>{t}</button>)}
           {filtersOn && <button type="button" className="db-chip clear" onClick={clearFilters}>Clear</button>}
         </div>
+        {searchOpen && (
+          <label className="db-search">
+            <SearchIcon />
+            <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cards" aria-label="Search cards" />
+            <button type="button" className="db-search-x" aria-label="Close search" onClick={() => { setQuery(''); setSearchOpen(false); }}><CloseIcon /></button>
+          </label>
+        )}
       </div>
 
       <div className="db-seg" role="tablist" aria-label="Deck Builder views">
@@ -271,8 +398,7 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
         <aside className="db-panel" aria-label="Your deck">
           <DeckPanel
             deck={working} editing={editing} total={total} size={size} max={max}
-            typeCounts={typeCounts} costCounts={costCounts} validation={v} leader={leader}
-            onLeader={() => editing && setPicker('leaders')}
+            typeCounts={typeCounts} costCounts={costCounts} validation={v} leader={leader} leaderArt={leaderArt}
             onFormat={(f) => draft && setDraft({ ...draft, format: f, counts: Object.fromEntries(Object.entries(draft.counts).map(([id, n]) => [id, Math.min(n, FORMATS[f].maxCopies)])) })}
             onInspect={inspect} onCount={setCount}
           />
@@ -318,17 +444,41 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
         </div>
       )}
 
-      {picker === 'leaders' && draft && (
-        <div className="db-scrim" onClick={() => setPicker(null)}>
+      {picker === 'leaders' && (
+        <div className="db-scrim" onClick={() => { setPicker(null); setPendingLeader(null); }}>
           <div className="db-sheet" role="dialog" aria-label="Choose Leader" onClick={(e) => e.stopPropagation()}>
-            <div className="db-sheet-head"><h2>Leader</h2><button type="button" className="db-icon-btn" aria-label="Close" onClick={() => setPicker(null)}><CloseIcon /></button></div>
+            <div className="db-sheet-head"><h2>Leader</h2><button type="button" className="db-icon-btn" aria-label="Close" onClick={() => { setPicker(null); setPendingLeader(null); }}><CloseIcon /></button></div>
             <div className="db-leaders" role="radiogroup" aria-label="Leader">
               {LEADERS.map((l) => (
-                <button type="button" role="radio" aria-checked={draft.leaderId === l.id} key={l.id} className={'db-leader' + (draft.leaderId === l.id ? ' on' : '')} onClick={() => { setDraft({ ...draft, leaderId: l.id }); setPicker(null); }}>
-                  <span className="db-leader-art"><ArtImg src={artOf(l.id)} alt="" /></span>
+                <button type="button" role="radio" aria-checked={working.leaderId === l.id} key={l.id} className={'db-leader' + (working.leaderId === l.id ? ' on' : '')} onClick={() => pickLeader(l.id)}>
+                  <span className="db-leader-art"><ArtImg artId={l.id} src={artOf(l.id)} alt="" /></span>
                   <span>{getCardDisplayName(l)}<small>{l.color} Leader</small></span>
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {picker === 'arts' && pendingLeader && (
+        <div className="db-scrim" onClick={() => setPicker('leaders')}>
+          <div className="db-sheet" role="dialog" aria-label="Choose Leader artwork" onClick={(e) => e.stopPropagation()}>
+            <div className="db-sheet-head">
+              <button type="button" className="db-icon-btn" aria-label="Back to Leaders" onClick={() => setPicker('leaders')}><ChevronLeftIcon /></button>
+              <h2>{getCardDisplayName(requireCard(pendingLeader))}</h2>
+              <button type="button" className="db-icon-btn" aria-label="Close" onClick={() => { setPicker(null); setPendingLeader(null); }}><CloseIcon /></button>
+            </div>
+            <p className="db-note">Choose an unlocked artwork for this Leader.</p>
+            <div className="db-arts" role="listbox" aria-label="Unlocked artwork">
+              {artChoices.map((opt) => {
+                const on = working.leaderId === pendingLeader && leaderArt === opt.id;
+                return (
+                  <button type="button" role="option" aria-selected={on} key={opt.id} className={'db-art-opt' + (on ? ' on' : '')} onClick={() => applyLeader(pendingLeader, opt.id)}>
+                    <LeaderFace card={requireCard(pendingLeader)} artId={opt.id} />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -348,24 +498,16 @@ export function DeckBuilder({ decks, cosmetics, onEditCover, onSave, onDelete, o
   );
 }
 
-function DeckPanel({ deck, editing, total, size, max, typeCounts, costCounts, validation, leader, onLeader, onFormat, onInspect, onCount }: {
+function DeckPanel({ deck, editing, total, size, max, typeCounts, costCounts, validation, leader, leaderArt, onFormat, onInspect, onCount }: {
   deck: StarterDeck; editing: boolean; total: number; size: number; max: number;
   typeCounts: { ch: number; ex: number }; costCounts: { c1: number; c2: number; none: number };
-  validation: { ok: boolean; errors: string[] }; leader: CardData;
-  onLeader: () => void; onFormat: (f: StarterDeck['format']) => void;
+  validation: { ok: boolean; errors: string[] }; leader: CardData; leaderArt: string;
+  onFormat: (f: StarterDeck['format']) => void;
   onInspect: (c: CardData) => void; onCount: (id: string, delta: number) => void;
 }) {
   const rows = useMemo(() => Object.entries(deck.counts).map(([id, n]) => ({ card: requireCard(id), n })), [deck.counts]);
   return (
     <div className="db-panel-inner">
-      <button type="button" className={'db-leader-slot' + (editing ? '' : ' locked')} onClick={onLeader} disabled={!editing}>
-        <ArtImg src={artOf(deck.leaderId)} alt="" />
-        <span>
-          <small>Leader</small>
-          <b>{getCardDisplayName(leader)}</b>
-          <em>{leader.color} · {fmt(deck.format)}</em>
-        </span>
-      </button>
       {editing && (
         <div className="db-format" role="radiogroup" aria-label="Format">
           {(['standard', 'classic'] as const).map((f) => (
@@ -381,7 +523,7 @@ function DeckPanel({ deck, editing, total, size, max, typeCounts, costCounts, va
       {!validation.ok && <p className="db-note">{validation.errors.join(' · ')}</p>}
       <ul className="db-rows">
         <li className="lead">
-          <button type="button" className="db-row-art" onClick={() => onInspect(leader)}><ArtImg src={artOf(deck.leaderId)} alt="" /></button>
+          <button type="button" className="db-row-art" onClick={() => onInspect(leader)}><ArtImg artId={leaderArt} src={artOf(leaderArt)} alt="" /></button>
           <span>{getCardDisplayName(leader)}<small>Leader</small></span>
           <b>×1</b>
         </li>

@@ -336,7 +336,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
         </footer>
         </div>
       </> : view === 'decks' ? (
-        <DeckBuilder decks={DECKS} cosmetics={cosmetics} onEditCover={setCoverFor}
+        <DeckBuilder decks={DECKS} cosmetics={cosmetics} authUser={authUser} liveEvents={liveEvents} onCosmetics={onCosmetics} onEditCover={setCoverFor}
           onSave={(d) => onCustomDecks(customDecks.some((x) => x.key === d.key) ? customDecks.map((x) => (x.key === d.key ? d : x)) : [...customDecks, d])}
           onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }}
           onInspect={(card, art) => setInspect({ card, art })}
