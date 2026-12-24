@@ -742,7 +742,7 @@ export function App() {
         <section className={'side you' + (s.activePlayer === YOU ? ' active' : '')} data-playmat={youPlaymat}><div className="arena">{charRow(YOU)}</div>{supportRow(YOU)}{resbar(YOU)}</section>
 
         <section className="hand" aria-label="Your hand">
-          <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>
+          <div className="fan" style={{ width: `calc(${step * Math.max(0, hand.length - 1)}px + var(--hand-card-w))` }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
               return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legal.some((a) => a.type === 'SUMMON' && a.handUid === h.uid) ? 'tut-summonable ' : '') + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}

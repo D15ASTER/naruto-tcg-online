@@ -1038,13 +1038,30 @@ canvas.protected-art {
 .app.duel .pile b { color: #f8f6f2; }
 .app.duel .pile small { color: #c4cad6; }
 
+.app.duel {
+  --hand-card-w: 82px;
+}
 .app.duel .hand {
   position: relative;
   z-index: 2;
-  overflow: visible;
+  display: flex;
+  justify-content: safe center;
+  align-items: flex-start;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding-left: 0;
+  padding-right: 0;
   background: transparent;
   box-shadow: none;
   border: 0;
+}
+.app.duel .fan {
+  flex: 0 0 auto;
+  min-width: var(--hand-card-w);
+  margin-inline: auto;
+}
+@media (display-mode: browser) and (max-height: 780px), (display-mode: minimal-ui) and (max-height: 780px) {
+  .app.duel { --hand-card-w: 68px; }
 }
 .app.duel .in-hand {
   box-shadow:
