@@ -1047,8 +1047,7 @@ canvas.protected-art {
   display: flex;
   justify-content: safe center;
   align-items: flex-start;
-  overflow-x: auto;
-  overflow-y: visible;
+  overflow: visible;
   padding-left: 0;
   padding-right: 0;
   background: transparent;
@@ -1118,6 +1117,10 @@ canvas.protected-art {
   background: transparent;
   border: 0;
   box-shadow: none;
+}
+.app.duel .cta-bar:not(:has(.btn)) {
+  height: 0;
+  overflow: visible;
 }
 .app.duel .cta-bar .btn,
 .app.duel .cta-bar .btn.ghost,
