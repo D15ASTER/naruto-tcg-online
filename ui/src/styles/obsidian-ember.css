@@ -820,30 +820,321 @@ canvas.protected-art {
   font-variant-numeric: tabular-nums;
 }
 
-.app.duel .frame { background: var(--bg-void); }
 .app.mnt { background: var(--bg-void); }
 
-/* ---------- Duel board: glass HUD only, razor-sharp card art ---------- */
-.app.duel .arena {
-  background: transparent;
+/* ---------- Duel board: visual refresh only; layout, slots, and copy stay put ---------- */
+.app.duel .frame,
+.app.duel .frame[data-playmat] {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='72' height='72' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E") 0 0 / 72px 72px,
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 4px),
+    radial-gradient(58% 28% at 50% 48%, rgba(232, 106, 12, 0.16), transparent 70%),
+    linear-gradient(180deg, rgba(78, 98, 132, 0.22) 0%, rgba(78, 98, 132, 0.06) 38%, transparent 50%, rgba(232, 106, 12, 0.08) 68%, rgba(232, 106, 12, 0.16) 100%),
+    var(--pm-bg, #10131a);
+}
+.app.duel .side.opp,
+.app.duel .side.opp[data-playmat] {
+  background:
+    linear-gradient(180deg, rgba(86, 108, 142, 0.16), rgba(18, 24, 36, 0.08)),
+    var(--pm-bg, transparent);
+}
+.app.duel .side.you,
+.app.duel .side.you[data-playmat] {
+  background:
+    linear-gradient(180deg, rgba(232, 106, 12, 0.05), rgba(232, 106, 12, 0.14)),
+    var(--pm-bg, transparent);
+}
+
+.app.duel .arena,
+.app.duel .frame[data-playmat] .arena,
+.app.duel .side[data-playmat] .arena {
+  background: linear-gradient(180deg, rgba(10, 14, 22, 0.42), rgba(6, 8, 14, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(232, 106, 12, 0.18),
+    0 8px 18px rgba(0, 0, 0, 0.28);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  box-shadow: none;
 }
-.app.duel .center {
-  background: var(--lg-regular-fill);
+
+.app.duel .slot,
+.app.duel .sslot,
+.app.duel .frame[data-playmat] .slot,
+.app.duel .frame[data-playmat] .sslot,
+.app.duel .side[data-playmat] .slot,
+.app.duel .side[data-playmat] .sslot {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.07) 0 1.5px, transparent 2.2px),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(8, 10, 16, 0.72));
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+}
+.app.duel .slot::before,
+.app.duel .slot::after,
+.app.duel .sslot::before,
+.app.duel .sslot::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  pointer-events: none;
+  border-color: rgba(255, 255, 255, 0.28);
+  border-style: solid;
+}
+.app.duel .slot::before,
+.app.duel .sslot::before {
+  top: 3px;
+  left: 3px;
+  border-width: 1px 0 0 1px;
+}
+.app.duel .slot::after,
+.app.duel .sslot::after {
+  right: 3px;
+  bottom: 3px;
+  border-width: 0 1px 1px 0;
+}
+.app.duel .sslot,
+.app.duel .frame[data-playmat] .sslot,
+.app.duel .side[data-playmat] .sslot {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.045) 0 1.2px, transparent 2px),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.34), rgba(6, 8, 12, 0.78));
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.74),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+.app.duel .sslot::before,
+.app.duel .sslot::after { border-color: rgba(255, 255, 255, 0.16); }
+.app.duel .row.drop-ok .slot,
+.app.duel .char.tgt .card,
+.app.duel .leader.tgt {
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(232, 106, 12, 0.72),
+    0 0 14px rgba(232, 106, 12, 0.38);
+}
+.app.duel .row.drop-hover .slot {
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 196, 120, 0.9),
+    0 0 16px rgba(232, 106, 12, 0.5);
+}
+
+.app.duel .center,
+.app.duel .frame[data-playmat] .center,
+.app.duel .side[data-playmat] .center {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 38%, transparent 58%),
+    rgba(14, 18, 28, 0.52);
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.40),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.08),
+    0 8px 20px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
 }
 .app.duel .phase-line { color: var(--ink); }
-.app.duel .center.mine .phase-line { color: #ffd2a8; }
-.app.duel .slot, .app.duel .sslot {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.03);
+.app.duel .center.mine .phase-line { color: #ffe0c2; }
+.app.duel .phase-line > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #f4f1ea;
 }
+.app.duel .center.mine .phase-line > span:nth-child(2)::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #f08a32;
+  box-shadow: 0 0 8px rgba(232, 106, 12, 0.7);
+  vertical-align: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app.duel .center.mine .phase-line > span:nth-child(2)::before {
+    animation: duel-phase-pulse 1.8s ease-in-out infinite;
+  }
+}
+@keyframes duel-phase-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+.app.duel .center-leader .life {
+  padding: 2px 8px 3px;
+  border-radius: 12px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16), transparent 46%),
+    rgba(18, 22, 32, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
+    0 6px 14px rgba(0, 0, 0, 0.32);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+}
+.app.duel .center-leader.opp .life {
+  color: #f3e2c4;
+  background:
+    linear-gradient(135deg, rgba(214, 226, 242, 0.18), transparent 48%),
+    rgba(28, 36, 52, 0.62);
+  border-color: rgba(186, 204, 226, 0.34);
+}
+.app.duel .center-leader.you .life {
+  color: #fff4e8;
+  background:
+    linear-gradient(135deg, rgba(255, 214, 170, 0.22), transparent 48%),
+    rgba(92, 42, 12, 0.55);
+  border-color: rgba(255, 176, 96, 0.42);
+}
+.app.duel .center-leader .life.mid { color: #ffe7a8; }
+.app.duel .center-leader .life.low { color: #ffd0c8; }
+
+.app.duel .resbar,
+.app.duel .resbar.p1,
+.app.duel .resbar.p2 {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 36%, transparent 58%),
+    rgba(16, 20, 30, 0.50);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.08),
+    0 8px 18px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
+}
+.app.duel .chakra-card {
+  box-shadow: 0 3px 7px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.app.duel .chakra-card.spent {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.app.duel .pile {
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.app.duel .pile b { color: #f8f6f2; }
+.app.duel .pile small { color: #c4cad6; }
+
+.app.duel .hand {
+  background:
+    linear-gradient(180deg, transparent 0%, rgba(6, 8, 12, 0.18) 28%, rgba(8, 10, 16, 0.72) 100%);
+  box-shadow: inset 0 18px 24px rgba(0, 0, 0, 0.28);
+}
+.app.duel .in-hand {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.20),
+    0 8px 20px rgba(0, 0, 0, 0.68);
+  transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+.app.duel .in-hand:not(.legal) {
+  filter: brightness(0.86) saturate(0.82);
+}
+.app.duel .in-hand.legal {
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 1px rgba(255, 186, 110, 0.72),
+    0 0 14px rgba(232, 106, 12, 0.34),
+    0 10px 22px rgba(0, 0, 0, 0.7);
+}
+.app.duel .in-hand:hover,
+.app.duel .in-hand:focus-visible,
+.app.duel .in-hand:active {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.34),
+    0 16px 28px rgba(0, 0, 0, 0.72),
+    0 0 22px rgba(232, 106, 12, 0.22);
+}
+.app.duel .in-hand::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.22) 48%, transparent 64%);
+  opacity: 0;
+}
+.app.duel .in-hand:hover::after,
+.app.duel .in-hand:focus-visible::after,
+.app.duel .in-hand:active::after { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .app.duel .in-hand:hover::after,
+  .app.duel .in-hand:focus-visible::after,
+  .app.duel .in-hand:active::after {
+    animation: duel-hand-sheen 0.7s var(--ease-out) both;
+  }
+}
+@keyframes duel-hand-sheen {
+  from { background-position: 120% 0; opacity: 0; }
+  40% { opacity: 1; }
+  to { background-position: -20% 0; opacity: 0.35; }
+}
+
+.app.duel .cta-bar .btn:not(.ghost) {
+  background: var(--lg-prom-fill);
+  border: 1px solid rgba(255, 214, 170, 0.38);
+  box-shadow: var(--lg-prom-rim), var(--lg-prom-depth);
+  color: #ffffff;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  backdrop-filter: var(--lg-prom-filter);
+  -webkit-backdrop-filter: var(--lg-prom-filter);
+}
+.app.duel .cta-bar .btn.ghost,
+.app.duel:has(.center.theirs) .cta-bar .btn:not(.ghost) {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.10), transparent 50%),
+    rgba(22, 26, 36, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #d5dbe6;
+  text-shadow: none;
+}
+
 .app.duel .duel-foot {
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 38%, transparent 58%),
+    rgba(14, 18, 28, 0.58);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
 }
 .app.duel .foot-btn { color: var(--ink-2); }
-.app.duel .foot-btn.auto.on { color: var(--ember-hi); }
+.app.duel .foot-btn + .foot-btn { box-shadow: none; }
+.app.duel .foot-btn.snd:not(.off),
+.app.duel .foot-btn.auto.on {
+  color: #ffffff;
+  background: rgba(232, 106, 12, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 0 12px rgba(232, 106, 12, 0.22);
+  border-radius: 10px;
+}
+.app.duel .foot-btn.auto.on { color: #ffe0c2; }
+
 .app.duel .ai-callout {
   background: #181c26;
   backdrop-filter: none;
@@ -854,11 +1145,27 @@ canvas.protected-art {
 .app.duel .card canvas,
 .app.duel .naruto-holo-card,
 .app.duel canvas.protected-art {
-  filter: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+.app.duel .card:not(.in-hand),
+.app.duel .card img,
+.app.duel .card canvas,
+.app.duel .naruto-holo-card,
+.app.duel canvas.protected-art {
+  filter: none;
+}
 .app.duel .hand-peek p { color: var(--ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .app.duel .in-hand,
+  .app.duel .in-hand.legal,
+  .app.duel .center.mine .phase-line > span:nth-child(2)::before {
+    animation: none;
+    transition: none;
+  }
+  .app.duel .in-hand.legal { transform: none; }
+}
 
 /* ---------- PvP lobby: optical glass action cards ---------- */
 .pvp-card, .pvp-q-row, .fr-summary, .pvp-code-big {
