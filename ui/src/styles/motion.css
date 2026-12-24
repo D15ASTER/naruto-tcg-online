@@ -1,0 +1,371 @@
+/* ---------- Motion layer: subtle 60fps UI micro-animations (transform/opacity only) ----------
+   Loaded last so it tunes timings/curves without touching Liquid Glass surfaces or layout.
+   Transitions deliberately exclude filter / box-shadow: animating those on backdrop-filter
+   Liquid Glass layers forces repaints on iOS Safari. */
+
+:root {
+  --motion-press: 110ms;
+  --motion-fast: 140ms;
+  --motion-base: 180ms;
+  --motion-backdrop: 180ms;
+  --motion-modal: 240ms;
+  --motion-reveal: 200ms;
+  --motion-inspect: 220ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-subtle: cubic-bezier(0.22, 1.12, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+/* ===== Interactive controls: transitions limited to compositor/cheap paint properties ===== */
+.lg-clear, .lg-regular, .lg-prominent,
+.frame.home.lobby .hm-acct,
+.frame.home.lobby .hm-gear,
+.frame.home.lobby .hm-reload,
+.frame.home.lobby .hm-admin-ico,
+.frame.home.lobby .hm-swap,
+.frame.home.lobby .hm-cta-row .hm-solo,
+.frame.home.lobby .hm-pvp,
+.hm-resume, .hm-back, .hm-foot-btn, .hm-swap, .hm-pencil, .hm-edit-cover, .hm-reload, .hm-refresh,
+.frame.home.lobby .hm-tile,
+.frame.home.lobby .hm-tab,
+.hm-chip, .solo-card, .pvp-card, .fr-opt, .deck, .hm-cover-opt, .hm-pick, .pm-pick, .cs-row,
+.nh-card, .nh-close, .db-new, .db-leader, .db-step button, .pvp-q-refresh,
+.btn, .pop-btn, .menu-btn, .sheet-x, .close, .rps-btn, .tut-skip, .tut-replay,
+.set-switch, .set-seg button, .rs-btn, .nh-tab, .adm-hub-seg button,
+.hm-sfs-toggle, .hme-sec-head,
+.adm-hub-card, .adm-menu-tile, .adm-btn, .adm-back, .adm-file-btn,
+.hme-btn-sm, .hme-zoom-pill, .hme-pick, .hme-swatch,
+.ps-top-btn, .ps-hist-btn, .ps-share-btn, .ps-mirror-btn, .ps-export-btn, .ps-swatch, .ps-bg-tile, .ps-card-opt,
+.app.duel .cta-bar .btn, .app.duel .foot-btn,
+select, input[type='checkbox'], input[type='radio'] {
+  transition:
+    transform var(--motion-base) var(--ease-spring-subtle),
+    opacity var(--motion-fast) ease,
+    background-color var(--motion-base) var(--ease-out-quint),
+    border-color var(--motion-base) var(--ease-out-quint),
+    color var(--motion-fast) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ===== Tactile press: 110ms compression, springy release ===== */
+.frame.home.lobby .hm-acct:active,
+.frame.home.lobby .hm-gear:active,
+.frame.home.lobby .hm-reload:active,
+.frame.home.lobby .hm-admin-ico:active,
+.frame.home.lobby .hm-swap:active,
+.frame.home.lobby .hm-cta-row .hm-solo:active,
+.frame.home.lobby .hm-pvp:active,
+:is(.hm-resume, .hm-back, .hm-foot-btn, .hm-swap, .hm-pencil, .hm-edit-cover, .hm-refresh):active,
+.frame.home.lobby .hm-tile:active,
+.frame.home.lobby .hm-tab:active,
+:is(.hm-chip, .solo-card, .pvp-card, .fr-opt, .hm-cover-opt, .hm-pick, .pm-pick, .nh-card, .nh-close, .db-new, .db-leader, .pvp-q-refresh):active,
+.deck:active,
+:is(.btn, .pop-btn, .rps-btn):active:not(:disabled):not(.dim),
+:is(.menu-btn, .sheet-x, .close, .tut-skip, .tut-replay):active,
+.set-switch:active,
+:is(.set-seg button, .rs-btn, .nh-tab, .adm-hub-seg button):active,
+.hm-sfs-toggle:active,
+.hme-sec-head:active,
+:is(.adm-hub-card, .adm-menu-tile, .adm-back, .adm-file-btn, .hme-btn-sm, .hme-zoom-pill, .hme-pick):active,
+.adm-btn:active:not(:disabled),
+:is(.ps-top-btn, .ps-hist-btn, .ps-share-btn, .ps-mirror-btn, .ps-export-btn, .ps-card-opt):active,
+.app.duel .cta-bar .btn:active:not(:disabled):not(.dim),
+.sheet .btn:active:not(:disabled):not(.dim),
+.hm-sheet .btn:active:not(:disabled):not(.dim),
+.peek-acts .btn:active:not(:disabled):not(.dim) {
+  transform: scale(0.97);
+  transition-duration: var(--motion-press);
+  transition-timing-function: var(--ease-out-quint);
+}
+/* Icon / close buttons compress a touch more */
+:is(.sheet-x, .close, .nh-close, .menu-btn, .hm-reload, .hm-gear, .hm-admin-ico, .hm-pencil, .adm-back):active {
+  transform: scale(0.92);
+}
+.frame.home.lobby .hm-tile:active,
+.frame.home.lobby .hm-tab:active,
+:is(.adm-hub-card, .adm-menu-tile, .nh-card, .deck):active { transform: scale(0.98); }
+:is(.hm-chip, .set-seg button, .rs-btn, .nh-tab, .adm-hub-seg button):active { transform: scale(0.96); }
+
+@media (hover: hover) and (pointer: fine) {
+  .frame.home.lobby .hm-swap:hover,
+  .frame.home.lobby .hm-cta-row .hm-solo:hover,
+  .frame.home.lobby .hm-pvp:hover,
+  :is(.hm-resume, .hm-back, .hm-chip, .db-new):hover,
+  .btn:hover:not(:disabled):not(.dim),
+  .adm-btn:hover:not(:disabled),
+  :is(.hme-btn-sm, .hme-zoom-pill):hover {
+    transform: translateY(-1px);
+  }
+  .frame.home.lobby .hm-tile:hover,
+  .frame.home.lobby .hm-tab:hover,
+  :is(.solo-card, .pvp-card, .adm-hub-card, .adm-menu-tile):hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* Subtle staggered entrance for the Home menu tiles (fill-mode backwards so hover/press transforms stay live) */
+@media (prefers-reduced-motion: no-preference) {
+  .frame.home.lobby .hm-cta-row,
+  .frame.home.lobby .hm-grid > * {
+    animation: md-rise var(--motion-reveal) var(--ease-out-quint) backwards;
+  }
+  .frame.home.lobby .hm-grid > *:nth-child(1) { animation-delay: 30ms; }
+  .frame.home.lobby .hm-grid > *:nth-child(2) { animation-delay: 55ms; }
+  .frame.home.lobby .hm-grid > *:nth-child(3) { animation-delay: 80ms; }
+  .frame.home.lobby .hm-grid > *:nth-child(4) { animation-delay: 105ms; }
+  .frame.home.lobby .hm-grid > *:nth-child(n+5) { animation-delay: 130ms; }
+}
+@keyframes md-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ===== Pop-ups / modals / dialogs: every backdrop + every centered panel ===== */
+.scrim,
+.hm-scrim,
+.adm-manage-backdrop,
+.ps-modal-backdrop,
+.hme-tpl-overlay {
+  animation: md-backdrop-in var(--motion-backdrop) ease-out both;
+}
+@keyframes md-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+
+.sheet,
+.hm-sheet,
+.pause-menu,
+.adm-manage,
+.ps-modal,
+.hme-tpl-modal,
+.tut-card {
+  animation: md-pop-in var(--motion-modal) var(--ease-out-expo) both;
+  transform-origin: 50% 50%;
+}
+@keyframes md-pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Card inspection wraps the 3D holo card: fade only (transform on the wrapper caused preview glitches, commit 72fccab) */
+.inspector {
+  animation: md-backdrop-in var(--motion-inspect) var(--ease-out-quint) both;
+}
+
+/* Side drawer (match menu): slides from its own edge */
+.drawer { animation: md-drawer-in var(--motion-modal) var(--ease-out-expo) both; }
+@keyframes md-drawer-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Hand peek toolbar: small reveal rising from the hand */
+.hand-peek {
+  animation: md-peek-in var(--motion-reveal) var(--ease-out-expo) both;
+}
+@keyframes md-peek-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ===== Dropdowns / popovers / context menus ===== */
+/* .popover is positioned with transform: translate(...); animate the independent scale/translate properties instead */
+.popover { animation: md-popover-in var(--motion-base) var(--ease-out-expo) both; }
+.popover.below { transform-origin: 50% 0; }
+.popover.above { transform-origin: 50% 100%; }
+@keyframes md-popover-in {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+.popover.below { animation-name: md-popover-below; }
+.popover.above { animation-name: md-popover-above; }
+@keyframes md-popover-below {
+  from { opacity: 0; scale: 0.96; translate: 0 -6px; }
+  to { opacity: 1; scale: 1; translate: 0 0; }
+}
+@keyframes md-popover-above {
+  from { opacity: 0; scale: 0.96; translate: 0 6px; }
+  to { opacity: 1; scale: 1; translate: 0 0; }
+}
+
+/* Collapsible panels (Sort/Filter/Search, deck actions, gallery/studio sections) */
+.hm-sfs-panel,
+.db-acts,
+.hme-sec > .hm-gallery,
+.hme-sec > .hme-grid {
+  animation: md-drop-in var(--motion-base) var(--ease-out-expo) both;
+  transform-origin: top center;
+}
+@keyframes md-drop-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+/* News post body expands in place */
+.nh-card .nh-body:not(.clamp) { animation: md-fade-rise var(--motion-reveal) var(--ease-out-quint) backwards; }
+
+/* Chevrons rotate smoothly (glyphs are now stable ▸ / ChevronRight, rotated via [aria-expanded]/.open) */
+.hme-chev,
+.hm-deck .deck i {
+  transition: transform var(--motion-base) var(--ease-out-quint);
+}
+.hme-chev { display: inline-block; }
+[aria-expanded='true'] .hme-chev,
+.hm-deck .deck i.open { transform: rotate(90deg); }
+
+/* ===== Toggles / switches / segmented controls / chips ===== */
+.set-switch {
+  transition:
+    background-color var(--motion-base) var(--ease-out-quint),
+    border-color var(--motion-base) var(--ease-out-quint),
+    transform var(--motion-press) var(--ease-out-quint);
+}
+.set-switch i {
+  transition: transform var(--motion-reveal) var(--ease-out-quint), background-color var(--motion-base) ease;
+  will-change: transform;
+}
+.set-switch:active i { scale: 0.92; }
+.toggle input { transition: transform var(--motion-press) var(--ease-out-quint); }
+.toggle input:active,
+input[type='checkbox']:active { transform: scale(0.9); }
+
+/* Dock toggles */
+.pause-menu .foot-btn svg { transition: transform var(--motion-fast) var(--ease-spring-subtle), opacity var(--motion-fast) ease; }
+.pause-menu .foot-btn:active { transform: scale(0.94); opacity: 0.8; transition-duration: var(--motion-press); }
+.pause-menu .foot-btn.snd.off svg { opacity: 0.7; }
+.pause-menu .foot-btn.auto.on svg { transform: scale(1.08); }
+
+/* ===== Tabs / view switches: content fades in with a 6px rise ===== */
+.frame.home:not(.lobby) > .hm-head.sub,
+.frame.home:not(.lobby) > .hm-scroll,
+.nh-list,
+.hm-gallery-sections,
+.hm-cosm,
+.dc-sheet .hm-cover,
+.auth-form,
+.adm-overlay .adm-body {
+  animation: md-fade-rise var(--motion-reveal) var(--ease-out-quint) backwards;
+}
+@keyframes md-fade-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .adm-overlay .adm-hub > *,
+  .adm-overlay .adm-menu > * { animation: md-rise var(--motion-reveal) var(--ease-out-quint) backwards; }
+  .adm-overlay .adm-hub > *:nth-child(2),
+  .adm-overlay .adm-menu > *:nth-child(2) { animation-delay: 30ms; }
+  .adm-overlay .adm-menu > *:nth-child(n+3) { animation-delay: 55ms; }
+}
+
+/* ===== Toasts / notices / banners ===== */
+.hme-toast {
+  /* centered with transform: translateX(-50%); use the independent translate property */
+  animation: md-toast-down var(--motion-reveal) var(--ease-out-expo) both;
+}
+@keyframes md-toast-down {
+  from { opacity: 0; translate: 0 -8px; scale: 0.96; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+.pvp-err, .adm-msg, .auth-prompt, .pvp-notice, .peek-hint, .hm-banner, .turn-notice {
+  animation: md-notice-in var(--motion-reveal) var(--ease-out-expo) both;
+}
+@keyframes md-notice-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.pvp-pill { animation: md-pill-in var(--motion-reveal) var(--ease-out-expo) both; }
+@keyframes md-pill-in {
+  from { opacity: 0; translate: 0 -8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* ===== Duel Board hand fan: playable lift / hover / press ===== */
+.app.duel .in-hand {
+  transition:
+    transform var(--motion-base) var(--ease-spring-subtle),
+    opacity var(--motion-fast) ease;
+}
+@media (hover: none), (pointer: coarse) {
+  .app.duel .in-hand:hover:not(.legal):not(:focus-visible) { transform: none; }
+  .app.duel .in-hand:hover:not(:active):not(:focus-visible)::after { opacity: 0; animation: none; }
+}
+.app.duel .in-hand:active:not(.lifting) { transform: translateY(-6px) scale(1.02); }
+.app.duel .in-hand.lifting { transition-duration: var(--motion-press); }
+
+/* ===== END TURN / Keep Hand / Mulligan / Pass pills ===== */
+@media (hover: hover) and (pointer: fine) {
+  .app.duel .cta-bar .btn:hover:not(:disabled):not(.dim) { transform: translateY(-1px); }
+}
+.app.duel .cta-bar .btn:not(.ghost) { position: relative; isolation: isolate; }
+.app.duel .cta-bar .btn:not(.ghost)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 214, 170, 0.55),
+    0 0 14px rgba(232, 106, 12, 0.45);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app.duel .cta-bar .btn:not(.ghost):not(:disabled):not(.dim)::after {
+    animation: md-ready-breathe 2.4s var(--ease-in-out-soft) infinite;
+  }
+}
+.app.duel .cta-bar .btn:not(.ghost):active::after { animation: none; opacity: 0.2; }
+@keyframes md-ready-breathe {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.85; }
+}
+
+/* ===== Reduced motion: no movement, short opacity-only reveals ===== */
+@media (prefers-reduced-motion: reduce) {
+  .lg-clear, .lg-regular, .lg-prominent,
+  .frame.home.lobby .hm-acct,
+  .frame.home.lobby .hm-gear,
+  .frame.home.lobby .hm-reload,
+  .frame.home.lobby .hm-admin-ico,
+  .frame.home.lobby .hm-swap,
+  .frame.home.lobby .hm-cta-row .hm-solo,
+  .frame.home.lobby .hm-pvp,
+  .hm-resume, .hm-back, .hm-foot-btn, .hm-swap, .hm-pencil, .hm-edit-cover, .hm-reload, .hm-refresh,
+  .frame.home.lobby .hm-tile, .frame.home.lobby .hm-tab,
+  .hm-chip, .solo-card, .pvp-card, .fr-opt, .deck, .hm-cover-opt, .hm-pick, .pm-pick, .cs-row,
+  .nh-card, .nh-close, .db-new, .db-leader, .db-step button, .pvp-q-refresh,
+  .btn, .pop-btn, .menu-btn, .sheet-x, .close, .rps-btn, .tut-skip, .tut-replay,
+  .set-switch, .set-switch i, .set-seg button, .rs-btn, .nh-tab, .adm-hub-seg button,
+  .hm-sfs-toggle, .hme-sec-head, .hme-chev, .hm-deck .deck i, .toggle input,
+  .adm-hub-card, .adm-menu-tile, .adm-btn, .adm-back, .adm-file-btn,
+  .hme-btn-sm, .hme-zoom-pill, .hme-pick, .hme-swatch,
+  .ps-top-btn, .ps-hist-btn, .ps-share-btn, .ps-mirror-btn, .ps-export-btn, .ps-swatch, .ps-bg-tile, .ps-card-opt,
+  .app.duel .in-hand, .app.duel .cta-bar .btn, .pause-menu .foot-btn, .pause-menu .foot-btn svg {
+    transition: none !important;
+  }
+  button:is(:hover, :active), .set-switch:active i, .toggle input:active, input[type='checkbox']:active,
+  .pause-menu .foot-btn.auto.on svg {
+    transform: none !important;
+    scale: none !important;
+  }
+  [aria-expanded='true'] .hme-chev, .hm-deck .deck i.open { transition: none !important; }
+  .frame.home.lobby .hm-cta-row,
+  .frame.home.lobby .hm-grid > *,
+  .adm-overlay .adm-hub > *,
+  .adm-overlay .adm-menu > *,
+  .app.duel .cta-bar .btn:not(.ghost)::after,
+  .frame.home:not(.lobby) > .hm-head.sub,
+  .frame.home:not(.lobby) > .hm-scroll,
+  .nh-list, .hm-gallery-sections, .hm-cosm, .dc-sheet .hm-cover, .auth-form,
+  .nh-card .nh-body:not(.clamp),
+  .hm-sfs-panel, .db-acts, .hme-sec > .hm-gallery, .hme-sec > .hme-grid,
+  .popover, .drawer,
+  .pvp-err, .adm-msg, .auth-prompt, .pvp-notice, .peek-hint, .hm-banner, .turn-notice, .pvp-pill {
+    animation: none !important;
+  }
+  .hme-toast { animation: md-backdrop-in 120ms linear both !important; }
+  .app.duel .cta-bar .btn:not(.ghost)::after { opacity: 0; }
+  .scrim, .hm-scrim, .adm-manage-backdrop, .ps-modal-backdrop, .hme-tpl-overlay,
+  .sheet, .hm-sheet, .pause-menu, .inspector, .hand-peek, .adm-manage, .ps-modal, .hme-tpl-modal, .tut-card {
+    animation: md-backdrop-in 120ms linear both !important;
+  }
+}
+.reduced .set-switch i { transition: none !important; }

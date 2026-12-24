@@ -8,7 +8,7 @@ import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { chaseTier, chaseFoil } from './RarityDemo';
 import { NarutoHoloCard } from './components/NarutoHoloCard';
-import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
+import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
 import { AuthSheet } from './components/AuthSheet';
 import { EventRewardModal, eventLaunchKey, eventUnlockKey } from './components/EventRewardModal';
 import { conditionSummary, evaluateEventProgress, getLiveEvents, getLockedEventRewards, loadLiveEvents, rewardKey, subscribeEvents, type GameEvent, type LockedReward } from './lib/events';
@@ -292,6 +292,11 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
         <nav className="hm-grid" aria-label="Menu">
+          <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>
+            <span className="hm-badge"><NewsIcon /></span>
+            <b>News &amp; Announcements</b>
+            <ChevronRightIcon className="hm-chev" />
+          </button>
           {([['decks', 'Deck Builder'], ['gallery', 'Card Gallery']] as const).map(([v, t]) => (
             <button type="button" key={v} className={'hm-tile t-' + v} onClick={() => setView(v)}>
               <span className="hm-badge"><TileIcon v={v} /></span>
@@ -299,11 +304,6 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
               <ChevronRightIcon className="hm-chev" />
             </button>
           ))}
-          <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>
-            <span className="hm-badge"><NewsIcon /></span>
-            <b>News &amp; Announcements</b>
-            <ChevronRightIcon className="hm-chev" />
-          </button>
           <button type="button" className="hm-tile hm-tab" onClick={() => setModal('rules')}>
             <span className="hm-badge"><ScrollIcon /></span><b>How to Play / Rules</b>
           </button>
@@ -779,7 +779,7 @@ function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDel
           <section key={d.key} className="hm-deck">
             <div className="hm-deck-row">
               <button type="button" className={'deck ' + (open === d.key ? 'on' : '')} aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
-                <ArtImg src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {getCardDisplayName(requireCard(d.leaderId))}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i className={open === d.key ? 'open' : ''}>{open === d.key ? <ChevronDownIcon /> : <ChevronRightIcon />}</i>
+                <ArtImg src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {getCardDisplayName(requireCard(d.leaderId))}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i className={open === d.key ? 'open' : ''}><ChevronRightIcon /></i>
               </button>
               <button type="button" className="hm-pencil" aria-label={'Customize deck ' + d.name} onClick={() => onEditCover(d.key)}><PencilIcon /></button>
             </div>
@@ -1166,7 +1166,7 @@ function Gallery({ authUser, liveEvents, isAdmin, onInspect }: { authUser: AuthU
       </div>
       <div className="hm-sfs">
         <button type="button" className={'hm-sfs-toggle' + (menuOpen ? ' open' : '')} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
-          <span className="hm-sfs-left"><i className="hme-chev">{menuOpen ? '▾' : '▸'}</i> Sort / Filter / Search</span>
+          <span className="hm-sfs-left"><i className="hme-chev">▸</i> Sort / Filter / Search</span>
           <span className="hm-sfs-right">{activeFilters > 0 && <b className="hm-sfs-badge">{activeFilters}</b>}{list.length} cards</span>
         </button>
         {menuOpen && (
@@ -1197,13 +1197,13 @@ function Gallery({ authUser, liveEvents, isAdmin, onInspect }: { authUser: AuthU
           </div>
         )}
       </div>
-      <div className="hm-gallery-sections">
+      <div className="hm-gallery-sections" key={galleryRuleset}>
         {sections.map((sec) => {
           const open = openSec[sec.id] !== false;
           return (
             <div key={sec.id} className="hme-sec">
               <button type="button" className="hme-sec-head" aria-expanded={open} onClick={() => toggleSec(sec.id)}>
-                <span><i className="hme-chev">{open ? '▾' : '▸'}</i> {sec.label}</span>
+                <span><i className="hme-chev">▸</i> {sec.label}</span>
                 <b>{sec.items.length}</b>
               </button>
               {open && <div className="hm-gallery">{sec.items.map(renderCard)}</div>}
@@ -1700,7 +1700,7 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
             </button>
           ))}
         </div>
-        <div className="nh-list">
+        <div className="nh-list" key={tab}>
           {showEvents && winLive && (
             <button type="button" className="nh-card live" onClick={onOpenWin}>
               <span className="nh-top"><span className="nh-badge ev">EVENT</span><b>5-Win Custom Leader Event</b></span>

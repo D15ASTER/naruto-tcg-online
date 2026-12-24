@@ -1250,7 +1250,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       </div>
       <div className="hme-sec">
         <button type="button" className="hme-sec-head" aria-expanded={openSec.jf27} onClick={() => toggleSec('jf27')}>
-          <span><i className="hme-chev">{openSec.jf27 ? '▾' : '▸'}</i> Jump Festa '27 Scans</span>
+          <span><i className="hme-chev">▸</i> Jump Festa '27 Scans</span>
           <b>{jf27List.length}</b>
         </button>
         {openSec.jf27 && (
@@ -1263,7 +1263,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       {recentList.length > 0 && (
         <div className="hme-sec">
           <button type="button" className="hme-sec-head" aria-expanded={openSec.recent} onClick={() => toggleSec('recent')}>
-            <span><i className="hme-chev">{openSec.recent ? '▾' : '▸'}</i> Recently Edited</span>
+            <span><i className="hme-chev">▸</i> Recently Edited</span>
             <b>{recentList.length}</b>
           </button>
           {openSec.recent && <div className="hme-slider-row">{recentList.map((e) => renderPick(e, true))}</div>}
@@ -1271,7 +1271,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       )}
       <div className="hme-sec">
         <button type="button" className="hme-sec-head" aria-expanded={openSec.completed} onClick={() => toggleSec('completed')}>
-          <span><i className="hme-chev">{openSec.completed ? '▾' : '▸'}</i> Completed</span>
+          <span><i className="hme-chev">▸</i> Completed</span>
           <b>{completedList.length}</b>
         </button>
         {openSec.completed && (
@@ -1282,7 +1282,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       </div>
       <div className="hme-sec">
         <button type="button" className="hme-sec-head" aria-expanded={openSec.todo} onClick={() => toggleSec('todo')}>
-          <span><i className="hme-chev">{openSec.todo ? '▾' : '▸'}</i> GenCon '26 — No Custom Layering</span>
+          <span><i className="hme-chev">▸</i> GenCon '26 — No Custom Layering</span>
           <b>{todoList.length}</b>
         </button>
         {openSec.todo && (

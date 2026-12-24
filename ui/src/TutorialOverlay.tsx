@@ -18,7 +18,7 @@ const summonBtns = () => byText('.peek-acts .btn, .inspector .actions .btn', 'Su
 function allowed(step: number, ui: TutUi, el: Element): boolean {
   const hit = (sel: string) => !!el.closest(sel);
   const btn = (t: string) => byText('.cta-bar .btn', t).some((b) => b.contains(el));
-  if (hit('.tut-card, .scrim .sheet, .scrim .inspector:not(:has(.actions)), .drawer')) return true; // coach, AI-forced choices, read-only views
+  if (hit('.tut-card, .scrim .sheet, .scrim .inspector:not(:has(.actions)), .pause-menu')) return true; // coach, AI-forced choices, read-only views
   switch (step) {
     case 1: return btn('Keep');
     case 2: return summonBtns().some((b) => b.contains(el)) || (!ui.peek && hit('.hand .card.tut-summonable')) || hit('.peek-dismiss');

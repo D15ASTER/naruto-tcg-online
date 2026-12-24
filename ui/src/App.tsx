@@ -17,7 +17,7 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo } from './HomeMenu';
 import { TutorialOverlay, TUTORIAL_SEED } from './TutorialOverlay';
-import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon } from './components/Icons';
+import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon, CloseIcon } from './components/Icons';
 import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutLockedCustomLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, PLAYMATS, type Cosmetics } from './lib/art';
 import { getLiveEvents, getLockedEventRewards, loadLiveEvents, subscribeEvents, withoutLockedEventRewards } from './lib/events';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession, type PvpStateMsg } from './lib/pvp';
@@ -233,7 +233,8 @@ export function App() {
   const oppLabel = (text: string) => devName(text, oppName, oppDev);
   const s = isPvp ? pvp.stateMsg!.state : soloS;
   const [sel, setSel] = useState<Sel | null>(null);
-  const [drawer, setDrawer] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [pauseSetup, setPauseSetup] = useState(false);
   const [tgt, setTgt] = useState<Sel | null>(null); // attacker in Attack Targeting Mode
   const [fxSel, setFxSel] = useState<{ acts: FxAction[]; picked: string[] } | null>(null); // effect-targeting mode: candidate actions + picked target uids
   const [exSel, setExSel] = useState<{ acts: ExAction[]; cardId: string; picked: string[] } | null>(null); // EX Summon: tap the sacrifice(s) on your board
@@ -355,7 +356,7 @@ export function App() {
   // Auto-Pass: only when the human's sole legal action is a pure pass/skip (never Mulligan, choices with options, or any real move).
   const autoOnly = legal.length === 1 && !s.winner && !s.rps && !s.awaitingMulligan && (legal[0].type === 'END_TURN' || legal[0].type === 'PASS'
     || (legal[0].type === 'RESOLVE_CHOICE' && legal[0].key === null)) ? legal[0] : null;
-  const autoFire = autoPass && screen === 'duel' && !!autoOnly && !drawer && !journal && !trashView;
+  const autoFire = autoPass && screen === 'duel' && !!autoOnly && !paused && !journal && !trashView;
   useEffect(() => {
     if (!autoFire || !autoOnly) return;
     setCallout({ text: 'No moves — Auto-Passing', key: Date.now() });
@@ -363,7 +364,7 @@ export function App() {
     return () => clearTimeout(t);
   }, [autoFire, s]);
   const [tutOn, setTutOn] = useState(false); const [tutKey, setTutKey] = useState(0); // guided tutorial duel active
-  const start = (o: Setup) => { setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setSel(null); setTgt(null); setPop(null); setFxSel(null); setDrawer(false); setTicker(''); setStarted(true); setScreen('duel'); };
+  const start = (o: Setup) => { setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setSel(null); setTgt(null); setPop(null); setFxSel(null); setPaused(false); setPauseSetup(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const leavePvp = () => {
     if (isPvp && !s.winner) pvpRef.current?.sendResign();
     pvpRef.current?.disconnect();
@@ -711,7 +712,7 @@ export function App() {
     <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'slash' || c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
       <main className="frame" ref={frameRef} onClick={(e) => { if ((fxOn || exOn) && !(e.target as Element).closest('.card, .char, button, .hand-peek, .popover, .sheet')) fxOn ? setFxSel(null) : setExSel(null); }} data-playmat={cosmetics.playmat ?? 'leaf'}>
         <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')} data-playmat={oppPlaymat}>
-          <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" onClick={() => setDrawer(true)}><i /><i /><i /></button></div>
+          <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button></div>
           {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>
         </section>
 
@@ -742,7 +743,7 @@ export function App() {
         <section className={'side you' + (s.activePlayer === YOU ? ' active' : '')} data-playmat={youPlaymat}><div className="arena">{charRow(YOU)}</div>{supportRow(YOU)}{resbar(YOU)}</section>
 
         <section className="hand" aria-label="Your hand">
-          <div className="fan" style={{ width: step * Math.max(0, hand.length - 1) + 100 }}>
+          <div className="fan" style={{ width: `calc(${step * Math.max(0, hand.length - 1)}px + var(--hand-card-w))` }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
               return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legal.some((a) => a.type === 'SUMMON' && a.handUid === h.uid) ? 'tut-summonable ' : '') + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
@@ -753,16 +754,6 @@ export function App() {
         </section>
 
         <div className="cta-bar">{cta}</div>
-        <nav className="duel-foot" aria-label="Duel tools">
-          <button type="button" className={'foot-btn snd' + (sound ? '' : ' off')} aria-label={sound ? 'Mute sound effects' : 'Unmute sound effects'} aria-pressed={!sound}
-            onClick={() => { sfx.setSfx(!sound); setSound(!sound); }}>
-            {sound ? <VolumeOnIcon /> : <VolumeOffIcon />}<span>SFX</span>
-          </button>
-          <button type="button" className={'foot-btn auto' + (autoPass ? ' on' : '')} aria-pressed={autoPass} title="Auto-Pass when no legal moves remain"
-            onClick={() => { sfx.saveAutoPass(!autoPass); setAutoPass(!autoPass); }}><BoltIcon /><span>{autoPass ? 'Auto: On' : 'Auto'}</span></button>
-          <button type="button" className="foot-btn" onClick={() => setJournal(true)}><ScrollIcon /><span>Journal</span></button>
-          <button type="button" className="foot-btn" onClick={() => { setPop(null); setScreen('home'); }}><HomeIcon /><span>Home</span></button>
-        </nav>
 
         {journal && (
           <div className="scrim" onClick={() => setJournal(false)}>
@@ -1045,7 +1036,7 @@ export function App() {
                 </> : <>
                   <button type="button" className="btn" onClick={() => start({ ...setup, tutorial: tutOn, seed: tutOn ? TUTORIAL_SEED : randomSeed() })}>Rematch</button>
                   <div className="rs-sub">
-                    <button type="button" className="btn ghost" onClick={() => setDrawer(true)}>Change Decks</button>
+                    <button type="button" className="btn ghost" onClick={() => { setPauseSetup(true); setPaused(true); }}>Change Decks</button>
                     <button type="button" className="btn ghost" onClick={() => setScreen('home')}>Home</button>
                   </div>
                 </>}
@@ -1055,9 +1046,22 @@ export function App() {
           );
         })()}
 
-        {drawer && (
-          <div className="scrim" onClick={() => setDrawer(false)}>
-            <MatchDrawer setup={setup} reduced={reduced} onReduced={setReduced} onStart={start} onClose={() => setDrawer(false)} />
+        {paused && (
+          <div className="scrim" onClick={() => { setPaused(false); setPauseSetup(false); }}>
+            <PauseMenu
+              setup={setup}
+              reduced={reduced}
+              onReduced={setReduced}
+              onStart={start}
+              onClose={() => { setPaused(false); setPauseSetup(false); }}
+              startInSetup={pauseSetup}
+              sound={sound}
+              onSound={() => { sfx.setSfx(!sound); setSound(!sound); }}
+              autoPass={autoPass}
+              onAuto={() => { sfx.saveAutoPass(!autoPass); setAutoPass(!autoPass); }}
+              onJournal={() => { setPaused(false); setPauseSetup(false); setJournal(true); }}
+              onHome={() => { setPop(null); setPaused(false); setPauseSetup(false); setScreen('home'); }}
+            />
           </div>
         )}
       </main>
@@ -1065,29 +1069,53 @@ export function App() {
   </>);
 }
 
-function MatchDrawer({ setup, reduced, onReduced, onStart, onClose }:
-  { setup: Setup; reduced: boolean; onReduced: (v: boolean) => void; onStart: (o: Setup) => void; onClose: () => void }) {
+function PauseMenu({ setup, reduced, onReduced, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onHome }:
+  { setup: Setup; reduced: boolean; onReduced: (v: boolean) => void; onStart: (o: Setup) => void; onClose: () => void; startInSetup: boolean;
+    sound: boolean; onSound: () => void; autoPass: boolean; onAuto: () => void; onJournal: () => void; onHome: () => void }) {
+  const [setupOpen, setSetupOpen] = useState(startInSetup);
   const [o, setO] = useState(setup);
   const pickYou = (you: string) => setO((x) => ({ ...x, you, ai: sameFormat(you).some((d) => d.key === x.ai) ? x.ai : sameFormat(you).find((d) => d.key !== you)!.key }));
   return (
-    <aside className="drawer" onClick={(e) => e.stopPropagation()} aria-label="Quick match">
-      <h3>Quick Match</h3>
-      <label>Your deck</label>
-      <div className="decks">
-        {DECKS.map((d) => (
-          <button type="button" key={d.key} className={'deck ' + (o.you === d.key ? 'on' : '')} onClick={() => pickYou(d.key)}>
-            <ArtImg src={artOf(d.leaderId)} alt="" /><span>{d.name}<small>{d.format === 'standard' ? 'Vanilla · 50' : 'Classic · 30'}</small></span>
-          </button>
-        ))}
+    <div className="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet-head">
+        <h3 id="pause-title">{setupOpen ? 'New Match' : 'Paused'}</h3>
+        <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
       </div>
-      <label htmlFor="ai-deck">AI deck</label>
-      <select id="ai-deck" value={o.ai} onChange={(e) => setO({ ...o, ai: e.target.value })}>
-        {sameFormat(o.you).map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
-      </select>
-      <div className="seed"><span>Seed <b>{o.seed}</b></span><button type="button" className="btn ghost" onClick={() => setO({ ...o, seed: randomSeed() })}>New seed</button></div>
-      <label className="toggle"><input type="checkbox" checked={reduced} onChange={(e) => onReduced(e.target.checked)} /> Reduced motion</label>
-      <button type="button" className="btn" onClick={() => onStart(o)}>Start match</button>
-      <button type="button" className="btn ghost" onClick={onClose}>Close</button>
-    </aside>
+      {setupOpen ? (
+        <div className="pause-setup">
+          <label>Your deck</label>
+          <div className="decks">
+            {DECKS.map((d) => (
+              <button type="button" key={d.key} className={'deck ' + (o.you === d.key ? 'on' : '')} onClick={() => pickYou(d.key)}>
+                <ArtImg src={artOf(d.leaderId)} alt="" /><span>{d.name}<small>{d.format === 'standard' ? 'Vanilla · 50' : 'Classic · 30'}</small></span>
+              </button>
+            ))}
+          </div>
+          <label htmlFor="ai-deck">AI deck</label>
+          <select id="ai-deck" value={o.ai} onChange={(e) => setO({ ...o, ai: e.target.value })}>
+            {sameFormat(o.you).map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
+          </select>
+          <div className="seed"><span>Seed <b>{o.seed}</b></span><button type="button" className="btn ghost" onClick={() => setO({ ...o, seed: randomSeed() })}>New seed</button></div>
+          <button type="button" className="btn" onClick={() => onStart(o)}>Start match</button>
+          <button type="button" className="btn ghost" onClick={() => setSetupOpen(false)}>Back</button>
+        </div>
+      ) : (
+        <>
+          <button type="button" className="btn pause-resume" onClick={onClose}>Resume</button>
+          <div className="pause-tools" role="group" aria-label="Match tools">
+            <button type="button" className={'foot-btn snd' + (sound ? '' : ' off')} aria-label={sound ? 'Mute sound effects' : 'Unmute sound effects'} aria-pressed={!sound} onClick={onSound}>
+              {sound ? <VolumeOnIcon /> : <VolumeOffIcon />}<span>SFX</span>
+            </button>
+            <button type="button" className={'foot-btn auto' + (autoPass ? ' on' : '')} aria-pressed={autoPass} title="Auto-Pass when no legal moves remain" onClick={onAuto}>
+              <BoltIcon /><span>{autoPass ? 'Auto: On' : 'Auto: Off'}</span>
+            </button>
+            <button type="button" className="foot-btn" onClick={onJournal}><ScrollIcon /><span>Journal</span></button>
+            <button type="button" className="foot-btn" onClick={onHome}><HomeIcon /><span>Home</span></button>
+          </div>
+          <label className="toggle"><input type="checkbox" checked={reduced} onChange={(e) => onReduced(e.target.checked)} /> Reduced motion</label>
+          <button type="button" className="btn ghost pause-new" onClick={() => setSetupOpen(true)}>New Match</button>
+        </>
+      )}
+    </div>
   );
 }

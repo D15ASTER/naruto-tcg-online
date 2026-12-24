@@ -10,8 +10,18 @@ type P = { className?: string };
 export const SwordsIcon = (p: P) => <I {...p}><path d="M3.2 3.2 5.82 8.79 9.95 11.15 11.15 9.95 8.79 5.82Z" /><path d="M11.12 11.12 17.13 17.13" /><circle cx="18.47" cy="18.47" r="2.05" /><path d="M20.8 3.2 18.18 8.79 14.05 11.15 12.85 9.95 15.21 5.82Z" /><path d="M12.88 11.12 6.87 17.13" /><circle cx="5.53" cy="18.47" r="2.05" /></I>;
 // Clashing 4-point shuriken with battle sparks (Online PvP)
 export const PvpClashIcon = (p: P) => <I {...p}><path d="M18.58 5.42 15.5 12 18.58 18.58 12 15.5 5.42 18.58 8.5 12 5.42 5.42 12 8.5Z" /><circle cx="12" cy="12" r="1.7" /></I>;
-// Fanned TCG deck cards with chakra spiral seal (Deck Builder)
-export const LayersIcon = (p: P) => <I {...p}><path d="M7.4 5.6 4.9 6.3a1.3 1.3 0 0 0-.9 1.6l2.3 8.9a1.3 1.3 0 0 0 1.6.9l.8-.2" /><path d="M16.6 5.6l2.5.7a1.3 1.3 0 0 1 .9 1.6l-2.3 8.9a1.3 1.3 0 0 1-1.6.9l-.8-.2" /><rect x="7.75" y="3.25" width="8.5" height="16.5" rx="1.5" /></I>;
+// Stacked card layers (Card Studio emboss / alt art / assets)
+export const StackIcon = (p: P) => <I {...p}><path d="M7.4 5.6 4.9 6.3a1.3 1.3 0 0 0-.9 1.6l2.3 8.9a1.3 1.3 0 0 0 1.6.9l.8-.2" /><path d="M16.6 5.6l2.5.7a1.3 1.3 0 0 1 .9 1.6l-2.3 8.9a1.3 1.3 0 0 1-1.6.9l-.8-.2" /><rect x="7.75" y="3.25" width="8.5" height="16.5" rx="1.5" /></I>;
+// Fanned 3-card deck with a build mark on the upright hero card (Deck Builder)
+export const LayersIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="7.5" y="4.5" width="9" height="14.5" rx="2" />
+    <path d="M7.5 6.8L4.9 7.6a1.6 1.6 0 0 0-1.1 2l2.3 8.2a1.6 1.6 0 0 0 1.4 1.2" />
+    <path d="M16.5 6.8l2.6.8a1.6 1.6 0 0 1 1.1 2l-2.3 8.2a1.6 1.6 0 0 1-1.4 1.2" />
+    <line x1="10" y1="11.75" x2="14" y2="11.75" />
+    <line x1="12" y1="9.75" x2="12" y2="13.75" />
+  </svg>
+);
 /** Card with a highlighted border frame (Border Foil tab). */
 export const FrameIcon = (p: P) => <I {...p}><rect x="4.5" y="2.75" width="15" height="18.5" rx="2" /><rect x="7.75" y="6" width="8.5" height="8" rx="1" /><path d="M8 17.5h8" /></I>;
 export const SparklesIcon = (p: P) => <I {...p}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" /><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16z" /></I>;

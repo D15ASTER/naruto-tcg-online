@@ -119,7 +119,7 @@ export function CutInEditor() {
   const section = (key: keyof typeof open, title: string, list: Entry[]) => (
     <div className="hme-sec">
       <button type="button" className="hme-sec-head" aria-expanded={open[key]} onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}>
-        <span><i className="hme-chev">{open[key] ? '▾' : '▸'}</i> {title}</span>
+        <span><i className="hme-chev">▸</i> {title}</span>
         <b>{list.length}</b>
       </button>
       {open[key] && <div className="hme-grid">{list.map(renderPick)}{list.length === 0 && <p className="hm-note">No cards match.</p>}</div>}
