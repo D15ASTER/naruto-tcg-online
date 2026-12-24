@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import { ArtImg } from './ProtectedArtCanvas';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, UNRELEASED_CARDS, useCustomCards, getCutInCrop, getSavedCutInIds, hasCutInImage, cutInName, cutInCropStyle, CUTIN_DEFAULT, RAINBOW_MARKER_PNG, type CutInCrop } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, UNRELEASED_CARDS, useCustomCards, getCutInCrop, getSavedCutInIds, hasCutInImage, cutInName, cutInCropStyle, CUTIN_DEFAULT, RAINBOW_MARKER_PNG, type CutInCrop, SUMMON_ALTS, getCustomAssets, getCustomCovers, assetDisplayName, devAssetName, layerAssetIds, hasDevDraft, readSaveForDev, writeSaveForDev } from '../lib/art';
 import { refreshSiteData } from '../lib/siteConfig';
 import type { ChangeEvent } from 'react';
 import '../duel-vfx.css';
@@ -54,9 +54,13 @@ const same = (a: CutInCrop, b: CutInCrop) => a.x === b.x && a.y === b.y && a.zoo
 export function CutInEditor() {
   const customCards = useCustomCards();
   const entries = useMemo(() => buildEntries(customCards), [customCards]);
+  const coverEntries: Entry[] = [...new Set([...SUMMON_ALTS, ...getCustomAssets('summon').map((a) => a.id), ...getCustomCovers().map((a) => a.id)])]
+    .map((id): Entry => ({ artId: id, label: assetDisplayName(id), tag: 'Deck Cover', color: 'none' }));
   const [sel, setSel] = useState<Entry | null>(null);
   const [query, setQuery] = useState('');
-  const [open, setOpen] = useState({ jf27: true, saved: true, all: true });
+  const [open, setOpen] = useState({ jf27: true, saved: true, all: true, covers: true });
+  const [saveForDev, setSaveForDevState] = useState(readSaveForDev);
+  const setSaveForDev = (v: boolean) => { setSaveForDevState(v); writeSaveForDev(v); };
   const [crop, setCrop] = useState<CutInCrop>(CUTIN_DEFAULT);
   const [play, setPlay] = useState(0); // >0 replays the in-game entrance animation
   const [busy, setBusy] = useState(false);
@@ -92,14 +96,15 @@ export function CutInEditor() {
 
   const save = async () => {
     if (!sel) return;
-    const name = cutInName(sel.artId, crop, !!customImg);
+    const name = (saveForDev ? devAssetName('') : '') + cutInName(sel.artId, crop, !!customImg);
     if (name.length > 48) { setMsg({ ok: false, text: 'This artwork ID is too long to save a cut-in crop.' }); return; }
     setBusy(true); setMsg(null);
     try {
-      const old = getSavedCutInIds(sel.artId);
+      // Dev save replaces only earlier dev drafts; Everyone save replaces the public cut-in and clears any dev draft.
+      const old = saveForDev ? layerAssetIds(sel.artId, 'ci', true) : [...layerAssetIds(sel.artId, 'ci', false), ...layerAssetIds(sel.artId, 'ci', true)];
       // Keep a record unless it is plain card art with the default framing. POST first so the new asset gets a fresh id.
       if (customImg) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl: await toDataUrl(customImg) }) });
-      else if (!same(crop, CUTIN_DEFAULT)) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl: RAINBOW_MARKER_PNG }) });
+      else if (!same(crop, CUTIN_DEFAULT) || saveForDev) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl: RAINBOW_MARKER_PNG }) });
       for (const id of old) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
       await refreshSiteData(true);
       bump((n) => n + 1);
@@ -139,6 +144,7 @@ export function CutInEditor() {
         </div>
         {section('jf27', "Jump Festa '27 Scans", list.filter((e) => e.artId.endsWith('-JF27')))}
         {saved.length > 0 && section('saved', 'Custom Cut-In Saved', saved)}
+        {section('covers', 'Deck Covers', coverEntries.filter((e) => !q || e.artId.toLowerCase().includes(q) || e.label.toLowerCase().includes(q) || 'deck cover'.includes(q)))}
         {section('all', 'All Cards', list.filter((e) => !e.artId.endsWith('-JF27')))}
       </section>
     );
@@ -174,6 +180,11 @@ export function CutInEditor() {
           }} />
           <button type="button" className="hm-chip" onClick={() => fileRef.current?.click()}>Upload Custom Image</button>
           {customImg && <button type="button" className="hm-chip" onClick={() => setCustomImg(null)}>Use Card Art</button>}
+        </div>
+        <div className="ci-btns" role="group" aria-label="Save visibility">
+          <button type="button" className={'hm-chip' + (saveForDev ? ' on' : '')} aria-pressed={saveForDev} onClick={() => setSaveForDev(true)}>Save for Dev</button>
+          <button type="button" className={'hm-chip' + (!saveForDev ? ' on' : '')} aria-pressed={!saveForDev} onClick={() => setSaveForDev(false)}>Save for Everyone</button>
+          {hasDevDraft(sel.artId) && <small style={{ color: '#e86a0c', fontWeight: 700, alignSelf: 'center' }}>Dev draft</small>}
         </div>
         <div className="ci-btns">
           <button type="button" className="hm-chip" onClick={() => setPlay((n) => n + 1)}>Preview Cut-In</button>

@@ -3,7 +3,7 @@ import { ArtImg } from './ProtectedArtCanvas';
 import { createPortal } from 'react-dom';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getEmbossExtra, getEmbossExtraIds, embossExtraName, getSavedFrameFoil, frameFoilName, getMaskTemplates, maskTemplateName, getHoloGlossOverride, hasRainbowRare, getRainbowRareIds, RAINBOW_MARKER_PNG, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getEmbossExtra, getEmbossExtraIds, embossExtraName, getSavedFrameFoil, frameFoilName, getMaskTemplates, maskTemplateName, getHoloGlossOverride, hasRainbowRare, getRainbowRareIds, RAINBOW_MARKER_PNG, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS, SUMMON_ALTS, getCustomCovers, assetDisplayName, devAssetName, layerAssetIds, devGlossName, devFinishName, devGlossIds, devFinishIds, hasDevDraft, readSaveForDev, writeSaveForDev } from '../lib/art';
 import { refreshSiteData, type CardStudioPreset } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, encodeEmbossOpts, decodeEmbossOpts, type EmbossOptions, type EmbossStyle, type EmbossZone } from '../lib/embossGenerator';
@@ -110,15 +110,26 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     const card = { ...getCard(cc.cardType === 'summon' ? 'S-001' : 'C-001')!, id: cc.id };
     return { artId: cc.id, card, label: cc.name, tag: cc.cardType === 'summon' ? 'Custom Summon' : 'Custom Chakra' };
   })], [customCards]);
+  const coverEntries = (() => {
+    const base = getCard('S-001')!;
+    return [...new Set([...SUMMON_ALTS, ...getCustomAssets('summon').map((a) => a.id), ...getCustomCovers().map((a) => a.id)])]
+      .map((id): Entry => ({ artId: id, card: { ...base, id }, label: assetDisplayName(id), tag: 'Deck Cover' }));
+  })();
   const initialDone = useRef(false);
   const [, bump] = useState(0);
   const [query, setQuery] = useState('');
+  const [saveForDev, setSaveForDevState] = useState(readSaveForDev);
+  const setSaveForDev = (v: boolean) => { setSaveForDevState(v); writeSaveForDev(v); };
+  const nm = (name: string) => (saveForDev ? devAssetName(name) : name);
+  const delIds = async (ids: string[]) => { for (const id of ids) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' }); };
   const [onlyMasked, setOnlyMasked] = useState(false);
   const [sel, setSel] = useState<Entry | null>(null);
   useEffect(() => {
     if (initialDone.current || !initialArtId) return;
     const e = entries.find((x) => x.artId === initialArtId);
     if (e) { initialDone.current = true; setSel(e); }
+    const c = coverEntries.find((x) => x.artId === initialArtId);
+    if (c) { initialDone.current = true; setSel(c); }
   }, [initialArtId, entries]);
   const [tool, setTool] = useState<Tool>('cut');
   const [embossOpts, setEmbossOpts] = useState<EmbossOptions>({ style: 'mew-dual', density: 5, angle: 35, warp: 4, seed: 42, zone: 'holo' });
@@ -127,8 +138,8 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [customPlace, setCustomPlace] = useState(false);
   const [placePin, setPlacePin] = useState<{ x: number; y: number } | null>(null);
   const placeDragRef = useRef(false);
-  const [openSec, setOpenSec] = useState<{ recent: boolean; completed: boolean; todo: boolean; jf27: boolean }>({ recent: true, completed: true, todo: true, jf27: true });
-  const toggleSec = (k: 'recent' | 'completed' | 'todo' | 'jf27') => setOpenSec((s) => ({ ...s, [k]: !s[k] }));
+  const [openSec, setOpenSec] = useState<{ recent: boolean; completed: boolean; todo: boolean; jf27: boolean; covers: boolean }>({ recent: true, completed: true, todo: true, jf27: true, covers: true });
+  const toggleSec = (k: 'recent' | 'completed' | 'todo' | 'jf27' | 'covers') => setOpenSec((s) => ({ ...s, [k]: !s[k] }));
   const embossFileRef = useRef<HTMLInputElement>(null);
   // Emboss Studio extras: Flip Direction, eraser mask (painted areas lose emboss), Copy/Paste Style.
   const [embossFlip, setEmbossFlip] = useState(false);
@@ -716,10 +727,11 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     if (!dataUrl) return;
     setBusy(true); setMsg(null);
     try {
-      await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId, dataUrl }) });
+      await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: nm(sel.artId), dataUrl }) });
+      if (!saveForDev) await delIds(layerAssetIds(sel.artId, 'mask', true));
       await refreshSiteData(true);
       touchRecent(sel.artId);
-      setMsg({ ok: true, text: 'Saved' });
+      setMsg({ ok: true, text: saveForDev ? 'Saved for Dev' : 'Saved' });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Save failed' }); }
     finally { setBusy(false); }
   };
@@ -729,9 +741,18 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     setBusy(true); setMsg(null);
     try {
       const rainbow = g === 'rainbow-rare';
+      if (saveForDev) {
+        // Dev holo + finish live as marker assets; the public gloss maps stay untouched.
+        const post = (name: string) => apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl: RAINBOW_MARKER_PNG }) });
+        await delIds([...devGlossIds(sel.artId), ...devFinishIds(sel.artId)]);
+        await post(devGlossName(sel.artId, g));
+        await post(devFinishName(sel.artId, bf));
+      } else {
       await apiFetch('/api/admin/holo-gloss', { method: 'PUT', body: JSON.stringify({ cardId: sel.artId, gloss: g === 'auto' || rainbow ? '' : g, secondaryGloss: BASE_FINISH_STORED[bf] }) });
       if (rainbow && !hasRainbowRare(sel.artId)) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__rainbow', dataUrl: RAINBOW_MARKER_PNG }) });
       if (!rainbow) for (const id of getRainbowRareIds(sel.artId)) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+      await delIds([...devGlossIds(sel.artId), ...devFinishIds(sel.artId)]);
+      }
       await refreshSiteData(true);
       bump((n) => n + 1);
       touchRecent(sel.artId);
@@ -882,16 +903,21 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     setBusy(true); setMsg(null);
     try {
       // Eraser-only edits keep the saved plate as-is (it is a remote URL, not a data URL).
-      if (embossUrl.startsWith('data:')) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__emboss', dataUrl: embossUrl }) });
-      const post = (name: string, dataUrl: string) => apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl }) });
-      const del = async (ids: string[]) => { for (const id of ids) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' }); };
+      const post = (name: string, dataUrl: string) => apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: nm(name), dataUrl }) });
+      const del = delIds;
+      // Dev save of an unchanged (remote) plate copies it so the dev draft is complete on its own.
+      if (embossUrl.startsWith('data:')) await post(sel.artId + '__emboss', embossUrl);
+      else if (saveForDev) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: nm(sel.artId + '__emboss'), imageUrl: embossUrl }) });
+      if (!saveForDev) await del(layerAssetIds(sel.artId, 'emboss', true));
       // Flip flag + generator settings marker (also lets Copy Style restore exact settings later).
-      await del(getEmbossExtraIds(sel.artId, 'eo'));
+      await del(saveForDev ? layerAssetIds(sel.artId, 'eo', true) : [...layerAssetIds(sel.artId, 'eo', false), ...layerAssetIds(sel.artId, 'eo', true)]);
       const optsCode = embossGenRef.current ? encodeEmbossOpts(embossOpts) : '';
       if (embossFlip || optsCode) await post(embossExtraName(sel.artId, embossFlip, optsCode), RAINBOW_MARKER_PNG);
       // Eraser mask (small PNG); none = remove any saved eraser.
-      if (eraseUrl) await post(sel.artId + '__ex', eraseUrl);
-      else await del(getEmbossExtraIds(sel.artId, 'ex'));
+      const exIds = saveForDev ? layerAssetIds(sel.artId, 'ex', true) : [...layerAssetIds(sel.artId, 'ex', false), ...layerAssetIds(sel.artId, 'ex', true)];
+      if (eraseUrl?.startsWith('data:')) { await post(sel.artId + '__ex', eraseUrl); if (!saveForDev) await del(layerAssetIds(sel.artId, 'ex', true)); }
+      else if (eraseUrl && saveForDev) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: nm(sel.artId + '__ex'), imageUrl: eraseUrl }) });
+      else if (!eraseUrl) await del(exIds);
       setEraseDirty(false);
       await refreshSiteData(true);
       setEmbossDirty(false);
@@ -924,8 +950,9 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     setBusy(true); setMsg(null);
     try {
       // Upload first, then drop older frame assets, so a failed upload never loses the saved one.
-      const res = await apiFetch<{ asset?: { id: string } }>('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: frameFoilName(sel.artId, borderColor, borderDarkText), dataUrl }) });
-      for (const id of getSavedFrameFoil(sel.artId)?.ids ?? []) if (id !== res.asset?.id) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+      const res = await apiFetch<{ asset?: { id: string } }>('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: nm(frameFoilName(sel.artId, borderColor, borderDarkText)), dataUrl }) });
+      const oldFrames = saveForDev ? layerAssetIds(sel.artId, 'frame', true) : [...layerAssetIds(sel.artId, 'frame', false), ...layerAssetIds(sel.artId, 'frame', true)];
+      for (const id of oldFrames) if (id !== res.asset?.id) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
       await refreshSiteData(true);
       bump((n) => n + 1);
       touchRecent(sel.artId);
@@ -1033,6 +1060,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   };
   const isJf27 = (artId: string) => artId.endsWith('-JF27');
   const jf27List = list.filter((e) => isJf27(e.artId));
+  const coverList = coverEntries.filter((e) => !q || e.artId.toLowerCase().includes(q) || e.label.toLowerCase().includes(q) || 'deck cover'.includes(q));
   const gcList = list.filter((e) => !isJf27(e.artId));
   const completedList = gcList.filter((e) => isCompleted(e.artId)).sort((a, b) => layerOf(b.artId).ts - layerOf(a.artId).ts);
   const recentList = gcList
@@ -1047,6 +1075,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         <ArtImg src={artOf(e.artId) ?? summonArt(e.artId)} alt="" loading="lazy" />
         <b>{e.label}</b>
         <small>{e.artId}{e.tag ? ' · ' + e.tag : ''}</small>
+        {hasDevDraft(e.artId) && <small style={{ color: '#e86a0c', fontWeight: 700 }}>Dev draft</small>}
         {showLayers && (
           <span className="hme-layers" aria-label="Completed layers">
             <i className={l.holo ? 'on' : ''} title="Holo">H</i>
@@ -1130,6 +1159,8 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       // Layer 1 & 2: Holo + Base Finish
       const targetHolo = (p.holo as Gloss) || 'auto';
       const targetFinish = (['matte', 'satin', 'gloss', 'none'].includes(p.finish ?? '') ? p.finish : 'matte') as BaseFinish;
+      if (saveForDev) await saveGloss(targetHolo, targetFinish);
+      else {
       setGloss(targetHolo);
       setBaseFinish(targetFinish);
       const isRainbow = targetHolo === 'rainbow-rare';
@@ -1146,6 +1177,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       }
       if (!isRainbow) {
         for (const id of getRainbowRareIds(sel.artId)) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+      }
       }
 
       // Layer 3: Border Foil (re-tints this card's OWN border mask if present; never copies another card's mask)
@@ -1168,9 +1200,9 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           const dataUrl = c.toDataURL('image/png');
           const uploaded = await apiFetch<{ asset?: { id: string } }>('/api/admin/assets', {
             method: 'POST',
-            body: JSON.stringify({ kind: 'holo_mask', name: frameFoilName(sel.artId, p.borderFoil.color, Boolean(p.borderFoil.darkText)), dataUrl }),
+            body: JSON.stringify({ kind: 'holo_mask', name: nm(frameFoilName(sel.artId, p.borderFoil.color, Boolean(p.borderFoil.darkText))), dataUrl }),
           });
-          for (const id of existingFrame.ids) {
+          for (const id of saveForDev ? layerAssetIds(sel.artId, 'frame', true) : [...layerAssetIds(sel.artId, 'frame', false), ...layerAssetIds(sel.artId, 'frame', true)]) {
             if (id !== uploaded.asset?.id) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
           }
         }
@@ -1207,10 +1239,11 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         setEmbossFlip(flip);
         setEmbossUrl(plateUrl);
         embossGenRef.current = true;
-        await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__emboss', dataUrl: plateUrl }) });
-        for (const id of getEmbossExtraIds(sel.artId, 'eo')) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+        await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: nm(sel.artId + '__emboss'), dataUrl: plateUrl }) });
+        if (!saveForDev) await delIds(layerAssetIds(sel.artId, 'emboss', true));
+        for (const id of saveForDev ? layerAssetIds(sel.artId, 'eo', true) : [...layerAssetIds(sel.artId, 'eo', false), ...layerAssetIds(sel.artId, 'eo', true)]) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
         const optsCode = encodeEmbossOpts(nextOpts);
-        if (flip || optsCode) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: embossExtraName(sel.artId, flip, optsCode), dataUrl: RAINBOW_MARKER_PNG }) });
+        if (flip || optsCode) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: nm(embossExtraName(sel.artId, flip, optsCode)), dataUrl: RAINBOW_MARKER_PNG }) });
       }
 
       await refreshSiteData(true);
@@ -1257,6 +1290,18 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           <div className="hme-grid">
             {jf27List.map((e) => renderPick(e, true))}
             {jf27List.length === 0 && <p className="hm-note">No Jump Festa '27 cards match.</p>}
+          </div>
+        )}
+      </div>
+      <div className="hme-sec">
+        <button type="button" className="hme-sec-head" aria-expanded={openSec.covers} onClick={() => toggleSec('covers')}>
+          <span><i className="hme-chev">▸</i> Deck Covers</span>
+          <b>{coverList.length}</b>
+        </button>
+        {openSec.covers && (
+          <div className="hme-grid">
+            {coverList.map((e) => renderPick(e, true))}
+            {coverList.length === 0 && <p className="hm-note">No deck covers match.</p>}
           </div>
         )}
       </div>
@@ -1557,6 +1602,11 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           </div>
         )}
 
+        <div className="hme-ctx" role="group" aria-label="Save visibility" style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+          <button type="button" className={'hm-chip hme-btn-sm' + (saveForDev ? ' on' : '')} aria-pressed={saveForDev} onClick={() => setSaveForDev(true)}>Save for Dev</button>
+          <button type="button" className={'hm-chip hme-btn-sm' + (!saveForDev ? ' on' : '')} aria-pressed={!saveForDev} onClick={() => setSaveForDev(false)}>Save for Everyone</button>
+          {hasDevDraft(sel.artId) && <small style={{ color: '#e86a0c', fontWeight: 700 }}>Dev draft</small>}
+        </div>
         <div className="hme-act-row">
           {isBorder ? (
             <>

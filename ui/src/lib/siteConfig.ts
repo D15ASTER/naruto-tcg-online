@@ -1,7 +1,7 @@
 // Live public site config, custom art assets, card overrides, cosmetics, and news posts hydrated from Cloudflare D1.
 import type { CardData } from '../../../data/cards';
 import { getApiBaseUrl } from './auth';
-import { setCustomAssets, setCustomCards, type CustomCardItem, setHoloGlossOverrides, setHoloSecondaryGlossOverrides, type CustomAssetItem } from './art';
+import { setCustomAssets, setCustomCards, type CustomCardItem, setHoloGlossOverrides, setHoloSecondaryGlossOverrides, setDevLayerViewer, type CustomAssetItem } from './art';
 
 export type AccessRule = 'public' | 'referrals:1' | 'referrals:5' | 'wins:5' | 'admin';
 export type NewsPostCategory = 'update' | 'event' | 'patch' | 'notice';
@@ -101,6 +101,11 @@ const listeners = new Set<(d: PublicSiteData) => void>();
 
 export function getSiteData(): PublicSiteData {
   return currentData;
+}
+
+/** Admin sessions render Card Studio dev drafts; re-renders subscribers when it changes. */
+export function setSiteDevViewer(on: boolean): void {
+  if (setDevLayerViewer(on)) for (const fn of listeners) fn(currentData);
 }
 
 export function subscribeSiteData(fn: (d: PublicSiteData) => void): () => void {

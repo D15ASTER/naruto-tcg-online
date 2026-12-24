@@ -49,12 +49,76 @@ export function useCustomCards(): CustomCardItem[] {
 let customAssets: CustomAssetItem[] = [];
 const customById = new Map<string, CustomAssetItem>();
 
-export function setCustomAssets(list: CustomAssetItem[]): void {
-  customAssets = list;
+let rawAssets: CustomAssetItem[] = [];
+let devViewer = false;
+const DEV = 'd~';
+/** Card Studio "Save for Dev": dev drafts are holo_mask assets named `d~<public name>` (no Worker change), visible only to admins.
+ *  A dev draft replaces that art's public layer of the same kind in the admin view. Dev holo / base finish markers: `d~g~<code>~<artId>`, `d~b~<code>~<artId>`. */
+export const devAssetName = (name: string) => DEV + name;
+const isDevAsset = (a: CustomAssetItem) => a.kind === 'holo_mask' && a.name.startsWith(DEV);
+const layerSlot = (n: string) => {
+  const ci = CI_RE.exec(n); if (ci) return ci[1] + '|ci';
+  if (n.includes('__frame__')) return n.split('__frame__')[0] + '|frame';
+  if (n.includes('__eo_')) return n.split('__eo_')[0] + '|eo';
+  return n;
+};
+function rebuildAssets(): void {
+  if (!devViewer) customAssets = rawAssets.filter((a) => !isDevAsset(a));
+  else {
+    const dev = rawAssets.filter(isDevAsset).map((a) => ({ ...a, name: a.name.slice(DEV.length) }));
+    const slots = new Set(dev.filter((a) => !/^[gb]~/.test(a.name)).map((a) => layerSlot(a.name)));
+    customAssets = [...rawAssets.filter((a) => !isDevAsset(a) && !(a.kind === 'holo_mask' && slots.has(layerSlot(a.name)))), ...dev];
+  }
   customById.clear();
-  for (const item of list) customById.set(item.id, item);
+  for (const item of rawAssets) customById.set(item.id, item);
   syncAltArtSkins();
 }
+/** Admin sessions render dev drafts; everyone else only sees published layers. Returns true when the view changed. */
+export function setDevLayerViewer(on: boolean): boolean {
+  if (devViewer === on) return false;
+  devViewer = on;
+  rebuildAssets();
+  return true;
+}
+export function setCustomAssets(list: CustomAssetItem[]): void {
+  rawAssets = list;
+  rebuildAssets();
+}
+
+const rawHolo = () => rawAssets.filter((a) => a.kind === 'holo_mask');
+const inSlot = (n: string, artId: string, slot: string) =>
+  slot === 'mask' ? n === artId
+  : slot === 'emboss' ? n === artId + '__emboss'
+  : slot === 'ex' ? n === artId + '__ex'
+  : slot === 'eo' ? n.startsWith(artId + '__eo_')
+  : slot === 'frame' ? n.startsWith(artId + '__frame__')
+  : slot === 'rainbow' ? n === artId + '__rainbow'
+  : CI_RE.exec(n)?.[1] === artId;
+/** Raw ids of one layer of an art id, dev drafts or public saves, for Card Studio dev-save bookkeeping. */
+export const layerAssetIds = (artId: string, slot: 'mask' | 'emboss' | 'eo' | 'ex' | 'frame' | 'rainbow' | 'ci', dev: boolean): string[] =>
+  rawHolo().filter((a) => a.name.startsWith(DEV) === dev && inSlot(dev ? a.name.slice(DEV.length) : a.name, artId, slot)).map((a) => a.id);
+const GLOSS_CODES: Record<string, string> = { auto: 'a', common: 'c', rare: 'r', 'super-rare': 's', 'secret-rare': 'x', 'gold-holo': 'h', 'rainbow-rare': 'w', 'holospot-prism': 'p', 'holospot-sunburst': 'u', 'holospot-gold-shatter': 'o', 'holospot-silver-shatter': 'v', 'holospot-nebula': 'n', 'holospot-sparkle': 'k', 'holospot-vortex': 't' };
+const codeOf = (m: Record<string, string>, c: string | undefined) => Object.keys(m).find((k) => m[k] === c);
+const devMarker = (kind: 'g' | 'b', artId: string): string | undefined =>
+  rawHolo().filter((a) => a.name.startsWith(DEV + kind + '~') && a.name.slice(6) === artId).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0]?.name[4];
+export const devGlossName = (artId: string, gloss: string) => `${DEV}g~${GLOSS_CODES[gloss] ?? 'a'}~${artId}`;
+export const devFinishName = (artId: string, bf: string) => `${DEV}b~${({ matte: 'm', satin: 's', gloss: 'g', none: 'n' } as Record<string, string>)[bf] ?? 'm'}~${artId}`;
+export const devGlossIds = (artId: string): string[] => rawHolo().filter((a) => a.name.startsWith(DEV + 'g~') && a.name.slice(6) === artId).map((a) => a.id);
+export const devFinishIds = (artId: string): string[] => rawHolo().filter((a) => a.name.startsWith(DEV + 'b~') && a.name.slice(6) === artId).map((a) => a.id);
+/** Dev draft holo choice for an art id (admin view only), e.g. 'secret-rare', 'rainbow-rare', or 'auto'. */
+export const getDevGloss = (artId: string): string | undefined => { if (!devViewer) return undefined; const c = devMarker('g', artId); return c ? codeOf(GLOSS_CODES, c) : undefined; };
+const getDevFinish = (artId: string): BaseFinish | undefined => { if (!devViewer) return undefined; const c = devMarker('b', artId); return c ? (codeOf({ matte: 'm', satin: 's', gloss: 'g', none: 'n' }, c) as BaseFinish) : undefined; };
+/** True when an art has any dev-only draft layer (Dev badge in Card Studio). */
+export const hasDevDraft = (artId: string): boolean => rawHolo().some((a) => {
+  if (!a.name.startsWith(DEV)) return false;
+  const n = a.name.slice(DEV.length);
+  if (/^[gb]~/.test(n)) return n.slice(2) === artId;
+  const slot = layerSlot(n);
+  return slot === artId || slot.startsWith(artId + '|') || slot === artId + '__emboss' || slot === artId + '__ex' || slot === artId + '__rainbow';
+});
+/** Remembered Card Studio save target. */
+export const readSaveForDev = (): boolean => { try { return localStorage.getItem('ntcgo_card_studio_save_dev') === '1'; } catch { return false; } };
+export const writeSaveForDev = (v: boolean): void => { try { localStorage.setItem('ntcgo_card_studio_save_dev', v ? '1' : '0'); } catch { /* ignore */ } };
 
 export const getCustomAssets = (kind?: CustomAssetItem['kind']): CustomAssetItem[] =>
   kind ? customAssets.filter((a) => a.kind === kind) : customAssets;
@@ -79,7 +143,11 @@ let holoGloss: Record<string, string> = {};
 export function setHoloGlossOverrides(m: unknown): void {
   holoGloss = m && typeof m === 'object' ? (m as Record<string, string>) : {};
 }
-export const getHoloGlossOverride = (artId: string): string | undefined => holoGloss[artId];
+export const getHoloGlossOverride = (artId: string): string | undefined => {
+  const dev = getDevGloss(artId);
+  if (dev !== undefined) return dev === 'auto' || dev === 'rainbow-rare' ? undefined : dev;
+  return holoGloss[artId];
+};
 
 /** Admin per-card secondary gloss for the excluded (cut-out) mask area, hydrated from /api/public/config. */
 let holoSecondaryGloss: Record<string, string> = {};
@@ -93,6 +161,8 @@ export const getHoloSecondaryGlossOverride = (artId: string): string | undefined
 export type BaseFinish = 'matte' | 'satin' | 'gloss' | 'none';
 export const BASE_FINISH_STORED: Record<BaseFinish, string> = { matte: '', satin: 'gold-holo', gloss: 'super-rare', none: 'secret-rare' };
 export function getBaseFinish(artId: string): BaseFinish {
+  const dev = getDevFinish(artId);
+  if (dev) return dev;
   const v = holoSecondaryGloss[artId];
   return v === 'gold-holo' ? 'satin' : v === 'super-rare' ? 'gloss' : v === 'secret-rare' ? 'none' : 'matte';
 }
@@ -471,7 +541,7 @@ export const PLAYMATS = [
 
 /** Rainbow Rare holo choice. The server gloss whitelist rejects new keys, so it is saved as a tiny holo_mask marker asset named artId + '__rainbow' (no Worker change). */
 export const getRainbowRareIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId + '__rainbow').map((a) => a.id);
-export const hasRainbowRare = (artId: string): boolean => !!artId && getRainbowRareIds(artId).length > 0;
+export const hasRainbowRare = (artId: string): boolean => { const dev = getDevGloss(artId); return dev !== undefined ? dev === 'rainbow-rare' : !!artId && getRainbowRareIds(artId).length > 0; };
 export const RAINBOW_MARKER_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 /** Per-artwork cut-in crop, stored as a holo_mask marker asset named `<artId>__ci__<x>_<y>_<zoom>` (no Worker change; name max 48 chars). */

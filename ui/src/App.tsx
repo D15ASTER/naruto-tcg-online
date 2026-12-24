@@ -25,7 +25,7 @@ import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, can
 import { AuthSheet } from './components/AuthSheet';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
-import { getSiteData, refreshSiteData, subscribeSiteData, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
+import { getSiteData, refreshSiteData, subscribeSiteData, setSiteDevViewer, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
   : c.rarity === 'SR' ? 'sr' : c.rarity === 'R' ? 'r' : c.rarity === 'SB' ? 'sb' : 'base');
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
@@ -217,6 +217,7 @@ export function App() {
   }, []);
   const maint = siteData.config.maintenance_mode;
   const isAdmin = authUser?.role === 'admin';
+  useEffect(() => { setSiteDevViewer(isAdmin); }, [isAdmin]);
   useEffect(() => { document.documentElement.classList.toggle('mnt-admin', maint && isAdmin); }, [maint, isAdmin]);
   const pvpRef = useRef<PvpClient | null>(null);
   const [initialRoomCode] = useState<string | null>(initialRoomParam);
