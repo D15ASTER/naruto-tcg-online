@@ -301,14 +301,28 @@ body {
   top: 0;
   left: 0;
   right: 0;
+  height: calc(var(--hh) + 72px);
+  overflow: visible;
+  clip-path: none;
+  border: 0;
   background: transparent;
+  box-shadow: none;
   z-index: 1;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 52%, rgba(0, 0, 0, 0.75) 72%, rgba(0, 0, 0, 0.28) 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 52%, rgba(0, 0, 0, 0.75) 72%, rgba(0, 0, 0, 0.28) 88%, transparent 100%);
 }
 .frame.home.lobby .hm-hero::after {
+  inset: 0;
+  box-shadow: none;
   background:
     linear-gradient(180deg, rgba(10, 11, 15, 0.55) 0%, rgba(10, 11, 15, 0.18) 10%, rgba(10, 11, 15, 0) 22%, rgba(10, 11, 15, 0) 100%),
     linear-gradient(90deg, rgba(10, 11, 15, 0.42) 0%, rgba(10, 11, 15, 0) 22%, rgba(10, 11, 15, 0) 84%, rgba(10, 11, 15, 0.32) 100%);
+}
+.frame.home.lobby .hm-hero-art,
+.frame.home.lobby .hm-hero-holo {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 52%, rgba(0, 0, 0, 0.75) 72%, rgba(0, 0, 0, 0.28) 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 52%, rgba(0, 0, 0, 0.75) 72%, rgba(0, 0, 0, 0.28) 88%, transparent 100%);
 }
 .frame.home.lobby .hm-front > .hm-plate {
   background: linear-gradient(180deg, rgba(12, 16, 24, 0) 0, rgba(12, 16, 24, 0) calc(100% - 220px), rgba(12, 16, 24, 0.16) calc(100% - 170px), rgba(12, 16, 24, 0.34) calc(100% - 120px), rgba(12, 16, 24, 0.18) calc(100% - 48px), rgba(12, 16, 24, 0) 100%);
