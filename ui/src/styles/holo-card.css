@@ -170,6 +170,36 @@
   box-shadow: 0 0 14px rgba(255,200,80,.55), 0 0 34px rgba(195,139,255,.35);
 }
 
+/* Alt Art Leader Naruto (ST01-001, non-Gold only): shift pinkish/magenta spiral & holo sheen to rich crimson red like ST01-001-CUSTOM */
+.naruto-holo-card[data-art='ST01-001']:not([data-foil]) .card__red-glaze {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  background: linear-gradient(180deg, rgba(212,18,22,.82), rgba(185,12,18,.86));
+  mix-blend-mode: color;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.naruto-holo-card[data-art='ST01-001']:not([data-foil])[data-rarity='secret-rare'] .card__shine {
+  background-image:
+    var(--holo-etch),
+    repeating-linear-gradient(115deg,
+      rgba(0,0,0,.38) 0% 4%,
+      rgba(255,245,235,.82) 6.2%,
+      rgba(255,74,52,.52) 7.8%,
+      rgba(214,22,26,.48) 9.4%,
+      rgba(255,148,74,.40) 10.8%,
+      rgba(255,240,228,.78) 12.2%,
+      rgba(0,0,0,.38) 14.5% 19%),
+    repeating-linear-gradient(-65deg,
+      rgba(0,0,0,.22) 0% 3%,
+      rgba(255,236,220,.46) 5.5%,
+      rgba(255,86,62,.30) 7.2%,
+      rgba(0,0,0,.22) 9.5% 14%);
+}
+.naruto-holo-card[data-art='ST01-001']:not([data-foil])[data-rarity='secret-rare']:is(:hover, .is-interacting, .is-active),
+.hm-pick:hover .naruto-holo-card[data-art='ST01-001']:not([data-foil])[data-rarity='secret-rare'] {
+  box-shadow: 0 0 14px rgba(235,48,38,.55), 0 0 34px rgba(200,24,24,.38);
+}
+
 /* Legacy .foil / .chase pseudo overlays would double up under the new layers; keep their outer glows only. */
 .card:has(> .naruto-holo-card)::before, .card:has(> .naruto-holo-card)::after,
 .insp-art:has(> .naruto-holo-card)::before, .insp-art:has(> .naruto-holo-card)::after { content: none; }

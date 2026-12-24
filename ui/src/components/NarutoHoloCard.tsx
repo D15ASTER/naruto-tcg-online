@@ -221,7 +221,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
 
   return (
     <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (maskUrl ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={style}
-      data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={goldOn ? 'gold-holo' : chromeColorway ? 'chrome' : rainbow ? 'rainbow' : undefined} data-chrome={chromeColorway} data-base-finish={baseFinish} data-swirl={swirlKind}
+      data-art={effId || undefined} data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={goldOn ? 'gold-holo' : chromeColorway ? 'chrome' : rainbow ? 'rainbow' : undefined} data-chrome={chromeColorway} data-base-finish={baseFinish} data-swirl={swirlKind}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
@@ -244,6 +244,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
             {chromeColorway && <i className={'card__chrome-tint' + artCut} aria-hidden="true" style={artStyle} />}
             {rainbow && <i className={'card__rainbow-tint' + artCut} aria-hidden="true" style={artStyle} />}
             {rainbow && <i className={'card__rainbow-sheen' + artCut} aria-hidden="true" style={artStyle} />}
+            {effId === 'ST01-001' && !goldOn && !chromeColorway && !rainbow && foilOn && <i className={'card__red-glaze' + artCut} aria-hidden="true" style={artStyle} />}
             <i className={'card__shine' + artCut} aria-hidden="true" style={artStyle} />
             {(gold || chromeColorway) && <i className={'card__gold-sweep' + artCut} aria-hidden="true" style={artStyle} />}
             {foilOn && <i className={(maskUrl ? 'card__glare card__glare--gloss' : 'card__glare') + artCut} aria-hidden="true" style={artStyle} />}
