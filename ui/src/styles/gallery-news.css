@@ -233,15 +233,15 @@
   color: var(--ink-2);
   cursor: pointer;
 }
-.gal-art-opt img {
+.gal-art-opt img, .gal-art-opt canvas {
   width: 56px;
   aspect-ratio: 63 / 88;
   object-fit: cover;
   border-radius: 8px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
-.gal-art-opt.on img { box-shadow: 0 0 0 2px #e86a0c, 0 0 12px rgba(232, 106, 12, 0.4); }
-.gal-art-opt.locked img { filter: saturate(0.55) brightness(0.72); }
+.gal-art-opt.on img, .gal-art-opt.on canvas { box-shadow: 0 0 0 2px #e86a0c, 0 0 12px rgba(232, 106, 12, 0.4); }
+.gal-art-opt.locked img, .gal-art-opt.locked canvas { filter: saturate(0.55) brightness(0.72); }
 .gal-art-opt span {
   max-width: 100%;
   overflow: hidden;

@@ -1315,7 +1315,7 @@ function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt
           <div className="gal-art-switch" role="listbox" aria-label="Artwork options">
             {arts.map((opt) => (
               <button type="button" role="option" aria-selected={shown === opt.id || displayArt === opt.id} key={opt.id} className={'gal-art-opt' + ((shown === opt.id || displayArt === opt.id) ? ' on' : '') + (opt.locked ? ' locked' : '')} onClick={() => { if (opt.locked) onLockedArt?.(opt.id); else onArt?.(opt.id); }}>
-                <img src={summonArt(opt.id)} alt="" />
+                <ArtImg artId={opt.id} src={summonArt(opt.id)} alt="" />
                 <span>{opt.label}{opt.locked && opt.badge ? ' · ' + opt.badge : ''}</span>
               </button>
             ))}
