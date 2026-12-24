@@ -78,5 +78,8 @@ export const NewsIcon = (p: P) => <I {...p}><path d="M4 11v2a1 1 0 0 0 1 1h2.5l6
 export const HeartIcon = (p: P) => <I {...p}><path d="M12 20.5s-7-4.4-8.8-8.6A5 5 0 0 1 12 6.6a5 5 0 0 1 8.8 5.3C19 16.1 12 20.5 12 20.5z" /></I>;
 export const ShareIcon = (p: P) => <I {...p}><path d="M12 3v12" /><path d="M8 7l4-4 4 4" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></I>;
 export const PhoneAppIcon = (p: P) => <I {...p}><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18h3" /><path d="M12 8v5M9.5 10.5h5" /></I>;
+export const SearchIcon = (p: P) => <I {...p}><circle cx="11" cy="11" r="6.25" /><path d="M16 16.5 20.25 20.75" /></I>;
+export const MoreIcon = (p: P) => <I {...p}><circle cx="6" cy="12" r="1.35" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.35" fill="currentColor" stroke="none" /><circle cx="18" cy="12" r="1.35" fill="currentColor" stroke="none" /></I>;
+export const InfoIcon = (p: P) => <I {...p}><circle cx="12" cy="12" r="8.25" /><path d="M12 11v5.25" /><path d="M12 8h.01" /></I>;
 // Ko-fi coffee cup with heart, same 24-grid 1.75 stroke as the rest of the set
 export const KofiIcon = (p: P) => <I {...p}><path d="M3.75 8.25h12.5v6.25a4.5 4.5 0 0 1-4.5 4.5h-3.5a4.5 4.5 0 0 1-4.5-4.5Z" /><path d="M16.25 10h1.5a2.5 2.5 0 0 1 0 5h-1.5" /><path d="M10 15.6c-2.3-1.45-3.1-2.35-3.1-3.45a1.6 1.6 0 0 1 3.1-.6 1.6 1.6 0 0 1 3.1.6c0 1.1-.8 2-3.1 3.45Z" /><path d="M7.5 3.25v2.25M12.5 3.25v2.25" /></I>;

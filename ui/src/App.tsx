@@ -15,9 +15,9 @@ import { getActiveDevSkin, subscribeDevSkin, type DevSkinId } from './lib/devSki
 import * as sfx from './lib/sfx';
 import type { AiDifficulty } from '../../engine';
 
-import { HomeMenu, InspectorInfo } from './HomeMenu';
+import { HomeMenu, InspectorInfo, SettingsSheet } from './HomeMenu';
 import { TutorialOverlay, TUTORIAL_SEED } from './TutorialOverlay';
-import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon, CloseIcon } from './components/Icons';
+import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon, CloseIcon, SettingsIcon, ChevronRightIcon } from './components/Icons';
 import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutLockedCustomLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, PLAYMATS, type Cosmetics } from './lib/art';
 import { getLiveEvents, getLockedEventRewards, loadLiveEvents, subscribeEvents, withoutLockedEventRewards } from './lib/events';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession, type PvpStateMsg } from './lib/pvp';
@@ -235,6 +235,8 @@ export function App() {
   const [sel, setSel] = useState<Sel | null>(null);
   const [paused, setPaused] = useState(false);
   const [pauseSetup, setPauseSetup] = useState(false);
+  const [duelSettings, setDuelSettings] = useState(false);
+  const [duelAuth, setDuelAuth] = useState(false);
   const [tgt, setTgt] = useState<Sel | null>(null); // attacker in Attack Targeting Mode
   const [fxSel, setFxSel] = useState<{ acts: FxAction[]; picked: string[] } | null>(null); // effect-targeting mode: candidate actions + picked target uids
   const [exSel, setExSel] = useState<{ acts: ExAction[]; cardId: string; picked: string[] } | null>(null); // EX Summon: tap the sacrifice(s) on your board
@@ -1060,18 +1062,41 @@ export function App() {
               autoPass={autoPass}
               onAuto={() => { sfx.saveAutoPass(!autoPass); setAutoPass(!autoPass); }}
               onJournal={() => { setPaused(false); setPauseSetup(false); setJournal(true); }}
-              onHome={() => { setPop(null); setPaused(false); setPauseSetup(false); setScreen('home'); }}
+              onSettings={() => setDuelSettings(true)}
+              onHome={() => { setPop(null); setPaused(false); setPauseSetup(false); setDuelSettings(false); setScreen('home'); }}
             />
           </div>
         )}
+        {duelSettings && (
+          <SettingsSheet
+            authUser={authUser}
+            onAuthUser={setAuthUser}
+            hasNews={Boolean(siteData.news || (siteData.newsPosts && siteData.newsPosts.length > 0))}
+            donationUrl={siteData.donationUrl || siteData.config.donation_url || ''}
+            reduced={reduced}
+            onReduced={setReduced}
+            onOpenAuth={() => setDuelAuth(true)}
+            onOpenAdmin={() => setLockAdmin(true)}
+            onOpenNews={() => setDuelSettings(false)}
+            onOpenPwa={() => setDuelSettings(false)}
+            onOpenBug={() => setDuelSettings(false)}
+            onOpenSupport={() => setDuelSettings(false)}
+            onClose={() => {
+              setDuelSettings(false);
+              setSound(sfx.sfxOn());
+              setAutoPass(sfx.loadAutoPass());
+            }}
+          />
+        )}
+        {duelAuth && <AuthSheet user={authUser} onAuth={(u) => { setAuthUser(u); if (u) setDuelAuth(false); }} onClose={() => setDuelAuth(false)} />}
       </main>
     </div>
   </>);
 }
 
-function PauseMenu({ setup, reduced, onReduced, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onHome }:
+function PauseMenu({ setup, reduced, onReduced, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onSettings, onHome }:
   { setup: Setup; reduced: boolean; onReduced: (v: boolean) => void; onStart: (o: Setup) => void; onClose: () => void; startInSetup: boolean;
-    sound: boolean; onSound: () => void; autoPass: boolean; onAuto: () => void; onJournal: () => void; onHome: () => void }) {
+    sound: boolean; onSound: () => void; autoPass: boolean; onAuto: () => void; onJournal: () => void; onSettings: () => void; onHome: () => void }) {
   const [setupOpen, setSetupOpen] = useState(startInSetup);
   const [o, setO] = useState(setup);
   const pickYou = (you: string) => setO((x) => ({ ...x, you, ai: sameFormat(you).some((d) => d.key === x.ai) ? x.ai : sameFormat(you).find((d) => d.key !== you)!.key }));
@@ -1102,18 +1127,25 @@ function PauseMenu({ setup, reduced, onReduced, onStart, onClose, startInSetup, 
       ) : (
         <>
           <button type="button" className="btn pause-resume" onClick={onClose}>Resume</button>
-          <div className="pause-tools" role="group" aria-label="Match tools">
-            <button type="button" className={'foot-btn snd' + (sound ? '' : ' off')} aria-label={sound ? 'Mute sound effects' : 'Unmute sound effects'} aria-pressed={!sound} onClick={onSound}>
-              {sound ? <VolumeOnIcon /> : <VolumeOffIcon />}<span>SFX</span>
+          <div className="pause-toggles" role="group" aria-label="Match toggles">
+            <button type="button" className={'pause-tile snd' + (sound ? ' on' : '')} aria-label={sound ? 'Mute sound effects' : 'Unmute sound effects'} aria-pressed={sound} onClick={onSound}>
+              {sound ? <VolumeOnIcon /> : <VolumeOffIcon />}
+              <span>SFX</span>
+              <b>{sound ? 'ON' : 'OFF'}</b>
             </button>
-            <button type="button" className={'foot-btn auto' + (autoPass ? ' on' : '')} aria-pressed={autoPass} title="Auto-Pass when no legal moves remain" onClick={onAuto}>
-              <BoltIcon /><span>{autoPass ? 'Auto: On' : 'Auto: Off'}</span>
+            <button type="button" className={'pause-tile auto' + (autoPass ? ' on' : '')} aria-pressed={autoPass} title="Auto-Pass when no legal moves remain" onClick={onAuto}>
+              <BoltIcon />
+              <span>Auto</span>
+              <b>{autoPass ? 'ON' : 'OFF'}</b>
             </button>
-            <button type="button" className="foot-btn" onClick={onJournal}><ScrollIcon /><span>Journal</span></button>
-            <button type="button" className="foot-btn" onClick={onHome}><HomeIcon /><span>Home</span></button>
           </div>
-          <label className="toggle"><input type="checkbox" checked={reduced} onChange={(e) => onReduced(e.target.checked)} /> Reduced motion</label>
-          <button type="button" className="btn ghost pause-new" onClick={() => setSetupOpen(true)}>New Match</button>
+          <div className="pause-rows">
+            <button type="button" className="pause-row" onClick={onJournal}><ScrollIcon /><span>Journal</span><ChevronRightIcon /></button>
+            <button type="button" className="pause-row" onClick={onSettings}><SettingsIcon /><span>Settings</span><ChevronRightIcon /></button>
+            <button type="button" className="pause-row" onClick={() => setSetupOpen(true)}><BoltIcon /><span>New Match</span><ChevronRightIcon /></button>
+          </div>
+          <i className="pause-div" aria-hidden="true" />
+          <button type="button" className="pause-row pause-home" onClick={onHome}><HomeIcon /><span>Return to Home</span><ChevronRightIcon /></button>
         </>
       )}
     </div>

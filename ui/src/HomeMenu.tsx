@@ -1,14 +1,15 @@
 import { tutorialDone, markTutorialDone } from './TutorialOverlay';
 import { ArtImg, getProtectedArt } from './components/ProtectedArtCanvas';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { CARDS, DECK_CARDS, LEADERS, getCardForRuleset, requireCard, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET, type CardData, type Ruleset } from '../../data/cards';
-import { FORMATS, type AiDifficulty } from '../../engine';
+import { CARDS, getCardForRuleset, requireCard, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET, type CardData, type Ruleset } from '../../data/cards';
+import { type AiDifficulty } from '../../engine';
 import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
-import { allDecks, isCustomKey, newDeckKey, validateDeck, deckCount, type CustomDeck } from './lib/decks';
+import { allDecks, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { chaseTier, chaseFoil } from './RarityDemo';
 import { NarutoHoloCard } from './components/NarutoHoloCard';
-import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, RefreshIcon, XLogoIcon, GitHubIcon, PlusIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon } from './components/Icons';
+import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, RefreshIcon, XLogoIcon, GitHubIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon, SearchIcon } from './components/Icons';
+import { DeckBuilder } from './components/DeckBuilder';
 import { AuthSheet } from './components/AuthSheet';
 import { EventRewardModal, eventLaunchKey, eventUnlockKey } from './components/EventRewardModal';
 import { conditionSummary, evaluateEventProgress, getLiveEvents, getLockedEventRewards, loadLiveEvents, rewardKey, subscribeEvents, type GameEvent, type LockedReward } from './lib/events';
@@ -229,15 +230,14 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   };
   const [inspect, setInspect] = useState<{ card: CardData; art: string } | null>(null);
   const [coverFor, setCoverFor] = useState<string | null>(null);
-  const [editing, setEditing] = useState<CustomDeck | null>(null);
-  inviteGate.current = inviteGate.current && !coverFor && !inspect && !editing;
+  inviteGate.current = inviteGate.current && !coverFor && !inspect;
   const DECKS = allDecks(customDecks);
   const PLAYABLE = allDecks(customDecks.filter((d) => validateDeck(d).ok));
   const deck = DECKS.find((d) => d.key === setup.you) ?? DECKS[0];
   const leader = requireCard(deck.leaderId);
 
   return (
-    <div className="app"><main className={'frame home' + (view === 'main' ? ' lobby' : '') + ' lc-' + (leader.color ?? 'red')}>
+    <div className="app"><main className={'frame home' + (view === 'main' ? ' lobby' : '') + (view === 'decks' ? ' db-stage' : '') + (view === 'gallery' ? ' gal-stage' : '') + ' lc-' + (leader.color ?? 'red')}>
       {view === 'main' ? <>
         <svg className="hm-seal" viewBox="0 0 200 200" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true">
           <circle cx="100" cy="100" r="96" /><circle cx="100" cy="100" r="86" strokeDasharray="3 5" /><circle cx="100" cy="100" r="62" />
@@ -335,20 +335,15 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <p className="hm-legal">Unofficial fan-made simulator. Not affiliated with Bandai, Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All rights belong to their respective owners.</p>
         </footer>
         </div>
-      </> : <>
-        <header className="hm-head sub">
-          <button type="button" className="hm-back" onClick={() => (view === 'decks' && editing ? setEditing(null) : setView('main'))}><ChevronLeftIcon />{view === 'decks' && editing ? 'Decks' : 'Home'}</button>
-          <h1>{view === 'decks' && editing ? 'Deck Editor' : { decks: 'Deck Builder', gallery: 'Card Gallery' }[view]}</h1>
-        </header>
-        <div className="hm-scroll">
-          {view === 'decks' && (editing
-            ? <DeckEditor deck={editing} onCancel={() => setEditing(null)} onSave={(d) => { onCustomDecks(customDecks.some((x) => x.key === d.key) ? customDecks.map((x) => (x.key === d.key ? d : x)) : [...customDecks, d]); setEditing(null); }} />
-            : <DeckBuilder decks={DECKS} cosmetics={cosmetics} onEditCover={setCoverFor} onEdit={setEditing}
-                onDuplicate={(d) => setEditing({ ...d, key: newDeckKey(), name: d.name + ' Copy', counts: { ...d.counts }, chakraIds: [...d.chakraIds] })} onNew={() => setEditing({ key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001', summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {} })}
-                onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }} />)}
-          {view === 'gallery' && <Gallery authUser={authUser} liveEvents={liveEvents} isAdmin={authUser?.role === 'admin'} onInspect={(card, art) => setInspect({ card, art })} />}
-        </div>
-      </>}
+      </> : view === 'decks' ? (
+        <DeckBuilder decks={DECKS} cosmetics={cosmetics} authUser={authUser} liveEvents={liveEvents} onCosmetics={onCosmetics} onEditCover={setCoverFor}
+          onSave={(d) => onCustomDecks(customDecks.some((x) => x.key === d.key) ? customDecks.map((x) => (x.key === d.key ? d : x)) : [...customDecks, d])}
+          onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }}
+          onInspect={(card, art) => setInspect({ card, art })}
+          onHome={() => setView('main')} />
+      ) : (
+        <Gallery authUser={authUser} liveEvents={liveEvents} isAdmin={authUser?.role === 'admin'} cosmetics={cosmetics} onHome={() => setView('main')} />
+      )}
 
       {modal === 'prebattle' && (
         <PreBattleSheet mode={battleMode} format={battleFormat} ruleset={battleRuleset}
@@ -495,7 +490,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   );
 }
 
-function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOpenAuth, onOpenAdmin, onOpenNews, onOpenPwa, onOpenBug, onOpenSupport, onClose }: { authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; hasNews: boolean; donationUrl: string; onOpenAuth: () => void; onOpenAdmin: () => void; onOpenNews: () => void; onOpenPwa: () => void; onOpenBug: () => void; onOpenSupport: () => void; onClose: () => void }) {
+export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOpenAuth, onOpenAdmin, onOpenNews, onOpenPwa, onOpenBug, onOpenSupport, onClose, reduced, onReduced }: { authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; hasNews: boolean; donationUrl: string; onOpenAuth: () => void; onOpenAdmin: () => void; onOpenNews: () => void; onOpenPwa: () => void; onOpenBug: () => void; onOpenSupport: () => void; onClose: () => void; reduced?: boolean; onReduced?: (v: boolean) => void }) {
   const [, bump] = useState(0);
   const refresh = () => bump((n) => n + 1);
   const [name, setName] = useState(loadPlayerName);
@@ -539,6 +534,7 @@ function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOpenAuth,
 
           <section className="set-sec"><h4>Visuals</h4><div className="set-group">
             <Switch label="Foil & Glow Effects" hint="Animated foil shimmer and glow pulses" on={fx} onChange={(v) => { setFx(v); refresh(); }} />
+            {onReduced && <Switch label="Reduced Motion" hint="Tone down duel shakes, rings, and UI motion" on={Boolean(reduced)} onChange={onReduced} />}
           </div></section>
 
           <section className="set-sec"><h4>Online Profile</h4><div className="set-group">
@@ -765,103 +761,6 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, o
 }
 
 const SUMMON_COVERS = ['S-001', ...CARDS.filter((c) => c.type === 'summon' && c.id !== 'S-001').map((c) => c.id), ...SUMMON_ALTS];
-function DeckBuilder({ decks, cosmetics, onEditCover, onEdit, onDuplicate, onDelete, onNew }:
-  { decks: StarterDeck[]; cosmetics: Cosmetics; onEditCover: (k: string) => void; onEdit: (d: CustomDeck) => void; onDuplicate: (d: StarterDeck) => void; onDelete: (k: string) => void; onNew: () => void }) {
-  const [open, setOpen] = useState<string | null>(decks[0]?.key ?? null);
-  return (
-    <>
-      <button type="button" className="btn db-new" onClick={onNew}><PlusIcon />New Deck</button>
-      {decks.map((d) => {
-        const total = deckCount(d);
-        const custom = isCustomKey(d.key);
-        const v = custom ? validateDeck(d) : { ok: true, errors: [] };
-        return (
-          <section key={d.key} className="hm-deck">
-            <div className="hm-deck-row">
-              <button type="button" className={'deck ' + (open === d.key ? 'on' : '')} aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
-                <ArtImg src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" /><span>{d.name}<small>{fmt(d.format)} · Leader: {getCardDisplayName(requireCard(d.leaderId))}{custom ? (v.ok ? ' · Custom' : ' · Draft (illegal)') : ''}</small></span><i className={open === d.key ? 'open' : ''}><ChevronRightIcon /></i>
-              </button>
-              <button type="button" className="hm-pencil" aria-label={'Customize deck ' + d.name} onClick={() => onEditCover(d.key)}><PencilIcon /></button>
-            </div>
-            {open === d.key && (
-              <div className="db-acts">
-                <button type="button" className="hm-edit-cover" onClick={() => onEditCover(d.key)}><PencilIcon /> Customize Deck</button>
-                <button type="button" className="hm-edit-cover" onClick={() => onDuplicate(d)}>Duplicate</button>
-                {custom && <button type="button" className="hm-edit-cover" onClick={() => onEdit(d as CustomDeck)}>Edit</button>}
-                {custom && <button type="button" className="hm-edit-cover danger" onClick={() => { if (confirm('Delete ' + d.name + '?')) onDelete(d.key); }}>Delete</button>}
-              </div>
-            )}
-            {open === d.key && custom && !v.ok && <p className="hm-note">Not legal for Solo Duel: {v.errors.join('; ')}</p>}
-            {open === d.key && (
-              <ul className="hm-list">
-                <li className="lead"><ArtImg src={artOf(d.leaderId)} alt="" /><span>{getCardDisplayName(requireCard(d.leaderId))} <small>Leader</small></span><b>×1</b></li>
-                {Object.entries(d.counts).map(([id, n]) => {
-                  const c = requireCard(id);
-                  return <li key={id}><ArtImg src={artOf(id)} alt="" /><span>{getCardDisplayName(c)} <small>{idPrefix(id)}{c.type.replace('_', ' ')}</small></span><b>×{n}</b></li>;
-                })}
-                <li className="tot"><span>Main deck</span><b>{total} cards</b></li>
-              </ul>
-            )}
-          </section>
-        );
-      })}
-    </>
-  );
-}
-
-function DeckEditor({ deck, onSave, onCancel }: { deck: CustomDeck; onSave: (d: CustomDeck) => void; onCancel: () => void }) {
-  const [d, setD] = useState(deck);
-  const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
-  const v = validateDeck(d);
-  const total = deckCount(d), size = FORMATS[d.format].deckSize, max = FORMATS[d.format].maxCopies;
-  const leader = requireCard(d.leaderId);
-  const setCount = (id: string, delta: number) => {
-    const n = Math.max(0, Math.min(max, (d.counts[id] ?? 0) + delta));
-    const counts = { ...d.counts };
-    if (n) counts[id] = n; else delete counts[id];
-    setD({ ...d, counts });
-  };
-  // Cards the engine allows with this Leader: Characters/EX (incl. SAMPLE reveals) of the Leader's color or colorless.
-  const pool = DECK_CARDS.filter((c) => (c.color === null || c.color === leader.color) && (color === 'all' || c.color === color));
-  const inDeck = Object.keys(d.counts).filter((id) => !pool.some((c) => c.id === id)); // off-color leftovers after a Leader swap
-  return (
-    <div className="db-editor">
-      <label className="db-label" htmlFor="db-name">Deck name</label>
-      <input id="db-name" className="db-name" value={d.name} maxLength={32} onChange={(e) => setD({ ...d, name: e.target.value })} />
-      <div className="hm-chips">
-        {(['standard', 'classic'] as const).map((f) => <button type="button" key={f} className={'hm-chip ' + (d.format === f ? 'on' : '')} onClick={() => setD({ ...d, format: f, counts: Object.fromEntries(Object.entries(d.counts).map(([id, n]) => [id, Math.min(n, FORMATS[f].maxCopies)])) })}>{fmt(f)}</button>)}
-      </div>
-      <div className="db-leaders" role="radiogroup" aria-label="Leader">
-        {LEADERS.map((l) => (
-          <button type="button" role="radio" aria-checked={d.leaderId === l.id} key={l.id} className={'db-leader ' + (d.leaderId === l.id ? 'on' : '')} onClick={() => setD({ ...d, leaderId: l.id })}>
-            <span className="db-leader-art"><ArtImg src={artOf(l.id)} alt="" /></span><span>{getCardDisplayName(l)}<small>{l.color} Leader</small></span>
-          </button>
-        ))}
-      </div>
-      <div className={'db-pill ' + (v.ok ? 'ok' : 'bad')} role="status">{total}/{size} · {v.ok ? 'Legal' : 'Not legal'} <small>max {max} copies</small></div>
-      {!v.ok && <p className="hm-note">{v.errors.join(' · ')}</p>}
-      {inDeck.length > 0 && <p className="hm-note">Off-color cards in deck: {inDeck.map((id) => getCardDisplayName(requireCard(id)) + ' ×' + d.counts[id]).join(', ')}. Remove them below or switch Leader.</p>}
-      <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
-      <ul className="hm-list db-pool">
-        {[...inDeck.map(requireCard), ...pool].map((c) => {
-          const n = d.counts[c.id] ?? 0;
-          return (
-            <li key={c.id} className={n ? 'has' : ''}>
-              <ArtImg src={artOf(c.id)} alt="" loading="lazy" /><span>{getCardDisplayName(c)} <small>{idPrefix(c.id)}{c.type.replace('_', ' ')}</small></span>
-              <span className="db-step">
-                <button type="button" aria-label={'Remove ' + getCardDisplayName(c)} disabled={!n} onClick={() => setCount(c.id, -1)}>−</button>
-                <b>{n}</b>
-                <button type="button" aria-label={'Add ' + getCardDisplayName(c)} disabled={n >= max} onClick={() => setCount(c.id, 1)}>+</button>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" className="btn" onClick={() => onSave({ ...d, name: d.name.trim() || 'Custom Deck' })}>Save Deck{v.ok ? '' : ' (Draft)'}</button>
-      <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
-    </div>
-  );
-}
 
 const TABS = [['cover', 'Cover'], ['summon', 'Summon'], ['chakra', 'Chakra'], ['sleeve', 'Sleeves'], ['playmat', 'Playmat'], ['skins', 'Skins']] as const;
 /** Per-deck cosmetics sheet: cover, Summon card art, Chakra card art, sleeves, playmat, rarity skins. Visual only. */
@@ -1054,8 +953,16 @@ const GALLERY: GalleryEntry[] = (() => {
 /** Full-art Extra Summon illustrations (not in cards.json) shown under Summon Cards, presented as the base Summon card. */
 const SUMMON_ALT_GALLERY: GalleryEntry[] = SUMMON_ALTS.map((id) => {
   const card = { ...requireCard('S-001'), id, name: { en: assetDisplayName(id), fr: null, ja: null } };
-  return { key: id, card, base: card, art: id };
+  return { key: id, card, base: requireCard('S-001'), art: id };
 });
+type GalleryArt = { id: string; label: string; locked: boolean; badge?: string };
+const artLabel = (art: string, baseId: string) => {
+  if (art === baseId) return 'Default';
+  if (isGoldHoloId(art)) return 'Gold Holo';
+  if (CUSTOM_ALT_LEADER_SKINS.has(art)) return 'Custom';
+  if (chaseTier(art) === 'manga') return 'Manga Alt Art';
+  return getAltArt(art)?.label ?? (SUMMON_ALTS.includes(art) ? assetDisplayName(art) : 'Alt Art');
+};
 const UNRELEASED_GALLERY: GalleryEntry[] = UNRELEASED_CARDS.map((c) => ({ key: c.id, card: c, base: c, art: c.id }));
 const GALLERY_SECTIONS: readonly (readonly [string, string])[] = [
   ['leader', 'Leaders'],
@@ -1065,7 +972,7 @@ const GALLERY_SECTIONS: readonly (readonly [string, string])[] = [
   ['chakra', 'Chakra'],
   ['summon', 'Summon Cards'],
 ];
-function Gallery({ authUser, liveEvents, isAdmin, onInspect }: { authUser: AuthUser | null; liveEvents: GameEvent[]; isAdmin: boolean; onInspect: (c: CardData, art: string) => void }) {
+function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUser: AuthUser | null; liveEvents: GameEvent[]; isAdmin: boolean; cosmetics: Cosmetics; onHome: () => void }) {
   const [refPreview, setRefPreview] = useState<string | null>(null);
   const [winPreview, setWinPreview] = useState<WinRewardId | null>(null);
   const [eventPreview, setEventPreview] = useState<GameEvent | null>(null);
@@ -1095,13 +1002,11 @@ function Gallery({ authUser, liveEvents, isAdmin, onInspect }: { authUser: AuthU
   const [color, setColor] = useState<'all' | 'red' | 'blue' | 'green'>('all');
   const [sort, setSort] = useState<'default' | 'name' | 'color' | 'power' | 'damage'>('default');
   const [query, setQuery] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [openSec, setOpenSec] = useState<Record<string, boolean>>({});
   const [galleryRuleset, setGalleryRuleset] = useState<Ruleset>('gencon26');
-  const toggleSec = (k: string) => setOpenSec((s) => ({ ...s, [k]: s[k] === false }));
+  const [inspect, setInspect] = useState<{ card: CardData; art: string; arts: GalleryArt[] } | null>(null);
   const activeType = !isAdmin && (type === 'unreleased' || type === 'custom') ? 'all' : type;
   const q = query.trim().toLowerCase();
-  const activeFilters = (activeType !== 'all' ? 1 : 0) + (color !== 'all' ? 1 : 0) + (sort !== 'default' ? 1 : 0) + (q ? 1 : 0);
+  const filtersOn = activeType !== 'all' || color !== 'all' || sort !== 'default' || Boolean(q);
   // Admin-published custom Chakra / Summon cards, presented as their base card type.
   const customGallery: GalleryEntry[] = customCards.map((cc) => {
     const card = { ...requireCard(cc.cardType === 'summon' ? 'S-001' : 'C-001'), id: cc.id, name: { en: cc.name, fr: null, ja: null } };
@@ -1119,9 +1024,9 @@ function Gallery({ authUser, liveEvents, isAdmin, onInspect }: { authUser: AuthU
   }) : GALLERY;
   const rawList = activeType === 'unreleased'
     ? UNRELEASED_CARDS.map((raw) => { const c = resolveUnreleasedCard(raw); return { key: c.id, card: c, base: c, art: c.id }; }).filter((e) => (color === 'all' || e.base.color === color) && matchesQuery(e))
-    : [...gallery, ...(activeType === 'summon' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || (!isDevOnlySkin(e.art) && (!CUSTOM_ALT_LEADER_SKINS.has(e.art) || (rewardsLive && WIN_REWARD_LEADER_SKINS.has(e.art))))) &&
+    : [...gallery, ...(activeType === 'summon' || activeType === 'all' ? SUMMON_ALT_GALLERY : []), ...customGallery].filter((e) => (isAdmin || (!isDevOnlySkin(e.art) && (!CUSTOM_ALT_LEADER_SKINS.has(e.art) || (rewardsLive && WIN_REWARD_LEADER_SKINS.has(e.art))))) &&
       (color === 'all' || e.base.color === color) &&
-      (activeType === 'all' || (activeType === 'custom' ? CUSTOM_ALT_LEADER_SKINS.has(e.art) : activeType === 'ex' ? e.base.type === 'ex_character' : e.base.type === activeType)) &&
+      (activeType === 'all' || (activeType === 'custom' ? CUSTOM_ALT_LEADER_SKINS.has(e.art) : activeType === 'ex' ? e.base.type === 'ex_character' : e.base.type === activeType || (activeType === 'summon' && e.base.type === 'summon'))) &&
       matchesQuery(e));
   const list = sort === 'default' ? rawList : [...rawList].sort((a, b) => {
     if (sort === 'name') return (getCardDisplayName(a.card) ?? '').localeCompare(getCardDisplayName(b.card) ?? '');
@@ -1130,92 +1035,94 @@ function Gallery({ authUser, liveEvents, isAdmin, onInspect }: { authUser: AuthU
     return (b.card.stats.damage ?? -1) - (a.card.stats.damage ?? -1);
   });
   const tabs: readonly (readonly [typeof type, string])[] = isAdmin ? [...TYPES, ['unreleased', 'Unreleased'] as const, ['custom', 'Custom'] as const] : TYPES;
-  const sections: { id: string; label: string; items: GalleryEntry[] }[] = activeType === 'all'
-    ? GALLERY_SECTIONS.map(([id, label]) => ({ id, label, items: list.filter(({ base }) => base.type === id) })).filter((s) => s.items.length > 0)
-    : list.length > 0
-      ? [{ id: activeType, label: tabs.find(([k]) => k === activeType)?.[1] ?? activeType, items: list }]
+  const grouped = (() => {
+    const order: string[] = [];
+    const byBase = new Map<string, GalleryEntry[]>();
+    for (const e of list) {
+      const id = e.base.id;
+      if (!byBase.has(id)) { byBase.set(id, []); order.push(id); }
+      byBase.get(id)!.push(e);
+    }
+    return order.map((id) => {
+      const variants = byBase.get(id)!;
+      const arts: GalleryArt[] = variants.map((v) => {
+        const lk = lockInfo(v.art);
+        return { id: v.art, label: artLabel(v.art, id), locked: Boolean(lk), badge: lk?.badge };
+      });
+      const unlocked = arts.filter((a) => !a.locked);
+      const equipped = cosmetics.cardSkins?.[id] ?? Object.values(cosmetics.byDeck ?? {}).map((d) => d.cardSkins?.[id]).find(Boolean);
+      const preferred = unlocked.find((a) => a.id === equipped)?.id ?? unlocked.find((a) => a.id === id)?.id ?? unlocked[0]?.id ?? variants[0].art;
+      const entry = variants.find((v) => v.art === preferred) ?? variants[0];
+      return { entry, arts, unlockedCount: unlocked.length };
+    });
+  })();
+  const sections: { id: string; label: string; items: typeof grouped }[] = activeType === 'all'
+    ? GALLERY_SECTIONS.map(([id, label]) => ({ id, label, items: grouped.filter(({ entry }) => entry.base.type === id) })).filter((s) => s.items.length > 0)
+    : grouped.length > 0
+      ? [{ id: activeType, label: tabs.find(([k]) => k === activeType)?.[1] ?? activeType, items: grouped }]
       : [];
-  const renderCard = ({ key, card, base, art }: GalleryEntry) => {
+  const openLock = (art: string) => {
+    const lk = lockInfo(art);
+    if (!lk) return;
+    if (lk.kind === 'win') setWinPreview(art as WinRewardId);
+    else if (lk.kind === 'event' && lk.event) setEventPreview(lk.event);
+    else setRefPreview(art);
+  };
+  const renderCard = ({ entry, arts, unlockedCount }: (typeof grouped)[number]) => {
+    const { card, base, art } = entry;
     const isJf = galleryRuleset === 'jumpfesta27' && art === base.id && JUMP_FESTA_27_SCAN_SET.has(base.id);
     const shownCard = galleryRuleset === 'jumpfesta27' ? (getCardForRuleset(base.id, 'jumpfesta27') ?? card) : card;
     const shownArt = isJf ? rulesetArtId(base.id, 'jumpfesta27') : art;
     const tier = art !== base.id ? chaseTier(art) : null;
-    const holo = tier;
-    const lk = lockInfo(shownArt);
-    const onTap = () => {
-      if (lk) {
-        if (lk.kind === 'win') setWinPreview(shownArt as WinRewardId);
-        else if (lk.kind === 'event' && lk.event) setEventPreview(lk.event);
-        else setRefPreview(shownArt);
-        return;
-      }
-      onInspect(shownCard, shownArt);
-    };
     return (
-      <button type="button" key={key} className={'card ' + (isFoil(shownCard) ? 'foil' : '') + (holo ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '') + (lk ? ' gal-locked' : '')} onClick={onTap} aria-label={(getCardDisplayName(shownCard) ?? key) + (isJf ? " Jump Festa '27" : tier ? ' ' + (tier === 'manga' ? 'Manga Alt Art' : 'Alt Art') : '') + (lk ? ' (Locked)' : '')}>
+      <button type="button" key={base.id} className={'card gal-tile' + (isFoil(shownCard) ? ' foil' : '') + (tier ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => setInspect({ card: shownCard, art: shownArt, arts })} aria-label={(getCardDisplayName(shownCard) ?? base.id) + (unlockedCount > 1 ? ', ' + unlockedCount + ' arts' : '')}>
         <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>
-        {lk && <i className="cs-lock">{lk.badge}</i>}
+        {unlockedCount > 1 && <i className="gal-arts">{unlockedCount} Arts</i>}
       </button>
     );
   };
   return (
-    <>
+    <div className="gal-shell">
+      <header className="gal-head">
+        <button type="button" className="gal-back" onClick={onHome}><ChevronLeftIcon /><span>Home</span></button>
+        <h1>Card Gallery</h1>
+        <b className="gal-count">{grouped.length}</b>
+      </header>
       <div className="rs-seg gal-ver-seg" role="tablist" aria-label="Card Gallery Version">
         <button type="button" role="tab" aria-selected={galleryRuleset === 'gencon26'} className={'rs-btn' + (galleryRuleset === 'gencon26' ? ' on' : '')} onClick={() => setGalleryRuleset('gencon26')}>GenCon '26</button>
         <button type="button" role="tab" aria-selected={galleryRuleset === 'jumpfesta27'} className={'rs-btn' + (galleryRuleset === 'jumpfesta27' ? ' on' : '')} onClick={() => setGalleryRuleset('jumpfesta27')}>Jump Festa '27</button>
       </div>
-      <div className="hm-sfs">
-        <button type="button" className={'hm-sfs-toggle' + (menuOpen ? ' open' : '')} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
-          <span className="hm-sfs-left"><i className="hme-chev">▸</i> Sort / Filter / Search</span>
-          <span className="hm-sfs-right">{activeFilters > 0 && <b className="hm-sfs-badge">{activeFilters}</b>}{list.length} cards</span>
-        </button>
-        {menuOpen && (
-          <div className="hm-sfs-panel">
-            <input className="hm-sfs-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search card name or ID…" />
-            <div className="hm-sfs-row">
-              <label className="hm-sfs-field">
-                <span>Filter Type</span>
-                <select className="hm-sfs-select" value={activeType} onChange={(e) => setType(e.target.value as typeof type)}>
-                  {tabs.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-                </select>
-              </label>
-              <label className="hm-sfs-field">
-                <span>Sort By</span>
-                <select className="hm-sfs-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-                  <option value="default">Default</option>
-                  <option value="name">Name (A–Z)</option>
-                  <option value="color">Color</option>
-                  <option value="power">Power (High–Low)</option>
-                  <option value="damage">Damage (High–Low)</option>
-                </select>
-              </label>
-            </div>
-            <div className="hm-sfs-foot">
-              <div className="hm-chips">{(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'hm-chip c-' + k + ' ' + (color === k ? 'on' : '')} onClick={() => setColor(k)}>{k}</button>)}</div>
-              {activeFilters > 0 && <button type="button" className="hm-sfs-reset" onClick={() => { setType('all'); setColor('all'); setSort('default'); setQuery(''); }}>Reset</button>}
-            </div>
-          </div>
-        )}
+      <label className="gal-search">
+        <SearchIcon />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cards" aria-label="Search cards" />
+      </label>
+      <div className="gal-chips" role="toolbar" aria-label="Gallery filters">
+        {tabs.map(([k, t]) => <button type="button" key={k} className={'gal-chip' + (activeType === k ? ' on' : '')} onClick={() => setType(k)}>{t}</button>)}
+        {(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'gal-chip c-' + k + (color === k ? ' on' : '')} onClick={() => setColor(k)}>{k}</button>)}
+        {([['default', 'Default'], ['name', 'Name'], ['color', 'Color'], ['power', 'Power'], ['damage', 'Damage']] as const).map(([k, t]) => (
+          <button type="button" key={k} className={'gal-chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{t}</button>
+        ))}
+        {filtersOn && <button type="button" className="gal-chip clear" onClick={() => { setType('all'); setColor('all'); setSort('default'); setQuery(''); }}>Clear</button>}
       </div>
-      <div className="hm-gallery-sections" key={galleryRuleset}>
-        {sections.map((sec) => {
-          const open = openSec[sec.id] !== false;
-          return (
-            <div key={sec.id} className="hme-sec">
-              <button type="button" className="hme-sec-head" aria-expanded={open} onClick={() => toggleSec(sec.id)}>
-                <span><i className="hme-chev">▸</i> {sec.label}</span>
-                <b>{sec.items.length}</b>
-              </button>
-              {open && <div className="hm-gallery">{sec.items.map(renderCard)}</div>}
-            </div>
-          );
-        })}
+      <div className="gal-scroll" key={galleryRuleset}>
+        {sections.map((sec) => (
+          <section key={sec.id} className="gal-sec">
+            <h2>{sec.label}<small>{sec.items.length}</small></h2>
+            <div className="hm-gallery">{sec.items.map(renderCard)}</div>
+          </section>
+        ))}
+        {grouped.length === 0 && <p className="hm-note">No cards match these filters.</p>}
       </div>
-      {list.length === 0 && <p className="hm-note">No cards match these filters.</p>}
+      {inspect && (
+        <CardInspector card={inspect.card} shown={inspect.art} arts={inspect.arts} isAdmin={isAdmin}
+          onArt={(art) => setInspect({ ...inspect, art })}
+          onLockedArt={openLock}
+          onClose={() => setInspect(null)} />
+      )}
       {refPreview && <ReferralPreviewModal authUser={authUser} cardId={refPreview} onClose={() => setRefPreview(null)} />}
       {winPreview && <WinRewardModal authUser={authUser} cardId={winPreview} onClose={() => setWinPreview(null)} />}
       {eventPreview && <EventRewardModal event={eventPreview} authUser={authUser} onClose={() => setEventPreview(null)} />}
-    </>
+    </div>
   );
 }
 
@@ -1325,7 +1232,7 @@ function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authU
   );
 }
 
-function CardInspector({ card: rawCard, shown, isAdmin, onClose }: { card: CardData; shown: string; isAdmin?: boolean; onClose: () => void }) {
+function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt, onClose }: { card: CardData; shown: string; isAdmin?: boolean; arts?: GalleryArt[]; onArt?: (art: string) => void; onLockedArt?: (art: string) => void; onClose: () => void }) {
   const [, bump] = useState(0);
   useEffect(() => subscribeSiteData(() => bump((n) => n + 1)), []);
   const canToggleRuleset = JUMP_FESTA_27_CHANGED_SET.has(rawCard.id) && (shown === rawCard.id || shown === rawCard.id + '-JF27');
@@ -1404,6 +1311,16 @@ function CardInspector({ card: rawCard, shown, isAdmin, onClose }: { card: CardD
         <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(displayArt)) ? 'foil' : '') + chaseFoil(displayArt) + ' el-' + (card.color ?? 'red')}>
           <NarutoHoloCard card={card} artId={displayArt} active><img src={summonArt(displayArt)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
         </div>
+        {arts && arts.length > 1 && (
+          <div className="gal-art-switch" role="listbox" aria-label="Artwork options">
+            {arts.map((opt) => (
+              <button type="button" role="option" aria-selected={shown === opt.id || displayArt === opt.id} key={opt.id} className={'gal-art-opt' + ((shown === opt.id || displayArt === opt.id) ? ' on' : '') + (opt.locked ? ' locked' : '')} onClick={() => { if (opt.locked) onLockedArt?.(opt.id); else onArt?.(opt.id); }}>
+                <ArtImg artId={opt.id} src={summonArt(opt.id)} alt="" />
+                <span>{opt.label}{opt.locked && opt.badge ? ' · ' + opt.badge : ''}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {editing ? (
           <div className="insp-body insp-edit">
             <div className="insp-head">
@@ -1700,6 +1617,7 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
             </button>
           ))}
         </div>
+        <div className="nh-feed">
         <div className="nh-list" key={tab}>
           {showEvents && winLive && (
             <button type="button" className="nh-card live" onClick={onOpenWin}>
@@ -1744,6 +1662,7 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
             </button>
           )}
           {empty && <p className="nh-empty">No news posts right now.</p>}
+        </div>
         </div>
         <button type="button" className="nh-close" onClick={onClose}>Close</button>
       </div>

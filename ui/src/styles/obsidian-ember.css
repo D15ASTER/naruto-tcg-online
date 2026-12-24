@@ -622,9 +622,10 @@ body {
   border: 1px solid rgba(200, 125, 59, 0.35);
 }
 .rs-seg {
-  border-radius: 999px;
+  padding: 4px;
+  border-radius: 9999px;
 }
-.rs-btn { color: var(--ink-2); font-family: var(--font-ui); background: transparent; }
+.rs-btn { color: var(--ink-2); font-family: var(--font-ui); background: transparent; border-radius: 9999px; }
 .rs-btn.on { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 
 /* Gallery cards stay crystal clear */
@@ -693,8 +694,10 @@ canvas.protected-art {
 }
 
 .nh-tabs {
-  border-radius: 999px;
+  padding: 4px;
+  border-radius: 9999px;
 }
+.nh-tab { border-radius: 9999px; }
 .hm-sheet .nh-tabs,
 .hm-sheet .rs-seg {
   background: rgba(10, 11, 15, 0.55);
