@@ -193,11 +193,22 @@ function Card({ id, className = '', onClick, style, back, backSrc, src, skin, ch
   );
 }
 
+const EQUIPPED_DECK_KEY = 'naruto_tcg_equipped_deck_v1';
+const loadEquippedDeck = (): string | null => { try { return localStorage.getItem(EQUIPPED_DECK_KEY); } catch { return null; } };
+const saveEquippedDeck = (key: string) => { try { localStorage.setItem(EQUIPPED_DECK_KEY, key); } catch { /* private mode */ } };
+
 export function App() {
   const [setup, setSetup] = useState<Setup>(() => {
-    const you = params.get('deck') ?? DECKS[0].key;
+    const initialPlayable = allDecks(loadCustomDecks().filter((d) => validateDeck(d).ok));
+    DECKS = initialPlayable;
+    const saved = loadEquippedDeck();
+    const paramDeck = params.get('deck');
+    const you = (paramDeck && initialPlayable.some((d) => d.key === paramDeck) ? paramDeck
+      : saved && initialPlayable.some((d) => d.key === saved) ? saved
+      : initialPlayable[0].key);
     return { you, ai: (params.get('ai') && sameFormat(you).some((d) => d.key === params.get('ai')) ? params.get('ai')! : sameFormat(you).find((d) => d.key !== you)!.key), seed: Number(params.get('seed') ?? randomSeed()) };
   });
+  useEffect(() => { if (!setup.tutorial) saveEquippedDeck(setup.you); }, [setup.you, setup.tutorial]);
   const [soloS, setSoloS] = useState(() => newGame(setup));
   const [mode, setMode] = useState<'solo' | 'pvp'>('solo');
   const [pvp, setPvp] = useState<PvpSession>(INITIAL_PVP_SESSION);
