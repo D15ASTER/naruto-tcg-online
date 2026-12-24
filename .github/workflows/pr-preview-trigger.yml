@@ -13,4 +13,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Notify preview deploy
-        run: echo "PR #${{ github.event.pull_request.number }} (${{ github.event.action }}) @ ${{ github.event.pull_request.head.sha }}"
+        run: |
+          echo "PR #${{ github.event.pull_request.number }} (${{ github.event.action }}) @ ${{ github.event.pull_request.head.sha }}"
