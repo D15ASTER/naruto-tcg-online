@@ -140,7 +140,7 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
             </button>
           </div>
         ) : (
-          <form className="auth-form" onSubmit={handleSubmit}>
+          <form key={mode} className="auth-form" onSubmit={handleSubmit}>
             {prompt && <p className="auth-prompt">{prompt}</p>}
             <div className="set-seg auth-tabs" role="tablist">
               <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setErr(null); }}>Sign In</button>
