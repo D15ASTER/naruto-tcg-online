@@ -240,7 +240,6 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
   };
 
   const openLeaders = () => {
-    if (!ensureDraft()) return;
     setPendingLeader(null);
     setPicker('leaders');
     setMenuOpen(false);
@@ -254,9 +253,17 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
   };
 
   const applyLeader = (leaderId: string, artId: string) => {
-    const d = draft ?? ensureDraft();
+    // Starter decks keep their Leader: an artwork-only pick saves straight to the starter's own deck cosmetics.
+    const artOnlyStarter = !draft && !!working && !isCustomKey(working.key) && leaderId === working.leaderId;
+    const d = artOnlyStarter ? (working as CustomDeck) : draft ?? ensureDraft();
     if (!d) return;
-    setDraft({ ...d, leaderId });
+    if (!artOnlyStarter) {
+      const next = { ...d, leaderId };
+      setDraft(next);
+      onSave(next); // persist the Leader right away, like the artwork
+      setBaseline(cloneDeck(next));
+      setSelectedKey(next.key);
+    }
     const skins = { ...(deckCosmetics(d.key, cosmetics).cardSkins ?? {}), [leaderId]: artId };
     onCosmetics(setDeckCosmetics(cosmetics, d.key, { cardSkins: skins }));
     setPicker(null);
