@@ -133,6 +133,7 @@ select, input[type='checkbox'], input[type='radio'] {
 
 .sheet,
 .hm-sheet,
+.pause-menu,
 .adm-manage,
 .ps-modal,
 .hme-tpl-modal,
@@ -227,10 +228,10 @@ select, input[type='checkbox'], input[type='radio'] {
 input[type='checkbox']:active { transform: scale(0.9); }
 
 /* Dock toggles */
-.app.duel .foot-btn svg { transition: transform var(--motion-fast) var(--ease-spring-subtle), opacity var(--motion-fast) ease; }
-.app.duel .foot-btn:active { transform: scale(0.94); opacity: 0.8; transition-duration: var(--motion-press); }
-.app.duel .foot-btn.snd.off svg { opacity: 0.7; }
-.app.duel .foot-btn.auto.on svg { transform: scale(1.08); }
+.pause-menu .foot-btn svg { transition: transform var(--motion-fast) var(--ease-spring-subtle), opacity var(--motion-fast) ease; }
+.pause-menu .foot-btn:active { transform: scale(0.94); opacity: 0.8; transition-duration: var(--motion-press); }
+.pause-menu .foot-btn.snd.off svg { opacity: 0.7; }
+.pause-menu .foot-btn.auto.on svg { transform: scale(1.08); }
 
 /* ===== Tabs / view switches: content fades in with a 6px rise ===== */
 .frame.home:not(.lobby) > .hm-head.sub,
@@ -337,11 +338,11 @@ input[type='checkbox']:active { transform: scale(0.9); }
   .adm-hub-card, .adm-menu-tile, .adm-btn, .adm-back, .adm-file-btn,
   .hme-btn-sm, .hme-zoom-pill, .hme-pick, .hme-swatch,
   .ps-top-btn, .ps-hist-btn, .ps-share-btn, .ps-mirror-btn, .ps-export-btn, .ps-swatch, .ps-bg-tile, .ps-card-opt,
-  .app.duel .in-hand, .app.duel .cta-bar .btn, .app.duel .foot-btn, .app.duel .foot-btn svg {
+  .app.duel .in-hand, .app.duel .cta-bar .btn, .pause-menu .foot-btn, .pause-menu .foot-btn svg {
     transition: none !important;
   }
   button:is(:hover, :active), .set-switch:active i, .toggle input:active, input[type='checkbox']:active,
-  .app.duel .foot-btn.auto.on svg {
+  .pause-menu .foot-btn.auto.on svg {
     transform: none !important;
     scale: none !important;
   }
@@ -363,7 +364,7 @@ input[type='checkbox']:active { transform: scale(0.9); }
   .hme-toast { animation: md-backdrop-in 120ms linear both !important; }
   .app.duel .cta-bar .btn:not(.ghost)::after { opacity: 0; }
   .scrim, .hm-scrim, .adm-manage-backdrop, .ps-modal-backdrop, .hme-tpl-overlay,
-  .sheet, .hm-sheet, .inspector, .hand-peek, .adm-manage, .ps-modal, .hme-tpl-modal, .tut-card {
+  .sheet, .hm-sheet, .pause-menu, .inspector, .hand-peek, .adm-manage, .ps-modal, .hme-tpl-modal, .tut-card {
     animation: md-backdrop-in 120ms linear both !important;
   }
 }
