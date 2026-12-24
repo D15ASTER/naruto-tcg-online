@@ -46,6 +46,14 @@
 .news-hub .nh-close {
   border-radius: 14px;
 }
+.nh-tabs {
+  padding: 4px;
+  border-radius: 9999px;
+}
+.nh-tab {
+  border-radius: 9999px;
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), color 180ms var(--ease-out);
+}
 
 /* Card Gallery workspace */
 .frame.home.gal-stage {
