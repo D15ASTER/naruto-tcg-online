@@ -1,5 +1,7 @@
-// Solo AI: greedy 1-ply search with chain/choice rollout and a material evaluation. Deterministic.
+// Solo AI: support-aware evaluation, budgeted beam-search turn planning, smart mulligan/counters,
+// and Leader playstyles with seeded near-tie variety. Deterministic (seeded roll only).
 import { requireCardForRuleset } from '../data/cards';
+import { effectsOf } from './effects';
 import { applyAction, characterHealth, deciderOf, faceUpChakra, getLegalActions, opponentOf } from './engine';
 import type { Action, GameState, PlayerId } from './types';
 
@@ -7,48 +9,182 @@ const WIN = 1e6;
 
 export type AiDifficulty = 'casual' | 'standard' | 'jonin';
 
+interface Style { aggression: number; control: number; counterHold: number; ex: number }
+const BALANCED: Style = { aggression: 1, control: 1, counterHold: 1, ex: 1 };
+/** Leader playstyles: Naruto/Red tempo pressure, Sasuke/Blue control + counter discipline, Gaara EX/summon timing. */
+const STYLES: Record<string, Style> = {
+  'N-001': { aggression: 1.15, control: 0.95, counterHold: 0.9, ex: 1 },
+  'N-012': { aggression: 0.9, control: 1.15, counterHold: 1.3, ex: 1 },
+  'ST03-001': { aggression: 1, control: 1.05, counterHold: 1, ex: 1.25 },
+};
+
+const isReactive = (timing: string | undefined) => timing === 'counter' || timing === 'response';
+
 export function evaluate(s: GameState, me: PlayerId): number {
   const op = opponentOf(me);
   if (s.winner === me) return WIN - s.turn;
   if (s.winner === op) return -WIN + s.turn;
+  const style = STYLES[s.players[me].leaderId] ?? BALANCED;
   const side = (p: PlayerId) => {
     const pl = s.players[p];
-    let v = pl.life * 4 + pl.hand.length * 1.2 + pl.supports.filter(Boolean).length * 2 + faceUpChakra(pl) * 0.9;
-    for (const c of pl.characters) {
-      if (!c) continue;
-      const card = requireCardForRuleset(c.cardId, s.ruleset);
-      const hp = Math.max(0, characterHealth(c, s.ruleset) - c.damage);
-      v += 2 + (card.stats.power ?? 0) * 0.6 + (card.stats.damage ?? 0) * 3 + hp * 0.4 - (c.rested ? 0.5 : 0);
+    const foe = s.players[opponentOf(p)];
+    const threatened = foe.characters.some(Boolean);
+    const chars = pl.characters.filter((c) => c !== null);
+    let v = pl.life * 4 + pl.hand.length * 1.2;
+    // Open Chakra is kept for reactions; worth more while the opponent has threats.
+    v += faceUpChakra(pl) * (threatened ? 1.25 : 0.9) * (p === me ? style.counterHold : 1);
+
+    // Supports: a set card is a stored option, not board presence. Duplicates have steep diminishing returns.
+    const seen = new Map<string, number>();
+    for (const x of pl.supports) {
+      if (!x) continue;
+      const n = seen.get(x.cardId) ?? 0;
+      seen.set(x.cardId, n + 1);
+      const timing = requireCardForRuleset(x.cardId, s.ruleset).support?.timingKind;
+      if (n === 0) v += x.revealed ? 0.2 : isReactive(timing) ? 0.9 : 0.5;
+      else v -= 1.6 * n;
     }
+    if (chars.length === 0 && pl.supports.some(Boolean) && pl.hand.some((h) => requireCardForRuleset(h.cardId, s.ruleset).type === 'character')) v -= 1.2;
+
+    // Reactive cards held in hand are kept for later when the opponent has threats.
+    const heldReactive = new Set<string>();
+    for (const h of pl.hand) {
+      const card = requireCardForRuleset(h.cardId, s.ruleset);
+      if (card.support && isReactive(card.support.timingKind) && !heldReactive.has(h.cardId)) {
+        heldReactive.add(h.cardId);
+        if (threatened) v += 0.5 * (p === me ? style.counterHold : 1);
+      }
+    }
+
+    for (const c of chars) {
+      const card = requireCardForRuleset(c!.cardId, s.ruleset);
+      const hp = Math.max(0, characterHealth(c!, s.ruleset) - c!.damage);
+      const mine = p === me;
+      v += 2 + (card.stats.power ?? 0) * 0.6 * (mine ? style.control : 1) + (card.stats.damage ?? 0) * 3 * (mine ? style.aggression : 1)
+        + hp * 0.4 * (mine ? style.control : 1) - (c!.rested ? 0.5 : 0);
+      if (mine && card.type === 'ex_character') v += 1.2 * (style.ex - 1) * 4;
+    }
+    if (p === me && style.aggression > 1 && !pl.leaderRested && threatened === false) v += 0.3;
     if (pl.deck.length < 6) v -= (6 - pl.deck.length) * 2; // avoid decking out
     return v;
   };
   return side(me) - side(op);
 }
 
+// ---------- simulation budget ----------
+interface Budget { left: number; difficulty: AiDifficulty }
+const newBudget = (difficulty: AiDifficulty, left: number): Budget => ({ left, difficulty });
+function sim(b: Budget, s: GameState, a: Action): GameState {
+  b.left -= 1;
+  return applyAction(s, a);
+}
+
 /** Advance through windows/choices with simple defaults so an action's consequences are visible. */
-function rollout(s: GameState, me: PlayerId, depth = 0): GameState {
+function rollout(s: GameState, me: PlayerId, b: Budget, depth = 0): GameState {
   let cur = s;
-  for (let i = 0; i < 40 && !cur.winner; i += 1) {
+  for (let i = 0; i < 40 && !cur.winner && b.left > 0; i += 1) {
     const who = deciderOf(cur);
     if (!who) break;
     if (cur.pendingChoice) {
       const opts = getLegalActions(cur, who);
       if (opts.length === 0) break;
-      const pick = depth === 0 ? bestBy(opts, (a) => sign(who, me) * evaluate(rollout(applyAction(cur, a), me, 1), me)) : opts[0];
-      cur = applyAction(cur, pick);
+      let pick = opts[0];
+      if (depth === 0 && opts.length > 1) {
+        let bv = -Infinity;
+        for (const a of opts) {
+          if (b.left <= 0) break;
+          const nx = sim(b, cur, a);
+          if (nx === cur) continue;
+          const v = sign(who, me) * evaluate(rollout(nx, me, b, 1), me);
+          if (v > bv) { bv = v; pick = a; }
+        }
+      }
+      const nx = sim(b, cur, pick);
+      if (nx === cur) break;
+      cur = nx;
       continue;
     }
-    if (cur.step === 'counter') { cur = applyAction(cur, { type: 'PASS', player: who }); continue; }
+    if (cur.step === 'counter') {
+      let pick: Action = { type: 'PASS', player: who };
+      // Jonin: the opponent is assumed to use a counter when it clearly helps them.
+      if (b.difficulty === 'jonin' && who !== me && depth === 0) {
+        const opts = getLegalActions(cur, who).filter((a) => a.type !== 'PASS').slice(0, 4);
+        if (opts.length) {
+          const passV = evaluate(passThrough(cur, b), me);
+          let bestV = passV - 1.0;
+          for (const a of opts) {
+            if (b.left <= 0) break;
+            const nx = sim(b, cur, a);
+            if (nx === cur) continue;
+            const v = evaluate(rollout(nx, me, b, 1), me);
+            if (v < bestV) { bestV = v; pick = a; }
+          }
+        }
+      }
+      const nx = sim(b, cur, pick);
+      if (nx === cur) break;
+      cur = nx;
+      continue;
+    }
     break;
   }
   return cur;
 }
+/** Resolve pending counter windows with passes only (cheap baseline). */
+function passThrough(s: GameState, b: Budget): GameState {
+  let cur = s;
+  for (let i = 0; i < 10 && cur.step === 'counter' && !cur.pendingChoice && cur.priority && !cur.winner && b.left > 0; i += 1) {
+    const nx = sim(b, cur, { type: 'PASS', player: cur.priority });
+    if (nx === cur) break;
+    cur = nx;
+  }
+  return cur;
+}
 const sign = (who: PlayerId, me: PlayerId) => (who === me ? 1 : -1);
-function bestBy<T>(xs: T[], f: (x: T) => number): T {
-  let best = xs[0], bv = -Infinity;
-  for (const x of xs) { const v = f(x); if (v > bv) { bv = v; best = x; } }
-  return best;
+
+interface Scored { a: Action; v: number; after: GameState }
+
+function scoreAction(s: GameState, a: Action, me: PlayerId, difficulty: AiDifficulty, b: Budget): Scored {
+  const after = rollout(sim(b, s, a), me, b);
+  let v = evaluate(after, me) + gaaraWaste(s, a, me);
+  if (difficulty === 'jonin') v += joninBonus(s, a, me, after);
+  return { a, v, after };
+}
+
+/** Our turn continues if, after the action settles, we still decide in a normal main-phase step. */
+const turnContinues = (after: GameState, me: PlayerId) =>
+  !after.winner && !after.pendingChoice && after.step !== 'counter' && after.activePlayer === me && deciderOf(after) === me;
+
+interface Plan { first: Scored; v: number }
+
+/** Budgeted beam search over our own turn; returns each root action with the best line value reachable from it. */
+function beamPlan(s: GameState, me: PlayerId, difficulty: AiDifficulty, legal: Action[], b: Budget): Plan[] {
+  const width = difficulty === 'jonin' ? 5 : 3;
+  const maxDepth = difficulty === 'jonin' ? 4 : 3;
+  const roots: Plan[] = [];
+  let beam: { state: GameState; root: Plan; depth: number }[] = [];
+  for (const a of legal) {
+    if (b.left <= 0) break;
+    const sc = scoreAction(s, a, me, difficulty, b);
+    const root = { first: sc, v: sc.v };
+    roots.push(root);
+    if (a.type !== 'END_TURN' && turnContinues(sc.after, me)) beam.push({ state: sc.after, root, depth: 1 });
+  }
+  for (let depth = 1; depth < maxDepth && beam.length && b.left > 0; depth += 1) {
+    const next: typeof beam = [];
+    beam.sort((x, y) => y.root.v - x.root.v);
+    for (const node of beam.slice(0, width)) {
+      for (const a of getLegalActions(node.state, me)) {
+        if (b.left <= 0) break;
+        if (a.type === 'END_TURN') continue;
+        const sc = scoreAction(node.state, a, me, difficulty, b);
+        if (sc.v > node.root.v) node.root.v = sc.v;
+        if (turnContinues(sc.after, me)) next.push({ state: sc.after, root: node.root, depth: depth + 1 });
+      }
+    }
+    beam = next;
+  }
+  return roots;
 }
 
 export function chooseAction(s: GameState, me: PlayerId, difficulty: AiDifficulty = 'standard'): Action {
@@ -63,24 +199,94 @@ export function chooseAction(s: GameState, me: PlayerId, difficulty: AiDifficult
     const idx = Math.floor(roll(s, me, 31 * s.rps.round) * legal.length) % legal.length;
     return legal[idx];
   }
-  if (s.awaitingMulligan === me) return legal.find((a) => a.type === 'MULLIGAN' && a.keep)!;
-  const score = difficulty === 'jonin'
-    ? (a: Action) => evaluate(rollout(applyAction(s, a), me), me) + joninBonus(s, a, me) + gaaraWaste(s, a, me)
-    : (a: Action) => evaluate(rollout(applyAction(s, a), me), me) + gaaraWaste(s, a, me);
+  if (s.awaitingMulligan === me) return legal.find((a) => a.type === 'MULLIGAN' && a.keep === !shouldMulligan(s, me))!;
+  const b = newBudget(difficulty, difficulty === 'jonin' ? 420 : difficulty === 'standard' ? 260 : 80);
+
+  if (s.pendingChoice) {
+    let best = legal[0], bv = -Infinity;
+    for (const a of legal) { const v = scoreAction(s, a, me, difficulty, b).v; if (v > bv) { bv = v; best = a; } }
+    return best;
+  }
+  if (s.step === 'counter') return counterChoice(s, me, difficulty, legal, b);
+
   if (difficulty === 'casual') {
     const pick = casualPick(s, me, legal);
     if (pick) return pick;
   }
-  if (s.pendingChoice) return bestBy(legal, score);
   const fallback = legal.find((a) => a.type === 'PASS' || a.type === 'END_TURN')!;
-  const base = fallback.type === 'PASS' ? score(fallback) : evaluate(s, me);
-  let best: Action = fallback, bv = base + 0.05; // only act when it clearly helps
+  let plans: Plan[];
+  if (difficulty === 'casual') {
+    plans = legal.filter((a) => a !== fallback).map((a) => { const sc = scoreAction(s, a, me, difficulty, b); return { first: sc, v: sc.v }; });
+  } else {
+    plans = beamPlan(s, me, difficulty, legal.filter((a) => a !== fallback), b);
+  }
+  // An action that wins right now beats any longer line that also wins later.
+  const instantWin = plans.filter((p) => p.first.after.winner === me).sort((x, y) => y.first.v - x.first.v)[0];
+  if (instantWin) return instantWin.first.a;
+  const base = evaluate(s, me);
+  let best: Plan | null = null;
+  for (const p of plans) if (p.v > base + 0.05 && (!best || p.v > best.v)) best = p;
+  if (!best) return fallback;
+  if (difficulty === 'casual') return best.first.a;
+  return nearTiePick(s, me, difficulty, plans, best, base);
+}
+
+/** Near-tie variety: among lines close to the best (and not giving up a win/big swing), pick by seeded weighted roll. */
+function nearTiePick(s: GameState, me: PlayerId, difficulty: AiDifficulty, plans: Plan[], best: Plan, base: number): Action {
+  if (best.first.after.winner === me || best.v - base >= 12) return best.first.a;
+  const margin = difficulty === 'jonin' ? 0.15 : 0.45;
+  // Only vary among lines that are also close on their immediate result, so variety never trades away real tempo.
+  const ties = plans.filter((p) => best.v - p.v <= margin && best.first.v - p.first.v <= margin && p.first.after.winner !== opponentOf(me));
+  if (ties.length <= 1) return best.first.a;
+  ties.sort((x, y) => y.v - x.v);
+  const weights = ties.map((p) => Math.exp(-(best.v - p.v) / (margin / 2)));
+  let r = roll(s, me, 53) * weights.reduce((x, y) => x + y, 0);
+  for (let i = 0; i < ties.length; i += 1) { r -= weights[i]; if (r <= 0) return ties[i].first.a; }
+  return best.first.a;
+}
+
+/** Counter windows: compare each counter with passing; save counters/Chakra against trivial pokes. */
+function counterChoice(s: GameState, me: PlayerId, difficulty: AiDifficulty, legal: Action[], b: Budget): Action {
+  const pass = legal.find((a) => a.type === 'PASS') ?? legal[0];
+  const passed = rollout(sim(b, s, pass), me, b);
+  if (passed.winner === me) return pass;
+  const passV = evaluate(passed, me);
+  const threat = incomingThreat(s, me, passed);
+  let best = pass, bv = passV + 0.05 + (threat.trivial ? 1.5 : 0);
   for (const a of legal) {
-    if (a === fallback) continue;
-    const v = score(a);
+    if (a === pass || b.left <= 0) continue;
+    const after = rollout(sim(b, s, a), me, b);
+    let v = evaluate(after, me);
+    if (passed.winner === opponentOf(me) && after.winner !== opponentOf(me)) v += 50; // stop lethal
     if (v > bv) { bv = v; best = a; }
   }
   return best;
+}
+
+/** How bad passing is: lethal, a Character K.O., or a trivial poke (<=1 damage to a safe Leader). */
+function incomingThreat(s: GameState, me: PlayerId, passed: GameState): { trivial: boolean } {
+  const pa = s.pendingAttack;
+  if (!pa || passed.winner) return { trivial: false };
+  const lostChar = s.players[me].characters.filter(Boolean).length > passed.players[me].characters.filter(Boolean).length;
+  if (lostChar) return { trivial: false };
+  if (pa.targetKind !== 'leader') return { trivial: false };
+  const lost = s.players[me].life - passed.players[me].life;
+  return { trivial: lost <= 1 && passed.players[me].life > 4 };
+}
+
+/** Mulligan bricked opening hands: no playable Character, or overloaded with duplicate/excess Supports. */
+function shouldMulligan(s: GameState, me: PlayerId): boolean {
+  const hand = s.players[me].hand;
+  if (hand.length === 0) return false;
+  const cards = hand.map((h) => requireCardForRuleset(h.cardId, s.ruleset));
+  const playable = cards.filter((c) => c.type === 'character' && !effectsOf(c.id, s.ruleset).cannotNormalSummon).length;
+  const supports = cards.filter((c) => c.support);
+  const distinct = new Set(supports.map((c) => c.id)).size;
+  const dupes = supports.length - distinct;
+  if (playable === 0) return true;
+  if (supports.length >= 4 && playable <= 2) return true;
+  if (dupes >= 2 && supports.length >= 3) return true;
+  return false;
 }
 
 /** Deterministic 0..1 hash of the decision point (state rng, turn, event counter, decider). */
@@ -111,9 +317,8 @@ function gaaraWaste(s: GameState, a: Action, me: PlayerId): number {
 }
 
 /** Jonin: reward lethal Leader hits, favorable K.O. trades, EX summons, and resting the Leader for Recovery only when Chakra is spent. */
-function joninBonus(s: GameState, a: Action, me: PlayerId): number {
+function joninBonus(s: GameState, a: Action, me: PlayerId, after: GameState): number {
   const op = opponentOf(me);
-  const after = rollout(applyAction(s, a), me);
   let b = 0;
   if (a.type === 'DECLARE_ATTACK') {
     if (after.winner === me) b += 1000;
