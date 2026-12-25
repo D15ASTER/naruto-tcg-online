@@ -1189,13 +1189,28 @@ export function App() {
               })() : (
                 <>
                   <h3>{requireCard(s.pendingChoice.source).name.en}: choose</h3>
-                  <div className="choices">
-                    {s.pendingChoice.options.map((o) => (
-                      <button type="button" key={o.key} className="choice" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: o.key })}>
-                        <ArtImg src={artOf(rulesetArtId(o.cardId, s.ruleset)) ?? artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppLabel(oppName)} {o.zone}</small></span>
-                      </button>
-                    ))}
-                  </div>
+                  {(() => {
+                    const opts = s.pendingChoice.options;
+                    const onBoard = (o: typeof opts[number]) => o.zone === 'character' || o.zone === 'leader';
+                    const mine = opts.filter((o) => onBoard(o) && o.owner === YOU);
+                    const theirs = opts.filter((o) => onBoard(o) && o.owner !== YOU);
+                    const grid = (list: typeof opts) => (
+                      <div className="choices">
+                        {list.map((o) => (
+                          <button type="button" key={o.key} className="choice" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: o.key })}>
+                            <ArtImg src={artOf(rulesetArtId(o.cardId, s.ruleset)) ?? artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppLabel(oppName)} {o.zone}</small></span>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                    if (!mine.length || !theirs.length || !opts.every(onBoard)) return grid(opts);
+                    return (
+                      <>
+                        <section className="choice-side mine"><h4>Your Board</h4>{grid(mine)}</section>
+                        <section className="choice-side theirs"><h4>{oppLabel(oppName)}&apos;s Board</h4>{grid(theirs)}</section>
+                      </>
+                    );
+                  })()}
                   {s.pendingChoice.cancellable && <button type="button" className="btn ghost" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: null })}>Skip</button>}
                 </>
               )}
