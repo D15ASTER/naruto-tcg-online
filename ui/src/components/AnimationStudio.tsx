@@ -498,14 +498,23 @@ export function AnimationStudio() {
       setStageDim(true);
       setDefeatHalf(half);
       if (!reduced) {
-        burnCtrlRef.current?.start(half, dur);
+        burnCtrlRef.current?.start(half, dur, getCard(resultLeader)?.color);
       }
-      finishAfter(dur, () => {
+      // Keep activeId so the Leader color picker stays up for re-previewing.
+      schedule(() => {
         burnCtrlRef.current?.stop();
         setDefeatHalf(null);
-      });
+        setStageDim(false);
+      }, dur);
     }
-  }, [mine, reduced, sel, measureInStage, schedule, stopAll]);
+  }, [mine, reduced, sel, measureInStage, schedule, stopAll, resultLeader]);
+
+  const burnLeaderRef = useRef(resultLeader);
+  useEffect(() => {
+    if (burnLeaderRef.current === resultLeader) return;
+    burnLeaderRef.current = resultLeader;
+    if (activeId === 'defeat_burn') trigger('defeat_burn');
+  }, [resultLeader, activeId, trigger]);
 
   const filteredEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -851,6 +860,8 @@ export function AnimationStudio() {
             <div
               key={'def-' + runSeq}
               className={'as-defeat-stamp-wrap as-defeat-stamp-wrap--' + defeatHalf}
+              data-leader-color={resultColor ?? undefined}
+              style={resultColor ? ({ '--db': 'var(--' + resultColor + ')' } as CSSProperties) : undefined}
             >
               <span className="as-defeat-stamp">DEFEAT</span>
             </div>
@@ -954,7 +965,7 @@ export function AnimationStudio() {
               Victory Screen
             </button>
           </div>
-          {activeId === 'result_screen' && (
+          {(activeId === 'result_screen' || activeId === 'defeat_burn') && (
             <div className="as-side-seg as-result-leaders" role="group" aria-label="Leader color">
               {RESULT_LEADERS.map((id) => (
                 <button key={id} type="button" className={resultLeader === id ? 'on' : ''} aria-pressed={resultLeader === id} onClick={() => setResultLeader(id)}>

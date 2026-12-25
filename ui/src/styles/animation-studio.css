@@ -1056,3 +1056,10 @@
 .as-result-scrim .sheet.result { width: 365px; max-width: none; max-height: none; pointer-events: none; }
 .as-result-leaders { margin-top: 7px; grid-template-columns: repeat(3, 1fr); }
 .as-result-leaders button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-transform: capitalize; }
+
+/* Defeat Burn stamp tinted to the picked Leader color (--db set inline). */
+.as-defeat-stamp-wrap[data-leader-color] .as-defeat-stamp {
+  color: color-mix(in srgb, var(--db) 40%, #fff);
+  text-shadow: 0 3px 0 color-mix(in srgb, var(--db) 40%, #000), 0 0 22px var(--db), 0 8px 24px rgba(0, 0, 0, 0.85);
+}
+.as-defeat-stamp-wrap[data-leader-color="red"] { --db: #c81e1e !important; }

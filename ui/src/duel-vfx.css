@@ -516,3 +516,10 @@
   border-color: color-mix(in srgb, var(--tb) 80%, #fff);
 }
 .dvfx-turn-banner[data-leader-color="red"] { --tb: #c81e1e !important; }
+
+/* Defeat Burn stamp tinted to the defeated Leader color (--db set inline). */
+.dvfx-defeat-stamp-wrap[data-leader-color] .dvfx-defeat-stamp {
+  color: color-mix(in srgb, var(--db) 40%, #fff);
+  text-shadow: 0 3px 0 color-mix(in srgb, var(--db) 40%, #000), 0 0 22px var(--db), 0 8px 24px rgba(0, 0, 0, 0.85);
+}
+.dvfx-defeat-stamp-wrap[data-leader-color="red"] { --db: #c81e1e !important; }

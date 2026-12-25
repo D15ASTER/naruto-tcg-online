@@ -140,6 +140,8 @@ export function DuelVfxOverlay({
   const lastSeqRef = useRef<number>(s.eventSeq);
   const artForRef = useRef(artFor);
   artForRef.current = artFor;
+  const leaderColorsRef = useRef(leaderColors);
+  leaderColorsRef.current = leaderColors;
 
   useEffect(() => {
     if (typeof matchMedia !== 'function') return;
@@ -240,7 +242,7 @@ export function DuelVfxOverlay({
           : baseDur;
 
       if (item.kind === 'defeat_burn' && !reduced) {
-        burnCtrlRef.current?.start(item.loserHalf, dur);
+        burnCtrlRef.current?.start(item.loserHalf, dur, leaderColorsRef.current?.[item.loser]);
       }
 
       overlayTimerRef.current = window.setTimeout(() => {
@@ -738,6 +740,8 @@ export function DuelVfxOverlay({
         <div
           key={'def-' + activeOverlay.key}
           className={'dvfx-defeat-stamp-wrap dvfx-defeat-stamp-wrap--' + activeOverlay.loserHalf}
+          data-leader-color={leaderColors?.[activeOverlay.loser] ?? undefined}
+          style={leaderColors?.[activeOverlay.loser] ? ({ '--db': 'var(--' + leaderColors[activeOverlay.loser] + ')' } as CSSProperties) : undefined}
         >
           <span className="dvfx-defeat-stamp">DEFEAT</span>
         </div>

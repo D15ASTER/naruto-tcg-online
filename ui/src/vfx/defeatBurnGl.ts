@@ -17,6 +17,8 @@ varying vec2 v_uv;
 uniform float u_time;
 uniform float u_progress;
 uniform float u_loserTop; // 1.0 = opponent (top half), 0.0 = player (bottom half)
+uniform vec3 u_color;    // defeated Leader color
+uniform float u_tint;    // 1.0 = tint flames to u_color, 0.0 = default ember
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -86,9 +88,10 @@ void main() {
   float crackNoise = abs(fbm(vec2(v_uv.x * 11.0, localY * 9.0)) - 0.5);
   float cracks = smoothstep(0.055, 0.008, crackNoise) * (0.45 + 0.55 * sin(u_time * 4.5 + n1 * 6.0));
 
-  vec3 charCol = vec3(0.04, 0.03, 0.035) + vec3(0.92, 0.36, 0.04) * cracks * 0.85;
-  vec3 emberCol = vec3(0.91, 0.42, 0.05);   // #e86a0c
-  vec3 hotCol = vec3(1.0, 0.86, 0.45);      // gold-white core
+  vec3 veinCol = mix(vec3(0.92, 0.36, 0.04), u_color, u_tint);
+  vec3 charCol = vec3(0.04, 0.03, 0.035) + veinCol * cracks * 0.85;
+  vec3 emberCol = mix(vec3(0.91, 0.42, 0.05), u_color, u_tint);   // #e86a0c or Leader color
+  vec3 hotCol = mix(vec3(1.0, 0.86, 0.45), mix(u_color, vec3(1.0), 0.55), u_tint); // core
 
   vec3 col = mix(charCol, emberCol, clamp(midFlame * 1.4, 0.0, 1.0));
   col = mix(col, hotCol, clamp(flameBand * 1.25, 0.0, 1.0));
@@ -98,6 +101,13 @@ void main() {
 }
 `;
 
+// Defeated Leader colors: Red uses deep crimson, never the pink-magenta --red frame.
+const BURN_COLORS: Record<string, [number, number, number]> = {
+  red: [200 / 255, 30 / 255, 30 / 255],
+  blue: [1 / 255, 206 / 255, 235 / 255],
+  green: [25 / 255, 155 / 255, 140 / 255],
+};
+
 export class DefeatBurnController {
   private canvas: HTMLCanvasElement;
   private gl: WebGLRenderingContext | null = null;
@@ -106,6 +116,8 @@ export class DefeatBurnController {
   private uTime: WebGLUniformLocation | null = null;
   private uProgress: WebGLUniformLocation | null = null;
   private uLoserTop: WebGLUniformLocation | null = null;
+  private uColor: WebGLUniformLocation | null = null;
+  private uTint: WebGLUniformLocation | null = null;
   private raf = 0;
   private cancelled = false;
 
@@ -157,6 +169,8 @@ export class DefeatBurnController {
       this.uTime = gl.getUniformLocation(prog, 'u_time');
       this.uProgress = gl.getUniformLocation(prog, 'u_progress');
       this.uLoserTop = gl.getUniformLocation(prog, 'u_loserTop');
+      this.uColor = gl.getUniformLocation(prog, 'u_color');
+      this.uTint = gl.getUniformLocation(prog, 'u_tint');
     } catch {
       this.gl = null;
     }
@@ -176,7 +190,7 @@ export class DefeatBurnController {
     return { w, h, dpr };
   }
 
-  public start(loserHalf: 'top' | 'bottom', durationMs: number, onDone?: () => void): void {
+  public start(loserHalf: 'top' | 'bottom', durationMs: number, color?: string | null, onDone?: () => void): void {
     this.stop();
     this.cancelled = false;
     const { w, h, dpr } = this.resize();
@@ -202,6 +216,9 @@ export class DefeatBurnController {
         gl.uniform1f(this.uTime, (now - start) / 1000);
         gl.uniform1f(this.uProgress, t);
         gl.uniform1f(this.uLoserTop, loserHalf === 'top' ? 1.0 : 0.0);
+        const rgb = BURN_COLORS[color ?? ''];
+        gl.uniform3f(this.uColor, ...(rgb ?? [0.91, 0.42, 0.05]));
+        gl.uniform1f(this.uTint, rgb ? 1.0 : 0.0);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
 
         if (t < 1) {
@@ -248,11 +265,13 @@ export class DefeatBurnController {
       }
 
       // Glowing ember flame band at the advancing front
+      const rgb = BURN_COLORS[color ?? ''];
+      const [cr, cg, cb] = rgb ? rgb.map((v) => Math.round(v * 255)) : [232, 106, 12];
       const bandGrad = ctx.createLinearGradient(0, frontY - 34, 0, frontY + 34);
-      bandGrad.addColorStop(0, 'rgba(232, 106, 12, 0)');
-      bandGrad.addColorStop(0.45, `rgba(232, 106, 12, ${(0.92 * fade).toFixed(3)})`);
-      bandGrad.addColorStop(0.55, `rgba(255, 224, 130, ${(0.95 * fade).toFixed(3)})`);
-      bandGrad.addColorStop(1, 'rgba(180, 40, 8, 0)');
+      bandGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+      bandGrad.addColorStop(0.45, `rgba(${cr}, ${cg}, ${cb}, ${(0.92 * fade).toFixed(3)})`);
+      bandGrad.addColorStop(0.55, rgb ? `rgba(${Math.round(cr + (255 - cr) * 0.55)}, ${Math.round(cg + (255 - cg) * 0.55)}, ${Math.round(cb + (255 - cb) * 0.55)}, ${(0.95 * fade).toFixed(3)})` : `rgba(255, 224, 130, ${(0.95 * fade).toFixed(3)})`);
+      bandGrad.addColorStop(1, rgb ? `rgba(${cr}, ${cg}, ${cb}, 0)` : 'rgba(180, 40, 8, 0)');
       ctx.fillStyle = bandGrad;
       ctx.fillRect(0, frontY - 34, w, 68);
 
