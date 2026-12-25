@@ -1,5 +1,5 @@
 // Animation Studio — Top-Level Admin Portal VFX Stage.
-// Implements all 9 board-native whole-card VFX effects (ZERO cropped cards, strict 5:7 intact).
+// Implements all 8 board-native whole-card VFX effects (ZERO cropped cards, strict 5:7 intact).
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ArtImg } from './ProtectedArtCanvas';
@@ -9,8 +9,6 @@ import {
   BOARD_VFX_BY_ID,
   BOARD_VFX_SPECS,
   clearFxCanvas,
-  exChakraTint,
-  runExChakraAuraCanvas,
   runSmokePuffCanvas,
   type BoardVfxId,
   type StageRect,
@@ -445,19 +443,6 @@ export function AnimationStudio() {
       return;
     }
 
-    if (id === 'ex_invocation') {
-      setStageDim(true);
-      if (fxCanvasRef.current && !reduced) {
-        cancelFxRef.current = runExChakraAuraCanvas(
-          fxCanvasRef.current,
-          exChakraTint(sel.color),
-          dur,
-        );
-      }
-      finishAfter(dur);
-      return;
-    }
-
     if (id === 'defeat_burn') {
       const half: 'top' | 'bottom' = mine ? 'top' : 'bottom';
       setStageDim(true);
@@ -704,7 +689,7 @@ export function AnimationStudio() {
             </div>
           )}
 
-          {/* z: 25 Canvas 2D Procedural Layer (Smoke, EX Wind) */}
+          {/* z: 25 Canvas 2D Procedural Layer (Smoke) */}
           <canvas ref={fxCanvasRef} className="as-fx-canvas" aria-hidden="true" />
 
           {/* z: 30 Bottom Full-Card Effect Stage */}
@@ -752,27 +737,6 @@ export function AnimationStudio() {
                     <img src={CARD_BACKS.character} alt="" draggable={false} />
                   </div>
                 </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeId === 'ex_invocation' && (
-            <div key={'ex-' + runSeq} className="as-overlay-40">
-              <div className="as-ex-scene">
-                <div className="as-ex-wrap">
-                  <div className="as-ex-card">
-                    <div className="as-ex-face as-ex-face--front">
-                      <ArtImg artId={sel.artId} src={cardSrc(sel.artId)} alt={sel.label} draggable={false} />
-                      {!reduced && <div className="as-ex-sheen" />}
-                    </div>
-                    {!reduced && (
-                      <div className="as-ex-face as-ex-face--back">
-                        <img src={CARD_BACKS.character} alt="" draggable={false} />
-                      </div>
-                    )}
-                  </div>
-                  <span className="as-ex-tag">EX INVOCATION</span>
                 </div>
               </div>
             </div>
@@ -862,7 +826,7 @@ export function AnimationStudio() {
 
         <div>
           <div className="as-group-hd">Climax / Finishers</div>
-          <div className="as-grid-2">
+          <div className="as-grid-1">
             {climaxGroup.map((s) => (
               <button
                 key={s.id}

@@ -390,7 +390,7 @@
   object-fit: contain;
 }
 
-/* ---- z: 25 Procedural Canvas 2D Layer (Smoke / EX Wind) ---- */
+/* ---- z: 25 Procedural Canvas 2D Layer (Smoke) ---- */
 .as-fx-canvas {
   position: absolute;
   inset: 0;
@@ -494,7 +494,7 @@
   overflow: hidden;
 }
 
-/* ---- z: 40 Center Overlays (Turn Banner, Deck Reveal, EX 3D, Defeat Burn) ---- */
+/* ---- z: 40 Center Overlays (Turn Banner, Deck Reveal, Defeat Burn) ---- */
 .as-overlay-40 {
   position: absolute;
   inset: 0;
@@ -628,116 +628,6 @@
   backface-visibility: hidden;
 }
 
-/* 10. EX 3D Invocation Showcase.
-   Opacity + exit glide live on .as-ex-scene (the perspective wrapper), never on the
-   preserve-3d .as-ex-card, so backface culling keeps the real card back visible mid-flip. */
-.as-ex-scene {
-  perspective: 1100px;
-  -webkit-perspective: 1100px;
-  animation: as-ex-scene 1850ms linear forwards;
-}
-
-@keyframes as-ex-scene {
-  0%, 16% { opacity: 0; transform: translate(0, 0); }
-  21% { opacity: 1; transform: translate(0, 0); }
-  30.3% { transform: translate(0, 0); }
-  31.2% { transform: translate(-3px, 2px); }
-  32.2% { transform: translate(3px, -2px); }
-  33.2% { transform: translate(-1px, 1px); }
-  34.2%, 82.2% { opacity: 1; transform: translate(0, 0); }
-  100% { opacity: 0; transform: translate(0, 26px); }
-}
-
-.as-ex-wrap {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.as-ex-card {
-  position: relative;
-  width: 132px;
-  aspect-ratio: 5 / 7;
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
-  animation: as-ex-3d 1850ms cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
-}
-
-.as-ex-face {
-  position: absolute;
-  inset: 0;
-  border-radius: 10px;
-  overflow: hidden;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  border: 2px solid rgba(255, 214, 150, 0.75);
-  background: #0c0e14;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78), 0 0 32px rgba(232, 106, 12, 0.55);
-}
-
-.as-ex-face--front { transform: rotateY(0deg) translateZ(0.5px); }
-.as-ex-face--back { transform: rotateY(180deg) translateZ(0.5px); }
-
-.as-ex-face img,
-.as-ex-face canvas.protected-art {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-}
-
-.as-ex-sheen {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 36%,
-    rgba(120, 220, 255, 0.22) 44%,
-    rgba(255, 255, 255, 0.82) 50%,
-    rgba(255, 196, 120, 0.26) 56%,
-    transparent 64%
-  );
-  mix-blend-mode: screen;
-  transform: translateX(-120%);
-  animation: as-sheen-sweep 700ms ease-in-out 800ms forwards;
-  pointer-events: none;
-}
-
-@keyframes as-ex-3d {
-  0%, 17.3% { transform: translateY(-14px) scale(0.55) rotateX(20deg) rotateY(180deg); }
-  30.3% { transform: translateY(0) scale(1.08) rotateX(2deg) rotateY(0deg); }
-  42.2% { transform: translateY(-2px) scale(1) rotateX(0deg) rotateY(0deg); }
-  56% { transform: translateY(-5px) scale(1.015) rotateZ(3deg); }
-  70% { transform: translateY(1px) scale(1) rotateZ(-3deg); }
-  82.2% { transform: translateY(-2px) scale(1.01) rotateZ(0deg); }
-  100% { transform: translateY(0) scale(0.97) rotateZ(0deg); }
-}
-
-@keyframes as-badge-pop {
-  from { opacity: 0; transform: translateY(6px) scale(0.9); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes as-sheen-sweep {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(120%); }
-}
-
-.as-ex-tag {
-  padding: 5px 14px;
-  border-radius: 99px;
-  font: 800 10.5px/1 var(--font-display);
-  letter-spacing: 0.16em;
-  color: #ffd9b0;
-  background: linear-gradient(180deg, rgba(22, 18, 16, 0.94), rgba(10, 11, 15, 0.96));
-  border: 1px solid rgba(240, 138, 50, 0.7);
-  box-shadow: inset 0 1px 0 rgba(255, 220, 180, 0.18), 0 0 16px rgba(232, 106, 12, 0.45), 0 6px 16px rgba(0, 0, 0, 0.6);
-  animation: as-badge-pop 280ms var(--ease-out) 720ms both;
-}
-
 /* 11. Defeat Burn WebGL Canvas + Stamp */
 .as-burn-canvas {
   position: absolute;
@@ -784,7 +674,6 @@
 .as-root--reduced .as-turn-label,
 .as-root--reduced .as-reveal-scene,
 .as-root--reduced .as-reveal-card,
-.as-root--reduced .as-ex-scene,
 .as-root--reduced .as-card--lunging,
 .as-root--reduced .as-defeat-stamp {
   animation: as-reduced-fade 360ms ease forwards;
@@ -793,20 +682,6 @@
 @keyframes as-reduced-fade {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-
-.as-root--reduced .as-ex-scene {
-  animation-name: as-ex-reduced;
-}
-
-.as-root--reduced .as-ex-card,
-.as-root--reduced .as-ex-tag {
-  animation: none;
-}
-
-@keyframes as-ex-reduced {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
 }
 
 /* ---- Control Sheet (Liquid Glass) ---- */
@@ -974,6 +849,13 @@
   gap: 7px;
 }
 
+/* Climax / Finishers: Defeat Burn is the sole trigger, so it spans the full row. */
+.as-grid-1 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+
 .as-btn {
   min-height: 42px;
   padding: 0 10px;
@@ -1117,7 +999,6 @@
   .as-reveal-card { width: 138px; }
   .as-discard-slot { width: 44px; }
   .as-discard-label { font-size: 10px; }
-  .as-ex-card { width: 164px; }
   .as-controls {
     border-radius: 0;
     border-top: 0;
