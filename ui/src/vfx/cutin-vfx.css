@@ -1,0 +1,678 @@
+/* ---- 7-Archetype Anime-TCG Cut-In VFX Engine (GPU-composited, zero text collisions) ---- */
+.vfx-stage-root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+  isolation: isolate;
+  --ci-mid: #e86a0c;
+  --ci-bright: #fb923c;
+  --ci-hot: #fff7ed;
+  --ci-dark: #7c2d12;
+  --ci-rgb: 232, 106, 12;
+}
+
+.vfx-canvas-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.vfx-dom-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.vfx-canvas-front {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.vfx-copy-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+/* Shared portrait image crop styling (compatible with CutInEditor crop variables) */
+.vfx-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--ci-x, 50%) var(--ci-y, 26%);
+  transform: scale(calc(1.16 * var(--ci-z, 1)));
+  will-change: transform, opacity;
+}
+
+/* ==========================================================================
+   1. SUMMON — Vertical Torii / Scroll Portrait Frame (anchored left/right)
+   ========================================================================== */
+.vfx-summon-frame {
+  position: absolute;
+  top: 8cqh;
+  left: 10cqw;
+  width: min(39cqw, 154px);
+  height: 58cqh;
+  background: #090a10;
+  border: 2px solid #f5b971;
+  box-shadow:
+    0 0 0 3px #090a10,
+    0 0 0 4.5px var(--ci-mid),
+    0 14px 32px rgba(0, 0, 0, 0.78);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  overflow: hidden;
+  animation: vfx-summon-in var(--cut-ms, 760ms) cubic-bezier(0.18, 0.94, 0.28, 1) both;
+}
+.vfx-summon-frame.theirs {
+  left: auto;
+  right: 10cqw;
+}
+.vfx-summon-frame::before,
+.vfx-summon-frame::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #fde6c4, var(--ci-bright), #fde6c4, transparent);
+  z-index: 3;
+}
+.vfx-summon-frame::before { top: 6px; }
+.vfx-summon-frame::after { bottom: 6px; }
+
+.vfx-summon-plate {
+  position: absolute;
+  top: calc(66cqh + 6px);
+  left: 10cqw;
+  min-width: min(39cqw, 154px);
+  max-width: 78cqw;
+  padding: 5px 11px 6px;
+  background: rgba(8, 9, 14, 0.94);
+  border: 1px solid rgba(245, 185, 113, 0.65);
+  border-left: 3px solid var(--ci-mid);
+  border-radius: 6px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.72);
+  animation: vfx-plate-up var(--cut-ms, 760ms) ease-out both;
+}
+.vfx-summon-plate.theirs {
+  left: auto;
+  right: 10cqw;
+  border-left: 1px solid rgba(245, 185, 113, 0.65);
+  border-right: 3px solid var(--ci-mid);
+  text-align: right;
+}
+
+@keyframes vfx-summon-in {
+  0% { opacity: 0; transform: translateY(22px) scale(0.84); }
+  18% { opacity: 1; transform: translateY(-3px) scale(1.03); }
+  28%, 76% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-16px) scale(0.95); }
+}
+
+/* ==========================================================================
+   2. ATTACK — Tight -11deg Diagonal Eye-Slit Blade Wedge
+   ========================================================================== */
+.vfx-attack-wedge {
+  position: absolute;
+  left: -10cqw;
+  top: 22cqh;
+  width: 120cqw;
+  height: 30cqh;
+  overflow: hidden;
+  background: linear-gradient(90deg, #07080d 0%, rgba(var(--ci-rgb), 0.35) 50%, #07080d 100%);
+  border-top: 2.5px solid #fff7ed;
+  border-bottom: 2.5px solid var(--ci-mid);
+  box-shadow: 0 0 0 3px #06070a, 0 10px 26px rgba(0, 0, 0, 0.78);
+  animation: vfx-attack-mine var(--cut-ms, 680ms) cubic-bezier(0.14, 0.96, 0.24, 1) both;
+}
+.vfx-attack-wedge.theirs {
+  animation-name: vfx-attack-theirs;
+}
+.vfx-attack-wedge .vfx-art {
+  object-position: var(--ci-x, 50%) var(--ci-y, 20%);
+  transform: scale(calc(1.38 * var(--ci-z, 1)));
+}
+
+.vfx-attack-plate {
+  position: absolute;
+  bottom: 36px;
+  left: 14px;
+  max-width: 78cqw;
+  padding: 5px 13px 6px;
+  background: rgba(7, 8, 13, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-left: 4px solid #e86a0c;
+  transform: skewX(-10deg);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.8);
+  animation: vfx-plate-in var(--cut-ms, 680ms) ease-out both;
+}
+.vfx-attack-plate > * {
+  transform: skewX(10deg);
+}
+.vfx-attack-plate.theirs {
+  left: auto;
+  right: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+  border-right: 4px solid #e86a0c;
+  text-align: right;
+}
+
+@keyframes vfx-attack-mine {
+  0% { opacity: 0; transform: rotate(-11deg) translateX(-115%) scaleY(0.25); }
+  14% { opacity: 1; transform: rotate(-11deg) translateX(2%) scaleY(1.06); }
+  20% { transform: rotate(-11deg) translate(-6px, 2px) scaleY(1); }
+  25% { transform: rotate(-11deg) translate(4px, -2px) scaleY(1); }
+  30%, 76% { opacity: 1; transform: rotate(-11deg) translateX(0) scaleY(1); }
+  100% { opacity: 0; transform: rotate(-11deg) translateX(118%) scaleY(0.5); }
+}
+@keyframes vfx-attack-theirs {
+  0% { opacity: 0; transform: rotate(11deg) translateX(115%) scaleY(0.25); }
+  14% { opacity: 1; transform: rotate(11deg) translateX(-2%) scaleY(1.06); }
+  20% { transform: rotate(11deg) translate(6px, 2px) scaleY(1); }
+  25% { transform: rotate(11deg) translate(-4px, -2px) scaleY(1); }
+  30%, 76% { opacity: 1; transform: rotate(11deg) translateX(0) scaleY(1); }
+  100% { opacity: 0; transform: rotate(11deg) translateX(-118%) scaleY(0.5); }
+}
+
+/* ==========================================================================
+   3. ABILITY — Centered-Offset Octagonal / Diamond-Beveled Chakra Emblem
+   ========================================================================== */
+.vfx-ability-wrap {
+  position: absolute;
+  left: 46%;
+  top: 41%;
+  width: min(44cqw, 162px);
+  height: min(56cqh, 162px);
+  transform: translate(-50%, -50%);
+  animation: vfx-ability-pop var(--cut-ms, 780ms) cubic-bezier(0.18, 0.92, 0.28, 1) both;
+}
+.vfx-ability-wrap.theirs {
+  left: 54%;
+}
+.vfx-ability-rim {
+  position: absolute;
+  inset: -4px;
+  background: linear-gradient(135deg, var(--ci-hot), var(--ci-mid) 50%, var(--ci-bright));
+  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+  filter: drop-shadow(0 0 14px rgba(var(--ci-rgb), 0.7));
+}
+.vfx-ability-oct {
+  position: absolute;
+  inset: 0;
+  background: #0a0c13;
+  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+  overflow: hidden;
+}
+
+.vfx-ability-plate {
+  position: absolute;
+  bottom: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 88cqw;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  background: rgba(8, 10, 16, 0.95);
+  border: 1px solid rgba(var(--ci-rgb), 0.65);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.78);
+  animation: vfx-plate-center var(--cut-ms, 780ms) ease-out both;
+}
+.vfx-ability-pill {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--ci-mid);
+  color: #fff;
+  font: 800 10px/1.2 var(--font-ui, Poppins, sans-serif);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@keyframes vfx-ability-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.45) rotate(-14deg); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.06) rotate(2deg); }
+  30%, 76% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.82) rotate(8deg); }
+}
+
+/* ==========================================================================
+   4. LEADER EFFECT — Cinemascope Letterbox + Centered Crest-Split Portrait
+   ========================================================================== */
+.vfx-leader-bars-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+}
+.vfx-leader-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #050508;
+}
+.vfx-leader-bar--top {
+  top: 0;
+  height: 12cqh;
+  border-bottom: 1.5px solid rgba(245, 185, 113, 0.55);
+  animation: vfx-bar-top var(--cut-ms, 860ms) cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.vfx-leader-bar--bot {
+  bottom: 0;
+  height: 30cqh;
+  border-top: 1.5px solid rgba(245, 185, 113, 0.55);
+  animation: vfx-bar-bot var(--cut-ms, 860ms) cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.vfx-leader-crest {
+  position: absolute;
+  left: 50%;
+  top: 12cqh;
+  width: min(44cqw, 182px);
+  height: 58cqh;
+  transform: translateX(-50%);
+  overflow: hidden;
+  background: #0a0b10;
+  border-left: 2px solid #fde68a;
+  border-right: 2px solid #fde68a;
+  box-shadow: 0 0 0 4px #060609, 0 0 24px rgba(245, 158, 11, 0.45);
+  animation: vfx-leader-crest-in var(--cut-ms, 860ms) cubic-bezier(0.18, 0.92, 0.26, 1) both;
+}
+.vfx-leader-crest::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.25) 0%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.45) 100%);
+  pointer-events: none;
+}
+
+.vfx-leader-plate {
+  position: absolute;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90cqw;
+  text-align: center;
+  padding: 2px 14px;
+  animation: vfx-plate-center var(--cut-ms, 860ms) ease-out both;
+}
+
+@keyframes vfx-bar-top {
+  0% { transform: translateY(-100%); }
+  14%, 80% { transform: translateY(0); }
+  100% { transform: translateY(-100%); }
+}
+@keyframes vfx-bar-bot {
+  0% { transform: translateY(100%); }
+  14%, 80% { transform: translateY(0); }
+  100% { transform: translateY(100%); }
+}
+@keyframes vfx-leader-crest-in {
+  0% { opacity: 0; transform: translateX(-50%) scaleX(0.18); }
+  18% { opacity: 1; transform: translateX(-50%) scaleX(1.05); }
+  26%, 78% { opacity: 1; transform: translateX(-50%) scaleX(1); }
+  100% { opacity: 0; transform: translateX(-50%) scaleX(0.6); }
+}
+
+/* ==========================================================================
+   5. EX SUMMON — 3-Shard Shattered Manga-Panel Triptych
+   ========================================================================== */
+.vfx-ex-triptych {
+  position: absolute;
+  left: 4cqw;
+  right: 4cqw;
+  top: 7cqh;
+  height: 62cqh;
+  animation: vfx-ex-rumble var(--cut-ms, 960ms) linear both;
+}
+.vfx-ex-shard {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #08090e;
+  will-change: transform, opacity;
+}
+.vfx-ex-shard--1 {
+  clip-path: polygon(0 4%, 38% 0, 29% 100%, 0 96%);
+  filter: drop-shadow(0 0 8px rgba(232, 106, 12, 0.55));
+  animation: vfx-shard-1 var(--cut-ms, 960ms) cubic-bezier(0.15, 0.95, 0.25, 1) both;
+}
+.vfx-ex-shard--2 {
+  clip-path: polygon(40% 0, 73% 0, 64% 100%, 31% 100%);
+  filter: drop-shadow(0 0 10px rgba(var(--ci-rgb), 0.7));
+  animation: vfx-shard-2 var(--cut-ms, 960ms) cubic-bezier(0.15, 0.95, 0.25, 1) both;
+}
+.vfx-ex-shard--3 {
+  clip-path: polygon(75% 0, 100% 4%, 100% 96%, 66% 100%);
+  filter: drop-shadow(0 0 8px rgba(232, 106, 12, 0.55));
+  animation: vfx-shard-3 var(--cut-ms, 960ms) cubic-bezier(0.15, 0.95, 0.25, 1) both;
+}
+.vfx-ex-shard--1 .vfx-art { object-position: 32% 24%; transform: scale(1.24); }
+.vfx-ex-shard--2 .vfx-art { object-position: var(--ci-x, 50%) var(--ci-y, 22%); transform: scale(calc(1.28 * var(--ci-z, 1))); }
+.vfx-ex-shard--3 .vfx-art { object-position: 68% 30%; transform: scale(1.24); }
+
+.vfx-ex-plate {
+  position: absolute;
+  bottom: 36px;
+  right: 12px;
+  max-width: 84cqw;
+  padding: 6px 14px 7px;
+  background: linear-gradient(135deg, rgba(10, 11, 16, 0.96), rgba(24, 18, 16, 0.96));
+  border: 1.5px solid #f59e0b;
+  border-right: 5px solid #e86a0c;
+  box-shadow: 0 0 0 2px #050608, 0 10px 26px rgba(0, 0, 0, 0.85);
+  text-align: right;
+  animation: vfx-plate-in var(--cut-ms, 960ms) ease-out both;
+}
+.vfx-ex-plate.theirs {
+  right: auto;
+  left: 12px;
+  border-right: 1.5px solid #f59e0b;
+  border-left: 5px solid #e86a0c;
+  text-align: left;
+}
+
+@keyframes vfx-shard-1 {
+  0% { opacity: 0; transform: translate(-48%, -28%) scale(1.06); }
+  16% { opacity: 1; transform: translate(0, 0) scale(1); }
+  78% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-34%, 14%) scale(0.95); }
+}
+@keyframes vfx-shard-2 {
+  0% { opacity: 0; transform: translate(0, 52%) scale(1.1); }
+  16% { opacity: 1; transform: translate(0, 0) scale(1); }
+  78% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(0, -34%) scale(0.95); }
+}
+@keyframes vfx-shard-3 {
+  0% { opacity: 0; transform: translate(48%, -28%) scale(1.06); }
+  16% { opacity: 1; transform: translate(0, 0) scale(1); }
+  78% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(34%, 14%) scale(0.95); }
+}
+@keyframes vfx-ex-rumble {
+  0%, 15% { transform: translate(0, 0); }
+  18% { transform: translate(-6px, 3px); }
+  21% { transform: translate(5px, -3px); }
+  24% { transform: translate(-3px, 2px); }
+  28%, 100% { transform: translate(0, 0); }
+}
+
+/* ==========================================================================
+   6. JUTSU / SUPPORT — Asymmetric Jagged Comic-Burst Speed-Panel
+   ========================================================================== */
+.vfx-jutsu-panel {
+  position: absolute;
+  top: 7cqh;
+  left: 4cqw;
+  width: 54cqw;
+  height: 64cqh;
+  overflow: hidden;
+  background: #08090e;
+  clip-path: polygon(0 4%, 86% 0, 100% 24%, 90% 52%, 98% 76%, 80% 100%, 0 94%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8);
+  animation: vfx-jutsu-mine var(--cut-ms, 900ms) cubic-bezier(0.16, 0.94, 0.25, 1) both;
+}
+.vfx-jutsu-panel.theirs {
+  left: auto;
+  right: 4cqw;
+  clip-path: polygon(14% 0, 100% 4%, 100% 94%, 20% 100%, 2% 76%, 10% 52%, 0 24%);
+  animation-name: vfx-jutsu-theirs;
+}
+.vfx-jutsu-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid rgba(var(--ci-rgb), 0.8);
+  background: linear-gradient(120deg, transparent 58%, rgba(var(--ci-rgb), 0.28) 100%);
+  pointer-events: none;
+}
+
+.vfx-jutsu-plate {
+  position: absolute;
+  bottom: 36px;
+  right: 12px;
+  max-width: 64cqw;
+  padding: 6px 13px 7px;
+  background: rgba(7, 9, 15, 0.96);
+  border: 1.5px solid var(--ci-bright);
+  border-bottom: 3px solid var(--ci-mid);
+  border-radius: 8px 2px 8px 2px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.84);
+  text-align: right;
+  animation: vfx-plate-in var(--cut-ms, 900ms) ease-out both;
+}
+.vfx-jutsu-plate.theirs {
+  right: auto;
+  left: 12px;
+  text-align: left;
+}
+
+@keyframes vfx-jutsu-mine {
+  0% { opacity: 0; transform: translateX(-80%) skewX(-8deg); }
+  16% { opacity: 1; transform: translateX(2%) skewX(0deg); }
+  24%, 78% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(-55%); }
+}
+@keyframes vfx-jutsu-theirs {
+  0% { opacity: 0; transform: translateX(80%) skewX(8deg); }
+  16% { opacity: 1; transform: translateX(-2%) skewX(0deg); }
+  24%, 78% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(55%); }
+}
+
+/* ==========================================================================
+   7. FINAL ATTACK — 5-Beat Sakuga Dimension-Cut Split Silhouette
+   ========================================================================== */
+.vfx-final-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(95% 85% at 50% 45%, rgba(18, 10, 8, 0.45), rgba(4, 4, 7, 0.88));
+  animation: vfx-scrim-fade var(--cut-ms, 1120ms) linear both;
+}
+.vfx-final-lock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34cqh;
+  height: 16cqh;
+  overflow: hidden;
+  border-top: 1.5px solid rgba(255, 240, 210, 0.85);
+  border-bottom: 1.5px solid rgba(255, 240, 210, 0.85);
+  animation: vfx-final-lock-beat var(--cut-ms, 1120ms) linear both;
+}
+.vfx-final-split {
+  position: absolute;
+  left: 6cqw;
+  right: 6cqw;
+  top: 5cqh;
+  height: 64cqh;
+  animation: vfx-final-rumble var(--cut-ms, 1120ms) linear both;
+}
+.vfx-final-half {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #07070b;
+  will-change: transform, opacity, filter;
+}
+.vfx-final-half--top {
+  clip-path: polygon(0 0, 100% 0, 100% 24%, 0 80%);
+  animation: vfx-final-top-mine var(--cut-ms, 1120ms) cubic-bezier(0.16, 0.94, 0.25, 1) both;
+}
+.vfx-final-half--bot {
+  clip-path: polygon(0 80%, 100% 24%, 100% 100%, 0 100%);
+  animation: vfx-final-bot-mine var(--cut-ms, 1120ms) cubic-bezier(0.16, 0.94, 0.25, 1) both;
+}
+.vfx-final-split.theirs .vfx-final-half--top {
+  clip-path: polygon(0 0, 100% 0, 100% 80%, 0 24%);
+  animation-name: vfx-final-top-theirs;
+}
+.vfx-final-split.theirs .vfx-final-half--bot {
+  clip-path: polygon(0 24%, 100% 80%, 100% 100%, 0 100%);
+  animation-name: vfx-final-bot-theirs;
+}
+
+.vfx-final-plate {
+  position: absolute;
+  bottom: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(88cqw, 330px);
+  padding: 7px 14px 8px;
+  background: rgba(6, 6, 10, 0.96);
+  border: 1.5px solid rgba(255, 224, 178, 0.72);
+  border-top: 3px solid #e86a0c;
+  box-shadow: 0 0 0 2px #050508, 0 12px 30px rgba(0, 0, 0, 0.88);
+  text-align: center;
+  animation: vfx-plate-center var(--cut-ms, 1120ms) ease-out both;
+}
+
+@keyframes vfx-scrim-fade {
+  0% { opacity: 0; }
+  8%, 78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes vfx-final-lock-beat {
+  0% { opacity: 0; transform: scaleY(0.15); }
+  4%, 9.5% { opacity: 1; transform: scaleY(1); }
+  11%, 100% { opacity: 0; transform: scaleY(0.05); }
+}
+@keyframes vfx-final-top-mine {
+  0%, 9% { opacity: 0; transform: translate(0, 0) scale(1.04); filter: none; }
+  11% { opacity: 1; transform: translate(0, 0) scale(1); filter: none; }
+  18% { opacity: 1; transform: translate(-11px, -7px) scale(1.02); filter: none; }
+  20%, 27% { opacity: 1; transform: translate(-13px, -8px) scale(1.03); filter: grayscale(1) contrast(3) brightness(1.15); }
+  30%, 72% { opacity: 1; transform: translate(-9px, -5px) scale(1); filter: none; }
+  100% { opacity: 0; transform: translate(-38%, -22%) scale(0.96); filter: none; }
+}
+@keyframes vfx-final-bot-mine {
+  0%, 9% { opacity: 0; transform: translate(0, 0) scale(1.04); filter: none; }
+  11% { opacity: 1; transform: translate(0, 0) scale(1); filter: none; }
+  18% { opacity: 1; transform: translate(11px, 7px) scale(1.02); filter: none; }
+  20%, 27% { opacity: 1; transform: translate(13px, 8px) scale(1.03); filter: grayscale(1) contrast(3) invert(0.92); }
+  30%, 72% { opacity: 1; transform: translate(9px, 5px) scale(1); filter: none; }
+  100% { opacity: 0; transform: translate(38%, 22%) scale(0.96); filter: none; }
+}
+@keyframes vfx-final-top-theirs {
+  0%, 9% { opacity: 0; transform: translate(0, 0) scale(1.04); filter: none; }
+  11% { opacity: 1; transform: translate(0, 0) scale(1); filter: none; }
+  18% { opacity: 1; transform: translate(11px, -7px) scale(1.02); filter: none; }
+  20%, 27% { opacity: 1; transform: translate(13px, -8px) scale(1.03); filter: grayscale(1) contrast(3) brightness(1.15); }
+  30%, 72% { opacity: 1; transform: translate(9px, -5px) scale(1); filter: none; }
+  100% { opacity: 0; transform: translate(38%, -22%) scale(0.96); filter: none; }
+}
+@keyframes vfx-final-bot-theirs {
+  0%, 9% { opacity: 0; transform: translate(0, 0) scale(1.04); filter: none; }
+  11% { opacity: 1; transform: translate(0, 0) scale(1); filter: none; }
+  18% { opacity: 1; transform: translate(-11px, 7px) scale(1.02); filter: none; }
+  20%, 27% { opacity: 1; transform: translate(-13px, 8px) scale(1.03); filter: grayscale(1) contrast(3) invert(0.92); }
+  30%, 72% { opacity: 1; transform: translate(-9px, 5px) scale(1); filter: none; }
+  100% { opacity: 0; transform: translate(-38%, 22%) scale(0.96); filter: none; }
+}
+@keyframes vfx-final-rumble {
+  0%, 27% { transform: translate(0, 0); }
+  30% { transform: translate(-7px, 4px); }
+  34% { transform: translate(6px, -4px); }
+  38% { transform: translate(-4px, 3px); }
+  42% { transform: translate(3px, -2px); }
+  46%, 100% { transform: translate(0, 0); }
+}
+
+/* ==========================================================================
+   Shared High-Contrast Safe Typography (100% unobstructed at z-index: 40)
+   ========================================================================== */
+.vfx-eyebrow {
+  display: block;
+  font: 800 10px/1.15 var(--font-ui, Poppins, sans-serif);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ci-bright);
+  margin-bottom: 2px;
+}
+.vfx-eyebrow--gold {
+  color: #fde68a;
+}
+.vfx-title {
+  display: block;
+  font: 900 clamp(14px, 4.4cqw, 20px)/1.12 var(--font-display, Poppins, sans-serif);
+  letter-spacing: 0.02em;
+  color: #f8f6f2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes vfx-plate-up {
+  0% { opacity: 0; transform: translateY(10px); }
+  16%, 78% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes vfx-plate-in {
+  0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+  16%, 78% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(6px); }
+}
+@keyframes vfx-plate-center {
+  0% { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  16%, 78% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(6px); }
+}
+
+/* ==========================================================================
+   Reduced Motion Fallback (clean 380ms fade/scale, zero flashing or shake)
+   ========================================================================== */
+.vfx-stage-root.is-reduced .vfx-summon-frame,
+.vfx-stage-root.is-reduced .vfx-attack-wedge,
+.vfx-stage-root.is-reduced .vfx-ability-wrap,
+.vfx-stage-root.is-reduced .vfx-leader-crest,
+.vfx-stage-root.is-reduced .vfx-ex-triptych,
+.vfx-stage-root.is-reduced .vfx-jutsu-panel,
+.vfx-stage-root.is-reduced .vfx-final-split,
+.vfx-stage-root.is-reduced .vfx-summon-plate,
+.vfx-stage-root.is-reduced .vfx-attack-plate,
+.vfx-stage-root.is-reduced .vfx-ability-plate,
+.vfx-stage-root.is-reduced .vfx-leader-plate,
+.vfx-stage-root.is-reduced .vfx-ex-plate,
+.vfx-stage-root.is-reduced .vfx-jutsu-plate,
+.vfx-stage-root.is-reduced .vfx-final-plate {
+  animation: vfx-reduced-fade 380ms ease-out both !important;
+}
+.vfx-stage-root.is-reduced .vfx-ex-shard,
+.vfx-stage-root.is-reduced .vfx-final-half,
+.vfx-stage-root.is-reduced .vfx-leader-bar {
+  animation: none !important;
+  filter: none !important;
+}
+.vfx-stage-root.is-reduced .vfx-final-lock {
+  display: none;
+}
+@keyframes vfx-reduced-fade {
+  0% { opacity: 0; }
+  20%, 78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vfx-stage-root .vfx-ex-shard,
+  .vfx-stage-root .vfx-final-half,
+  .vfx-stage-root .vfx-leader-bar {
+    animation: none !important;
+    filter: none !important;
+  }
+  .vfx-stage-root .vfx-final-lock {
+    display: none;
+  }
+}
