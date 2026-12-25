@@ -24,3 +24,18 @@ for (const [group, values] of Object.entries({ brand: tokens.brand, surface: tok
 for (const color of ['red', 'blue', 'green'] as const) root.setProperty('--' + color, tokens.cardColors[color].frame);
 
 createRoot(document.getElementById('root')!).render(<App />);
+
+// iPhone landscape letterboxes the page (no viewport-fit=cover), which offsets touch hit-testing.
+// Enable cover only for short phone landscape so portrait stays unchanged.
+const viewportMeta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+const viewportBase = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
+const phoneLandscape = window.matchMedia('(orientation: landscape) and (min-width: 640px) and (max-height: 540px)');
+function syncViewportFit() {
+  if (!viewportMeta) return;
+  const next = phoneLandscape.matches ? viewportBase + ', viewport-fit=cover' : viewportBase;
+  if (viewportMeta.content !== next) viewportMeta.content = next;
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+}
+phoneLandscape.addEventListener('change', syncViewportFit);
+window.addEventListener('orientationchange', () => { syncViewportFit(); window.setTimeout(syncViewportFit, 300); });
+syncViewportFit();

@@ -836,6 +836,17 @@
   /* Home lobby */
   /* Rotated seal SVG inflates scrollHeight; clip stops modal-close from scrolling the header away */
   .frame.home.lobby { overflow: clip; }
+  .frame.home.lobby .hm-seal { display: none; } /* drop the overflow source itself so iOS cannot scroll the lobby under a tap */
+  .frame.home.lobby .hm-hero-art,
+  .frame.home.lobby .hm-hero-holo {
+    /* Right edge is a hard clip against the landscape safe-area bar; feather it into the lobby background. */
+    -webkit-mask-image:
+      linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.5) calc(var(--hero-art-w) * 0.12), #000 calc(var(--hero-art-w) * 0.24), #000 calc(100% - 72px), transparent 100%),
+      linear-gradient(to bottom, transparent 0%, #000 14%, #000 76%, transparent 100%);
+    mask-image:
+      linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.5) calc(var(--hero-art-w) * 0.12), #000 calc(var(--hero-art-w) * 0.24), #000 calc(100% - 72px), transparent 100%),
+      linear-gradient(to bottom, transparent 0%, #000 14%, #000 76%, transparent 100%);
+  }
   .frame.home.lobby > .hm-head {
     height: 40px;
     min-height: 40px;
