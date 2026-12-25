@@ -1,5 +1,4 @@
-/* ---- Duel cut-in banner + summon smoke ---- */
-.smoke-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 68; pointer-events: none; }
+/* ---- Admin Cut-In Editor preview styles (preserved for CutInEditor) ---- */
 .cutin { position: fixed; left: -8vw; top: 50%; width: 116vw; height: 24dvh; margin-top: -12dvh; z-index: 70; pointer-events: none; overflow: hidden;
   transform: rotate(-6deg); display: flex; align-items: center; justify-content: flex-end;
   --ci: #e86a0c; background: linear-gradient(90deg, #07070a 0%, #12121a 38%, var(--ci) 100%);
@@ -21,7 +20,6 @@
 @keyframes cutin-mine { 0% { transform: rotate(-6deg) translateX(-120%); } 18%, 74% { transform: rotate(-6deg) translateX(0); } 100% { transform: rotate(-6deg) translateX(120%); } }
 @keyframes cutin-theirs { 0% { transform: rotate(-6deg) translateX(120%); } 18%, 74% { transform: rotate(-6deg) translateX(0); } 100% { transform: rotate(-6deg) translateX(-120%); } }
 @keyframes cutin-art { from { transform: scale(calc(1.28 * var(--ci-z, 1))) translateX(-7%); } to { transform: scale(calc(1.28 * var(--ci-z, 1))) translateX(7%); } }
-/* Admin Cut-In preview: same banner at real in-game size, centered; .still holds the mid-animation frame. */
 .ci-stage { position: relative; height: calc(24dvh + 13vw); margin: 0 -12px; overflow: hidden; background: #07070a; touch-action: none; cursor: grab; }
 .ci-stage .cutin { position: absolute; }
 .ci-stage .cutin.still, .ci-stage .cutin.still img, .ci-stage .cutin.still canvas, .ci-stage .cutin.still b, .ci-stage .cutin.still::after { animation: none; }
@@ -32,7 +30,499 @@
 .hme-pick { position: relative; }
 @keyframes cutin-lines { from { transform: translateX(0); } to { transform: translateX(-60px); } }
 @keyframes cutin-word { 0%, 10% { opacity: 0; transform: skewX(-10deg) translateX(40px) scale(1.3); } 24%, 78% { opacity: 1; transform: skewX(-10deg) translateX(0) scale(1); } 100% { opacity: 0; transform: skewX(-10deg) translateX(-20px); } }
+
+/* ---- Live Duel Whole-Card Board VFX Overlay (8 approved Animation Studio effects) ---- */
+.dvfx-root {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+  --dvfx-ease: cubic-bezier(0.22, 0.85, 0.3, 1);
+}
+
+.dvfx-root--dim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(6, 8, 14, 0.42);
+  pointer-events: none;
+  animation: dvfx-fade-in 160ms ease-out forwards;
+}
+
+@keyframes dvfx-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.dvfx-card {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #0c0e14;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+}
+
+.dvfx-card img,
+.dvfx-card canvas.protected-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+/* Canvas 2D smoke layer & WebGL Defeat Burn layer */
+.dvfx-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 25;
+  pointer-events: none;
+}
+
+.dvfx-burn-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 38;
+  pointer-events: none;
+}
+
+/* 1. Turn Banner */
+.dvfx-overlay-center {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.dvfx-turn-banner {
+  width: 100%;
+  padding: 13px 16px;
+  text-align: center;
+  background: linear-gradient(90deg, rgba(10, 11, 15, 0.25) 0%, rgba(232, 106, 12, 0.92) 22%, rgba(240, 138, 50, 0.95) 50%, rgba(232, 106, 12, 0.92) 78%, rgba(10, 11, 15, 0.25) 100%);
+  border-top: 1.5px solid rgba(255, 226, 184, 0.72);
+  border-bottom: 1.5px solid rgba(255, 226, 184, 0.72);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  animation: dvfx-turn-wipe var(--tb-ms, 900ms) var(--dvfx-ease) forwards;
+}
+
+.dvfx-turn-banner--opp {
+  background: linear-gradient(90deg, rgba(10, 11, 15, 0.25) 0%, rgba(29, 78, 216, 0.92) 22%, rgba(56, 189, 248, 0.92) 50%, rgba(29, 78, 216, 0.92) 78%, rgba(10, 11, 15, 0.25) 100%);
+  border-color: rgba(186, 230, 253, 0.75);
+}
+
+.dvfx-turn-label {
+  display: inline-block;
+  font: 900 18px/1 'Poppins', system-ui, sans-serif;
+  letter-spacing: 0.14em;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  animation: dvfx-turn-slide var(--tb-ms, 900ms) var(--dvfx-ease) forwards;
+}
+
+@keyframes dvfx-turn-wipe {
+  0% { clip-path: inset(0 100% 0 0); opacity: 0.6; }
+  31% { clip-path: inset(0 0 0 0); opacity: 1; }
+  78% { clip-path: inset(0 0 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 0 100%); opacity: 0.3; }
+}
+
+@keyframes dvfx-turn-slide {
+  0% { transform: translateX(-28px); opacity: 0; }
+  32% { transform: translateX(0); opacity: 1; }
+  78% { transform: translateX(4px); opacity: 1; }
+  100% { transform: translateX(28px); opacity: 0; }
+}
+
+/* 2 & 4. Flying Card (Set Support & Summon) */
+.dvfx-fly-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 24;
+  aspect-ratio: 5 / 7;
+  border-radius: 7px;
+  pointer-events: none;
+  perspective: 600px;
+  -webkit-perspective: 600px;
+  animation: dvfx-card-travel var(--fly-ms, 220ms) var(--dvfx-ease) forwards;
+}
+
+@keyframes dvfx-card-travel {
+  0% {
+    transform: translate(var(--fx0), var(--fy0)) scale(0.68) rotate(-8deg);
+    opacity: 0.95;
+  }
+  55% {
+    transform: translate(calc((var(--fx0) + var(--fx1)) * 0.5), calc((var(--fy0) + var(--fy1)) * 0.5 - 16px)) scale(1.1) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--fx1), var(--fy1)) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.dvfx-fly-flip {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  animation: dvfx-support-flip 420ms var(--dvfx-ease) forwards;
+}
+
+@keyframes dvfx-support-flip {
+  0% { transform: rotateY(0deg); }
+  45% { transform: rotateY(0deg); }
+  100% { transform: rotateY(180deg); }
+}
+
+.dvfx-fly-face {
+  position: absolute;
+  inset: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: inherit;
+  overflow: hidden;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+  background: #0c0e14;
+}
+
+.dvfx-fly-face--front {
+  transform: rotateY(0deg) translateZ(0.5px);
+}
+
+.dvfx-fly-face--back {
+  transform: rotateY(180deg) translateZ(0.5px);
+}
+
+.dvfx-fly-face img,
+.dvfx-fly-face canvas.protected-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* Summon stat slam stamp */
+.dvfx-stat-stamp {
+  position: absolute;
+  z-index: 27;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font: 800 11px/1.1 'Poppins', system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: rgba(12, 14, 21, 0.92);
+  border: 1px solid rgba(232, 106, 12, 0.78);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), 0 0 10px rgba(232, 106, 12, 0.45);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: dvfx-stat-slam 420ms cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+
+@keyframes dvfx-stat-slam {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.65); }
+  45% { opacity: 1; transform: translate(-50%, -50%) scale(0.95); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
 .summon-pop > .card { animation: summon-pop .45s cubic-bezier(.2,.9,.3,1.2) both; }
-@keyframes summon-pop { 0% { transform: scale(.72); opacity: .2; } 60% { transform: scale(1.07); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes summon-pop { 0% { transform: scale(.76); opacity: .25; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 .char.summon-pop > .card.rested { animation-name: summon-pop-rested; }
-@keyframes summon-pop-rested { 0% { transform: rotate(90deg) scale(.72); opacity: .2; } 60% { transform: rotate(90deg) scale(1.07); opacity: 1; } 100% { transform: rotate(90deg) scale(1); } }
+@keyframes summon-pop-rested { 0% { transform: rotate(90deg) scale(.76); opacity: .25; } 60% { transform: rotate(90deg) scale(1.06); opacity: 1; } 100% { transform: rotate(90deg) scale(1); opacity: 1; } }
+
+/* 3. Deck Reveal (true 3D flip; opacity on .dvfx-reveal-scene so preserve-3d is never flattened on iOS Safari) */
+.dvfx-reveal-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dvfx-reveal-pill {
+  padding: 4px 12px;
+  border-radius: 99px;
+  font: 800 10px/1 'Poppins', system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  color: #ffd7b3;
+  background: rgba(12, 14, 21, 0.92);
+  border: 1px solid rgba(232, 106, 12, 0.55);
+}
+
+.dvfx-reveal-scene {
+  perspective: 900px;
+  -webkit-perspective: 900px;
+  animation: dvfx-reveal-fade var(--rev-ms, 1350ms) var(--dvfx-ease) forwards;
+}
+
+@keyframes dvfx-reveal-fade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  94% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.dvfx-reveal-card {
+  width: 118px;
+  aspect-ratio: 5 / 7;
+  position: relative;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  animation: dvfx-deck-flip var(--rev-ms, 1350ms) var(--dvfx-ease) forwards;
+}
+
+@keyframes dvfx-deck-flip {
+  0% { transform: scale(0.65) rotateY(180deg); }
+  12% { transform: scale(1.04) rotateY(180deg); }
+  40% { transform: scale(1.08) rotateY(0deg); }
+  78% { transform: scale(1.06) rotateY(0deg); }
+  94% { transform: scale(0.86) translateY(-8px) rotateY(180deg); }
+  100% { transform: scale(0.75) translateY(-14px) rotateY(180deg); }
+}
+
+.dvfx-reveal-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 22px rgba(232, 106, 12, 0.38);
+  border: 1.5px solid rgba(255, 226, 184, 0.5);
+  background: #0c0e14;
+}
+
+.dvfx-reveal-face--front { transform: rotateY(0deg) translateZ(0.5px); }
+.dvfx-reveal-face--back { transform: rotateY(180deg) translateZ(0.5px); }
+
+.dvfx-reveal-face img,
+.dvfx-reveal-face canvas.protected-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* 5. Attack Lunge (applied to live attacker element — no dashed lines, no arrows) */
+.dvfx-lunging {
+  position: relative;
+  z-index: 28 !important;
+  animation: dvfx-lunge-motion var(--lunge-ms, 950ms) cubic-bezier(0.22, 0.85, 0.32, 1) forwards;
+}
+
+.dvfx-lunging > .card {
+  box-shadow: 0 0 0 2px #f59e0b, 0 0 22px rgba(232, 106, 12, 0.85), 0 12px 24px rgba(0, 0, 0, 0.65);
+}
+
+.dvfx-lunging--opp > .card {
+  box-shadow: 0 0 0 2px #38bdf8, 0 0 22px rgba(56, 189, 248, 0.85), 0 12px 24px rgba(0, 0, 0, 0.65);
+}
+
+@keyframes dvfx-lunge-motion {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  22% { transform: translate(calc(var(--lx, 0px) * 0.12), calc(var(--ly, -30px) * 0.12)) scale(1.16) rotate(-8deg); }
+  44% { transform: translate(var(--lx, 0px), var(--ly, -70px)) scale(1.2) rotate(-6deg); }
+  54% { transform: translate(calc(var(--lx, 0px) * 0.92), calc(var(--ly, -70px) * 0.92)) scale(1.14) rotate(-4deg); }
+  100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+}
+
+/* 6. Effect Stage (intact 5:7 card staged cleanly, non-blocking) */
+.dvfx-effect-stage {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(clamp(124px, 19dvh, 166px) + max(4px, env(safe-area-inset-bottom)));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(14, 17, 26, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(232, 106, 12, 0.72);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(232, 106, 12, 0.32);
+  pointer-events: none;
+  animation: dvfx-effect-in 160ms var(--dvfx-ease) forwards, dvfx-effect-pulse 1200ms ease-in-out 160ms infinite;
+}
+
+.dvfx-effect-stage--opp {
+  border-color: rgba(56, 189, 248, 0.78);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(56, 189, 248, 0.34);
+}
+
+@keyframes dvfx-effect-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dvfx-effect-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.1); }
+}
+
+.dvfx-effect-card {
+  flex: none;
+  width: 58px;
+  aspect-ratio: 5 / 7;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: #0b0d14;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.dvfx-effect-card img,
+.dvfx-effect-card canvas.protected-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+.dvfx-effect-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dvfx-effect-tag {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font: 800 9px/1 'Poppins', system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #e86a0c;
+}
+
+.dvfx-effect-stage--opp .dvfx-effect-tag { background: #0284c7; }
+
+.dvfx-effect-name {
+  font: 800 13px/1.15 'Poppins', system-ui, sans-serif;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dvfx-effect-text {
+  margin: 0;
+  font: 400 10.5px/1.35 'Poppins', system-ui, sans-serif;
+  color: rgba(236, 240, 248, 0.84);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 7. KO to Discard (smooth intact glide to Trash — NO shatter) */
+.dvfx-ko-fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 26;
+  pointer-events: none;
+  border-radius: 7px;
+  transform-origin: 50% 50%;
+  animation: dvfx-ko-glide var(--ko-ms, 560ms) cubic-bezier(0.3, 0.7, 0.25, 1) forwards;
+}
+
+@keyframes dvfx-ko-glide {
+  0% {
+    transform: translate(var(--kx0), var(--ky0)) scale(1) rotate(0deg);
+    filter: brightness(2.0) saturate(0.45);
+    opacity: 1;
+  }
+  20% {
+    transform: translate(var(--kx0), var(--ky0)) scale(1.06) rotate(0deg);
+    filter: brightness(0.65) saturate(0.65);
+    opacity: 1;
+  }
+  92% {
+    transform: translate(var(--kx1), var(--ky1)) scale(var(--ks1, 0.55)) rotate(var(--kr1, 7deg));
+    filter: brightness(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--kx1), var(--ky1)) scale(var(--ks1, 0.55)) rotate(var(--kr1, 7deg));
+    filter: brightness(1);
+    opacity: 0;
+  }
+}
+
+/* 8. Defeat Burn Stamp */
+.dvfx-defeat-stamp-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.dvfx-defeat-stamp-wrap--top { top: 0; }
+.dvfx-defeat-stamp-wrap--bottom { bottom: 0; }
+
+.dvfx-defeat-stamp {
+  font: 900 32px/1 'Poppins', system-ui, sans-serif;
+  letter-spacing: 0.16em;
+  color: #fde68a;
+  text-shadow: 0 3px 0 #7c2d12, 0 0 22px rgba(232, 106, 12, 0.95), 0 8px 24px rgba(0, 0, 0, 0.85);
+  animation: dvfx-defeat-slam 480ms cubic-bezier(0.2, 0.9, 0.25, 1) 760ms both;
+}
+
+@keyframes dvfx-defeat-slam {
+  0% { opacity: 0; transform: scale(2.1); }
+  55% { opacity: 1; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* Reduced Motion overrides */
+.dvfx-root--reduced .dvfx-turn-banner,
+.dvfx-root--reduced .dvfx-turn-label,
+.dvfx-root--reduced .dvfx-reveal-scene,
+.dvfx-root--reduced .dvfx-reveal-card,
+.dvfx-root--reduced .dvfx-effect-stage,
+.dvfx-root--reduced .dvfx-defeat-stamp {
+  animation: dvfx-reduced-fade 320ms ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dvfx-turn-banner,
+  .dvfx-turn-label,
+  .dvfx-reveal-scene,
+  .dvfx-reveal-card,
+  .dvfx-effect-stage,
+  .dvfx-defeat-stamp,
+  .dvfx-lunging {
+    animation: dvfx-reduced-fade 320ms ease forwards;
+  }
+}
+
+@keyframes dvfx-reduced-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

@@ -255,7 +255,6 @@ export function App() {
   const [exSel, setExSel] = useState<{ acts: ExAction[]; cardId: string; picked: string[] } | null>(null); // EX Summon: tap the sacrifice(s) on your board
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [fx, setFx] = useState<{ kind: VfxKind; key: number } | null>(null);
-  const [banner, setBanner] = useState<{ text: string; key: number } | null>(null);
   const [ticker, setTicker] = useState('');
   const [pop, setPop] = useState<{ sel: Sel; x: number; y: number; below: boolean } | null>(null); // compact inline menu anchored to a field card
   const [drag, setDrag] = useState<{ sel: Sel; x0: number; y0: number; x: number; y: number; ax: number; ay: number; moved: boolean; hover: string | null } | null>(null);
@@ -334,12 +333,17 @@ export function App() {
     return () => clearTimeout(t);
   }, [isPvp, soloS]);
 
-  // Engine event stream -> VFX hooks, default flashes, turn banner, ticker.
+  // Engine event stream -> VFX hooks, SFX, ticker (baselined on mount/reconnect to prevent stale replays).
+  const lastEventSeqRef = useRef<number | null>(null);
   useEffect(() => {
-    for (const e of s.events) {
+    const prevSeq = lastEventSeqRef.current;
+    lastEventSeqRef.current = s.eventSeq;
+    if (prevSeq === null || s.eventSeq <= prevSeq) return;
+    const fresh = s.events.filter((e) => e.seq > prevSeq);
+    for (const e of fresh) {
       const kind = onCardActionVfx(e);
       if (kind && kind !== 'summon' && kind !== 'ex_summon') setFx({ kind, key: e.seq });
-      if (e.type === 'turn_start') { setBanner({ text: s.activePlayer === YOU ? 'YOUR TURN' : 'OPPONENT TURN', key: e.seq }); sfx.playTurn(); }
+      if (e.type === 'turn_start') sfx.playTurn();
       if (e.type === 'summon' || e.type === 'ex_summon') sfx.playSummon(e.cardId ? chaseTier(skin(e.cardId, e.player)) ?? undefined : undefined);
       else if (e.type === 'set_support') sfx.playSnap();
       else if (e.type === 'attack_declared') sfx.playAttack();
@@ -353,12 +357,11 @@ export function App() {
       if (text) { setTicker(text); setLog((l) => [...l, text].slice(-80)); }
     }
     // Skip effect life_change that duplicates a combat leader hit already reported as 'damage'.
-    const combatLeader = s.events.some((e) => e.type === 'damage' && e.detail === 'leader');
-    const next = s.events.filter((e) => !(combatLeader && e.type === 'life_change')).flatMap((e) => battleCues(e));
+    const combatLeader = fresh.some((e) => e.type === 'damage' && e.detail === 'leader');
+    const next = fresh.filter((e) => !(combatLeader && e.type === 'life_change')).flatMap((e) => battleCues(e));
     if (next.length) setCues((cur) => [...cur, ...next].slice(-8));
   }, [s]);
   useEffect(() => { if (!cues.length) return; const t = setTimeout(() => setCues([]), 900); return () => clearTimeout(t); }, [cues]);
-  useEffect(() => { if (!banner) return; const t = setTimeout(() => setBanner(null), 700); return () => clearTimeout(t); }, [banner]);
   useEffect(() => { if (!callout) return; const t = setTimeout(() => setCallout(null), 1100); return () => clearTimeout(t); }, [callout]);
 
   const decider = deciderOf(s);
@@ -588,7 +591,7 @@ export function App() {
     const pl = s.players[p];
     const q: Sel = { owner: p, zone: 'leader', cardId: pl.leaderId };
     const hit = targetAction(p, 'leader');
-    return <span className={'leader-wrap ' + (swipeable(q) ? 'swipeable' : '')} data-atk-target={hit ? 'leader' : undefined} {...swipe(q)}><Card id={pl.leaderId} {...skinProps(pl.leaderId, p)} onClick={tap(q, hit)}
+    return <span className={'leader-wrap ' + (swipeable(q) ? 'swipeable' : '')} data-vfx-leader={p} data-atk-target={hit ? 'leader' : undefined} {...swipe(q)}><Card id={pl.leaderId} {...skinProps(pl.leaderId, p)} onClick={tap(q, hit)}
       className={'leader ' + (p === YOU && actionsFor(s, legal, q, YOU).some((a) => a.type === 'DECLARE_ATTACK') ? 'tut-attacker ' : '') + (hit ? 'tgt ' + (hoverKey === 'leader' ? 'hover ' : '') : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') + effectReady(q) +
         (atk?.attackerUid === 'leader:' + p ? 'lunging ' : '') + (atk?.targetKind === 'leader' && atk.attacker !== p ? 'targeted' : '')} /></span>;
   };
@@ -614,7 +617,7 @@ export function App() {
             const sid = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
             return pile(pl.deck.length, 'Deck', <i className={'deck-stack' + (hasSleeve(sid) ? ' sleeved' : '')} style={{ backgroundImage: 'url(' + cardBackArt('character', sid) + ')' }} />);
           })()}
-          <button type="button" className={'pile trash-pile' + (pl.trash.length ? ' has' : '')} aria-label={(p === YOU ? 'Your' : 'Opponent') + ' Trash, ' + pl.trash.length + ' cards'}
+          <button type="button" data-vfx-trash={p} className={'pile trash-pile' + (pl.trash.length ? ' has' : '')} aria-label={(p === YOU ? 'Your' : 'Opponent') + ' Trash, ' + pl.trash.length + ' cards'}
             onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>Trash</small></button>
           {p === AI && pile(pl.hand.length, 'Hand', <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />)}
         </div>
@@ -625,12 +628,12 @@ export function App() {
   const charRow = (p: PlayerId) => (
     <div className={'row chars ' + p + dropCls(p, 'char')} data-drop-zone={p === YOU ? 'char' : undefined}>
       {s.players[p].characters.map((c: CharacterState | null, i) => {
-        if (!c) return <div key={'e' + i} className="slot" />;
+        if (!c) return <div key={'e' + i} data-vfx-char-slot={p + '-' + i} className="slot" />;
         const q: Sel = { owner: p, zone: 'char', cardId: c.cardId, uid: c.uid };
         const card = requireCard(c.cardId);
         const hp = characterHealth(c, s.ruleset) - c.damage;
         return (
-          <div key={c.uid} data-instance-id={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) || fxCanPick(c.uid) || (p === YOU && exCanPick(c.uid)) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + ((fxOn && fxPicked.includes(c.uid)) || (exOn && exPicked.includes(c.uid)) ? 'fx-picked ' : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
+          <div key={c.uid} data-vfx-char-slot={p + '-' + i} data-instance-id={c.uid} data-atk-target={targetAction(p, 'char', c.uid) ? c.uid : undefined} {...swipe(q)} className={'char ' + (swipeable(q) ? 'swipeable ' : '') + (targetAction(p, 'char', c.uid) || fxCanPick(c.uid) || (p === YOU && exCanPick(c.uid)) ? 'tgt ' + (hoverKey === c.uid ? 'hover ' : '') : '') + ((fxOn && fxPicked.includes(c.uid)) || (exOn && exPicked.includes(c.uid)) ? 'fx-picked ' : '') + (isAttacker(p, 'char', c.uid) ? 'attacker ' : '') + (card.type === 'ex_character' ? 'ex ' : '') + (atk?.attackerUid === c.uid ? 'lunging ' : '') + (atk?.targetUid === c.uid ? 'targeted' : '')}>
             <Card id={c.cardId} {...skinProps(c.cardId, p)} className={(p === YOU && actionsFor(s, legal, q, YOU).some((a) => a.type === 'DECLARE_ATTACK') ? 'tut-attacker ' : '') + (c.rested ? 'rested ' : '') + (hasActs(q) ? 'legal' : '') + effectReady(q)} onClick={tap(q, targetAction(p, 'char', c.uid))} />
             <span className="pw">{characterPower(c, s.turn, s.ruleset)}</span>
             <span className="dm">{characterDamage(c, s.ruleset)}</span>
@@ -642,7 +645,7 @@ export function App() {
   );
 
   const supportRow = (p: PlayerId) => (
-    <div className={'row supports' + dropCls(p, 'support')} data-drop-zone={p === YOU ? 'support' : undefined}>
+    <div className={'row supports' + dropCls(p, 'support')} data-vfx-support-row={p} data-drop-zone={p === YOU ? 'support' : undefined}>
       {s.players[p].supports.map((x, slot) => {
         if (!x) return <div key={'e' + slot} className="sslot" />;
         const hidden = p === AI && !x.revealed;
@@ -724,7 +727,7 @@ export function App() {
     onPvpCancel={() => pvpRef.current?.disconnect()} /></>;
 
   return (<>{adminBar}
-    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'slash' || c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
+    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
       {(() => {
         const previewId = hoveredCard?.id ?? s.players[YOU].leaderId;
         const previewArt = hoveredCard?.artId ?? cardDisplayId(s.players[YOU].leaderId, cosmetics, s.ruleset);
@@ -798,7 +801,7 @@ export function App() {
 
         <section className={'side you' + (s.activePlayer === YOU ? ' active' : '')} data-playmat={youPlaymat}><div className="arena">{charRow(YOU)}</div>{supportRow(YOU)}{resbar(YOU)}</section>
 
-        <section className="hand" aria-label="Your hand">
+        <section className="hand" data-vfx-hand aria-label="Your hand">
           <div className="fan" style={{ width: `calc(${step * Math.max(0, hand.length - 1)}px + var(--hand-card-w))` }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
@@ -916,14 +919,12 @@ export function App() {
         })()}
 
         {tutOn && !isPvp && <TutorialOverlay key={tutKey} s={s} you={YOU} ui={{ peek: !!peek || !!sel, pop: !!pop, targeting }} onSkip={() => setTutOn(false)} onHome={() => { setTutOn(false); setScreen('home'); }} />}
-        {banner && <div key={banner.key} className={'banner ' + (s.activePlayer === YOU ? 'mine' : 'theirs')}><span>{banner.text}</span><small>Turn {s.turn}</small></div>}
         {isPvp && pvp.status === 'connecting' && <div className="pvp-pill pvp-conn lost" role="status">Connection lost — reconnecting...</div>}
         {isPvp && pvp.status !== 'connecting' && !pvp.stateMsg!.opponentConnected && !s.winner && <OppDropCountdown key={pvp.stateMsg!.opponentDisconnectedAtMs ?? 0} msg={pvp.stateMsg!} name={oppName} />}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
         <DuelVfxOverlay s={s} you={YOU} reduced={reduced} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
-        {cues.map((c) => c.kind === 'slash' ? <div key={c.key} className="bvfx bvfx-slash" aria-hidden="true"><i /></div>
-          : c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
+        {cues.map((c) => c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
 
         {sel && selCard && (
           <div className="scrim" onClick={() => setSel(null)}>

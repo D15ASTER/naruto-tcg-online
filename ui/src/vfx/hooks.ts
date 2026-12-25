@@ -1,7 +1,7 @@
-// Character VFX hook points. The board calls onCardActionVfx for every engine event (state.events).
-import type { PlayerId } from '../../../engine';
-// Finishing-touches phase: registerCharacterVfx('N-003', (kind, e) => ...) adds a unique animation per card.
-import type { GameEvent, GameEventType } from '../../../engine';
+// Character VFX hook points & live-duel whole-card VFX event extraction.
+// Pure UI/event logic — reads engine state & events only, never mutates game state.
+import { characterHealth, characterPower, type GameEvent, type GameEventType, type GameState, type PlayerId } from '../../../engine';
+import { getCardForRuleset } from '../../../data/cards';
 
 export type VfxKind = 'summon' | 'ex_summon' | 'attack' | 'damage' | 'support' | 'ko' | 'win';
 export type CharacterVfx = (kind: VfxKind, event: GameEvent) => void;
@@ -22,18 +22,265 @@ export function onCardActionVfx(event: GameEvent): VfxKind | null {
 }
 
 export type BattleCue =
-  | { key: number; kind: 'slash' }
   | { key: number; kind: 'hit'; side: PlayerId; amount: number }
   | { key: number; kind: 'chakra'; side: PlayerId };
 
-/** Master Duel battle cues for one engine event. */
+/** Non-blocking HUD cues for one engine event (attack visuals are handled by Attack Lunge in DuelVfxOverlay). */
 export function battleCues(e: GameEvent): BattleCue[] {
   const foe: PlayerId = e.player === 'p1' ? 'p2' : 'p1';
-  if (e.type === 'attack_declared') return [{ key: e.seq, kind: 'slash' }];
   if (e.type === 'damage' && e.amount) return [{ key: e.seq, kind: 'hit', side: foe, amount: e.amount }];
   // life_change from effects; combat leader damage already arrives as a 'damage' event.
   if (e.type === 'life_change' && e.amount && e.amount < 0 && e.player !== 'system' && e.detail !== 'combat')
     return [{ key: e.seq, kind: 'hit', side: e.player, amount: -e.amount }];
   if (e.type === 'recovery' && e.player !== 'system') return [{ key: e.seq, kind: 'chakra', side: e.player }];
   return [];
+}
+
+export type DuelVfxItem =
+  | { kind: 'turn_banner'; key: number; mine: boolean; turn: number }
+  | { kind: 'set_support'; key: number; owner: PlayerId; slot: number; cardId: string | null }
+  | { kind: 'deck_reveal'; key: number; owner: PlayerId; cardId: string }
+  | { kind: 'summon'; key: number; owner: PlayerId; uid: string; cardId: string; power: number; health: number; isEx: boolean }
+  | {
+      kind: 'attack_lunge';
+      key: number;
+      owner: PlayerId;
+      attackerKind: 'leader' | 'character';
+      attackerUid: string;
+      attackerCardId: string;
+      targetKind: 'leader' | 'character';
+      targetUid: string | null;
+      targetOwner: PlayerId;
+    }
+  | { kind: 'effect_stage'; key: number; owner: PlayerId; cardId: string; tag: string; title: string; text: string }
+  | { kind: 'ko_discard'; key: number; owner: PlayerId; uid: string | null; cardId: string; slotIndex: number | null }
+  | { kind: 'defeat_burn'; key: number; loser: PlayerId; loserHalf: 'top' | 'bottom' };
+
+export interface ExtractDuelVfxResult {
+  items: DuelVfxItem[];
+  nextSeq: number;
+  reset: boolean;
+}
+
+function effectCopyForEvent(e: GameEvent, ruleset: GameState['ruleset']): { tag: string; title: string; text: string } {
+  const card = e.cardId ? getCardForRuleset(e.cardId, ruleset) : undefined;
+  const fallbackName = card?.name.en || e.cardId || 'Effect';
+
+  if (e.type === 'support_activated') {
+    return {
+      tag: 'JUTSU / SUPPORT',
+      title: card?.support?.name.en || e.detail || fallbackName,
+      text: card?.support?.text.en || e.detail || 'Support effect activated.',
+    };
+  }
+
+  if (e.type === 'leader_effect') {
+    const skill = card?.skills.find((sk) => sk.text.en);
+    return {
+      tag: 'LEADER EFFECT',
+      title: fallbackName,
+      text: skill?.text.en || 'Leader effect activated.',
+    };
+  }
+
+  const skill = card?.skills.find((sk) => sk.text.en);
+  return {
+    tag: skill?.labels[0]?.toUpperCase() || 'ABILITY',
+    title: fallbackName,
+    text: skill?.text.en || 'Character ability activated.',
+  };
+}
+
+/**
+ * Pure diff + event extractor for live-duel VFX.
+ * - Initial mount / reconnect / spectator hydration (prev === null) returns empty items and baselines nextSeq.
+ * - Duplicate state snapshots with no new eventSeq return empty items.
+ * - New game (next.eventSeq < lastSeq) resets baseline cleanly so no stale VFX replay.
+ */
+export function extractDuelVfx(
+  prev: GameState | null,
+  next: GameState,
+  you: PlayerId,
+  lastSeq: number,
+): ExtractDuelVfxResult {
+  if (!prev) {
+    return { items: [], nextSeq: next.eventSeq, reset: false };
+  }
+  if (next === prev) {
+    return { items: [], nextSeq: lastSeq, reset: false };
+  }
+  // New game / fresh state with lower eventSeq: reset baseline and clear in-flight VFX.
+  if (next.eventSeq < lastSeq) {
+    return { items: [], nextSeq: next.eventSeq, reset: true };
+  }
+  // Reconnect / duplicate hydration with no new events.
+  if (next.eventSeq === lastSeq && next.winner === prev.winner) {
+    return { items: [], nextSeq: lastSeq, reset: false };
+  }
+
+  const freshEvents = next.events.filter((e) => e.seq > lastSeq);
+  const items: DuelVfxItem[] = [];
+  const nextSeq = Math.max(lastSeq, next.eventSeq);
+
+  // Track newly entered characters by owner for accurate uid/slot targeting on Summon.
+  const prevUids = new Set<string>();
+  for (const pid of ['p1', 'p2'] as const) {
+    for (const ch of prev.players[pid].characters) {
+      if (ch) prevUids.add(ch.uid);
+    }
+  }
+  const claimedSummonUids = new Set<string>();
+
+  // Track removed characters by owner+slotIndex for accurate pre-KO slot targeting.
+  const nextUids = new Set<string>();
+  for (const pid of ['p1', 'p2'] as const) {
+    for (const ch of next.players[pid].characters) {
+      if (ch) nextUids.add(ch.uid);
+    }
+  }
+  const removedChars: { owner: PlayerId; uid: string; cardId: string; slotIndex: number; claimed: boolean }[] = [];
+  for (const pid of ['p1', 'p2'] as const) {
+    prev.players[pid].characters.forEach((ch, idx) => {
+      if (ch && !nextUids.has(ch.uid)) {
+        removedChars.push({ owner: pid, uid: ch.uid, cardId: ch.cardId, slotIndex: idx, claimed: false });
+      }
+    });
+  }
+
+  let sawWinEvent = false;
+
+  for (const e of freshEvents) {
+    if (e.type === 'turn_start') {
+      const active = e.player === 'system' ? next.activePlayer : e.player;
+      items.push({
+        kind: 'turn_banner',
+        key: e.seq,
+        mine: active === you,
+        turn: e.amount ?? next.turn,
+      });
+      continue;
+    }
+
+    if (e.type === 'set_support' && e.player !== 'system') {
+      const slot = Math.max(0, (e.amount ?? 1) - 1);
+      // Only reveal cardId on the flying card for your own set support; opponent's stays hidden.
+      const cardId = e.player === you ? (next.players[e.player].supports[slot]?.cardId ?? null) : null;
+      items.push({ kind: 'set_support', key: e.seq, owner: e.player, slot, cardId });
+      continue;
+    }
+
+    if (e.type === 'reveal' && e.cardId && e.player !== 'system') {
+      items.push({ kind: 'deck_reveal', key: e.seq, owner: e.player, cardId: e.cardId });
+      continue;
+    }
+
+    if ((e.type === 'summon' && !e.detail?.startsWith('negated')) || e.type === 'ex_summon') {
+      if (e.player !== 'system') {
+        const ch = next.players[e.player].characters.find(
+          (c) => c && !prevUids.has(c.uid) && !claimedSummonUids.has(c.uid) && (!e.cardId || c.cardId === e.cardId),
+        );
+        if (ch) {
+          claimedSummonUids.add(ch.uid);
+          items.push({
+            kind: 'summon',
+            key: e.seq,
+            owner: e.player,
+            uid: ch.uid,
+            cardId: ch.cardId,
+            power: characterPower(ch, next.turn, next.ruleset),
+            health: characterHealth(ch, next.ruleset),
+            isEx: e.type === 'ex_summon',
+          });
+        }
+      }
+      continue;
+    }
+
+    if (e.type === 'attack_declared' && e.player !== 'system') {
+      const pa = next.pendingAttack;
+      const foe: PlayerId = e.player === 'p1' ? 'p2' : 'p1';
+      const attackerKind = pa && pa.attacker === e.player ? pa.attackerKind : (e.cardId === next.players[e.player].leaderId ? 'leader' : 'character');
+      const attackerUid = pa && pa.attacker === e.player
+        ? pa.attackerUid
+        : attackerKind === 'leader'
+          ? 'leader:' + e.player
+          : (next.players[e.player].characters.find((c) => c && c.cardId === e.cardId)?.uid ?? '');
+      const targetKind = pa && pa.attacker === e.player ? pa.targetKind : (e.detail === 'character' ? 'character' : 'leader');
+      const targetUid = pa && pa.attacker === e.player
+        ? pa.targetUid
+        : targetKind === 'character'
+          ? (next.players[foe].characters.find((c) => c && c.cardId === e.targetCardId)?.uid ?? null)
+          : null;
+
+      items.push({
+        kind: 'attack_lunge',
+        key: e.seq,
+        owner: e.player,
+        attackerKind,
+        attackerUid,
+        attackerCardId: e.cardId ?? next.players[e.player].leaderId,
+        targetKind,
+        targetUid,
+        targetOwner: foe,
+      });
+      continue;
+    }
+
+    if (
+      e.player !== 'system' &&
+      e.cardId &&
+      (e.type === 'support_activated' ||
+        e.type === 'character_ability' ||
+        (e.type === 'leader_effect' && e.detail !== 'putBack'))
+    ) {
+      const copy = effectCopyForEvent(e, next.ruleset);
+      items.push({
+        kind: 'effect_stage',
+        key: e.seq,
+        owner: e.player,
+        cardId: e.cardId,
+        ...copy,
+      });
+      continue;
+    }
+
+    if (e.type === 'ko' && e.player !== 'system' && e.cardId) {
+      const match = removedChars.find((r) => !r.claimed && r.owner === e.player && r.cardId === e.cardId)
+        ?? removedChars.find((r) => !r.claimed && r.owner === e.player);
+      if (match) match.claimed = true;
+      items.push({
+        kind: 'ko_discard',
+        key: e.seq,
+        owner: e.player,
+        uid: match?.uid ?? null,
+        cardId: e.cardId,
+        slotIndex: match?.slotIndex ?? null,
+      });
+      continue;
+    }
+
+    if (e.type === 'win' && e.player !== 'system') {
+      sawWinEvent = true;
+      const loser: PlayerId = e.player === 'p1' ? 'p2' : 'p1';
+      items.push({
+        kind: 'defeat_burn',
+        key: e.seq,
+        loser,
+        loserHalf: loser === you ? 'bottom' : 'top',
+      });
+    }
+  }
+
+  // Fallback if winner transitioned (e.g., PvP resign) without an engine 'win' event.
+  if (!sawWinEvent && !prev.winner && next.winner) {
+    const loser: PlayerId = next.winner === 'p1' ? 'p2' : 'p1';
+    items.push({
+      kind: 'defeat_burn',
+      key: nextSeq + 1,
+      loser,
+      loserHalf: loser === you ? 'bottom' : 'top',
+    });
+  }
+
+  return { items, nextSeq, reset: false };
 }
