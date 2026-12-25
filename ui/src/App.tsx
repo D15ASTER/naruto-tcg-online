@@ -7,7 +7,7 @@ import {
 } from '../../engine';
 import { getCard, getCardForRuleset, requireCard, requireCardForRuleset, type CardData, type Ruleset } from '../../data/cards';
 import { expandCounts, type StarterDeck } from '../../data/starter-decks';
-import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck } from './lib/decks';
+import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck, fetchRemoteCustomDecks, pushRemoteCustomDecks, mergeCustomDecks } from './lib/decks';
 import { onCardActionVfx, battleCues, type VfxKind, type BattleCue } from './vfx/hooks';
 import { chaseFoil, chaseTier } from './RarityDemo';
 import { NarutoHoloCard, type ChromeColorway } from './components/NarutoHoloCard';
@@ -20,7 +20,7 @@ import { TutorialOverlay, TUTORIAL_SEED } from './TutorialOverlay';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon, CloseIcon, SettingsIcon, ChevronRightIcon } from './components/Icons';
 import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutLockedCustomLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, PLAYMATS, type Cosmetics } from './lib/art';
 import { getLiveEvents, getLockedEventRewards, loadLiveEvents, subscribeEvents, withoutLockedEventRewards } from './lib/events';
-import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, type PvpSession, type PvpStateMsg } from './lib/pvp';
+import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, EMOTE_IDS, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, loadActivePvpSession, clearActivePvpSession, type EmoteId, type PvpSession, type PvpStateMsg } from './lib/pvp';
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
@@ -35,6 +35,35 @@ const SOLO_AI: PlayerId = 'p2';
 type Zone = 'hand' | 'char' | 'support' | 'leader' | 'summon' | 'trash'; // 'trash': view-only inspect
 interface Sel { owner: PlayerId; zone: Zone; cardId: string; uid?: string; slot?: number }
 interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDifficulty; turnOrder?: 'rps' | 'first' | 'second'; ruleset?: Ruleset; tutorial?: boolean }
+
+const SOLO_RESUME_KEY = 'naruto_tcg_solo_resume_v1';
+const SOLO_RESUME_TTL_MS = 24 * 60 * 60_000;
+interface SoloResumePayload { state: GameState; setup: Setup; log: string[]; inDuel: boolean; savedAt: number }
+function loadSoloResume(): SoloResumePayload | null {
+  try {
+    const raw = localStorage.getItem(SOLO_RESUME_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as SoloResumePayload;
+    if (!p?.state?.players?.p1 || !p?.setup?.you || p.state.winner || p.setup.tutorial) return null;
+    if (Date.now() - (p.savedAt ?? 0) > SOLO_RESUME_TTL_MS) { localStorage.removeItem(SOLO_RESUME_KEY); return null; }
+    return p;
+  } catch { return null; }
+}
+function saveSoloResume(data: SoloResumePayload) {
+  try { localStorage.setItem(SOLO_RESUME_KEY, JSON.stringify(data)); } catch { /* private mode */ }
+}
+function clearSoloResume() {
+  try { localStorage.removeItem(SOLO_RESUME_KEY); } catch { /* private mode */ }
+}
+
+const EMOTE_LABELS: Record<EmoteId, string> = {
+  gg: 'GG!',
+  nice: 'Nice play!',
+  thinking: 'Thinking…',
+  rasengan: 'Rasengan!',
+  ouch: 'Ouch!',
+  gl: 'Good luck!',
+};
 
 const params = new URLSearchParams(location.search);
 const randomSeed = () => Math.floor(Math.random() * 0x7fffffff);
@@ -127,12 +156,14 @@ function devName(text: string, name: string, gold: boolean): ReactNode {
   return parts.flatMap((p, i) => (i === 0 ? [p] : [<span key={i} className="dev-gold-name">{name}</span>, p]));
 }
 
-function eventText(e: GameEvent | undefined, you: PlayerId, oppName: string): string {
+function eventText(e: GameEvent | undefined, you: PlayerId, oppName: string, turn?: number): string {
   const verb = e && VERB[e.type];
   if (!e || !verb) return '';
   const who = e.player === you ? 'You' : e.player !== 'system' ? oppName : '';
   const name = e.type === 'set_support' ? '' : e.characterName ?? ''; // set Supports stay hidden
-  return [who, verb, name].filter(Boolean).join(' ');
+  const amt = e.amount ? ' (' + e.amount + ')' : '';
+  const prefix = turn ? 'T' + turn + ' · ' : '';
+  return prefix + [who, verb, name].filter(Boolean).join(' ') + amt;
 }
 
 const TURN_LIMIT_MS = 240_000;
@@ -198,9 +229,14 @@ const loadEquippedDeck = (): string | null => { try { return localStorage.getIte
 const saveEquippedDeck = (key: string) => { try { localStorage.setItem(EQUIPPED_DECK_KEY, key); } catch { /* private mode */ } };
 
 export function App() {
+  const initialSoloResume = useRef<SoloResumePayload | null>(null);
+  if (initialSoloResume.current === null && !params.has('deck')) {
+    initialSoloResume.current = loadSoloResume();
+  }
   const [setup, setSetup] = useState<Setup>(() => {
     const initialPlayable = allDecks(loadCustomDecks().filter((d) => validateDeck(d).ok));
     DECKS = initialPlayable;
+    if (initialSoloResume.current) return initialSoloResume.current.setup;
     const saved = loadEquippedDeck();
     const paramDeck = params.get('deck');
     const you = (paramDeck && initialPlayable.some((d) => d.key === paramDeck) ? paramDeck
@@ -209,7 +245,7 @@ export function App() {
     return { you, ai: (params.get('ai') && sameFormat(you).some((d) => d.key === params.get('ai')) ? params.get('ai')! : sameFormat(you).find((d) => d.key !== you)!.key), seed: Number(params.get('seed') ?? randomSeed()) };
   });
   useEffect(() => { if (!setup.tutorial) saveEquippedDeck(setup.you); }, [setup.you, setup.tutorial]);
-  const [soloS, setSoloS] = useState(() => newGame(setup));
+  const [soloS, setSoloS] = useState<GameState>(() => initialSoloResume.current?.state ?? newGame(setup));
   const [mode, setMode] = useState<'solo' | 'pvp'>('solo');
   const [hoveredCard, setHoveredCard] = useState<{ id: string; artId: string } | null>(null);
   const [pvp, setPvp] = useState<PvpSession>(INITIAL_PVP_SESSION);
@@ -260,8 +296,8 @@ export function App() {
   const [drag, setDrag] = useState<{ sel: Sel; x0: number; y0: number; x: number; y: number; ax: number; ay: number; moved: boolean; hover: string | null } | null>(null);
   const dragged = useRef(false); // swallow the click that follows a swipe
   const frameRef = useRef<HTMLElement>(null);
-  const [screen, setScreen] = useState<'home' | 'duel'>(params.has('deck') ? 'duel' : 'home');
-  const [started, setStarted] = useState(false); // a duel was started from the Home menu
+  const [screen, setScreen] = useState<'home' | 'duel'>(params.has('deck') || initialSoloResume.current?.inDuel ? 'duel' : 'home');
+  const [started, setStarted] = useState(() => Boolean(initialSoloResume.current)); // a duel was started from the Home menu
   const [cosmeticsAll, setCosmeticsState] = useState<Cosmetics>(loadCosmetics);
   const [liveEvents, setLiveEventsState] = useState(getLiveEvents);
   useEffect(() => { const off = subscribeEvents(() => setLiveEventsState(getLiveEvents())); void loadLiveEvents(); return off; }, []);
@@ -283,7 +319,24 @@ export function App() {
   const cosmetics = deckCosmetics(setup.you, shownCosmeticsAll); // the active deck's cosmetics
   const [customDecks, setCustomDecksState] = useState(loadCustomDecks);
   DECKS = allDecks(customDecks.filter((d) => validateDeck(d).ok)); // only legal custom decks are playable
-  const setCustomDecks = (d: typeof customDecks) => { setCustomDecksState(d); saveCustomDecks(d); };
+  const setCustomDecks = (d: typeof customDecks) => {
+    setCustomDecksState(d);
+    saveCustomDecks(d);
+    if (getSessionToken()) void pushRemoteCustomDecks(d);
+  };
+  useEffect(() => {
+    if (!authUser) return;
+    let cancelled = false;
+    void fetchRemoteCustomDecks().then((remote) => {
+      if (cancelled || !remote) return;
+      const local = loadCustomDecks();
+      const merged = mergeCustomDecks(local, remote);
+      setCustomDecksState(merged);
+      saveCustomDecks(merged);
+      if (merged.length > remote.length) void pushRemoteCustomDecks(merged);
+    });
+    return () => { cancelled = true; };
+  }, [authUser?.id]);
   const [cues, setCues] = useState<BattleCue[]>([]);
   useEffect(() => {
     if (pvp.status === 'playing' && pvp.stateMsg) {
@@ -321,8 +374,36 @@ export function App() {
   useEffect(() => { if (!peekHint) return; const t = setTimeout(() => setPeekHint(null), 2200); return () => clearTimeout(t); }, [peekHint]);
   const [sound, setSound] = useState(sfx.sfxOn);
   const [autoPass, setAutoPass] = useState(sfx.loadAutoPass);
-  const [log, setLog] = useState<string[]>([]);
+  const [log, setLog] = useState<string[]>(() => initialSoloResume.current?.log ?? []);
   const [journal, setJournal] = useState(false);
+  const [emoteOpen, setEmoteOpen] = useState(false);
+  const [emoteToast, setEmoteToast] = useState<{ from: string; text: string; key: number } | null>(null);
+  const pvpAutoResumedRef = useRef(false);
+
+  // Auto-rejoin an in-progress Online PvP room after page reload (not just ?room= links).
+  useEffect(() => {
+    if (!authReady || !authUser || pvpAutoResumedRef.current || pvp.status !== 'idle') return;
+    pvpAutoResumedRef.current = true;
+    const saved = loadActivePvpSession();
+    if (!saved) return;
+    setMode('pvp');
+    pvpRef.current?.joinRoom(saved.roomCode, { name: saved.name, deck: saved.deck, cosmetics: saved.cosmetics });
+  }, [authReady, authUser, pvp.status]);
+
+  // Clear stale saved PvP session if room rejected or disconnected before playing.
+  useEffect(() => {
+    if (pvp.error && pvp.status === 'idle') clearActivePvpSession();
+  }, [pvp.error, pvp.status]);
+
+  // Show incoming/outgoing PvP quick emote toast.
+  useEffect(() => {
+    const ev = pvp.lastEmote;
+    if (!ev) return;
+    const labelText = EMOTE_LABELS[ev.emoteId] ?? ev.emoteId;
+    setEmoteToast({ from: ev.from, text: labelText, key: ev.at });
+    const t = setTimeout(() => setEmoteToast((cur) => (cur?.key === ev.at ? null : cur)), 2600);
+    return () => clearTimeout(t);
+  }, [pvp.lastEmote]);
   const [trashView, setTrashView] = useState<PlayerId | null>(null);
   const [callout, setCallout] = useState<{ text: string; key: number } | null>(null); // non-blocking AI action pill // hand uid shown in the compact non-blocking strip
 
@@ -353,7 +434,7 @@ export function App() {
       else if (e.type === 'leader_effect' && e.detail !== 'putBack') sfx.playLeaderEffect(e.cardId);
       const call = e.player === AI ? aiCallout(e, s, YOU, oppName) : null;
       if (call) setCallout({ text: call, key: e.seq });
-      const text = eventText(e, YOU, oppName);
+      const text = eventText(e, YOU, oppName, s.turn);
       if (text) { setTicker(text); setLog((l) => [...l, text].slice(-80)); }
     }
     // Skip effect life_change that duplicates a combat leader hit already reported as 'damage'.
@@ -382,10 +463,21 @@ export function App() {
     return () => clearTimeout(t);
   }, [autoFire, s]);
   const [tutOn, setTutOn] = useState(false); const [tutKey, setTutKey] = useState(0); // guided tutorial duel active
+  // Persist active Solo Duel state across reloads (skip tutorial; clear on winner).
+  useEffect(() => {
+    if (mode !== 'solo') return;
+    if (!started || tutOn || soloS.winner) {
+      if (soloS.winner) clearSoloResume();
+      return;
+    }
+    saveSoloResume({ state: soloS, setup, log: log.slice(-40), inDuel: screen === 'duel', savedAt: Date.now() });
+  }, [mode, started, tutOn, soloS, setup, log, screen]);
   const start = (o: Setup) => { setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setSel(null); setTgt(null); setPop(null); setFxSel(null); setPaused(false); setPauseSetup(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const leavePvp = () => {
     if (isPvp && !s.winner) pvpRef.current?.sendResign();
+    clearActivePvpSession();
     pvpRef.current?.disconnect();
+    setEmoteOpen(false);
     setPaused(false);
     setPauseSetup(false);
     setMode('solo');
@@ -594,7 +686,7 @@ export function App() {
     const q: Sel = { owner: p, zone: 'leader', cardId: pl.leaderId };
     const hit = targetAction(p, 'leader');
     return <span className={'leader-wrap ' + (swipeable(q) ? 'swipeable' : '')} data-vfx-leader={p} data-atk-target={hit ? 'leader' : undefined} {...swipe(q)}><Card id={pl.leaderId} {...skinProps(pl.leaderId, p)} onClick={tap(q, hit)}
-      className={'leader ' + (p === YOU && actionsFor(s, legal, q, YOU).some((a) => a.type === 'DECLARE_ATTACK') ? 'tut-attacker ' : '') + (hit ? 'tgt ' + (hoverKey === 'leader' ? 'hover ' : '') : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') + effectReady(q) +
+      className={'leader ' + (p === YOU && actionsFor(s, legal, q, YOU).some((a) => a.type === 'DECLARE_ATTACK') ? 'tut-attacker ' : '') + (p === YOU && actionsFor(s, legal, q, YOU).some((a) => a.type === 'RECOVERY') ? 'tut-leader-rec ' : '') + (hit ? 'tgt ' + (hoverKey === 'leader' ? 'hover ' : '') : '') + (isAttacker(p, 'leader') ? 'attacker ' : '') + (pl.leaderRested ? 'rested ' : '') + (hasActs(q) ? 'legal ' : '') + effectReady(q) +
         (atk?.attackerUid === 'leader:' + p ? 'lunging ' : '') + (atk?.targetKind === 'leader' && atk.attacker !== p ? 'targeted' : '')} /></span>;
   };
 
@@ -773,7 +865,20 @@ export function App() {
         onClick={(e) => { if ((fxOn || exOn) && !(e.target as Element).closest('.card, .char, button, .hand-peek, .popover, .sheet')) fxOn ? setFxSel(null) : setExSel(null); }}
         data-playmat={cosmetics.playmat ?? 'leaf'}>
         <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')} data-playmat={oppPlaymat}>
-          <div className="ai-tag"><span>{oppDev ? <span className="dev-gold-name">{oppName}</span> : oppName}</span><button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button></div>
+          <div className="ai-tag">
+            <span>{oppDev ? <span className="dev-gold-name">{oppName}</span> : oppName}</span>
+            <div className="hud-acts">
+              {isPvp && (
+                <button type="button" className={'hud-btn' + (emoteOpen ? ' on' : '')} disabled={targeting || fxOn || exOn} aria-label="Quick emotes" aria-expanded={emoteOpen} onClick={() => setEmoteOpen((o) => !o)}>
+                  <span aria-hidden="true">💬</span>
+                </button>
+              )}
+              <button type="button" className="hud-btn" disabled={targeting || fxOn || exOn} aria-label="Duel journal" aria-haspopup="dialog" aria-expanded={journal} onClick={() => { setEmoteOpen(false); setJournal(true); }}>
+                <ScrollIcon />
+              </button>
+              <button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setEmoteOpen(false); setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button>
+            </div>
+          </div>
           {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>
         </section>
 
@@ -807,7 +912,7 @@ export function App() {
           <div className="fan" style={{ width: `calc(${step * Math.max(0, hand.length - 1)}px + var(--hand-card-w))` }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
-              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legal.some((a) => a.type === 'SUMMON' && a.handUid === h.uid) ? 'tut-summonable ' : '') + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
+              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legal.some((a) => a.type === 'SUMMON' && a.handUid === h.uid && (!tutOn || h.cardId !== 'N-002')) ? 'tut-summonable ' : '') + (legal.some((a) => a.type === 'SET_SUPPORT' && a.handUid === h.uid && (!tutOn || h.cardId === 'N-002')) ? 'tut-support-hand ' : '') + (legal.some((a) => a.type === 'SUMMON_EX' && a.handUid === h.uid) ? 'tut-ex-hand ' : '') + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
                 style={{ left: i * step, rotate: off * 2.5 + 'deg', translate: '0 ' + off * off * 2.2 + 'px', zIndex: i } as CSSProperties}
                 onClick={() => { if (dragged.current) { dragged.current = false; return; } if (fxOn) setFxSel(null); else if (exOn) setExSel(null); else if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
             })}
@@ -920,7 +1025,25 @@ export function App() {
           );
         })()}
 
-        {tutOn && !isPvp && <TutorialOverlay key={tutKey} s={s} you={YOU} ui={{ peek: !!peek || !!sel, pop: !!pop, targeting }} onSkip={() => setTutOn(false)} onHome={() => { setTutOn(false); setScreen('home'); }} />}
+        {tutOn && !isPvp && <TutorialOverlay key={tutKey} s={s} you={YOU} legal={legal} ui={{ peek: !!peek || !!sel, pop: !!pop, targeting, fxOn, exOn }} onSkip={() => setTutOn(false)} onHome={() => { setTutOn(false); setScreen('home'); }} />}
+        {isPvp && emoteOpen && (
+          <>
+            <div className="pop-dismiss" onPointerDown={() => setEmoteOpen(false)} />
+            <div className="emote-pop" role="menu" aria-label="Quick emotes">
+              {EMOTE_IDS.map((id) => (
+                <button key={id} type="button" className="emote-opt" role="menuitem" onClick={() => { pvpRef.current?.sendEmote(id); setEmoteOpen(false); }}>
+                  {EMOTE_LABELS[id]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {isPvp && emoteToast && (
+          <div key={emoteToast.key} className="emote-toast" role="status" aria-live="polite">
+            <small>{emoteToast.from}</small>
+            <b>{emoteToast.text}</b>
+          </div>
+        )}
         {isPvp && pvp.status === 'connecting' && <div className="pvp-pill pvp-conn lost" role="status">Connection lost — reconnecting...</div>}
         {isPvp && pvp.status !== 'connecting' && !pvp.stateMsg!.opponentConnected && !s.winner && <OppDropCountdown key={pvp.stateMsg!.opponentDisconnectedAtMs ?? 0} msg={pvp.stateMsg!} name={oppName} />}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}

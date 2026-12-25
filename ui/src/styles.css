@@ -2168,3 +2168,99 @@ canvas.protected-art { display: block; width: 100%; height: 100%; object-fit: co
 .lb-opp small { color: #8c97ab; font-size: 10px; font-weight: 500; }
 .lb-date { color: #8c97ab; font-size: 11px; font-variant-numeric: tabular-nums; }
 .lb-empty { margin: 20px 0; text-align: center; color: #9aa5b8; font: 500 12.5px/1.5 'Poppins', sans-serif; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+
+/* ---- Audit #11 & #12: 1-tap Journal, PvP Quick Emotes, and >=44x44px mobile touch targets ---- */
+.ai-tag .hud-acts {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 6;
+}
+.ai-tag .hud-btn,
+.ai-tag .menu-btn {
+  position: static;
+  min-width: 44px;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ai-tag .hud-btn svg { width: 17px; height: 17px; }
+.ai-tag .hud-btn.on,
+.ai-tag .hud-btn:active,
+.ai-tag .menu-btn:active { background: rgba(232, 106, 12, 0.22); color: #fff; }
+.app.duel .peek-acts .btn,
+.peek-acts .btn { min-height: 44px; }
+
+.emote-pop {
+  position: absolute;
+  top: calc(max(6px, env(safe-area-inset-top)) + 34px);
+  right: 10px;
+  z-index: 36;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: min(240px, calc(100% - 20px));
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(12, 16, 26, 0.96);
+  border: 1px solid rgba(232, 106, 12, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+}
+.emote-opt {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font: 600 12.5px/1.2 'Poppins', sans-serif;
+  cursor: pointer;
+}
+.emote-opt:hover, .emote-opt:active {
+  border-color: rgba(232, 106, 12, 0.7);
+  background: rgba(232, 106, 12, 0.2);
+}
+
+.emote-toast {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(12, 16, 26, 0.94);
+  border: 1px solid rgba(232, 106, 12, 0.65);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  animation: pop-in 0.16s ease-out both;
+}
+.emote-toast small { font: 600 11px/1 'Poppins', sans-serif; color: #ffb26b; }
+.emote-toast b { font: 700 13px/1 'Poppins', sans-serif; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .emote-toast { animation: none; } }
+
+.sheet.journal ol li {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}

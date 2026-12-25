@@ -349,14 +349,10 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <a className="hm-tile hm-tab" href={siteData.config.x_url || 'https://x.com/NarutoTCGOnline'} target="_blank" rel="noopener noreferrer" aria-label="Socials: Naruto TCG Online on X">
             <span className="hm-badge"><XLogoIcon /></span><b>Socials</b>
           </a>
-          {donationUrl ? (
+          {donationUrl && (
             <a className="hm-tile hm-tab t-donate" href={donationUrl} target="_blank" rel="noopener noreferrer">
               <span className="hm-badge"><KofiIcon /></span><b>Donate</b>
             </a>
-          ) : (
-            <button type="button" className="hm-tile hm-tab t-donate" onClick={() => setModal('support')}>
-              <span className="hm-badge"><KofiIcon /></span><b>Donate</b>
-            </button>
           )}
           <button type="button" className="hm-tile hm-tab" onClick={() => setModal('bug')}>
             <span className="hm-badge"><BugIcon /></span><b>Report a Bug</b>
@@ -631,14 +627,12 @@ export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOp
               <span className="set-label">Report a Bug<small>Send an issue directly to the developer</small></span>
               <button type="button" className="hm-chip" onClick={onOpenBug}><BugIcon />Report</button>
             </div>
-            <div className="set-row">
-              <span className="set-label">Support the Project<small>Help cover hosting &amp; development</small></span>
-              {donationUrl ? (
+            {donationUrl && (
+              <div className="set-row">
+                <span className="set-label">Support the Project<small>Help cover hosting &amp; development</small></span>
                 <a className="hm-chip on set-support-link" href={donationUrl} target="_blank" rel="noopener noreferrer"><HeartIcon />Donate</a>
-              ) : (
-                <button type="button" className="hm-chip on" onClick={onOpenSupport}><HeartIcon />Donate</button>
-              )}
-            </div>
+              </div>
+            )}
           </div></section>
 
           <section className="set-sec"><h4>App &amp; Data</h4><div className="set-group">
@@ -1112,15 +1106,28 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
     else if (lk.kind === 'event' && lk.event) setEventPreview(lk.event);
     else setRefPreview(art);
   };
+  const dupGalleryNames = (() => {
+    const counts = new Map<string, number>();
+    for (const { entry } of grouped) {
+      const n = (getCardDisplayName(entry.card) ?? '').toLowerCase();
+      if (n) counts.set(n, (counts.get(n) ?? 0) + 1);
+    }
+    return new Set([...counts.entries()].filter(([, n]) => n > 1).map(([k]) => k));
+  })();
   const renderCard = ({ entry, arts, unlockedCount }: (typeof grouped)[number]) => {
     const { card, base, art } = entry;
     const isJf = galleryRuleset === 'jumpfesta27' && art === base.id && JUMP_FESTA_27_SCAN_SET.has(base.id);
     const shownCard = galleryRuleset === 'jumpfesta27' ? (getCardForRuleset(base.id, 'jumpfesta27') ?? card) : card;
     const shownArt = isJf ? rulesetArtId(base.id, 'jumpfesta27') : art;
     const tier = art !== base.id ? chaseTier(art) : null;
+    const isDup = dupGalleryNames.has((getCardDisplayName(shownCard) ?? '').toLowerCase());
+    const dupTag = !base.id.startsWith('SAMPLE-') && !base.id.startsWith('UNRELEASED-')
+      ? (shownCard.type === 'ex_character' ? base.id + ' · EX' : shownCard.type === 'leader' ? base.id + ' · L' : base.id)
+      : (shownCard.type === 'ex_character' ? 'EX' : shownCard.support ? 'Sup ' + shownCard.support.cost : 'Pwr ' + (shownCard.stats?.power ?? 0));
     return (
       <button type="button" key={base.id} className={'card gal-tile' + (isFoil(shownCard) ? ' foil' : '') + (tier ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => setInspect({ card: shownCard, art: shownArt, arts })} aria-label={(getCardDisplayName(shownCard) ?? base.id) + (unlockedCount > 1 ? ', ' + unlockedCount + ' arts' : '')}>
         <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" /></NarutoHoloCard>
+        {isDup && <i className="gal-dup">{dupTag}</i>}
         {unlockedCount > 1 && <i className="gal-arts">{unlockedCount} Arts</i>}
       </button>
     );
@@ -1140,7 +1147,7 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
         <SearchIcon />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cards" aria-label="Search cards" />
       </label>
-      <div className="gal-chips" role="toolbar" aria-label="Gallery filters">
+      <div className="gal-chips-wrap"><div className="gal-chips" role="toolbar" aria-label="Gallery filters">
         <span className="gal-chip-grp">Type</span>
         {tabs.map(([k, t]) => <button type="button" key={k} className={'gal-chip' + (activeType === k ? ' on' : '')} onClick={() => setType(k)}>{t}</button>)}
         <span className="gal-chip-grp">Color</span>
@@ -1150,7 +1157,7 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
           <button type="button" key={k} className={'gal-chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{t}</button>
         ))}
         {filtersOn && <button type="button" className="gal-chip clear" onClick={() => { setType('all'); setColor('all'); setSort('default'); setQuery(''); }}>Clear</button>}
-      </div>
+      </div></div>
       <div className="gal-scroll" key={galleryRuleset}>
         {sections.map((sec) => (
           <section key={sec.id} className="gal-sec">

@@ -282,3 +282,36 @@
   }
   .gal-chip.on { background: linear-gradient(180deg, #f08a32, #e86a0c 55%, #b84e08); }
 }
+
+
+/* ---- Audit #12, #13: >=44px chips, mobile horizontal scroll fade cue, duplicate-name badge ---- */
+.gal-chips-wrap { position: relative; min-width: 0; flex: none; }
+.gal-chips-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 34px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(9, 11, 16, 0.92));
+}
+.gal-chips { padding-right: 30px; }
+.gal-chip { min-height: 44px; padding: 0 13px; }
+.gal-dup {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  z-index: 3;
+  font: 700 10px/1.2 var(--font-display);
+  font-style: normal;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: rgba(10, 13, 20, 0.86);
+  border: 1px solid rgba(232, 106, 12, 0.55);
+  border-radius: 6px;
+  padding: 2px 5px;
+  pointer-events: none;
+}
+@media (min-width: 960px) {
+  .gal-chips-wrap::after, .db-chips-wrap::after { display: none; }
+  .gal-chips, .db-chips { padding-right: 0; }
+}

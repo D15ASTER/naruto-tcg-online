@@ -2,6 +2,9 @@
 import type { Action, Format, GameState, PlayerId, Ruleset } from '../../engine/types';
 
 export type Seat = 0 | 1;
+
+export const EMOTE_IDS = ['gg', 'nice', 'thinking', 'rasengan', 'ouch', 'gl'] as const;
+export type EmoteId = (typeof EMOTE_IDS)[number];
 export const REDACTED_CARD_ID = 'HIDDEN';
 
 export const seatToPlayer = (seat: Seat): PlayerId => (seat === 0 ? 'p1' : 'p2');
@@ -34,6 +37,7 @@ export type ClientMessage =
   | { type: 'rematch' }
   | { type: 'request_rematch' }
   | { type: 'resign' }
+  | { type: 'emote'; emoteId: EmoteId }
   | { type: 'ping' };
 
 export type ServerMessage =
@@ -63,4 +67,5 @@ export type ServerMessage =
       timerNotice?: string;
     }
   | { type: 'error'; message: string }
+  | { type: 'emote'; from: string; seat: Seat; emoteId: EmoteId }
   | { type: 'pong' };

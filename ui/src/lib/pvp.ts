@@ -1,18 +1,55 @@
 // Online PvP WebSocket client for Cloudflare Workers + Durable Objects.
 import type { Action, Ruleset } from '../../../engine';
 import type { StarterDeck } from '../../../data/starter-decks';
-import type { ClientMessage, DeckPayload, PlayerCosmetics, Seat, ServerMessage } from '../../../server/src/protocol';
-import { REDACTED_CARD_ID, seatToPlayer } from '../../../server/src/protocol';
+import type { ClientMessage, DeckPayload, EmoteId, PlayerCosmetics, Seat, ServerMessage } from '../../../server/src/protocol';
+import { EMOTE_IDS, REDACTED_CARD_ID, seatToPlayer } from '../../../server/src/protocol';
 import type { Cosmetics } from './art';
 import { getSessionToken } from './auth';
 
-export { REDACTED_CARD_ID, seatToPlayer, type Seat, type PlayerCosmetics, type ServerMessage };
+export { EMOTE_IDS, REDACTED_CARD_ID, seatToPlayer, type EmoteId, type Seat, type PlayerCosmetics, type ServerMessage };
 
 const NAME_KEY = 'naruto_tcg_player_name';
 const CLIENT_ID_KEY = 'naruto_tcg_client_id';
 const URL_OVERRIDE_KEY = 'naruto_tcg_pvp_url';
+const ACTIVE_PVP_KEY = 'naruto_tcg_active_pvp_v1';
+const ACTIVE_PVP_TTL_MS = 20 * 60_000;
+
+export interface ActivePvpResume {
+  roomCode: string;
+  name: string;
+  deck: DeckPayload;
+  cosmetics: PlayerCosmetics;
+  savedAt: number;
+}
+
+export function saveActivePvpSession(data: Omit<ActivePvpResume, 'savedAt'>): void {
+  const payload = JSON.stringify({ ...data, savedAt: Date.now() });
+  try { sessionStorage.setItem(ACTIVE_PVP_KEY, payload); } catch { /* private mode */ }
+  try { localStorage.setItem(ACTIVE_PVP_KEY, payload); } catch { /* private mode */ }
+}
+
+export function loadActivePvpSession(): ActivePvpResume | null {
+  for (const store of [() => sessionStorage.getItem(ACTIVE_PVP_KEY), () => localStorage.getItem(ACTIVE_PVP_KEY)]) {
+    try {
+      const raw = store();
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as ActivePvpResume;
+      if (!parsed || typeof parsed.roomCode !== 'string' || parsed.roomCode.length !== 4 || !parsed.deck) continue;
+      if (Date.now() - (parsed.savedAt ?? 0) > ACTIVE_PVP_TTL_MS) { clearActivePvpSession(); return null; }
+      return parsed;
+    } catch { /* ignore */ }
+  }
+  return null;
+}
+
+export function clearActivePvpSession(): void {
+  try { sessionStorage.removeItem(ACTIVE_PVP_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(ACTIVE_PVP_KEY); } catch { /* ignore */ }
+}
 
 export type PvpStateMsg = Extract<ServerMessage, { type: 'state' }>;
+
+export interface PvpEmoteEvent { from: string; seat: Seat; emoteId: EmoteId; at: number }
 
 export interface PvpSession {
   status: 'idle' | 'queuing' | 'waiting_room' | 'connecting' | 'playing';
@@ -20,6 +57,7 @@ export interface PvpSession {
   waiting: number;
   stateMsg: PvpStateMsg | null;
   error: string | null;
+  lastEmote?: PvpEmoteEvent | null;
 }
 
 export const INITIAL_PVP_SESSION: PvpSession = {
@@ -251,9 +289,13 @@ export class PvpClient {
       const msg = this.parse(ev.data);
       if (!msg) return;
       if (msg.type === 'room_waiting') {
+        if (this.lastRoom) saveActivePvpSession({ roomCode: msg.roomCode, ...this.lastRoom.opts });
         this.emit({ status: 'waiting_room', roomCode: msg.roomCode, error: null });
       } else if (msg.type === 'state') {
+        if (this.lastRoom) saveActivePvpSession({ roomCode: msg.roomCode, ...this.lastRoom.opts });
         this.emit({ status: 'playing', roomCode: msg.roomCode, stateMsg: msg, error: null });
+      } else if (msg.type === 'emote') {
+        this.emit({ lastEmote: { from: msg.from, seat: msg.seat, emoteId: msg.emoteId, at: Date.now() } });
       } else if (msg.type === 'error') {
         this.emit({ error: msg.message, ...(this.session.status === 'connecting' ? { status: 'idle' } : {}) });
       }
@@ -282,6 +324,7 @@ export class PvpClient {
   /** Sends the original 'rematch' type so rematch keeps working even before the Worker (which also accepts 'request_rematch') is redeployed. */
   sendRematch(): void { this.send({ type: 'rematch' }); }
   sendResign(): void { this.send({ type: 'resign' }); }
+  sendEmote(emoteId: EmoteId): void { this.send({ type: 'emote', emoteId }); }
 
   disconnect(reset = true): void {
     this.intentionalClose = true;

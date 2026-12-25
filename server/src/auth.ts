@@ -654,3 +654,88 @@ export async function handleMyMatches(
     },
   };
 }
+
+
+// ---- Custom Deck Cloud Sync ----
+let userDecksTableReady = false;
+async function ensureUserDecksTable(db: CfD1Database): Promise<void> {
+  if (userDecksTableReady) return;
+  await db.prepare(
+    'CREATE TABLE IF NOT EXISTS user_decks (user_id TEXT PRIMARY KEY, decks_json TEXT NOT NULL, updated_at TEXT NOT NULL)'
+  ).run();
+  userDecksTableReady = true;
+}
+
+const MAX_DECKS_BYTES = 100_000;
+const MAX_DECKS_COUNT = 50;
+
+function sanitizeDeckList(raw: unknown): { ok: true; decks: Record<string, unknown>[] } | { ok: false; error: string } {
+  if (!Array.isArray(raw)) return { ok: false, error: 'decks must be an array' };
+  if (raw.length > MAX_DECKS_COUNT) return { ok: false, error: `Maximum ${MAX_DECKS_COUNT} custom decks allowed` };
+  const cleaned: Record<string, unknown>[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const d = item as Record<string, unknown>;
+    if (typeof d.key !== 'string' || !d.key.startsWith('custom-') || d.key.length > 64) continue;
+    const name = typeof d.name === 'string' ? d.name.trim().slice(0, 40) || 'Custom Deck' : 'Custom Deck';
+    const format = d.format === 'classic' ? 'classic' : 'standard';
+    if (typeof d.leaderId !== 'string' || d.leaderId.length > 32) continue;
+    const summonCardId = typeof d.summonCardId === 'string' ? d.summonCardId.slice(0, 32) : 'S-001';
+    const chakraIds = Array.isArray(d.chakraIds)
+      ? d.chakraIds.filter((c): c is string => typeof c === 'string' && c.length <= 32).slice(0, 10)
+      : Array(5).fill('C-001');
+    const counts: Record<string, number> = {};
+    if (d.counts && typeof d.counts === 'object' && !Array.isArray(d.counts)) {
+      for (const [k, v] of Object.entries(d.counts as Record<string, unknown>)) {
+        if (typeof k === 'string' && k.length <= 32 && typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 4) {
+          counts[k] = v;
+        }
+      }
+    }
+    cleaned.push({ key: d.key, name, format, leaderId: d.leaderId, summonCardId, chakraIds, counts });
+  }
+  const serialized = JSON.stringify(cleaned);
+  if (serialized.length > MAX_DECKS_BYTES) return { ok: false, error: 'Custom decks payload exceeds 100KB limit' };
+  return { ok: true, decks: cleaned };
+}
+
+export async function handleGetDecks(
+  request: Request,
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const auth = await authenticateRequest(env, request);
+  if (!auth.ok) return { status: auth.status, body: { error: auth.error } };
+  await ensureUserDecksTable(env.DB);
+  const row = await env.DB.prepare('SELECT decks_json, updated_at FROM user_decks WHERE user_id = ?')
+    .bind(auth.user.id)
+    .first<{ decks_json: string; updated_at: string }>();
+  if (!row) return { status: 200, body: { decks: [], updatedAt: null } };
+  try {
+    const parsed = JSON.parse(row.decks_json);
+    return { status: 200, body: { decks: Array.isArray(parsed) ? parsed : [], updatedAt: row.updated_at } };
+  } catch {
+    return { status: 200, body: { decks: [], updatedAt: row.updated_at } };
+  }
+}
+
+export async function handlePutDecks(
+  request: Request,
+  env: Env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const auth = await authenticateRequest(env, request);
+  if (!auth.ok) return { status: auth.status, body: { error: auth.error } };
+  let rawText = '';
+  try { rawText = await request.text(); } catch { return { status: 400, body: { error: 'Invalid request body' } }; }
+  if (rawText.length > MAX_DECKS_BYTES + 1024) return { status: 413, body: { error: 'Payload too large (max 100KB)' } };
+  let parsed: unknown;
+  try { parsed = JSON.parse(rawText); } catch { return { status: 400, body: { error: 'Invalid JSON' } }; }
+  const rawDecks = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>).decks : null);
+  const check = sanitizeDeckList(rawDecks);
+  if (!check.ok) return { status: 400, body: { error: check.error } };
+  await ensureUserDecksTable(env.DB);
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    'INSERT INTO user_decks (user_id, decks_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET decks_json = excluded.decks_json, updated_at = excluded.updated_at'
+  ).bind(auth.user.id, JSON.stringify(check.decks), now).run();
+  return { status: 200, body: { ok: true, count: check.decks.length, updatedAt: now } };
+}

@@ -4,7 +4,7 @@ import type { Action, DeckList, Format, GameState, PlayerId, Ruleset } from '../
 import { recordCompletedMatch, type CompletedMatchInput } from './admin';
 import { createWebSocketPair, webSocketResponse, type CfDurableObjectState, type CfWebSocket, type Env } from './cf-types';
 import { resolveAndValidateDeck, sanitizeCosmetics, sanitizeName } from './deck';
-import { playerToSeat, seatToPlayer, type ClientMessage, type DeckPayload, type PlayerCosmetics, type Seat, type ServerMessage } from './protocol';
+import { EMOTE_IDS, type EmoteId, playerToSeat, seatToPlayer, type ClientMessage, type DeckPayload, type PlayerCosmetics, type Seat, type ServerMessage } from './protocol';
 import { redactStateForSeat } from './sanitize';
 
 export const RECONNECT_GRACE_MS = 60_000;
@@ -105,6 +105,7 @@ export class RoomEngine {
   private state: GameState | null = null;
   private matchRecorded = false;
   private rematchVotes = new Set<Seat>();
+  private lastEmoteAt: [number, number] = [0, 0];
   private readonly seedFn: () => number;
   private readonly firstFn: () => PlayerId;
   private readonly useRps: boolean;
@@ -293,6 +294,17 @@ export class RoomEngine {
     this.broadcastState();
     if (this.state.winner) this.notifyMatchEnd(this.state.winReason ?? 'win');
     return { ok: true };
+  }
+
+  handleEmote(seat: Seat, emoteId: unknown, now = Date.now()): void {
+    const rec = this.seats[seat];
+    if (!rec) return;
+    if (typeof emoteId !== 'string' || !(EMOTE_IDS as readonly string[]).includes(emoteId)) return;
+    if (now - this.lastEmoteAt[seat] < 2000) return;
+    this.lastEmoteAt[seat] = now;
+    const payload: ServerMessage = { type: 'emote', from: rec.name, seat, emoteId: emoteId as EmoteId };
+    this.seats[0]?.send(payload);
+    this.seats[1]?.send(payload);
   }
 
   handleResign(seat: Seat): { ok: true } | { ok: false; error: string } {
@@ -577,6 +589,7 @@ export class RoomDO {
       if (msg.type === 'action') this.engine!.handleAction(seat, msg.action);
       else if (msg.type === 'resign') this.engine!.handleResign(seat);
       else if (msg.type === 'rematch' || msg.type === 'request_rematch') this.engine!.handleRematch(seat);
+      else if (msg.type === 'emote') this.engine!.handleEmote(seat, msg.emoteId);
       else return;
       this.scheduleAlarm();
     });
