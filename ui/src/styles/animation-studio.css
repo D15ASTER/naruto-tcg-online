@@ -1051,7 +1051,8 @@
 
 /* Victory / Defeat screen preview: the live .scrim > .sheet.result, scaled to fit the stage. */
 .as-result-scrim { position: absolute; border-radius: 16px; overflow: hidden; }
-.as-result-fit { flex: none; transform-origin: center; }
+.as-result-scrim { display: block; padding: 0; }
+.as-result-fit { position: absolute; left: 50%; top: 50%; width: 365px; transform: translate(-50%, -50%) scale(var(--as-rs-scale, 1)); transform-origin: center; }
 .as-result-scrim .sheet.result { width: 365px; max-width: none; max-height: none; pointer-events: none; }
 .as-result-leaders { margin-top: 7px; grid-template-columns: repeat(3, 1fr); }
 .as-result-leaders button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-transform: capitalize; }

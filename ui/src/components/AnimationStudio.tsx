@@ -802,7 +802,7 @@ export function AnimationStudio() {
 
           {activeId === 'result_screen' && (
             <div key={'rs-' + runSeq} className="scrim as-result-scrim">
-              <div className="as-result-fit" style={{ transform: 'scale(' + resultScale + ')' }}>
+              <div className="as-result-fit" style={{ '--as-rs-scale': resultScale } as CSSProperties}>
               <div
                 ref={resultRef}
                 className={'sheet result ' + (mine ? 'win' : 'lose')}
