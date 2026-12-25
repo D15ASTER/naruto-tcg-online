@@ -44,7 +44,6 @@ function featherAlpha(src: Uint8ClampedArray, w: number, h: number, r: number): 
   for (let i = 0; i < n; i++) out[i] = Math.max(0, Math.min(255, Math.round(a[i])));
   return out;
 }
-const EW_ = 240, EH_ = 336; // compact eraser mask resolution (card ratio)
 const STYLE_CLIP_KEY = 'ntcgo_emboss_style_clip_v1';
 interface StyleClip { opts: EmbossOptions | null; flip: boolean; plate: string | null; label: string }
 function readStyleClip(): StyleClip | null {
@@ -145,14 +144,9 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const [embossFlip, setEmbossFlip] = useState(false);
   const embossGenRef = useRef(true); // false = uploaded / legacy plate without known generator settings
   const eraseRef = useRef<HTMLCanvasElement | null>(null);
-  const eraseUndo = useRef<ImageData[]>([]);
-  const eraseLast = useRef<{ x: number; y: number } | null>(null);
   const [eraseOn, setEraseOn] = useState(false);
-  const [eraseRestore, setEraseRestore] = useState(false);
-  const [eraseBrush, setEraseBrush] = useState(28);
   const [eraseUrl, setEraseUrl] = useState<string | null>(null);
   const [eraseDirty, setEraseDirty] = useState(false);
-  const [eraseUndoCount, setEraseUndoCount] = useState(0);
   const [styleClip, setStyleClip] = useState<StyleClip | null>(readStyleClip);
   const [wandRestores, setWandRestores] = useState(false);
   const [brush, setBrush] = useState(24);
@@ -468,7 +462,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   };
   // Both loops closed: border mask = base + (Outside polygon minus Inside polygon). Otherwise restore the base.
   const syncBand = () => {
-    if (mode === 'mask') { syncMaskLoop(); return; }
+    if (mode === 'mask' || eraseView) { syncMaskLoop(); return; }
     const { out, in: inn } = loopsRef.current, mask = maskRef.current;
     if (!mask || !isBorder) return;
     const ctx = mask.getContext('2d')!;
@@ -513,7 +507,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     if (!loupe || !c || !art) return;
     const l = loops[loupe.key], a = l.pts[loupe.idx];
     if (!a) return;
-    const ctx = c.getContext('2d')!, S = c.width, Z = 4, color = loupe.key === 'in' || (mode === 'mask' && maskAnchorMode === 'restore') ? '#38bdf8' : '#e86a0c';
+    const ctx = c.getContext('2d')!, S = c.width, Z = 4, color = loupe.key === 'in' || ((mode === 'mask' || eraseView) && maskAnchorMode === 'restore') ? '#38bdf8' : '#e86a0c';
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#111'; ctx.fillRect(0, 0, S, S);
     ctx.drawImage(art, a.x - S / (2 * Z), a.y - S / (2 * Z), S / Z, S / Z, 0, 0, S, S);
@@ -574,7 +568,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       return;
     }
     if (ptrs.current.size > 2 || blocked.current) return;
-    if (tool === 'anchor' && (isBorder || mode === 'mask')) {
+    if (tool === 'anchor' && (isBorder || mode === 'mask' || eraseView)) {
       const p = anchorXY(e), k = loopKeyRef.current, l = loopsRef.current[k], pts = l.pts;
       const near = (q: Pt, px: number) => Math.hypot(q.x - p.x, q.y - p.y) * p.k <= px; // screen-px radius, zoom independent
       let idx = -1;
@@ -632,7 +626,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       const p = anchorXY(e), k = loopKeyRef.current, l = loopsRef.current[k];
       const np = { x: p.x, y: p.y };
       setLoop(k, l.pts.map((q, i) => (i === ad.idx ? { ...np, id: q.id } : q)));
-      if (mode === 'mask' ? loopsRef.current.out.closed : loopsRef.current.out.closed && loopsRef.current.in.closed) syncBand();
+      if (mode === 'mask' || eraseView ? loopsRef.current.out.closed : loopsRef.current.out.closed && loopsRef.current.in.closed) syncBand();
       return;
     }
     if (wandPtr.current === e.pointerId && !blocked.current) { setWandAim(anchorXY(e)); return; }
@@ -776,10 +770,10 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   };
 
   const eraseCanvas = () => {
-    if (!eraseRef.current) { const c = document.createElement('canvas'); c.width = EW_; c.height = EH_; eraseRef.current = c; }
+    if (!eraseRef.current) { const c = document.createElement('canvas'); c.width = W; c.height = H; eraseRef.current = c; }
     return eraseRef.current;
   };
-  const syncErase = () => { const c = eraseCanvas(); setEraseUrl(eraseIsEmpty(c) ? null : c.toDataURL('image/png')); };
+  const syncErase = () => setEraseUrl(eraseExportUrl());
   const loadEmbossExtras = async (artId: string) => {
     const extra = getEmbossExtra(artId);
     const savedOpts = decodeEmbossOpts(extra.opts);
@@ -787,52 +781,67 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     embossGenRef.current = !!savedOpts || !getHoloEmbossUrl(artId);
     if (savedOpts) setEmbossOpts(savedOpts);
     const c = eraseCanvas();
-    c.getContext('2d')!.clearRect(0, 0, EW_, EH_);
-    eraseUndo.current = []; setEraseUndoCount(0); setEraseDirty(false); setEraseOn(false); setEraseUrl(null);
+    c.getContext('2d')!.clearRect(0, 0, W, H);
+    setEraseDirty(false); setEraseOn(false); setEraseUrl(null);
     if (extra.eraseUrl) {
       try {
         const img = await loadImage(extra.eraseUrl);
-        c.getContext('2d')!.drawImage(img, 0, 0, EW_, EH_);
+        c.getContext('2d')!.drawImage(img, 0, 0, W, H);
         syncErase();
       } catch { /* keep empty */ }
     }
   };
 
-  const pushEraseUndo = () => {
-    const c = eraseCanvas();
-    eraseUndo.current.push(c.getContext('2d')!.getImageData(0, 0, EW_, EH_));
-    if (eraseUndo.current.length > 20) eraseUndo.current.shift();
-    setEraseUndoCount(eraseUndo.current.length);
+  const eraseView = mode === 'emboss' && eraseOn; // dedicated Emboss Eraser view: Masking tools edit the inverted erase mask
+  const holoMaskStash = useRef<ImageData | null>(null);
+  // Erase mask alpha = emboss removed; the Masking canvas uses the inverse (alpha 0 = erased), so Cut/Restore/Wand/Anchor behave as in Masking.
+  const invertToErase = (src: HTMLCanvasElement) => {
+    const d = src.getContext('2d')!.getImageData(0, 0, W, H);
+    for (let i = 0; i < W * H; i++) { d.data[i * 4] = 255; d.data[i * 4 + 1] = 255; d.data[i * 4 + 2] = 255; d.data[i * 4 + 3] = 255 - d.data[i * 4 + 3]; }
+    const out = mk(); out.getContext('2d')!.putImageData(d, 0, 0);
+    return out;
   };
-  const undoErase = () => {
-    const prev = eraseUndo.current.pop();
-    if (!prev) return;
-    eraseCanvas().getContext('2d')!.putImageData(prev, 0, 0);
-    setEraseUndoCount(eraseUndo.current.length); setEraseDirty(true); syncErase();
-  };
-  const clearErase = () => {
-    pushEraseUndo();
-    eraseCanvas().getContext('2d')!.clearRect(0, 0, EW_, EH_);
-    setEraseDirty(true); syncErase();
-  };
-  const erasePoint = (e: RPointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * EW_, y: ((e.clientY - r.top) / r.height) * EH_, k: EW_ / r.width };
-  };
-  const paintErase = (e: RPointerEvent<HTMLCanvasElement>, start: boolean) => {
-    const ctx = eraseCanvas().getContext('2d')!;
-    const pt = erasePoint(e);
-    const from = start || !eraseLast.current ? pt : eraseLast.current;
-    ctx.save();
-    ctx.globalCompositeOperation = eraseRestore ? 'destination-out' : 'source-over';
-    ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff';
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.lineWidth = eraseBrush * pt.k;
-    ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
-    ctx.restore();
-    eraseLast.current = pt;
+  const syncEraseFromMask = () => {
+    const mask = maskRef.current;
+    if (!mask || !holoMaskStash.current) return;
+    const c = eraseCanvas(), ctx = c.getContext('2d')!;
+    ctx.clearRect(0, 0, W, H); ctx.drawImage(invertToErase(mask), 0, 0);
     syncErase();
   };
+  const eraseExportUrl = () => {
+    const c = eraseCanvas();
+    if (eraseIsEmpty(c)) return null;
+    if (!feather) return c.toDataURL('image/png');
+    const d = c.getContext('2d')!.getImageData(0, 0, W, H);
+    const raw = new Uint8ClampedArray(W * H);
+    for (let i = 0; i < W * H; i++) raw[i] = d.data[i * 4 + 3];
+    const a = featherAlpha(raw, W, H, feather);
+    for (let i = 0; i < W * H; i++) d.data[i * 4 + 3] = a[i];
+    const out = mk(); out.getContext('2d')!.putImageData(d, 0, 0);
+    return out.toDataURL('image/png');
+  };
+  const openEmbossEraser = () => {
+    const mask = maskRef.current;
+    if (!mask) return;
+    holoMaskStash.current = mask.getContext('2d')!.getImageData(0, 0, W, H);
+    const mctx = mask.getContext('2d')!;
+    mctx.clearRect(0, 0, W, H); mctx.drawImage(invertToErase(eraseCanvas()), 0, 0); // clear first: transparent (erased) pixels must replace the stashed holo mask
+    undoRef.current = []; setUndoCount(0); bandBase.current = null;
+    setLoops({ out: { pts: [], closed: false }, in: { pts: [], closed: false } }); setLoopKey('out');
+    setTool('cut'); setCustomPlace(false); setPlacePin(null); setPreview(false); resetView();
+    setEraseOn(true);
+  };
+  const closeEmbossEraser = () => {
+    if (tool === 'anchor') commitMaskLoop();
+    syncEraseFromMask();
+    if (undoCount) setEraseDirty(true);
+    if (maskRef.current && holoMaskStash.current) maskRef.current.getContext('2d')!.putImageData(holoMaskStash.current, 0, 0);
+    holoMaskStash.current = null;
+    undoRef.current = []; setUndoCount(0);
+    setEraseOn(false); setPreview(true);
+  };
+  // Re-render the edit canvas once the eraser view has swapped the mask in (or back out).
+  useEffect(() => { if (mode === 'emboss') render(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [eraseOn]);
 
   const flipEmbossDirection = async () => {
     const next = !embossFlip;
@@ -900,6 +909,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   };
   const saveEmboss = async () => {
     if (!sel || !embossUrl) return;
+    if (eraseView) { syncEraseFromMask(); if (undoCount) setEraseDirty(true); }
     setBusy(true); setMsg(null);
     try {
       // Eraser-only edits keep the saved plate as-is (it is a remote URL, not a data URL).
@@ -930,7 +940,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   const removeEmboss = async () => {
     if (!sel) return;
     const ids = [...getSavedHoloEmbossIds(sel.artId), ...getEmbossExtraIds(sel.artId, 'eo'), ...getEmbossExtraIds(sel.artId, 'ex')];
-    setEmbossUrl(null); setEmbossDirty(false); eraseCanvas().getContext('2d')!.clearRect(0, 0, EW_, EH_); setEraseUrl(null); setEraseDirty(false); setEmbossFlip(false);
+    setEmbossUrl(null); setEmbossDirty(false); eraseCanvas().getContext('2d')!.clearRect(0, 0, W, H); setEraseUrl(null); setEraseDirty(false); setEmbossFlip(false);
     if (!ids.length) { setMsg({ ok: true, text: 'Cleared unsaved emboss.' }); return; }
     setBusy(true); setMsg(null);
     try {
@@ -1341,7 +1351,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   );
 
   const selectTool = (t: Tool) => {
-    if (mode === 'mask' && tool === 'anchor' && t !== 'anchor') commitMaskLoop();
+    if ((mode === 'mask' || eraseView) && tool === 'anchor' && t !== 'anchor') commitMaskLoop();
     if (isBorder && tool === 'anchor' && t !== 'anchor' && bandBase.current) { // keep the anchor band on the mask so brush/wand refine it
       bandBase.current = null; placedOrderRef.current = { out: [], in: [] };
       setLoops({ out: { pts: [], closed: false }, in: { pts: [], closed: false } }); setLoupe(null); setActiveAnchor(-1);
@@ -1352,9 +1362,9 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
   return (
     <section className="hme-ws" aria-label="Holo Mask Editor">
       <header className="hme-bar">
-        <button type="button" className="hm-chip hme-btn-sm" onClick={() => setSel(null)}>‹ Cards</button>
+        <button type="button" className="hm-chip hme-btn-sm" onClick={() => { if (eraseView) closeEmbossEraser(); setSel(null); }}>‹ Cards</button>
         <div className="hme-title">
-          <b>{sel.label}</b>
+          <b>{eraseView ? 'Emboss Eraser' : sel.label}</b>
           <small>{sel.artId}</small>
         </div>
         {onSwitchMode && (
@@ -1362,7 +1372,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
             className="pvp-input hme-mode-sel"
             aria-label="Switch Card Studio layer"
             value={mode}
-            onChange={(e) => onSwitchMode(e.target.value as HoloEditorMode, sel.artId)}
+            onChange={(e) => { if (eraseView) closeEmbossEraser(); onSwitchMode(e.target.value as HoloEditorMode, sel.artId); }}
           >
             <option value="holo">Holo</option>
             <option value="mask">Mask</option>
@@ -1371,8 +1381,9 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           </select>
         )}
         {(mode === 'holo' || mode === 'border' || mode === 'emboss') && <button type="button" className="hm-chip hme-btn-sm" onClick={openPresetsModal}>Presets</button>}
-        {(mode === 'mask' || isBorder) && !preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
-        {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? 'Edit' : 'Preview'}</button>}
+        {eraseView && <button type="button" className="hm-chip hme-btn-sm" onClick={closeEmbossEraser}>← Back to Embossing</button>}
+        {(mode === 'mask' || isBorder || eraseView) && !preview && <button type="button" className="hm-chip hme-btn-sm" disabled={!undoCount} onClick={undo}>Undo{undoCount ? ` (${undoCount})` : ''}</button>}
+        {(mode === 'mask' || isBorder || eraseView) && <button type="button" className={'hm-chip hme-btn-sm' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => { if (eraseView && !preview) syncEraseFromMask(); setPreview((v) => !v); }}>{preview ? 'Edit' : 'Preview'}</button>}
       </header>
 
       <div className="hme-stage">
@@ -1381,18 +1392,6 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         {preview
           ? <div className="hme-preview">
               <NarutoHoloCard active={!customPlace} card={sel.card} artId={sel.artId} maskOverrideUrl={mode === 'mask' ? previewUrl : undefined} embossOverrideUrl={mode === 'emboss' ? embossUrl : undefined} embossEraseOverrideUrl={mode === 'emboss' ? eraseUrl : undefined} borderFoilOverride={isBorder ? (borderPreviewUrl ? { maskUrl: borderPreviewUrl, color: borderColor, darkText: borderDarkText } : null) : undefined} glossOverride={mode === 'holo' ? gloss : undefined} baseFinishOverride={mode === 'holo' ? baseFinish : undefined}><img src={artOf(sel.artId) ?? summonArt(sel.artId)} alt="" /></NarutoHoloCard>
-              {showEmboss && eraseOn && !customPlace && (
-                <canvas
-                  className="hme-erase-layer"
-                  width={EW_}
-                  height={EH_}
-                  aria-label="Emboss eraser"
-                  onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); pushEraseUndo(); setEraseDirty(true); eraseLast.current = null; paintErase(e, true); }}
-                  onPointerMove={(e) => { if (eraseLast.current && e.currentTarget.hasPointerCapture(e.pointerId)) paintErase(e, false); }}
-                  onPointerUp={() => { eraseLast.current = null; }}
-                  onPointerCancel={() => { eraseLast.current = null; }}
-                />
-              )}
               {showEmboss && customPlace && (
                 <div
                   className="hme-place-layer"
@@ -1414,7 +1413,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
             </div>
           : <div ref={vpRef} className="hme-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setCur(null); if (wandPtr.current == null) setWandAim(null); }}>
             <canvas ref={viewRef} width={W} height={H} className="hme-canvas" style={{ transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.s + ')', cursor: tool === 'pan' ? 'grab' : undefined }} />
-            {(isBorder || mode === 'mask') && tool === 'anchor' && (loops.out.pts.length > 0 || loops.in.pts.length > 0) && (() => {
+            {(isBorder || mode === 'mask' || eraseView) && tool === 'anchor' && (loops.out.pts.length > 0 || loops.in.pts.length > 0) && (() => {
               const hr = 6 / view.s;
               const draw = (key: LoopKey, color: string) => {
                 const l = loops[key];
@@ -1440,7 +1439,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
               const c = viewRef.current, vp = vpRef.current;
               let flip = false;
               if (c && vp) { const cr = c.getBoundingClientRect(), vr = vp.getBoundingClientRect(); flip = cr.left + (a.x / W) * cr.width - vr.left < vr.width / 2 && cr.top + (a.y / H) * cr.height - vr.top < vr.height / 2; }
-              return <canvas ref={loupeRef} width={304} height={304} className={'hme-loupe ' + (loupe.key === 'in' || (mode === 'mask' && maskAnchorMode === 'restore') ? 'in' : 'out') + (flip ? ' right' : '')} aria-hidden="true" />;
+              return <canvas ref={loupeRef} width={304} height={304} className={'hme-loupe ' + (loupe.key === 'in' || ((mode === 'mask' || eraseView) && maskAnchorMode === 'restore') ? 'in' : 'out') + (flip ? ' right' : '')} aria-hidden="true" />;
             })()}
             {!loupe && wandAim && tool === 'wand' && (() => {
               const c = viewRef.current, vp = vpRef.current;
@@ -1463,7 +1462,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
               <i className={'hme-reticle' + (tool === 'restore' ? ' restore' : '')} style={{ left: cur.x, top: cur.y, width: cur.d, height: cur.d }} />
             </>}
           </div>}
-        {(mode === 'mask' || isBorder) && !preview && <div className="hme-zoom-pill" role="group" aria-label="Zoom and tint">
+        {(mode === 'mask' || isBorder || eraseView) && !preview && <div className="hme-zoom-pill" role="group" aria-label="Zoom and tint">
           <button type="button" aria-label="Zoom out" disabled={view.s <= 1} onClick={() => stepZoom(-0.5)}>−</button>
           <button type="button" aria-label="Reset view" onClick={resetView}>{Math.round(view.s * 100)}%</button>
           <button type="button" aria-label="Zoom in" disabled={view.s >= 4} onClick={() => stepZoom(0.5)}>+</button>
@@ -1494,15 +1493,15 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
           <button type="button" className="hm-chip hme-btn-sm" disabled={busy || !ready} onClick={() => { setTplName(''); setTplModal(true); }}>Save Template</button>
           {tplSel && <button type="button" className="hm-chip danger hme-btn-sm" aria-label="Delete selected template" disabled={busy} onClick={() => void deleteTemplate()}>Delete</button>}
         </div>}
-        {(mode === 'mask' || isBorder) && <div className={'hme-tool-row' + (isBorder || mode === 'mask' ? ' hme-tool-row-5' : '')} role="group" aria-label="Mask tools">
-          {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>Cut</button>}
-          {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>{isBorder ? 'Paint Frame' : 'Restore'}</button>}
-          {(mode === 'mask' || isBorder) && <button type="button" className={'hm-chip' + (tool === 'anchor' ? ' on' : '')} onClick={() => selectTool('anchor')}>Anchor</button>}
+        {(mode === 'mask' || isBorder || eraseView) && <div className={'hme-tool-row hme-tool-row-5'} role="group" aria-label="Mask tools">
+          {(mode === 'mask' || isBorder || eraseView) && <button type="button" className={'hm-chip' + (!showGloss && tool === 'cut' ? ' on' : '')} onClick={() => selectTool('cut')}>{eraseView ? 'Erase' : 'Cut'}</button>}
+          {(mode === 'mask' || isBorder || eraseView) && <button type="button" className={'hm-chip' + (!showGloss && tool === 'restore' ? ' on' : '')} onClick={() => selectTool('restore')}>{isBorder ? 'Paint Frame' : 'Restore'}</button>}
+          {(mode === 'mask' || isBorder || eraseView) && <button type="button" className={'hm-chip' + (tool === 'anchor' ? ' on' : '')} onClick={() => selectTool('anchor')}>Anchor</button>}
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'wand' ? ' on' : '')} onClick={() => selectTool('wand')}>Wand</button>
           <button type="button" className={'hm-chip' + (!showGloss && tool === 'pan' ? ' on' : '')} onClick={() => selectTool('pan')}>Pan</button>
         </div>}
 
-        {showEmboss ? (
+        {showEmboss && !eraseView ? (
           <div className="hme-ctx hme-ctx-emboss" role="group" aria-label="Micro-emboss generator">
             <select className="pvp-input hme-sel" aria-label="Emboss pattern" value={embossOpts.style} onChange={(e) => runEmboss({ ...embossOpts, style: e.target.value as EmbossStyle })}>
               {EMBOSS_STYLES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
@@ -1534,20 +1533,11 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
             </div>
             <div className="hme-emboss-tools">
               <button type="button" className={'hm-chip hme-btn-sm' + (embossFlip ? ' on' : '')} aria-pressed={embossFlip} disabled={!embossUrl} onClick={() => void flipEmbossDirection()}>Flip Direction</button>
-              <button type="button" className={'hm-chip hme-btn-sm' + (eraseOn ? ' on' : '')} aria-pressed={eraseOn} disabled={!embossUrl} onClick={() => { setEraseOn((v) => !v); setCustomPlace(false); setPreview(true); }}>Eraser</button>
+              <button type="button" className={'hm-chip hme-btn-sm' + (eraseOn ? ' on' : '')} aria-pressed={eraseOn} disabled={!embossUrl} onClick={openEmbossEraser}>Eraser</button>
               <button type="button" className="hm-chip hme-btn-sm" disabled={!embossUrl} onClick={copyEmbossStyle}>Copy Style</button>
               <button type="button" className="hm-chip hme-btn-sm" disabled={!styleClip} onClick={() => void pasteEmbossStyle()}>Paste Style</button>
               {styleClip && <small className="hme-emboss-clip">Copied: {styleClip.label}</small>}
             </div>
-            {eraseOn && (
-              <div className="hme-emboss-tools" role="group" aria-label="Eraser options">
-                <button type="button" className={'hm-chip hme-btn-sm' + (!eraseRestore ? ' on' : '')} aria-pressed={!eraseRestore} onClick={() => setEraseRestore(false)}>Erase</button>
-                <button type="button" className={'hm-chip hme-btn-sm' + (eraseRestore ? ' on' : '')} aria-pressed={eraseRestore} onClick={() => setEraseRestore(true)}>Restore</button>
-                <label className="hme-slider"><span>Brush <b>{eraseBrush}</b></span><input type="range" min={6} max={90} value={eraseBrush} onChange={(e) => setEraseBrush(+e.target.value)} /></label>
-                <button type="button" className="hm-chip hme-btn-sm" disabled={!eraseUndoCount} onClick={undoErase}>Undo</button>
-                <button type="button" className="hm-chip hme-btn-sm" disabled={!eraseUrl} onClick={clearErase}>Clear Eraser</button>
-              </div>
-            )}
           </div>
         ) : showGloss ? (
           <div className="hme-ctx hme-ctx-2col" role="group" aria-label="Base Card Finish and Foil Overlay">
@@ -1562,7 +1552,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
               </select>
             </label>
           </div>
-        ) : mode === 'mask' && tool === 'anchor' ? (
+        ) : (mode === 'mask' || eraseView) && tool === 'anchor' ? (
           <div className="hme-ctx hme-anchor-ctx" role="group" aria-label="Mask anchor tool">
             <div className="hme-anchor-row">
               <button type="button" className={'hm-chip hme-btn-sm hme-loop-out' + (maskAnchorMode === 'cut' ? ' on' : '')} aria-pressed={maskAnchorMode === 'cut'} onClick={() => { setMaskAnchorMode('cut'); syncBand(); }}>Cut Out</button>
@@ -1614,6 +1604,13 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
               <button type="button" className="hm-chip hme-btn-sm" onClick={reset}>Clear</button>
               <button type="button" className="hm-chip danger hme-btn-sm" disabled={busy || !borderSaved} onClick={() => void removeBorder()}>Remove</button>
               <button type="button" className="btn hme-save" disabled={busy || !ready} onClick={() => void saveBorder()}>Save Border Foil</button>
+            </>
+          ) : eraseView ? (
+            <>
+              <button type="button" className="hm-chip hme-btn-sm" onClick={invert}>Invert</button>
+              <button type="button" className="hm-chip hme-btn-sm" onClick={reset}>Clear</button>
+              <button type="button" className="hm-chip hme-btn-sm" onClick={closeEmbossEraser}>Done</button>
+              <button type="button" className="btn hme-save" disabled={busy || !embossUrl} onClick={() => void saveEmboss()}>Save Emboss</button>
             </>
           ) : showEmboss ? (
             <>
