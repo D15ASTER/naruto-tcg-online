@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ArtImg } from './ProtectedArtCanvas';
+import { NarutoHoloCard } from './NarutoHoloCard';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { artOf, CARD_BACKS, CARD_SKIN_OPTIONS, summonArt, UNRELEASED_CARDS, useCustomCards } from '../lib/art';
 import {
@@ -128,6 +129,8 @@ interface FlySpec {
 const DEFAULT_OPP_BATTLE: [string | null, string | null, string | null] = ['N-013', 'N-015', null];
 const DEFAULT_MINE_BATTLE: [string | null, string | null, string | null] = ['N-004', 'N-009', null];
 const HAND_CARDS = ['N-006', 'N-007', 'N-008'] as const;
+const RESULT_LEADERS = ['N-001', 'N-012', 'ST03-001'] as const;
+type StudioId = BoardVfxId | 'result_screen';
 
 export function AnimationStudio() {
   const customCards = useCustomCards();
@@ -146,7 +149,7 @@ export function AnimationStudio() {
   const [query, setQuery] = useState('');
 
   // Live Mini-Board State
-  const [activeId, setActiveId] = useState<BoardVfxId | null>(null);
+  const [activeId, setActiveId] = useState<StudioId | null>(null);
   const [runSeq, setRunSeq] = useState(0);
   const [oppLife, setOppLife] = useState(20);
   const [mineLife, setMineLife] = useState(20);
@@ -167,6 +170,9 @@ export function AnimationStudio() {
   const [discardTop, setDiscardTop] = useState<{ side: 'mine' | 'opp'; artId: string } | null>(null);
   const [stageDim, setStageDim] = useState(false);
   const [defeatHalf, setDefeatHalf] = useState<'top' | 'bottom' | null>(null);
+  const [resultLeader, setResultLeader] = useState<(typeof RESULT_LEADERS)[number]>('N-001');
+  const [resultScale, setResultScale] = useState(1);
+  const resultRef = useRef<HTMLDivElement | null>(null);
 
   // Refs for real coordinate measurement & strict cleanup
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -235,6 +241,19 @@ export function AnimationStudio() {
   }, []);
 
   useEffect(() => () => stopAll(), [stopAll]);
+
+  // Scale the result sheet down (never up) so the full Victory/Defeat screen fits the studio stage.
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const sheet = resultRef.current;
+    if (activeId !== 'result_screen' || !stage || !sheet) return;
+    const fit = () => setResultScale(Math.min(1, (stage.clientWidth - 16) / sheet.offsetWidth, (stage.clientHeight - 16) / sheet.offsetHeight));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(stage);
+    ro.observe(sheet);
+    return () => ro.disconnect();
+  }, [activeId, mine, resultLeader]);
 
   const measureInStage = useCallback((el: HTMLElement | null): StageRect | null => {
     const stage = stageRef.current;
@@ -495,7 +514,8 @@ export function AnimationStudio() {
   }, [entries, query]);
 
   const effectCopy = useMemo(() => getEffectCopy(sel), [sel]);
-  const activeSpec = activeId ? BOARD_VFX_BY_ID[activeId] : null;
+  const activeSpec = activeId && activeId !== 'result_screen' ? BOARD_VFX_BY_ID[activeId] : null;
+  const resultColor = getCard(resultLeader)?.color;
   const boardGroup = BOARD_VFX_SPECS.filter((s) => s.group === 'board');
   const combatGroup = BOARD_VFX_SPECS.filter((s) => s.group === 'combat');
   const climaxGroup = BOARD_VFX_SPECS.filter((s) => s.group === 'climax');
@@ -601,7 +621,7 @@ export function AnimationStudio() {
             <span className={'as-telemetry-chip' + (activeSpec ? ' as-telemetry-chip--active' : '')}>
               {activeSpec
                 ? `${activeSpec.telemetry} · ${reduced ? activeSpec.reducedMs : activeSpec.durationMs}ms`
-                : 'STAGE READY'}
+                : activeId === 'result_screen' ? (mine ? 'VICTORY SCREEN' : 'DEFEAT SCREEN') : 'STAGE READY'}
             </span>
           </div>
 
@@ -780,6 +800,53 @@ export function AnimationStudio() {
             </div>
           )}
 
+          {activeId === 'result_screen' && (
+            <div key={'rs-' + runSeq} className="scrim as-result-scrim">
+              <div className="as-result-fit" style={{ transform: 'scale(' + resultScale + ')' }}>
+              <div
+                ref={resultRef}
+                className={'sheet result ' + (mine ? 'win' : 'lose')}
+                role="dialog"
+                aria-label={mine ? 'Victory' : 'Defeat'}
+                data-leader-color={resultColor ?? undefined}
+                style={{
+                  ...(resultColor ? { '--rs': 'var(--' + resultColor + ', #e86a0c)' } : null),
+                } as CSSProperties}
+              >
+                <div className="rs-hero">
+                  <span className="rs-aura" aria-hidden="true" />
+                  {mine && <span className="rs-embers" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>}
+                  <button
+                    type="button"
+                    className="card foil rs-leader"
+                    data-card-id={resultLeader}
+                    aria-label={getCard(resultLeader)?.name.en ?? resultLeader}
+                    style={{ '--cc': resultColor ? 'var(--' + resultColor + ')' : 'var(--brand-gold)' } as CSSProperties}
+                  >
+                    <NarutoHoloCard card={getCard(resultLeader)} artId={resultLeader}>
+                      <ArtImg artId={resultLeader} src={cardSrc(resultLeader)} alt="" draggable={false} />
+                    </NarutoHoloCard>
+                  </button>
+                </div>
+                <div className="rs-banner"><h2>{mine ? 'Victory' : 'Defeat'}</h2></div>
+                <div className="rs-meta"><span className="rs-reason">Leader Life reached 0</span><span className="rs-vs">vs. AI</span></div>
+                <div className="rs-stats">
+                  <div><small>Turns</small><b>9</b></div>
+                  <div><small>Final Life</small><b>{mine ? '12 – 0' : '0 – 8'}</b></div>
+                  <div><small>Enemy KOs</small><b>{mine ? 5 : 3}</b></div>
+                </div>
+                <div className="rs-actions">
+                  <button type="button" className="btn" tabIndex={-1}>Rematch</button>
+                  <div className="rs-sub">
+                    <button type="button" className="btn ghost" tabIndex={-1}>Change Decks</button>
+                    <button type="button" className="btn ghost" tabIndex={-1}>Home</button>
+                  </div>
+                </div>
+              </div>
+              </div>
+            </div>
+          )}
+
           {defeatHalf && (
             <div
               key={'def-' + runSeq}
@@ -875,7 +942,27 @@ export function AnimationStudio() {
                 {s.label}
               </button>
             ))}
+            <button
+              type="button"
+              className={'as-btn as-btn--climax' + (activeId === 'result_screen' ? ' as-btn--active' : '')}
+              onClick={() => {
+                stopAll();
+                setActiveId('result_screen');
+                setRunSeq((n) => n + 1);
+              }}
+            >
+              Victory Screen
+            </button>
           </div>
+          {activeId === 'result_screen' && (
+            <div className="as-side-seg as-result-leaders" role="group" aria-label="Leader color">
+              {RESULT_LEADERS.map((id) => (
+                <button key={id} type="button" className={resultLeader === id ? 'on' : ''} aria-pressed={resultLeader === id} onClick={() => setResultLeader(id)}>
+                  <span className="as-dot" style={{ background: dotColor(getCard(id)?.color ?? '') }} /> {getCard(id)?.color}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </aside>
 
