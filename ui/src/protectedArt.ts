@@ -85,6 +85,7 @@ export async function prepareProtectedArt(fileOrDataUrl: File | string, opts: { 
 
 // In-memory cache: each scrambled sheet is fetched once, never per render.
 const sheets = new Map<string, Promise<HTMLImageElement>>();
+const sheetsReady = new Map<string, HTMLImageElement>();
 function loadSheet(src: string): Promise<HTMLImageElement> {
   let p = sheets.get(src);
   if (!p) {
@@ -94,7 +95,7 @@ function loadSheet(src: string): Promise<HTMLImageElement> {
       if (!res.ok) throw new Error('Protected art unavailable (' + res.status + ')');
       return loadImage(URL.createObjectURL(await res.blob()));
     })();
-    p.catch(() => sheets.delete(src));
+    p.catch(() => { sheets.delete(src); sheetsReady.delete(src); });
     sheets.set(src, p);
   }
   return p;
@@ -107,7 +108,10 @@ function parsePos(pos: string | undefined): [number, number] {
 
 /** Reassemble the 4x4 sheet in memory and paint it onto the target canvas (cover-fit when objectPosition is given, else stretch-fill like the holo card <img>). */
 export async function unscrambleToCanvas(canvas: HTMLCanvasElement, imgSrc: string, tiles: number[], objectPosition?: string): Promise<void> {
-  const img = await loadSheet(imgSrc);
+  const cached = sheetsReady.get(imgSrc);
+  // Cached sheets paint synchronously so a freshly mounted canvas is never blank for a frame.
+  const img = cached ?? await loadSheet(imgSrc);
+  sheetsReady.set(imgSrc, img);
   const iw = img.naturalWidth, ih = img.naturalHeight;
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 3);

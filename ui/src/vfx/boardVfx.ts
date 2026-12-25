@@ -1,5 +1,5 @@
 // Board-native whole-card VFX metadata and Canvas 2D procedural effects.
-// Designed for 60fps on iPhone 16 Safari (DPR capped at 2) with strict cleanup on cancel/unmount.
+// Designed for 60fps on iPhone 16 Safari (DPR capped at 1.5) with strict cleanup on cancel/unmount.
 
 export type BoardVfxId =
   | 'turn_banner'
@@ -52,15 +52,17 @@ export function clearFxCanvas(canvas: HTMLCanvasElement | null): void {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
-  canvas.width = 1;
-  canvas.height = 1;
+  // Keep the backing store sized: resizing to 1x1 forces a reallocation on the next puff.
 }
+
+// Soft smoke is indistinguishable at 1.5x and costs ~44% less fill than 2x on a 3x phone.
+const FX_DPR_CAP = 1.5;
 
 function sizeCanvas(canvas: HTMLCanvasElement): { ctx: CanvasRenderingContext2D; w: number; h: number } | null {
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(1, Math.round(rect.width));
   const h = Math.max(1, Math.round(rect.height));
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, FX_DPR_CAP);
   const bw = Math.round(w * dpr);
   const bh = Math.round(h * dpr);
   if (canvas.width !== bw || canvas.height !== bh) {
@@ -90,7 +92,75 @@ function seededRandom(seed: number): () => number {
 }
 
 /**
+ * One continuous arc from (x0,y0) to (x1,y1): a quadratic curve sampled densely, with the
+ * ease-out baked into sample spacing and linear interpolation between samples, so there is
+ * no mid-flight keyframe where velocity jumps. Transform/opacity only.
+ */
+export function arcFlight(
+  el: HTMLElement,
+  from: { x: number; y: number; scale: number; rot: number },
+  to: { x: number; y: number; scale: number; rot: number },
+  durationMs: number,
+  arcPx: number,
+  opts?: { holdMs?: number; fadeOut?: boolean },
+): Animation {
+  const holdMs = opts?.holdMs ?? 0;
+  const total = holdMs + durationMs;
+  const holdFrac = total > 0 ? holdMs / total : 0;
+  const cx = (from.x + to.x) * 0.5;
+  const cy = (from.y + to.y) * 0.5 - arcPx;
+  const pose = (x: number, y: number, sc: number, rot: number) =>
+    `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+  const frames: Keyframe[] = [{ transform: pose(from.x, from.y, from.scale, from.rot), opacity: 1, offset: 0 }];
+  if (holdFrac > 0) frames.push({ transform: pose(from.x, from.y, from.scale, from.rot), opacity: 1, offset: holdFrac });
+  const n = 16;
+  for (let i = 1; i <= n; i++) {
+    const u = i / n;
+    const e = easeOutCubic(u);
+    const m = 1 - e;
+    const x = m * m * from.x + 2 * m * e * cx + e * e * to.x;
+    const y = m * m * from.y + 2 * m * e * cy + e * e * to.y;
+    const sc = from.scale + (to.scale - from.scale) * e;
+    const rot = from.rot + (to.rot - from.rot) * e;
+    const opacity = opts?.fadeOut && u > 0.86 ? 1 - (u - 0.86) / 0.14 : 1;
+    frames.push({ transform: pose(x, y, sc, rot), opacity, offset: holdFrac + (1 - holdFrac) * u });
+  }
+  el.style.transform = pose(from.x, from.y, from.scale, from.rot);
+  return el.animate(frames, { duration: Math.max(1, total), easing: 'linear', fill: 'forwards' });
+}
+
+const puffSprites = new Map<string, HTMLCanvasElement>();
+
+function puffSprite(style: 'summon' | 'impact'): HTMLCanvasElement {
+  const hit = puffSprites.get(style);
+  if (hit) return hit;
+  const size = 96;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d');
+  if (g) {
+    const r = size / 2;
+    const grad = g.createRadialGradient(r - r * 0.2, r - r * 0.2, r * 0.12, r, r, r);
+    if (style === 'impact') {
+      grad.addColorStop(0, 'rgba(255, 242, 206, 0.88)');
+      grad.addColorStop(0.55, 'rgba(226, 178, 118, 0.62)');
+      grad.addColorStop(1, 'rgba(180, 112, 54, 0)');
+    } else {
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.86)');
+      grad.addColorStop(0.55, 'rgba(218, 226, 238, 0.52)');
+      grad.addColorStop(1, 'rgba(165, 178, 198, 0)');
+    }
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+  }
+  puffSprites.set(style, c);
+  return c;
+}
+
+/**
  * Naruto circular air/smoke puff ring (Summon) or warm tan/gold impact smoke burst (Attack).
+ * Puffs are pre-rendered sprites stamped with drawImage; alpha rides on globalAlpha.
  */
 export function runSmokePuffCanvas(
   canvas: HTMLCanvasElement,
@@ -104,6 +174,7 @@ export function runSmokePuffCanvas(
   const sized = sizeCanvas(canvas);
   if (!sized) return () => {};
   const { ctx, w, h } = sized;
+  const sprite = puffSprite(style);
   const rand = seededRandom(style === 'summon' ? 4091 : 8821);
 
   const puffCount = style === 'summon' ? 14 : 16;
@@ -125,17 +196,19 @@ export function runSmokePuffCanvas(
   let raf = 0;
   let cancelled = false;
   const start = performance.now();
+  // Dirty rect of the previous frame, so we never clear the whole board canvas.
+  let dx0 = 0, dy0 = 0, dx1 = w, dy1 = h;
 
   const frame = (now: number) => {
     if (cancelled) return;
     const t = Math.min(1, (now - start) / Math.max(1, durationMs));
-    ctx.clearRect(0, 0, w, h);
+    ctx.clearRect(dx0, dy0, dx1 - dx0, dy1 - dy0);
+    let bx0 = cx, by0 = cy, bx1 = cx, by1 = cy;
 
-    // Expanding air shockwave ring
     const ringT = easeOutQuart(Math.min(1, t * 1.35));
     const ringAlpha = Math.max(0, (1 - t * 1.15) * (style === 'impact' ? 0.85 : 0.72));
     if (ringAlpha > 0.01) {
-      ctx.save();
+      const rr = baseRadius * (0.38 + ringT * 0.95) + 5;
       ctx.beginPath();
       ctx.arc(cx, cy, baseRadius * (0.38 + ringT * 0.95), 0, Math.PI * 2);
       ctx.strokeStyle = style === 'impact'
@@ -143,10 +216,10 @@ export function runSmokePuffCanvas(
         : `rgba(240, 245, 255, ${ringAlpha.toFixed(3)})`;
       ctx.lineWidth = Math.max(1.2, (1 - ringT) * 4.5);
       ctx.stroke();
-      ctx.restore();
+      bx0 = Math.min(bx0, cx - rr); by0 = Math.min(by0, cy - rr);
+      bx1 = Math.max(bx1, cx + rr); by1 = Math.max(by1, cy + rr);
     }
 
-    // Layered cel-shaded Naruto smoke puffs
     for (const p of puffs) {
       const pt = Math.max(0, Math.min(1, (t - p.delay) / Math.max(0.1, 1 - p.delay)));
       const spread = easeOutCubic(pt);
@@ -155,37 +228,32 @@ export function runSmokePuffCanvas(
       const pr = p.r * (0.55 + 0.78 * spread);
       const alpha = pt < 0.18 ? pt / 0.18 : Math.max(0, 1 - (pt - 0.18) / 0.82);
       if (alpha <= 0.01) continue;
-
-      const grad = ctx.createRadialGradient(px - pr * 0.2, py - pr * 0.2, pr * 0.12, px, py, pr);
-      if (style === 'impact') {
-        grad.addColorStop(0, `rgba(255, 242, 206, ${(alpha * 0.88).toFixed(3)})`);
-        grad.addColorStop(0.55, `rgba(226, 178, 118, ${(alpha * 0.62).toFixed(3)})`);
-        grad.addColorStop(1, 'rgba(180, 112, 54, 0)');
-      } else {
-        grad.addColorStop(0, `rgba(255, 255, 255, ${(alpha * 0.86).toFixed(3)})`);
-        grad.addColorStop(0.55, `rgba(218, 226, 238, ${(alpha * 0.52).toFixed(3)})`);
-        grad.addColorStop(1, 'rgba(165, 178, 198, 0)');
-      }
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprite, px - pr, py - pr, pr * 2, pr * 2);
+      bx0 = Math.min(bx0, px - pr); by0 = Math.min(by0, py - pr);
+      bx1 = Math.max(bx1, px + pr); by1 = Math.max(by1, py + pr);
     }
+    ctx.globalAlpha = 1;
 
-    // Crisp ember/chakra sparks
     for (const s of sparks) {
       const st = easeOutQuart(t);
       const sx = cx + Math.cos(s.angle) * s.dist * st;
       const sy = cy + Math.sin(s.angle) * s.dist * st;
       const sa = Math.max(0, 1 - t * 1.15);
       if (sa <= 0.01) continue;
+      const sr = s.size * (1 - t * 0.45);
       ctx.fillStyle = style === 'impact'
         ? `rgba(255, 196, 94, ${sa.toFixed(3)})`
         : `rgba(255, 172, 92, ${(sa * 0.85).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(sx, sy, s.size * (1 - t * 0.45), 0, Math.PI * 2);
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
       ctx.fill();
+      bx0 = Math.min(bx0, sx - sr - 1); by0 = Math.min(by0, sy - sr - 1);
+      bx1 = Math.max(bx1, sx + sr + 1); by1 = Math.max(by1, sy + sr + 1);
     }
+
+    dx0 = Math.max(0, bx0 - 2); dy0 = Math.max(0, by0 - 2);
+    dx1 = Math.min(w, bx1 + 2); dy1 = Math.min(h, by1 + 2);
 
     if (t < 1) {
       raf = requestAnimationFrame(frame);

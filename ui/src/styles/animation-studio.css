@@ -338,22 +338,11 @@
   border-radius: 7px;
   pointer-events: none;
   perspective: 600px;
-  animation: as-card-travel var(--fly-ms, 220ms) cubic-bezier(0.22, 0.85, 0.3, 1) forwards;
-}
-
-@keyframes as-card-travel {
-  0% {
-    transform: translate(var(--fx0), var(--fy0)) scale(var(--fs0, 0.65)) rotate(-8deg);
-    opacity: 0.95;
-  }
-  55% {
-    transform: translate(calc((var(--fx0) + var(--fx1)) * 0.5), calc((var(--fy0) + var(--fy1)) * 0.5 - 16px)) scale(1.1) rotate(2deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--fx1), var(--fy1)) scale(1) rotate(0deg);
-    opacity: 1;
-  }
+  left: 0;
+  top: 0;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  /* Motion is driven by arcFlight() (WAAPI), same single arc as live duels. */
 }
 
 .as-fly-flip {
@@ -414,11 +403,9 @@
   padding: 8px 10px;
   border-radius: 14px;
   background: rgba(14, 17, 26, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border: 1.5px solid rgba(232, 106, 12, 0.72);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(232, 106, 12, 0.32);
-  animation: as-effect-in 160ms var(--ease-out) forwards, as-effect-pulse 1200ms ease-in-out 160ms infinite;
+  animation: as-effect-in 200ms var(--ease-out) forwards;
 }
 
 .as-effect-stage--opp {
@@ -431,10 +418,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes as-effect-pulse {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.12); }
-}
 
 .as-effect-card {
   flex: none;
@@ -530,22 +513,15 @@
   letter-spacing: 0.14em;
   color: #fff;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
-  animation: as-turn-slide var(--tb-ms, 900ms) var(--ease-out) forwards;
 }
 
 @keyframes as-turn-wipe {
-  0% { clip-path: inset(0 100% 0 0); opacity: 0.6; }
-  31% { clip-path: inset(0 0 0 0); opacity: 1; }
-  78% { clip-path: inset(0 0 0 0); opacity: 1; }
-  100% { clip-path: inset(0 0 0 100%); opacity: 0.3; }
+  0% { transform: translate3d(-104%, 0, 0); }
+  26% { transform: translate3d(0, 0, 0); }
+  76% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(104%, 0, 0); }
 }
 
-@keyframes as-turn-slide {
-  0% { transform: translateX(-28px); opacity: 0; }
-  32% { transform: translateX(0); opacity: 1; }
-  78% { transform: translateX(4px); opacity: 1; }
-  100% { transform: translateX(28px); opacity: 0; }
-}
 
 /* 4. Deck Reveal (3D rotateY 180deg -> 0deg -> 180deg).
    Opacity lives on .as-reveal-scene, NOT on the 3D card: animating opacity < 1 on the
@@ -1013,9 +989,9 @@
 }
 
 @keyframes as-ko-flash {
-  0% { filter: brightness(1); }
-  35% { filter: brightness(2.1) saturate(0.4); }
-  100% { filter: brightness(0.5) saturate(0.6); }
+  0% { opacity: 1; }
+  35% { opacity: 0.55; }
+  100% { opacity: 0.8; }
 }
 
 /* Discard Pile slot (stacked under the Support slots on each side) */
@@ -1051,22 +1027,8 @@
   pointer-events: none;
   border-radius: 7px;
   transform-origin: 50% 50%;
-  animation: as-ko-glide var(--ko-ms, 440ms) cubic-bezier(0.3, 0.7, 0.25, 1) forwards;
-}
-
-@keyframes as-ko-glide {
-  0% {
-    transform: translate(var(--kx0), var(--ky0)) scale(1) rotate(0deg);
-    filter: brightness(0.5) saturate(0.6);
-  }
-  18% {
-    transform: translate(var(--kx0), var(--ky0)) scale(1.06) rotate(0deg);
-    filter: brightness(0.85);
-  }
-  100% {
-    transform: translate(var(--kx1), var(--ky1)) scale(var(--ks1, 0.64)) rotate(var(--kr1, 7deg));
-    filter: brightness(1);
-  }
+  will-change: transform, opacity;
+  /* Motion is driven by arcFlight() (WAAPI). */
 }
 
 .as-grid-3 {

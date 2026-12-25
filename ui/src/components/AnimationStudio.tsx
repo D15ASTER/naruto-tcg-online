@@ -1,6 +1,6 @@
 // Animation Studio — Top-Level Admin Portal VFX Stage.
 // Implements all 8 board-native whole-card VFX effects (ZERO cropped cards, strict 5:7 intact).
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ArtImg } from './ProtectedArtCanvas';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
@@ -8,6 +8,7 @@ import { artOf, CARD_BACKS, CARD_SKIN_OPTIONS, summonArt, UNRELEASED_CARDS, useC
 import {
   BOARD_VFX_BY_ID,
   BOARD_VFX_SPECS,
+  arcFlight,
   clearFxCanvas,
   runSmokePuffCanvas,
   type BoardVfxId,
@@ -243,6 +244,36 @@ export function AnimationStudio() {
     return { x: er.left - sr.left, y: er.top - sr.top, w: er.width, h: er.height };
   }, []);
 
+  const flyElRef = useRef<HTMLDivElement | null>(null);
+  const koElRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const node = flyElRef.current;
+    if (!node || !flyCard) return;
+    const anim = arcFlight(
+      node,
+      { x: flyCard.fx0, y: flyCard.fy0, scale: 0.78, rot: -6 },
+      { x: flyCard.fx1, y: flyCard.fy1, scale: 1, rot: 0 },
+      flyCard.durationMs,
+      18,
+    );
+    return () => anim.cancel();
+  }, [flyCard]);
+
+  useLayoutEffect(() => {
+    const node = koElRef.current;
+    if (!node || !koFly) return;
+    const anim = arcFlight(
+      node,
+      { x: koFly.x0, y: koFly.y0, scale: 1, rot: 0 },
+      { x: koFly.dx, y: koFly.dy, scale: koFly.scale, rot: koFly.rot },
+      koFly.durationMs,
+      14,
+      { fadeOut: true },
+    );
+    return () => anim.cancel();
+  }, [koFly]);
+
   const trigger = useCallback((id: BoardVfxId) => {
     stopAll();
     const spec = BOARD_VFX_BY_ID[id];
@@ -282,7 +313,7 @@ export function AnimationStudio() {
           fy0: startY,
           fx1: target.x,
           fy1: target.y,
-          durationMs: 220,
+          durationMs: 420,
         });
         schedule(() => {
           setFlyCard(null);
@@ -336,9 +367,9 @@ export function AnimationStudio() {
           fy0: startY,
           fx1: target.x,
           fy1: target.y,
-          durationMs: 200,
+          durationMs: 280,
         });
-        schedule(landCard, 200);
+        schedule(landCard, 280);
       } else {
         landCard();
       }
@@ -639,9 +670,11 @@ export function AnimationStudio() {
           {flyCard && (
             <div
               key={'fly-' + runSeq}
+              ref={flyElRef}
               className="as-fly-card"
               style={{
                 width: `${flyCard.w}px`,
+                transform: `translate3d(${flyCard.fx0}px, ${flyCard.fy0}px, 0) scale(0.78) rotate(-6deg)`,
                 '--fx0': `${flyCard.fx0}px`,
                 '--fy0': `${flyCard.fy0}px`,
                 '--fx1': `${flyCard.fx1}px`,
@@ -670,9 +703,11 @@ export function AnimationStudio() {
           {koFly && (
             <div
               key={'ko-' + runSeq}
+              ref={koElRef}
               className="as-ko-fly"
               style={{
                 width: `${koFly.w}px`,
+                transform: `translate3d(${koFly.x0}px, ${koFly.y0}px, 0)`,
                 height: `${koFly.h}px`,
                 '--kx0': `${koFly.x0.toFixed(1)}px`,
                 '--ky0': `${koFly.y0.toFixed(1)}px`,

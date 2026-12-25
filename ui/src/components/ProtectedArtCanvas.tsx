@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes } from 'react';
 import { subscribeSiteData, getSiteData, getCardObjectPosition } from '../lib/siteConfig';
 import { unscrambleToCanvas } from '../protectedArt';
 
@@ -29,7 +29,8 @@ function useSiteTick() {
 export function ProtectedArtCanvas({ info, artId, objectPosition, className, style, alt }:
   { info: ProtectedInfo; artId?: string; objectPosition?: string; className?: string; style?: CSSProperties; alt?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
+  // Layout effect so an already-decoded sheet paints before the first frame (no blank VFX cards).
+  useLayoutEffect(() => {
     const cv = ref.current;
     if (!cv) return;
     let alive = true;

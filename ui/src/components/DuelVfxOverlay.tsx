@@ -1,11 +1,12 @@
 // Live Duel Whole-Card Board VFX Overlay — wires all 8 approved Animation Studio effects into live duels.
 // Whole-card 5:7 intact ArtImg only (zero cropped cut-in banners). Non-blocking (pointer-events: none).
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArtImg } from './ProtectedArtCanvas';
 import type { GameState, PlayerId } from '../../../engine';
 import { CARD_BACKS } from '../lib/art';
 import {
   BOARD_VFX_BY_ID,
+  arcFlight,
   clearFxCanvas,
   runSmokePuffCanvas,
   type StageRect,
@@ -25,6 +26,7 @@ interface FlyCardState {
   src: string | null;
   flipToBack: boolean;
   w: number;
+  h: number;
   fx0: number;
   fy0: number;
   fx1: number;
@@ -51,8 +53,46 @@ interface KoFlyState {
   dy: number;
   scale: number;
   rot: number;
+  holdMs: number;
   durationMs: number;
 }
+
+const FLY_START_SCALE = 0.78;
+
+type LungeKf = (x: number, y: number, sc: number, rot: number, offset: number) => Keyframe;
+
+/** Anticipation -> strike -> short hit-stop -> settle, sampled densely with easing baked in so velocity never drops to zero at a keyframe. */
+function lungeFrames(kf: LungeKf, lx: number, ly: number, dir: number): Keyframe[] {
+  const poses = [
+    { t: 0, x: 0, y: 0, s: 1, r: 0 },
+    { t: 0.2, x: -lx * 0.08, y: -ly * 0.08 + dir * 4, s: 1.1, r: dir * 5 },
+    { t: 0.46, x: lx, y: ly, s: 1.16, r: dir * -3 },
+    { t: 0.56, x: lx * 0.96, y: ly * 0.96, s: 1.12, r: dir * -2 },
+    { t: 1, x: 0, y: 0, s: 1, r: 0 },
+  ];
+  const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+  const out: Keyframe[] = [];
+  for (let i = 0; i < poses.length - 1; i++) {
+    const a = poses[i];
+    const b = poses[i + 1];
+    const steps = 6;
+    for (let k = 0; k < steps; k++) {
+      const u = k / steps;
+      const e = i === 2 ? u : ease(u);
+      out.push(kf(
+        a.x + (b.x - a.x) * e,
+        a.y + (b.y - a.y) * e,
+        a.s + (b.s - a.s) * e,
+        a.r + (b.r - a.r) * e,
+        a.t + (b.t - a.t) * u,
+      ));
+    }
+  }
+  const end = poses[poses.length - 1];
+  out.push(kf(end.x, end.y, end.s, end.r, 1));
+  return out;
+}
+const FLY_START_ROT = -6;
 
 export function DuelVfxOverlay({
   s,
@@ -82,10 +122,17 @@ export function DuelVfxOverlay({
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const burnCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const burnCtrlRef = useRef<DefeatBurnController | null>(null);
+  const flyEls = useRef(new Map<number, HTMLElement>());
+  const koEls = useRef(new Map<number, HTMLElement>());
+  const startedAnims = useRef(new WeakSet<HTMLElement>());
 
   const timersRef = useRef<Set<number>>(new Set());
   const cancelSmokeRef = useRef<(() => void) | null>(null);
-  const lungeCleanupsRef = useRef<Set<() => void>>(new Set());
+  const lungeAnimsRef = useRef<Set<Animation>>(new Set());
+  const hiddenElsRef = useRef<Set<HTMLElement>>(new Set());
+  // Last laid-out rect of every live character, keyed by uid, so a KO'd card can be
+  // re-shown at its exact pre-KO position even though React already removed it.
+  const charRectsRef = useRef<Map<string, StageRect>>(new Map());
   const prevStateRef = useRef<GameState | null>(null);
   const lastSeqRef = useRef<number>(s.eventSeq);
   const artForRef = useRef(artFor);
@@ -118,6 +165,25 @@ export function DuelVfxOverlay({
     return id;
   }, []);
 
+  const revealAll = useCallback(() => {
+    for (const el of hiddenElsRef.current) el.removeAttribute('data-vfx-hidden');
+    hiddenElsRef.current.clear();
+  }, []);
+
+  const conceal = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    el.setAttribute('data-vfx-hidden', '');
+    // The board's own summon-in entrance would replay when the card is revealed; the flight replaces it.
+    if (el.classList.contains('char')) el.style.animation = 'none';
+    hiddenElsRef.current.add(el);
+  }, []);
+
+  const reveal = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    el.removeAttribute('data-vfx-hidden');
+    hiddenElsRef.current.delete(el);
+  }, []);
+
   const clearAllFx = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id);
     timersRef.current.clear();
@@ -130,13 +196,14 @@ export function DuelVfxOverlay({
     cancelSmokeRef.current = null;
     clearFxCanvas(fxCanvasRef.current);
     burnCtrlRef.current?.stop();
-    for (const cleanup of lungeCleanupsRef.current) cleanup();
-    lungeCleanupsRef.current.clear();
+    for (const anim of lungeAnimsRef.current) anim.cancel();
+    lungeAnimsRef.current.clear();
+    revealAll();
     setActiveOverlay(null);
     setFlyCards([]);
     setStatStamps([]);
     setKoFlies([]);
-  }, []);
+  }, [revealAll]);
 
   useEffect(() => () => clearAllFx(), [clearAllFx]);
 
@@ -230,128 +297,60 @@ export function DuelVfxOverlay({
     [reduced],
   );
 
-  useEffect(() => {
+  // Layout effect: runs before paint, so destination cards are hidden and KO cards are
+  // re-mounted on the very first frame of the new state (no 1-frame flash or vanish).
+  useLayoutEffect(() => {
     const prev = prevStateRef.current;
     const { items, nextSeq, reset } = extractDuelVfx(prev, s, you, lastSeqRef.current);
     prevStateRef.current = s;
     lastSeqRef.current = nextSeq;
 
+    const root = rootRef.current;
+    const board = root?.parentElement ?? null;
+
+    const cacheCharRects = () => {
+      if (!board || !root) return;
+      const rr = root.getBoundingClientRect();
+      const next = new Map<string, StageRect>();
+      board.querySelectorAll<HTMLElement>('[data-instance-id]').forEach((el) => {
+        const uid = el.getAttribute('data-instance-id');
+        const er = el.getBoundingClientRect();
+        if (uid && er.width > 0 && er.height > 0) {
+          next.set(uid, { x: er.left - rr.left, y: er.top - rr.top, w: er.width, h: er.height });
+        }
+      });
+      charRectsRef.current = next;
+    };
+
     if (reset) {
       clearAllFx();
+      cacheCharRects();
       return;
     }
-    if (!items.length) return;
+    if (!items.length || !root) {
+      cacheCharRects();
+      return;
+    }
 
-    const root = rootRef.current;
-    if (!root) return;
-    const board = root.parentElement;
     const rr = root.getBoundingClientRect();
     const hasAttackInBatch = items.some((it) => it.kind === 'attack_lunge');
     const impactDelayMs = reduced ? 100 : 380;
     let koStaggerIdx = 0;
 
+    // Pass 1: read every rect before any style/attribute write.
+    type Plan = { item: DuelVfxItem; el: HTMLElement | null; rect: StageRect | null; extra?: StageRect | null; hand?: StageRect | null };
+    const plans: Plan[] = [];
     for (const item of items) {
-      if (
-        item.kind === 'turn_banner' ||
-        item.kind === 'deck_reveal' ||
-        item.kind === 'effect_stage' ||
-        item.kind === 'defeat_burn'
-      ) {
-        enqueueOverlay(item);
-        continue;
-      }
-
       if (item.kind === 'set_support') {
-        if (reduced) continue;
         const supRow = board?.querySelector('[data-vfx-support-row="' + item.owner + '"]');
-        const targetEl = supRow?.children[item.slot] ?? null;
-        const target = measureInRoot(targetEl);
-        if (!target) continue;
-
-        const handRect = item.owner === you ? measureInRoot(board?.querySelector('[data-vfx-hand]') ?? null) : null;
-        const fx0 = handRect ? handRect.x + handRect.w * 0.5 - target.w * 0.5 : target.x - 28;
-        const fy0 = handRect ? handRect.y + 8 : Math.max(-20, target.y - 44);
-        const art = item.cardId ? artForRef.current(item.cardId, item.owner) : null;
-
-        const fly: FlyCardState = {
-          id: item.key,
-          artId: art?.artId ?? null,
-          src: art?.src ?? null,
-          flipToBack: true,
-          w: target.w,
-          fx0,
-          fy0,
-          fx1: target.x,
-          fy1: target.y,
-          durationMs: 220,
-        };
-        setFlyCards((cur) => [...cur, fly]);
-        schedule(() => {
-          setFlyCards((cur) => cur.filter((f) => f.id !== fly.id));
-        }, BOARD_VFX_BY_ID.set_support.durationMs);
-        continue;
-      }
-
-      if (item.kind === 'summon') {
+        const el = (supRow?.children[item.slot] as HTMLElement | undefined) ?? null;
+        const hand = item.owner === you ? measureInRoot(board?.querySelector('[data-vfx-hand]') ?? null) : null;
+        plans.push({ item, el, rect: measureInRoot(el), hand });
+      } else if (item.kind === 'summon') {
         const el = board?.querySelector<HTMLElement>('[data-instance-id="' + CSS.escape(item.uid) + '"]') ?? null;
-        const target = measureInRoot(el);
-        const stampText = item.power + 'P / ' + item.health + 'H';
-
-        const land = () => {
-          setFlyCards((cur) => cur.filter((f) => f.id !== item.key));
-          if (el) {
-            el.classList.remove('summon-pop');
-            void el.offsetWidth;
-            el.classList.add('summon-pop');
-            schedule(() => el.classList.remove('summon-pop'), 460);
-          }
-          if (target) {
-            const stamp: StatStampState = {
-              id: item.key,
-              x: target.x + target.w * 0.5,
-              y: target.y + target.h * 0.5,
-              label: stampText,
-            };
-            setStatStamps((cur) => [...cur, stamp]);
-            schedule(() => {
-              setStatStamps((cur) => cur.filter((st) => st.id !== stamp.id));
-            }, reduced ? 280 : 540);
-            triggerSmoke(
-              target.x + target.w * 0.5,
-              target.y + target.h * 0.5,
-              Math.max(target.w, target.h) * 0.82,
-              'summon',
-              380,
-            );
-          }
-        };
-
-        if (target && !reduced) {
-          const handRect = item.owner === you ? measureInRoot(board?.querySelector('[data-vfx-hand]') ?? null) : null;
-          const fx0 = handRect ? handRect.x + handRect.w * 0.5 - target.w * 0.5 : target.x;
-          const fy0 = handRect ? handRect.y + 8 : Math.max(-24, target.y - 46);
-          const art = artForRef.current(item.cardId, item.owner);
-          const fly: FlyCardState = {
-            id: item.key,
-            artId: art.artId,
-            src: art.src,
-            flipToBack: false,
-            w: target.w,
-            fx0,
-            fy0,
-            fx1: target.x,
-            fy1: target.y,
-            durationMs: 200,
-          };
-          setFlyCards((cur) => [...cur, fly]);
-          schedule(land, 200);
-        } else {
-          land();
-        }
-        continue;
-      }
-
-      if (item.kind === 'attack_lunge') {
+        const hand = item.owner === you ? measureInRoot(board?.querySelector('[data-vfx-hand]') ?? null) : null;
+        plans.push({ item, el, rect: measureInRoot(el), hand });
+      } else if (item.kind === 'attack_lunge') {
         const atkEl =
           item.attackerKind === 'leader'
             ? board?.querySelector<HTMLElement>('[data-vfx-leader="' + item.owner + '"]') ?? null
@@ -364,10 +363,111 @@ export function DuelVfxOverlay({
             : item.targetUid
               ? board?.querySelector<HTMLElement>('[data-instance-id="' + CSS.escape(item.targetUid) + '"]') ?? null
               : null;
+        plans.push({ item, el: atkEl, rect: measureInRoot(atkEl), extra: measureInRoot(tgtEl) });
+      } else if (item.kind === 'ko_discard') {
+        const slotEl =
+          item.slotIndex !== null
+            ? board?.querySelector('[data-vfx-char-slot="' + item.owner + '-' + item.slotIndex + '"]') ?? null
+            : null;
+        const pileEl = board?.querySelector('[data-vfx-trash="' + item.owner + '"]') ?? null;
+        const cached = item.uid ? charRectsRef.current.get(item.uid) ?? null : null;
+        plans.push({ item, el: null, rect: cached ?? measureInRoot(slotEl), extra: measureInRoot(pileEl) });
+      } else {
+        plans.push({ item, el: null, rect: null });
+      }
+    }
 
-        const atkRect = measureInRoot(atkEl);
-        const tgtRect = measureInRoot(tgtEl);
-        if (atkEl && atkRect && tgtRect) {
+    // Pass 2: writes.
+    for (const { item, el, rect, extra, hand } of plans) {
+      if (
+        item.kind === 'turn_banner' ||
+        item.kind === 'deck_reveal' ||
+        item.kind === 'effect_stage' ||
+        item.kind === 'defeat_burn'
+      ) {
+        enqueueOverlay(item);
+        continue;
+      }
+
+      if (item.kind === 'set_support') {
+        if (reduced || !rect) continue;
+        const fx0 = hand ? hand.x + hand.w * 0.5 - rect.w * 0.5 : rect.x - 28;
+        const fy0 = hand ? hand.y + 8 : Math.max(-20, rect.y - 44);
+        const art = item.cardId ? artForRef.current(item.cardId, item.owner) : null;
+        // Land on the face the slot actually shows, so the handoff never swaps front/back.
+        const landsBack = !el || !!el.querySelector('.back') || !art;
+        conceal(el);
+        const fly: FlyCardState = {
+          id: item.key,
+          artId: art?.artId ?? null,
+          src: art?.src ?? null,
+          flipToBack: landsBack && !!art,
+          w: rect.w,
+          h: rect.h,
+          fx0,
+          fy0,
+          fx1: rect.x,
+          fy1: rect.y,
+          durationMs: landsBack && art ? 420 : 300,
+        };
+        setFlyCards((cur) => [...cur, fly]);
+        schedule(() => {
+          reveal(el);
+          setFlyCards((cur) => cur.filter((f) => f.id !== fly.id));
+        }, fly.durationMs);
+        continue;
+      }
+
+      if (item.kind === 'summon') {
+        const stampText = item.power + 'P / ' + item.health + 'H';
+        const land = () => {
+          reveal(el);
+          setFlyCards((cur) => cur.filter((f) => f.id !== item.key));
+          if (rect) {
+            const stamp: StatStampState = {
+              id: item.key,
+              x: rect.x + rect.w * 0.5,
+              y: rect.y + rect.h * 0.5,
+              label: stampText,
+            };
+            setStatStamps((cur) => [...cur, stamp]);
+            schedule(() => {
+              setStatStamps((cur) => cur.filter((st) => st.id !== stamp.id));
+            }, reduced ? 280 : 540);
+            triggerSmoke(rect.x + rect.w * 0.5, rect.y + rect.h * 0.5, Math.max(rect.w, rect.h) * 0.82, 'summon', 380);
+          }
+        };
+
+        if (rect && el && !reduced) {
+          conceal(el);
+          const fx0 = hand ? hand.x + hand.w * 0.5 - rect.w * 0.5 : rect.x;
+          const fy0 = hand ? hand.y + 8 : Math.max(-24, rect.y - 46);
+          const art = artForRef.current(item.cardId, item.owner);
+          const fly: FlyCardState = {
+            id: item.key,
+            artId: art.artId,
+            src: art.src,
+            flipToBack: false,
+            w: rect.w,
+            h: rect.h,
+            fx0,
+            fy0,
+            fx1: rect.x,
+            fy1: rect.y,
+            durationMs: 280,
+          };
+          setFlyCards((cur) => [...cur, fly]);
+          schedule(land, fly.durationMs);
+        } else {
+          land();
+        }
+        continue;
+      }
+
+      if (item.kind === 'attack_lunge') {
+        const atkRect = rect;
+        const tgtRect = extra;
+        if (el && atkRect && tgtRect) {
           const ax = atkRect.x + atkRect.w * 0.5;
           const ay = atkRect.y + atkRect.h * 0.5;
           const tx = tgtRect.x + tgtRect.w * 0.5;
@@ -375,24 +475,28 @@ export function DuelVfxOverlay({
           const lx = (tx - ax) * 0.72;
           const ly = (ty - ay) * 0.72;
           const lungeMs = reduced ? BOARD_VFX_BY_ID.attack_lunge.reducedMs : BOARD_VFX_BY_ID.attack_lunge.durationMs;
+          const dir = item.owner === you ? -1 : 1;
 
-          atkEl.style.setProperty('--lx', lx.toFixed(1) + 'px');
-          atkEl.style.setProperty('--ly', ly.toFixed(1) + 'px');
-          atkEl.style.setProperty('--lunge-ms', lungeMs + 'ms');
-          atkEl.classList.remove('dvfx-lunging', 'dvfx-lunging--opp');
-          void atkEl.offsetWidth;
-          atkEl.classList.add('dvfx-lunging');
-          if (item.owner !== you) atkEl.classList.add('dvfx-lunging--opp');
-
-          const cleanup = () => {
-            atkEl.classList.remove('dvfx-lunging', 'dvfx-lunging--opp');
-            atkEl.style.removeProperty('--lx');
-            atkEl.style.removeProperty('--ly');
-            atkEl.style.removeProperty('--lunge-ms');
-            lungeCleanupsRef.current.delete(cleanup);
-          };
-          lungeCleanupsRef.current.add(cleanup);
-          schedule(cleanup, lungeMs + 40);
+          // WAAPI with composite 'add' layers the lunge on top of whatever transform the
+          // card already has (rested rotation, hover, selection) and survives React
+          // re-rendering the element's className mid-lunge.
+          for (const old of el.getAnimations()) {
+            if ((old as Animation & { id?: string }).id === 'dvfx-lunge') old.cancel();
+          }
+          const kf = (x: number, y: number, sc: number, rot: number, offset: number): Keyframe => ({
+            transform: 'translate3d(' + x.toFixed(1) + 'px, ' + y.toFixed(1) + 'px, 0) scale(' + sc + ') rotate(' + rot + 'deg)',
+            offset,
+          });
+          const anim = el.animate(
+            reduced
+              ? [kf(0, 0, 1, 0, 0), kf(lx * 0.3, ly * 0.3, 1.04, 0, 0.5), kf(0, 0, 1, 0, 1)]
+              : lungeFrames(kf, lx, ly, dir),
+            { duration: lungeMs, easing: 'linear', composite: 'add', fill: 'none' },
+          );
+          anim.id = 'dvfx-lunge';
+          lungeAnimsRef.current.add(anim);
+          anim.onfinish = () => lungeAnimsRef.current.delete(anim);
+          anim.oncancel = () => lungeAnimsRef.current.delete(anim);
 
           schedule(() => {
             triggerSmoke(tx, ty, Math.max(tgtRect.w, tgtRect.h) * 0.72, 'impact', 320);
@@ -403,55 +507,74 @@ export function DuelVfxOverlay({
 
       if (item.kind === 'ko_discard') {
         if (reduced) continue;
-        const srcEl =
-          item.slotIndex !== null
-            ? board?.querySelector('[data-vfx-char-slot="' + item.owner + '-' + item.slotIndex + '"]') ?? null
-            : null;
-        const pileEl = board?.querySelector('[data-vfx-trash="' + item.owner + '"]') ?? null;
-        const srcRect = measureInRoot(srcEl);
-        const pileRect = measureInRoot(pileEl);
-
+        const pileRect = extra;
+        if (!pileRect) continue;
         const fallbackW = 72;
         const fallbackH = 100;
-        const sRect: StageRect = srcRect ?? {
+        const sRect: StageRect = rect ?? {
           x: rr.width * 0.5 - fallbackW * 0.5,
           y: item.owner === you ? rr.height * 0.58 : rr.height * 0.24,
           w: fallbackW,
           h: fallbackH,
         };
-        if (!pileRect) continue;
-
         const art = artForRef.current(item.cardId, item.owner);
         const dur = BOARD_VFX_BY_ID.ko_discard.durationMs;
-        const startDelay = (hasAttackInBatch ? impactDelayMs : 0) + koStaggerIdx * 65;
+        // Sit on the slot through the lunge, take the hit, then glide. Mounted at 0ms so it never vanishes.
+        const holdMs = (hasAttackInBatch ? impactDelayMs : 0) + koStaggerIdx * 65;
         koStaggerIdx += 1;
-
-        const launchKo = () => {
-          const fly: KoFlyState = {
-            id: item.key,
-            artId: art.artId,
-            src: art.src,
-            w: sRect.w,
-            h: sRect.h,
-            x0: sRect.x,
-            y0: sRect.y,
-            dx: pileRect.x + (pileRect.w - sRect.w) * 0.5,
-            dy: pileRect.y + (pileRect.h - sRect.h) * 0.5,
-            scale: Math.max(0.28, Math.min(0.85, pileRect.w / Math.max(1, sRect.w))),
-            rot: item.owner === you ? -7 : 7,
-            durationMs: dur,
-          };
-          setKoFlies((cur) => [...cur, fly]);
-          schedule(() => {
-            setKoFlies((cur) => cur.filter((k) => k.id !== fly.id));
-          }, dur + 30);
+        const fly: KoFlyState = {
+          id: item.key,
+          artId: art.artId,
+          src: art.src,
+          w: sRect.w,
+          h: sRect.h,
+          x0: sRect.x,
+          y0: sRect.y,
+          dx: pileRect.x + (pileRect.w - sRect.w) * 0.5,
+          dy: pileRect.y + (pileRect.h - sRect.h) * 0.5,
+          scale: Math.max(0.28, Math.min(0.85, pileRect.w / Math.max(1, sRect.w))),
+          rot: item.owner === you ? -7 : 7,
+          holdMs,
+          durationMs: dur,
         };
-
-        if (startDelay > 0) schedule(launchKo, startDelay);
-        else launchKo();
+        setKoFlies((cur) => [...cur, fly]);
+        schedule(() => {
+          setKoFlies((cur) => cur.filter((k) => k.id !== fly.id));
+        }, holdMs + dur + 30);
       }
     }
-  }, [s, you, reduced, clearAllFx, enqueueOverlay, measureInRoot, schedule, triggerSmoke]);
+
+    cacheCharRects();
+  }, [s, you, reduced, clearAllFx, enqueueOverlay, measureInRoot, schedule, triggerSmoke, conceal, reveal]);
+
+  // Start flights once the overlay nodes exist, before paint.
+  useLayoutEffect(() => {
+    for (const fc of flyCards) {
+      const node = flyEls.current.get(fc.id);
+      if (!node || startedAnims.current.has(node)) continue;
+      startedAnims.current.add(node);
+      arcFlight(
+        node,
+        { x: fc.fx0, y: fc.fy0, scale: FLY_START_SCALE, rot: FLY_START_ROT },
+        { x: fc.fx1, y: fc.fy1, scale: 1, rot: 0 },
+        fc.durationMs,
+        18,
+      );
+    }
+    for (const kf of koFlies) {
+      const node = koEls.current.get(kf.id);
+      if (!node || startedAnims.current.has(node)) continue;
+      startedAnims.current.add(node);
+      arcFlight(
+        node,
+        { x: kf.x0, y: kf.y0, scale: 1, rot: 0 },
+        { x: kf.dx, y: kf.dy, scale: kf.scale, rot: kf.rot },
+        kf.durationMs,
+        14,
+        { holdMs: kf.holdMs, fadeOut: true },
+      );
+    }
+  }, [flyCards, koFlies]);
 
   const stageDim = activeOverlay?.kind === 'deck_reveal' || activeOverlay?.kind === 'defeat_burn';
 
@@ -468,15 +591,18 @@ export function DuelVfxOverlay({
       {flyCards.map((fc) => (
         <div
           key={'fly-' + fc.id}
+          ref={(node) => {
+            if (node) flyEls.current.set(fc.id, node);
+            else flyEls.current.delete(fc.id);
+          }}
           className="dvfx-fly-card"
           style={
             {
               width: fc.w + 'px',
-              '--fx0': fc.fx0.toFixed(1) + 'px',
-              '--fy0': fc.fy0.toFixed(1) + 'px',
-              '--fx1': fc.fx1.toFixed(1) + 'px',
-              '--fy1': fc.fy1.toFixed(1) + 'px',
-              '--fly-ms': fc.durationMs + 'ms',
+              height: fc.h + 'px',
+              transform:
+                'translate3d(' + fc.fx0.toFixed(1) + 'px, ' + fc.fy0.toFixed(1) + 'px, 0) scale(' + FLY_START_SCALE + ') rotate(' + FLY_START_ROT + 'deg)',
+              '--flip-ms': fc.durationMs + 'ms',
             } as CSSProperties
           }
         >
@@ -484,21 +610,21 @@ export function DuelVfxOverlay({
             <div className="dvfx-fly-flip">
               <div className="dvfx-fly-face dvfx-fly-face--front">
                 {fc.artId && fc.src ? (
-                  <ArtImg artId={fc.artId} src={fc.src} alt="" draggable={false} />
+                  <ArtImg artId={fc.artId} src={fc.src} alt="" draggable={false} decoding="sync" />
                 ) : (
-                  <img src={CARD_BACKS.character} alt="" draggable={false} />
+                  <img src={CARD_BACKS.character} alt="" draggable={false} decoding="sync" />
                 )}
               </div>
               <div className="dvfx-fly-face dvfx-fly-face--back">
-                <img src={CARD_BACKS.character} alt="" draggable={false} />
+                <img src={CARD_BACKS.character} alt="" draggable={false} decoding="sync" />
               </div>
             </div>
           ) : (
             <div className="dvfx-card">
               {fc.artId && fc.src ? (
-                <ArtImg artId={fc.artId} src={fc.src} alt="" draggable={false} />
+                <ArtImg artId={fc.artId} src={fc.src} alt="" draggable={false} decoding="sync" />
               ) : (
-                <img src={CARD_BACKS.character} alt="" draggable={false} />
+                <img src={CARD_BACKS.character} alt="" draggable={false} decoding="sync" />
               )}
             </div>
           )}
@@ -508,24 +634,24 @@ export function DuelVfxOverlay({
       {koFlies.map((kf) => (
         <div
           key={'ko-' + kf.id}
+          ref={(node) => {
+            if (node) koEls.current.set(kf.id, node);
+            else koEls.current.delete(kf.id);
+          }}
           className="dvfx-ko-fly"
           style={
             {
               width: kf.w + 'px',
               height: kf.h + 'px',
-              '--kx0': kf.x0.toFixed(1) + 'px',
-              '--ky0': kf.y0.toFixed(1) + 'px',
-              '--kx1': kf.dx.toFixed(1) + 'px',
-              '--ky1': kf.dy.toFixed(1) + 'px',
-              '--ks1': kf.scale.toFixed(3),
-              '--kr1': kf.rot + 'deg',
-              '--ko-ms': kf.durationMs + 'ms',
+              transform: 'translate3d(' + kf.x0.toFixed(1) + 'px, ' + kf.y0.toFixed(1) + 'px, 0)',
+              '--ko-hold': kf.holdMs + 'ms',
             } as CSSProperties
           }
         >
           <div className="dvfx-card">
-            <ArtImg artId={kf.artId} src={kf.src} alt="" draggable={false} />
+            <ArtImg artId={kf.artId} src={kf.src} alt="" draggable={false} decoding="sync" />
           </div>
+          <i className="dvfx-ko-flash" />
         </div>
       ))}
 
@@ -549,7 +675,7 @@ export function DuelVfxOverlay({
             className={'dvfx-effect-stage' + (activeOverlay.owner !== you ? ' dvfx-effect-stage--opp' : '')}
           >
             <div className="dvfx-effect-card">
-              <ArtImg artId={art.artId} src={art.src} alt="" draggable={false} />
+              <ArtImg artId={art.artId} src={art.src} alt="" draggable={false} decoding="sync" />
             </div>
             <div className="dvfx-effect-copy">
               <span className="dvfx-effect-tag">{activeOverlay.tag}</span>
@@ -589,10 +715,10 @@ export function DuelVfxOverlay({
               <div className="dvfx-reveal-scene" style={{ '--rev-ms': revMs + 'ms' } as CSSProperties}>
                 <div className="dvfx-reveal-card">
                   <div className="dvfx-reveal-face dvfx-reveal-face--front">
-                    <ArtImg artId={art.artId} src={art.src} alt="" draggable={false} />
+                    <ArtImg artId={art.artId} src={art.src} alt="" draggable={false} decoding="sync" />
                   </div>
                   <div className="dvfx-reveal-face dvfx-reveal-face--back">
-                    <img src={CARD_BACKS.character} alt="" draggable={false} />
+                    <img src={CARD_BACKS.character} alt="" draggable={false} decoding="sync" />
                   </div>
                 </div>
               </div>

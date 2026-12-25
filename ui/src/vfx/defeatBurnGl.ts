@@ -1,6 +1,6 @@
 // WebGL 1 GLSL fire & burn shader for the Defeat Burn finisher (with Canvas 2D fallback).
 // Sweeps a roaring Naruto-ember flame front across the loser's half of the mini-board,
-// leaving a charred cracked obsidian field with glowing magma veins. DPR capped at 2.
+// leaving a charred cracked obsidian field with glowing magma veins. DPR capped at 1.5.
 
 const VERT_SRC = `
 attribute vec2 a_pos;
@@ -166,7 +166,7 @@ export class DefeatBurnController {
     const rect = this.canvas.getBoundingClientRect();
     const w = Math.max(1, Math.round(rect.width));
     const h = Math.max(1, Math.round(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const bw = Math.round(w * dpr);
     const bh = Math.round(h * dpr);
     if (this.canvas.width !== bw || this.canvas.height !== bh) {
