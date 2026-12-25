@@ -2311,6 +2311,7 @@ button.set-link { width: 100%; border: 0; background: none; text-align: left; fo
 .insp-flip-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .55s cubic-bezier(.2,.8,.2,1); }
 .insp-flip.flipped .insp-flip-inner { transform: rotateY(180deg); }
 .insp-flip .insp-flip-face { position: absolute; inset: 0; width: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.insp-flip .insp-flip-back img { width: 100%; height: 100%; object-fit: fill; display: block; }
 .insp-flip .insp-flip-back { transform: rotateY(180deg); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 2px rgba(255,255,255,.14), 0 20px 50px rgba(0,0,0,.8); }
 .insp-flip-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: rgba(255,255,255,.92); font: 700 12px/1 'Poppins', sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: border-color .2s, background .2s, color .2s; }
 .insp-flip-btn:hover { border-color: rgba(232,106,12,.6); }
