@@ -386,6 +386,8 @@ export function App() {
   const leavePvp = () => {
     if (isPvp && !s.winner) pvpRef.current?.sendResign();
     pvpRef.current?.disconnect();
+    setPaused(false);
+    setPauseSetup(false);
     setMode('solo');
     setScreen('home');
   };
@@ -771,7 +773,7 @@ export function App() {
         onClick={(e) => { if ((fxOn || exOn) && !(e.target as Element).closest('.card, .char, button, .hand-peek, .popover, .sheet')) fxOn ? setFxSel(null) : setExSel(null); }}
         data-playmat={cosmetics.playmat ?? 'leaf'}>
         <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')} data-playmat={oppPlaymat}>
-          <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button></div>
+          <div className="ai-tag"><span>{oppDev ? <span className="dev-gold-name">{oppName}</span> : oppName}</span><button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button></div>
           {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>
         </section>
 
@@ -1109,6 +1111,9 @@ export function App() {
               setup={setup}
               reduced={reduced}
               onReduced={setReduced}
+              isPvp={isPvp}
+              hasWinner={Boolean(s.winner)}
+              onLeavePvp={leavePvp}
               onStart={start}
               onClose={() => { setPaused(false); setPauseSetup(false); }}
               startInSetup={pauseSetup}
@@ -1149,19 +1154,20 @@ export function App() {
   </>);
 }
 
-function PauseMenu({ setup, reduced, onReduced, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onSettings, onHome }:
-  { setup: Setup; reduced: boolean; onReduced: (v: boolean) => void; onStart: (o: Setup) => void; onClose: () => void; startInSetup: boolean;
+function PauseMenu({ setup, reduced, onReduced, isPvp, hasWinner, onLeavePvp, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onSettings, onHome }:
+  { setup: Setup; reduced: boolean; onReduced: (v: boolean) => void; isPvp: boolean; hasWinner: boolean; onLeavePvp: () => void; onStart: (o: Setup) => void; onClose: () => void; startInSetup: boolean;
     sound: boolean; onSound: () => void; autoPass: boolean; onAuto: () => void; onJournal: () => void; onSettings: () => void; onHome: () => void }) {
-  const [setupOpen, setSetupOpen] = useState(startInSetup);
+  const [setupOpen, setSetupOpen] = useState(!isPvp && startInSetup);
+  const [confirmConcede, setConfirmConcede] = useState(false);
   const [o, setO] = useState(setup);
   const pickYou = (you: string) => setO((x) => ({ ...x, you, ai: sameFormat(you).some((d) => d.key === x.ai) ? x.ai : sameFormat(you).find((d) => d.key !== you)!.key }));
   return (
     <div className="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" onClick={(e) => e.stopPropagation()}>
       <div className="sheet-head">
-        <h3 id="pause-title">{setupOpen ? 'New Match' : 'Paused'}</h3>
+        <h3 id="pause-title">{setupOpen && !isPvp ? 'New Match' : isPvp ? 'Match Menu' : 'Paused'}</h3>
         <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
       </div>
-      {setupOpen ? (
+      {setupOpen && !isPvp ? (
         <div className="pause-setup">
           <label>Your deck</label>
           <div className="decks">
@@ -1197,10 +1203,26 @@ function PauseMenu({ setup, reduced, onReduced, onStart, onClose, startInSetup, 
           <div className="pause-rows">
             <button type="button" className="pause-row" onClick={onJournal}><ScrollIcon /><span>Journal</span><ChevronRightIcon /></button>
             <button type="button" className="pause-row" onClick={onSettings}><SettingsIcon /><span>Settings</span><ChevronRightIcon /></button>
-            <button type="button" className="pause-row" onClick={() => setSetupOpen(true)}><BoltIcon /><span>New Match</span><ChevronRightIcon /></button>
+            {!isPvp && <button type="button" className="pause-row" onClick={() => setSetupOpen(true)}><BoltIcon /><span>New Match</span><ChevronRightIcon /></button>}
           </div>
           <i className="pause-div" aria-hidden="true" />
-          <button type="button" className="pause-row pause-home" onClick={onHome}><HomeIcon /><span>Return to Home</span><ChevronRightIcon /></button>
+          {isPvp ? (
+            confirmConcede && !hasWinner ? (
+              <div className="pause-confirm">
+                <p>Concede this match and leave the room?</p>
+                <div className="pause-confirm-acts">
+                  <button type="button" className="btn ghost" onClick={() => setConfirmConcede(false)}>Cancel</button>
+                  <button type="button" className="btn danger" onClick={onLeavePvp}>Concede &amp; Leave</button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" className="pause-row pause-home" onClick={() => (hasWinner ? onLeavePvp() : setConfirmConcede(true))}>
+                <HomeIcon /><span>{hasWinner ? 'Leave Room' : 'Concede & Leave'}</span><ChevronRightIcon />
+              </button>
+            )
+          ) : (
+            <button type="button" className="pause-row pause-home" onClick={onHome}><HomeIcon /><span>Return to Home</span><ChevronRightIcon /></button>
+          )}
         </>
       )}
     </div>

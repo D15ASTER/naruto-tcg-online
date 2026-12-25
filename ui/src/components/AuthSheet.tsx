@@ -8,10 +8,11 @@ interface AuthSheetProps {
   prompt?: string | null;
   onAuth: (user: AuthUser | null) => void;
   onOpenAdmin?: () => void;
+  onOpenLeaderboard?: () => void;
   onClose: () => void;
 }
 
-export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSheetProps) {
+export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onOpenLeaderboard, onClose }: AuthSheetProps) {
   const [mode, setMode] = useState<'login' | 'register'>(() => { try { return sessionStorage.getItem(REF_CODE_KEY) ? 'register' : 'login'; } catch { return 'login'; } });
   const [identifier, setIdentifier] = useState('');
   const [username, setUsername] = useState('');
@@ -107,7 +108,10 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
                   <small>{isDevAcct ? 'Unlimited changes (Dev)' : '1 free username change available'}</small>
                   {renameErr && <p className="pvp-err" role="alert">{renameErr}</p>}
                   {renameOk && <small className="acct-rename-ok" role="status">Username updated.</small>}
-                </form>
+                            {onOpenLeaderboard && (
+              <button type="button" className="btn ghost" onClick={() => { onClose(); onOpenLeaderboard(); }}>Public Leaderboard</button>
+            )}
+          </form>
               ) : (
                 <span className="acct-rename-used">Username change used (1/1)</span>
               )}
@@ -117,6 +121,9 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onClose }: AuthSh
               <div><small>WINS</small><b>{user.wins}</b></div>
               <div><small>LOSSES</small><b>{user.losses}</b></div>
             </div>
+            {onOpenLeaderboard && (
+              <button type="button" className="btn ghost" onClick={() => { onClose(); onOpenLeaderboard(); }}>Leaderboard &amp; Match History</button>
+            )}
             {user.role === 'admin' && onOpenAdmin && (
               <button type="button" className="btn" onClick={() => { onClose(); onOpenAdmin(); }}>
                 <ShieldIcon /> Open Admin Portal

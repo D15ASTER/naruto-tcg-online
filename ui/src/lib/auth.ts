@@ -161,3 +161,39 @@ export async function changeUsername(username: string): Promise<AuthUser> {
   });
   return data.user;
 }
+
+export interface LeaderboardEntry {
+  id: string;
+  username: string;
+  role: 'user' | 'admin';
+  isDev: boolean;
+  wins: number;
+  losses: number;
+  elo: number;
+  lastSeenAt: number;
+}
+
+export interface MatchHistoryEntry {
+  id: string;
+  roomCode: string;
+  format: string;
+  opponentName: string;
+  opponentIsDev: boolean;
+  result: 'win' | 'loss';
+  reason: string;
+  createdAt: number;
+}
+
+export async function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
+  const res = await apiFetch('/api/leaderboard');
+  const data = (res.json ?? {}) as { leaderboard?: LeaderboardEntry[]; error?: string };
+  if (!res.ok) throw new Error(data.error || 'Could not load leaderboard');
+  return data.leaderboard ?? [];
+}
+
+export async function fetchMyMatches(): Promise<MatchHistoryEntry[]> {
+  const res = await apiFetch('/api/matches/me', { auth: true });
+  const data = (res.json ?? {}) as { matches?: MatchHistoryEntry[]; error?: string };
+  if (!res.ok) throw new Error(data.error || 'Could not load match history');
+  return data.matches ?? [];
+}

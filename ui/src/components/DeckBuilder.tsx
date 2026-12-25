@@ -298,7 +298,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
     return acc;
   }, { c1: 0, c2: 0, none: 0 });
 
-  const inspect = (c: CardData) => onInspect(c, c.id === working.leaderId ? leaderArt : (artOf(c.id) ?? c.id));
+  const inspect = (c: CardData) => onInspect(c, c.id === working.leaderId ? leaderArt : c.id);
 
   return (
     <div className={'db-shell' + (pane === 'deck' ? ' show-deck' : '') + (deckOpen ? ' deck-open' : '')}>
@@ -382,7 +382,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
               return (
                 <article key={c.id} className={'db-tile' + (n ? ' has' : '') + (atMax ? ' maxed' : '') + (off ? ' off' : '')}>
                   <button type="button" className="db-tile-art" aria-label={(editing ? 'Add ' : 'Inspect ') + (getCardDisplayName(c) ?? c.id)} disabled={editing && atMax && n === 0} onClick={() => (editing && !atMax ? setCount(c.id, 1) : inspect(c))}>
-                    <ArtImg src={artOf(c.id)} alt="" loading="lazy" />
+                    <ArtImg src={artOf(c.id)} alt="" />
                     {n > 0 && <b className="db-qty">×{n}</b>}
                     {costOf(c) != null && <i className="db-cost">{costOf(c)}</i>}
                   </button>

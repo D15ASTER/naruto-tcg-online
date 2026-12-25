@@ -11,6 +11,7 @@ import { NarutoHoloCard } from './components/NarutoHoloCard';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, RefreshIcon, XLogoIcon, GitHubIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon, SearchIcon } from './components/Icons';
 import { DeckBuilder } from './components/DeckBuilder';
 import { AuthSheet } from './components/AuthSheet';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { EventRewardModal, eventLaunchKey, eventUnlockKey } from './components/EventRewardModal';
 import { conditionSummary, evaluateEventProgress, getLiveEvents, getLockedEventRewards, loadLiveEvents, rewardKey, subscribeEvents, type GameEvent, type LockedReward } from './lib/events';
 import { WinRewardModal, winRewardLaunchKey, winRewardSeenKey, type WinRewardId } from './components/WinRewardModal';
@@ -51,7 +52,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
-  const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'rules' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | 'inviteRemind' | 'tutorial' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
+  const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'rules' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | 'inviteRemind' | 'tutorial' | 'leaderboard' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
   const [battleMode, setBattleMode] = useState<'setup' | 'pvp'>('pvp');
   const [battleFormat, setBattleFormat] = useState<DeckFormat>(loadFormat);
   const [battleRuleset, setBattleRuleset] = useState<Ruleset>(loadRuleset);
@@ -80,20 +81,29 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
   }, []);
 
-  // Auto-pop first-login Welcome first, then unread News, then Add to Home Screen once if not standalone/dismissed
+  // Cap non-critical auto-popups to at most 1 per visit/session so modals never chain back-to-back.
+  const autoPopupShownRef = useRef<boolean>((() => { try { return Boolean(sessionStorage.getItem('ntcgo_auto_popup_shown')); } catch { return false; } })());
+  const claimAutoPopup = (): boolean => {
+    if (autoPopupShownRef.current) return false;
+    autoPopupShownRef.current = true;
+    try { sessionStorage.setItem('ntcgo_auto_popup_shown', '1'); } catch { /* ignore */ }
+    return true;
+  };
+
+  // Auto-pop at most one intro/news/PWA modal per session in priority order.
   useEffect(() => {
-    if (view !== 'main' || modal !== null || showAdmin) return;
-    if (!tutorialDone()) { setModal('tutorial'); return; }
+    if (view !== 'main' || modal !== null || showAdmin || autoPopupShownRef.current) return;
+    if (!tutorialDone()) { if (claimAutoPopup()) setModal('tutorial'); return; }
     if (needsWelcome) {
-      setModal('welcome');
+      if (claimAutoPopup()) setModal('welcome');
       return;
     }
-    if (needsRefPromo) { // referral Leader rewards promo: after Welcome, before News / Add to Home Screen (admin included)
-      setModal('refPromo');
+    if (needsRefPromo) {
+      if (claimAutoPopup()) setModal('refPromo');
       return;
     }
     if (hasUnreadNews) {
-      setModal('news');
+      if (claimAutoPopup()) setModal('news');
       return;
     }
     const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || Boolean((navigator as unknown as { standalone?: boolean }).standalone);
@@ -105,7 +115,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
     } catch { /* private mode */ }
     if (!isStandalone && !dismissed && !snoozed) {
       const t = window.setTimeout(() => {
-        setModal((cur) => (cur === null ? 'pwa' : cur));
+        if (claimAutoPopup()) setModal((cur) => (cur === null ? 'pwa' : cur));
       }, 450);
       return () => window.clearTimeout(t);
     }
@@ -131,7 +141,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   })();
   const unseenKey = unseenReward ? unseenReward.id + unseenReward.launch : '';
   useEffect(() => {
-    if (unseenReward && view === 'main' && modal === null && !showAdmin && !winReward && tutorialDone()) { setWinRewardLaunch(unseenReward.launch); setWinReward(unseenReward.id); }
+    if (unseenReward && view === 'main' && modal === null && !showAdmin && !winReward && tutorialDone() && claimAutoPopup()) { setWinRewardLaunch(unseenReward.launch); setWinReward(unseenReward.id); }
   }, [unseenKey, view, modal, showAdmin, winReward]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Admin-created events: auto-show one unseen pop-up (unlock celebration first, then launch announcement), after the intro/win-reward pop-ups.
@@ -152,7 +162,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   })();
   const unseenEventKey = unseenEvent ? unseenEvent.ev.id + unseenEvent.unlock : '';
   useEffect(() => {
-    if (unseenEvent && view === 'main' && modal === null && !showAdmin && !winReward && !eventPopup && tutorialDone()) setEventPopup(unseenEvent);
+    if (unseenEvent && view === 'main' && modal === null && !showAdmin && !winReward && !eventPopup && tutorialDone() && claimAutoPopup()) setEventPopup(unseenEvent);
   }, [unseenEventKey, view, modal, showAdmin, winReward]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Invite Rewards reminder: gentle, per-user cadence (every 3 days on Home, or 24h+ after a finished duel), never on top of another pop-up.
@@ -186,7 +196,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       try { return !standalone && !localStorage.getItem('ntcgo_pwa_prompt_dismissed') && !sessionStorage.getItem('ntcgo_pwa_prompt_snoozed'); } catch { return false; }
     };
     const t = window.setTimeout(() => {
-      if (!inviteGate.current || pwaPending() || !due()) return;
+      if (!inviteGate.current || pwaPending() || !due() || !claimAutoPopup()) return;
       try { sessionStorage.removeItem('ntcgo_invite_after_duel'); } catch { /* ignore */ }
       if (inviteAdmin) { try { localStorage.setItem(adminKey, '1'); } catch { /* ignore */ } }
       setModal('inviteRemind');
@@ -230,6 +240,28 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
   };
   const [inspect, setInspect] = useState<{ card: CardData; art: string } | null>(null);
   const [coverFor, setCoverFor] = useState<string | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (inspect) { setInspect(null); return; }
+      if (coverFor) { setCoverFor(null); return; }
+      if (newsWin) { setNewsWin(false); return; }
+      if (newsEvent) { setNewsEvent(null); return; }
+      if (newsInvite) { setNewsInvite(false); return; }
+      if (winReward) { setWinReward(null); return; }
+      if (eventPopup) { setEventPopup(null); return; }
+      if (!modal) return;
+      if (modal === 'pwa') { try { sessionStorage.setItem('ntcgo_pwa_prompt_snoozed', '1'); } catch { /* ignore */ } }
+      else if (modal === 'news') markNewsSeen();
+      else if (modal === 'welcome') markWelcomeSeen();
+      else if (modal === 'refPromo') markRefPromoSeen();
+      else if (modal === 'tutorial') markTutorialDone();
+      else if (modal === 'pvp' && pvp.status !== 'idle') onPvpCancel();
+      setModal(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modal, inspect, coverFor, newsWin, newsEvent, newsInvite, winReward, eventPopup, pvp.status]);
   inviteGate.current = inviteGate.current && !coverFor && !inspect;
   const DECKS = allDecks(customDecks);
   const PLAYABLE = allDecks(customDecks.filter((d) => validateDeck(d).ok));
@@ -355,7 +387,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           onClose={() => setModal(preFromBattle ? battleMode : null)} />
       )}
       {modal === 'setup' && <SetupSheet decks={PLAYABLE} setup={setup} cosmetics={cosmetics} format={battleFormat} ruleset={battleRuleset} onChangeFormat={() => { setPreFromBattle(true); setModal('prebattle'); }} onStart={onStart} onClose={() => setModal(null)} />}
-      {modal === 'pvp' && <PvpSheet deck={deck} decks={PLAYABLE} format={battleFormat} ruleset={battleRuleset} onSelectDeck={onSelectDeck} cosmetics={cosmetics} onChangeFormat={() => { setPreFromBattle(true); setModal('prebattle'); }} pvp={pvp} authUser={authUser} initialCode={initialRoomCode} onQuickMatch={onPvpQuickMatch} onJoinRoom={onPvpJoinRoom} onCancel={onPvpCancel} onClose={() => { if (pvp.status !== 'idle') onPvpCancel(); setModal(null); }} />}
+      {modal === 'pvp' && <PvpSheet deck={deck} decks={PLAYABLE} format={battleFormat} ruleset={battleRuleset} onSelectDeck={onSelectDeck} cosmetics={cosmetics} onChangeFormat={() => { setPreFromBattle(true); setModal('prebattle'); }} pvp={pvp} authUser={authUser} initialCode={initialRoomCode} onOpenLeaderboard={() => setModal('leaderboard')} onQuickMatch={onPvpQuickMatch} onJoinRoom={onPvpJoinRoom} onCancel={onPvpCancel} onClose={() => { if (pvp.status !== 'idle') onPvpCancel(); setModal(null); }} />}
       {modal === 'auth' && (
         <AuthSheet
           user={authUser}
@@ -371,6 +403,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             }
           }}
           onOpenAdmin={authUser?.role === 'admin' ? () => setShowAdmin(true) : undefined}
+          onOpenLeaderboard={() => setModal('leaderboard')}
           onClose={() => { setPendingPvp(false); setAuthPrompt(null); setModal(null); }}
         />
       )}
@@ -487,6 +520,13 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
       )}
       {modal === 'support' && (
         <SupportModal isAdmin={authUser?.role === 'admin'} onOpenAdmin={() => { setModal(null); setShowAdmin(true); }} onClose={() => setModal(null)} />
+      )}
+      {modal === 'leaderboard' && (
+        <LeaderboardModal
+          authUser={authUser}
+          onSignIn={() => { setAuthPrompt('Sign in to view your Online PvP match history.'); setModal('auth'); }}
+          onClose={() => setModal(null)}
+        />
       )}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} authUser={authUser} onClose={() => setCoverFor(null)} />}
       {inspect && <CardInspector card={inspect.card} shown={inspect.art} isAdmin={authUser?.role === 'admin'} onClose={() => setInspect(null)} />}
@@ -1080,7 +1120,7 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
     const tier = art !== base.id ? chaseTier(art) : null;
     return (
       <button type="button" key={base.id} className={'card gal-tile' + (isFoil(shownCard) ? ' foil' : '') + (tier ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => setInspect({ card: shownCard, art: shownArt, arts })} aria-label={(getCardDisplayName(shownCard) ?? base.id) + (unlockedCount > 1 ? ', ' + unlockedCount + ' arts' : '')}>
-        <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>
+        <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" /></NarutoHoloCard>
         {unlockedCount > 1 && <i className="gal-arts">{unlockedCount} Arts</i>}
       </button>
     );
@@ -1436,8 +1476,8 @@ export function InspectorInfo({ card: rawCard, onClose, onEdit, showStats, child
   );
 }
 
-function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onChangeFormat, pvp, authUser, initialCode, onQuickMatch, onJoinRoom, onCancel, onClose }:
-  { deck: StarterDeck; decks: StarterDeck[]; format: DeckFormat; ruleset: Ruleset; onSelectDeck: (you: string) => void; cosmetics: Cosmetics; onChangeFormat: () => void; pvp: PvpSession; authUser: AuthUser | null; initialCode?: string | null; onQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onCancel: () => void; onClose: () => void }) {
+function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onChangeFormat, pvp, authUser, initialCode, onOpenLeaderboard, onQuickMatch, onJoinRoom, onCancel, onClose }:
+  { deck: StarterDeck; decks: StarterDeck[]; format: DeckFormat; ruleset: Ruleset; onSelectDeck: (you: string) => void; cosmetics: Cosmetics; onChangeFormat: () => void; pvp: PvpSession; authUser: AuthUser | null; initialCode?: string | null; onOpenLeaderboard: () => void; onQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onCancel: () => void; onClose: () => void }) {
   const name = authUser?.username ?? loadPlayerName();
   const [code, setCode] = useState(() => initialCode ?? '');
   const [pickDeck, setPickDeck] = useState(false);
@@ -1501,10 +1541,10 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
           <b>{deckOk ? deck.name + ' · ' + fmt(deck.format) : noDeckMsg(format)}<em>Change</em></b>
         </button>
         {!deckOk && <p className="fr-empty" role="status">{noDeckMsg(format)}. Build one in Deck Builder or change Format.</p>}
-        <div className="hm-kv pvp-acct">
+        <button type="button" className="hm-kv fr-deck pvp-acct" onClick={onOpenLeaderboard} aria-label="Leaderboard and Match History">
           <span>Account</span>
-          <b><span className={authUser?.role === 'admin' ? 'dev-gold-name' : undefined}>@{name}</span>{authUser ? ` · ELO ${authUser.elo}` : ''}</b>
-        </div>
+          <b><span className={authUser?.role === 'admin' ? 'dev-gold-name' : undefined}>@{name}</span>{authUser ? ` · ELO ${authUser.elo}` : ''}<em>Rankings</em></b>
+        </button>
 
         {!configured && (
           <p className="pvp-notice" role="status">Online PvP server is not connected yet. Deploy the Cloudflare Worker and set <code>VITE_PVP_SERVER_URL</code> to enable live battles.</p>

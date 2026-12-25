@@ -1723,8 +1723,8 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 @media (prefers-reduced-motion: reduce) { .tut-glow { animation: none !important; box-shadow: 0 0 0 3px rgba(232,106,12,.85); } .tut-card { animation: none; } }
 
 /* ---------- Center status: stacked lines, no middle dots ---------- */
-.app.duel .phase-line { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 800 10px/1.15 'Poppins', sans-serif; letter-spacing: .1em; }
-.app.duel .phase-line > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app.duel .phase-line { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 800 9.5px/1.2 'Poppins', sans-serif; letter-spacing: .04em; text-align: center; }
+.app.duel .phase-line > span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .app.duel .phase-line > span:first-child { font-size: 11px; }
 .app.duel .phase-line > span:last-child:not(:first-child) { opacity: .8; }
 .app.duel .turn-clock > .phase-line { display: contents; }
@@ -2138,3 +2138,33 @@ canvas.protected-art { display: block; width: 100%; height: 100%; object-fit: co
 .adm-pa-actions .hm-chip { min-height: 32px; font-size: 12px; }
 .adm-pa-file { align-self: flex-start; min-height: 38px; }
 .adm-pa-pop-head { display: flex; align-items: center; gap: 12px; font: 500 13px/1.4 'Poppins', sans-serif; }
+
+/* Tutorial coach card moves below center band whenever a card action menu is open (#6) */
+.frame:has(.popover) .tut-card:not(.tut-done) { top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 185px); }
+
+/* PvP Concede confirmation inside Match Menu */
+.pause-confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; border: 1px solid rgba(255,95,86,.38); background: rgba(255,95,86,.08); text-align: center; }
+.pause-confirm p { margin: 0; font: 600 12px/1.4 'Poppins', sans-serif; color: #ffd4d1; }
+.pause-confirm-acts { display: flex; gap: 8px; }
+.pause-confirm-acts .btn { flex: 1; min-height: 40px; font-size: 12px; }
+.btn.danger { background: linear-gradient(180deg, #e0453b, #b4261e); color: #fff; border: 1px solid rgba(255,140,130,.4); }
+
+/* Player Leaderboard & Match History modal */
+.lb-sheet { width: min(440px, calc(100vw - 24px)); max-height: min(82dvh, 660px); display: flex; flex-direction: column; gap: 10px; }
+.lb-tabs { flex: none; }
+.lb-list { flex: 1 1 auto; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+.lb-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font: 600 12px/1.2 'Poppins', sans-serif; }
+.lb-row.me { border-color: rgba(232,106,12,.55); background: rgba(232,106,12,.12); }
+.lb-rank { color: #aab4c6; font-variant-numeric: tabular-nums; }
+.lb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+.lb-wl { color: #aab4c6; font-size: 11px; font-variant-numeric: tabular-nums; }
+.lb-elo { color: #ffb26b; font-size: 13px; font-variant-numeric: tabular-nums; }
+.lb-row.hist { grid-template-columns: 48px minmax(0, 1fr) auto; }
+.lb-res { text-align: center; padding: 3px 6px; border-radius: 6px; font: 800 10px/1 'Poppins', sans-serif; letter-spacing: .06em; }
+.lb-res.win { background: rgba(52,211,153,.16); color: #6ee7b7; border: 1px solid rgba(52,211,153,.35); }
+.lb-res.loss { background: rgba(248,113,113,.14); color: #fca5a5; border: 1px solid rgba(248,113,113,.3); }
+.lb-opp { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: #c9d2e0; }
+.lb-opp b { color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-opp small { color: #8c97ab; font-size: 10px; font-weight: 500; }
+.lb-date { color: #8c97ab; font-size: 11px; font-variant-numeric: tabular-nums; }
+.lb-empty { margin: 20px 0; text-align: center; color: #9aa5b8; font: 500 12.5px/1.5 'Poppins', sans-serif; display: flex; flex-direction: column; align-items: center; gap: 10px; }
