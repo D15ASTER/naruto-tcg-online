@@ -1041,3 +1041,9 @@
   padding: 0 6px;
   font-size: 12px;
 }
+
+/* Turn Banner preview tinted to the active side's Leader color (--tb set inline), matching .dvfx-turn-banner. */
+.as-turn-banner[data-leader-color] {
+  background: linear-gradient(90deg, rgba(10, 11, 15, 0.25) 0%, color-mix(in srgb, var(--tb) 92%, transparent) 22%, color-mix(in srgb, var(--tb) 70%, #fff) 50%, color-mix(in srgb, var(--tb) 92%, transparent) 78%, rgba(10, 11, 15, 0.25) 100%);
+  border-color: color-mix(in srgb, var(--tb) 35%, #fff);
+}

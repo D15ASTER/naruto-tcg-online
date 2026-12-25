@@ -752,7 +752,10 @@ export function AnimationStudio() {
             <div key={'tb-' + runSeq} className="as-overlay-40">
               <div
                 className={'as-turn-banner' + (!mine ? ' as-turn-banner--opp' : '')}
-                style={{ '--tb-ms': `${reduced ? 420 : 900}ms` } as CSSProperties}
+                data-leader-color={getCard(mine ? 'N-001' : 'N-012')?.color ?? undefined}
+                style={{
+                  ...(getCard(mine ? 'N-001' : 'N-012')?.color ? { '--tb': 'var(--' + getCard(mine ? 'N-001' : 'N-012')!.color + ', #e86a0c)' } : null),
+                  '--tb-ms': `${reduced ? 420 : 900}ms` } as CSSProperties}
               >
                 <span className="as-turn-label">{mine ? 'YOUR TURN' : "OPPONENT'S TURN"}</span>
               </div>
