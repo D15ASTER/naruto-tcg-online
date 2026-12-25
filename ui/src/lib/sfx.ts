@@ -1,4 +1,4 @@
-// Settings + audio facade. Procedural SFX/BGM live in ./audio; non-audio preferences stay here.
+// Settings + audio facade. Sample-backed Web Audio SFX/BGM live in ./audio; non-audio preferences stay here.
 export {
   loadSfx, saveSfx, setSfx, sfxOn, sfxVolume, setSfxVolume,
   playTap, playUiTap, playUiConfirm, playUiBack, playUiToggle,
