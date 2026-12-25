@@ -3,7 +3,7 @@ import { ArtImg, getProtectedArt } from './components/ProtectedArtCanvas';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { CARDS, getCardForRuleset, requireCard, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET, type CardData, type Ruleset } from '../../data/cards';
 import { type AiDifficulty } from '../../engine';
-import { loadSfx, setSfx, sfxVolume, setSfxVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
+import { loadSfx, setSfx, sfxVolume, setSfxVolume, previewSfxVolume, isBgmEnabled, setBgmEnabled, getBgmVolume, setBgmVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
 import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { chaseTier, chaseFoil } from './RarityDemo';
@@ -549,7 +549,7 @@ export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOp
       setDelErr(e instanceof Error ? e.message : 'Could not delete account');
     } finally { setDelBusy(false); }
   };
-  const sound = loadSfx(), vol = Math.round(sfxVolume() * 100), autoPass = loadAutoPass(), callouts = loadCallouts(), diff = loadAiDiff(), fast = fastDuel(), fx = loadFx();
+  const sound = loadSfx(), vol = Math.round(sfxVolume() * 100), bgm = isBgmEnabled(), bgmVol = Math.round(getBgmVolume()), autoPass = loadAutoPass(), callouts = loadCallouts(), diff = loadAiDiff(), fast = fastDuel(), fx = loadFx();
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
       <div className="hm-sheet set-sheet" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
@@ -560,8 +560,15 @@ export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOp
             <div className={'set-row set-vol' + (sound ? '' : ' off')}>
               <label htmlFor="set-vol">SFX Volume</label>
               <input id="set-vol" type="range" min={0} max={100} step={5} value={vol} disabled={!sound} style={{ '--p': vol + '%' } as CSSProperties}
-                onChange={(e) => { setSfxVolume(Number(e.target.value) / 100); refresh(); }} />
+                onChange={(e) => { setSfxVolume(Number(e.target.value) / 100); refresh(); previewSfxVolume(); }} />
               <output htmlFor="set-vol">{vol}%</output>
+            </div>
+            <Switch label="Duel Music" on={bgm} onChange={(v) => { setBgmEnabled(v); refresh(); }} />
+            <div className={'set-row set-vol' + (bgm ? '' : ' off')}>
+              <label htmlFor="set-bgm-vol">BGM Volume</label>
+              <input id="set-bgm-vol" type="range" min={0} max={100} step={5} value={bgmVol} disabled={!bgm} style={{ '--p': bgmVol + '%' } as CSSProperties}
+                onChange={(e) => { setBgmVolume(Number(e.target.value)); refresh(); }} />
+              <output htmlFor="set-bgm-vol">{bgmVol}%</output>
             </div>
           </div></section>
 

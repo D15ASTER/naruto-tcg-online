@@ -393,7 +393,19 @@ export function App() {
   useEffect(() => { setPeekHint(null); }, [peek, sel]);
   useEffect(() => { if (!peekHint) return; const t = setTimeout(() => setPeekHint(null), 2200); return () => clearTimeout(t); }, [peekHint]);
   const [sound, setSound] = useState(sfx.sfxOn);
+  const [bgm, setBgm] = useState(sfx.isBgmEnabled);
   const [autoPass, setAutoPass] = useState(sfx.loadAutoPass);
+  useEffect(() => {
+    if (screen === 'duel' && !s.winner) sfx.startBgm();
+    else sfx.stopBgm();
+    return () => { sfx.stopBgm(); };
+  }, [screen, s.winner]);
+  const prevSelKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = sel ? (sel.uid ?? sel.cardId) : null;
+    if (key && key !== prevSelKey.current) sfx.playCardSelect();
+    prevSelKey.current = key;
+  }, [sel]);
   const [log, setLog] = useState<string[]>(() => initialSoloResume.current?.log ?? []);
   const [journal, setJournal] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
@@ -444,14 +456,18 @@ export function App() {
     for (const e of fresh) {
       const kind = onCardActionVfx(e);
       if (kind && kind !== 'summon' && kind !== 'ex_summon') setFx({ kind, key: e.seq });
-      if (e.type === 'turn_start') sfx.playTurn();
-      if (e.type === 'summon' || e.type === 'ex_summon') sfx.playSummon(e.cardId ? chaseTier(skin(e.cardId, e.player)) ?? undefined : undefined);
-      else if (e.type === 'set_support') sfx.playSnap();
+      if (e.type === 'turn_start') sfx.playTurn(e.player === YOU);
+      else if (e.type === 'draw') sfx.playCardDraw();
+      else if (e.type === 'mulligan') sfx.playShuffle();
+      else if (e.type === 'summon') sfx.playSummon(false);
+      else if (e.type === 'ex_summon') sfx.playSummon(true);
+      else if (e.type === 'set_support') sfx.playSetSupport();
       else if (e.type === 'attack_declared') sfx.playAttack();
-      else if (e.type === 'damage' && e.amount) sfx.playHit();
+      else if (e.type === 'damage' && e.amount) sfx.playHit(e.amount >= 2 || e.detail === 'leader');
       else if (e.type === 'recovery') sfx.playRestoreChakra();
       else if (e.type === 'ko') sfx.playCardDestroyed();
-      else if (e.type === 'leader_effect' && e.detail !== 'putBack') sfx.playLeaderEffect(e.cardId);
+      else if (e.type === 'leader_effect' && e.detail !== 'putBack') sfx.playLeaderEffect(e.cardId ?? e.characterName);
+      else if (e.type === 'win') { if (e.player === YOU) sfx.playVictory(); else sfx.playDefeat(); }
       const call = e.player === AI ? aiCallout(e, s, YOU, oppName) : null;
       if (call) setCallout({ text: call, key: e.seq });
       const text = eventText(e, YOU, oppName, s.turn);
@@ -1289,6 +1305,8 @@ export function App() {
               startInSetup={pauseSetup}
               sound={sound}
               onSound={() => { sfx.setSfx(!sound); setSound(!sound); }}
+              bgm={bgm}
+              onBgm={() => { sfx.setBgmEnabled(!bgm); setBgm(!bgm); }}
               autoPass={autoPass}
               onAuto={() => { sfx.saveAutoPass(!autoPass); setAutoPass(!autoPass); }}
               onJournal={() => { setPaused(false); setPauseSetup(false); setJournal(true); }}
@@ -1314,6 +1332,7 @@ export function App() {
             onClose={() => {
               setDuelSettings(false);
               setSound(sfx.sfxOn());
+              setBgm(sfx.isBgmEnabled());
               setAutoPass(sfx.loadAutoPass());
             }}
           />
@@ -1324,9 +1343,9 @@ export function App() {
   </>);
 }
 
-function PauseMenu({ setup, cosmetics, isPvp, hasWinner, onLeavePvp, canForfeit, onForfeit, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onSettings, onHome }:
+function PauseMenu({ setup, cosmetics, isPvp, hasWinner, onLeavePvp, canForfeit, onForfeit, onStart, onClose, startInSetup, sound, onSound, bgm, onBgm, autoPass, onAuto, onJournal, onSettings, onHome }:
   { setup: Setup; cosmetics: Cosmetics; isPvp: boolean; hasWinner: boolean; onLeavePvp: () => void; canForfeit: boolean; onForfeit: () => void; onStart: (o: Setup) => void; onClose: () => void; startInSetup: boolean;
-    sound: boolean; onSound: () => void; autoPass: boolean; onAuto: () => void; onJournal: () => void; onSettings: () => void; onHome: () => void }) {
+    sound: boolean; onSound: () => void; bgm: boolean; onBgm: () => void; autoPass: boolean; onAuto: () => void; onJournal: () => void; onSettings: () => void; onHome: () => void }) {
   const [setupOpen, setSetupOpen] = useState(!isPvp && startInSetup);
   const [confirmConcede, setConfirmConcede] = useState(false);
   const [fmt, setFmt] = useState<'standard' | 'classic'>(() => (findDeck(setup.you)?.format === 'classic' ? 'classic' : 'standard'));
@@ -1357,6 +1376,11 @@ function PauseMenu({ setup, cosmetics, isPvp, hasWinner, onLeavePvp, canForfeit,
               {sound ? <VolumeOnIcon /> : <VolumeOffIcon />}
               <span>SFX</span>
               <b>{sound ? 'ON' : 'OFF'}</b>
+            </button>
+            <button type="button" className={'pause-tile snd' + (bgm ? ' on' : '')} aria-label={bgm ? 'Mute duel music' : 'Unmute duel music'} aria-pressed={bgm} onClick={onBgm}>
+              {bgm ? <VolumeOnIcon /> : <VolumeOffIcon />}
+              <span>BGM</span>
+              <b>{bgm ? 'ON' : 'OFF'}</b>
             </button>
             <button type="button" className={'pause-tile auto' + (autoPass ? ' on' : '')} aria-pressed={autoPass} title="Auto-Pass when no legal moves remain" onClick={onAuto}>
               <BoltIcon />
