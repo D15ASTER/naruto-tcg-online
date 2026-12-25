@@ -221,6 +221,8 @@
   font-style: normal;
 }
 .gal-art-switch {
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   gap: 8px;
   overflow-x: auto;
