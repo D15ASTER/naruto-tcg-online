@@ -295,6 +295,32 @@ async function createSession(db: CfD1Database, userId: string, now: number): Pro
   return token;
 }
 
+const AGE_GATE_ERROR = 'Players must be 14 or older to create an account.';
+
+function intField(v: unknown): number | null {
+  if (typeof v === 'number' && Number.isInteger(v)) return v;
+  if (typeof v === 'string' && /^\d{1,4}$/.test(v.trim())) return Number(v.trim());
+  return null;
+}
+
+/** Age gate: true only for a real, non-future birth date of someone at least 14 today (UTC). The birth date is never stored. */
+export function passesAgeGate(payload: Record<string, unknown>, now = new Date()): boolean {
+  const y = intField(payload.birthYear);
+  const m = intField(payload.birthMonth);
+  const d = intField(payload.birthDay);
+  if (y === null || m === null || d === null) return false;
+  if (y < 1900 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const born = new Date(Date.UTC(y, m - 1, d));
+  if (born.getUTCFullYear() !== y || born.getUTCMonth() !== m - 1 || born.getUTCDate() !== d) return false;
+  const ty = now.getUTCFullYear();
+  const tm = now.getUTCMonth() + 1;
+  const td = now.getUTCDate();
+  if (Date.UTC(y, m - 1, d) > Date.UTC(ty, tm - 1, td)) return false;
+  let age = ty - y;
+  if (tm < m || (tm === m && td < d)) age--;
+  return age >= 14;
+}
+
 export async function handleRegister(
   request: Request,
   env: Env,
@@ -306,6 +332,9 @@ export async function handleRegister(
   } catch {
     return { status: 400, body: { error: 'Invalid JSON body' } };
   }
+
+  // Age gate runs before any other validation or DB access, so underage sign-ups are never processed or stored.
+  if (typeof payload !== 'object' || payload === null || !passesAgeGate(payload)) return { status: 403, body: { error: AGE_GATE_ERROR } };
 
   const uCheck = validateUsername(payload.username, { customRules: await loadProfanityRules(env.DB) });
   if (!uCheck.ok) return { status: 400, body: { error: uCheck.error } };

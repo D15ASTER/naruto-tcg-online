@@ -172,7 +172,7 @@ describe('Username-only accounts & DELETE /api/auth/me', () => {
 
   it('registers with username + password only (email null) and logs in by username', async () => {
     fresh();
-    const reg = await call(env, 'POST', '/api/auth/register', { username: 'Sakura', password: 'medical1' });
+    const reg = await call(env, 'POST', '/api/auth/register', { username: 'Sakura', password: 'medical1', birthYear: 2000, birthMonth: 1, birthDay: 1 });
     expect(reg.status).toBe(201);
     expect(reg.body.user.email).toBeNull();
     expect(reg.body.user.role).toBe('player');
@@ -180,7 +180,7 @@ describe('Username-only accounts & DELETE /api/auth/me', () => {
     expect(me.status).toBe(200);
     expect(me.body.user.email).toBeNull();
 
-    const blank = await call(env, 'POST', '/api/auth/register', { username: 'Ino_Y', email: '  ', password: 'flowers1' });
+    const blank = await call(env, 'POST', '/api/auth/register', { username: 'Ino_Y', email: '  ', password: 'flowers1', birthYear: 2000, birthMonth: 1, birthDay: 1 });
     expect(blank.status).toBe(201);
     expect(blank.body.user.email).toBeNull();
     const rows = d1.raw.prepare('SELECT email, email_lower FROM users').all() as { email: unknown; email_lower: unknown }[];
@@ -191,30 +191,30 @@ describe('Username-only accounts & DELETE /api/auth/me', () => {
     expect(login.status).toBe(200);
     expect(login.body.user.username).toBe('Sakura');
 
-    const bad = await call(env, 'POST', '/api/auth/register', { username: 'BadMail', email: 'not-an-email', password: 'abcdef' });
+    const bad = await call(env, 'POST', '/api/auth/register', { username: 'BadMail', email: 'not-an-email', password: 'abcdef', birthYear: 2000, birthMonth: 1, birthDay: 1 });
     expect(bad.status).toBe(400);
   });
 
   it('grants admin to the admin email registration and allows login by email', async () => {
     fresh();
-    const reg = await call(env, 'POST', '/api/auth/register', { username: 'Boss', email: 'Admin@Test.Local', password: 'abcdef' });
+    const reg = await call(env, 'POST', '/api/auth/register', { username: 'Boss', email: 'Admin@Test.Local', password: 'abcdef', birthYear: 2000, birthMonth: 1, birthDay: 1 });
     expect(reg.status).toBe(201);
     expect(reg.body.user.role).toBe('player');
     const envAdmin = { DB: d1, ADMIN_EMAIL: 'boss@example.com' } as unknown as Env;
-    const adm = await call(envAdmin, 'POST', '/api/auth/register', { username: 'SiteBoss', email: 'BOSS@example.com', password: 'abcdef' });
+    const adm = await call(envAdmin, 'POST', '/api/auth/register', { username: 'SiteBoss', email: 'BOSS@example.com', password: 'abcdef', birthYear: 2000, birthMonth: 1, birthDay: 1 });
     expect(adm.status).toBe(201);
     expect(adm.body.user.role).toBe('admin');
     const login = await call(env, 'POST', '/api/auth/login', { identifier: 'boss@example.com', password: 'abcdef' });
     expect(login.status).toBe(200);
     expect(login.body.user.username).toBe('SiteBoss');
-    const dup = await call(env, 'POST', '/api/auth/register', { username: 'Other', email: 'boss@example.com', password: 'abcdef' });
+    const dup = await call(env, 'POST', '/api/auth/register', { username: 'Other', email: 'boss@example.com', password: 'abcdef', birthYear: 2000, birthMonth: 1, birthDay: 1 });
     expect(dup.status).toBe(409);
   });
 
   it('lets a signed-in user delete their own account, sessions, and anonymize matches', async () => {
     fresh();
-    const a = await call(env, 'POST', '/api/auth/register', { username: 'Leaver', password: 'abcdef' });
-    const b = await call(env, 'POST', '/api/auth/register', { username: 'Stayer', password: 'abcdef' });
+    const a = await call(env, 'POST', '/api/auth/register', { username: 'Leaver', password: 'abcdef', birthYear: 2000, birthMonth: 1, birthDay: 1 });
+    const b = await call(env, 'POST', '/api/auth/register', { username: 'Stayer', password: 'abcdef', birthYear: 2000, birthMonth: 1, birthDay: 1 });
     const a2 = await call(env, 'POST', '/api/auth/login', { identifier: 'Leaver', password: 'abcdef' });
     const aid = a.body.user.id, bid = b.body.user.id;
     d1.raw.prepare(
@@ -247,8 +247,8 @@ describe('Username-only accounts & DELETE /api/auth/me', () => {
 
   it('searches admin users without tripping over NULL emails', async () => {
     fresh();
-    const adm = await call({ DB: d1, ADMIN_EMAIL: 'boss@example.com' } as unknown as Env, 'POST', '/api/auth/register', { username: 'SiteBoss', email: 'boss@example.com', password: 'abcdef' });
-    await call(env, 'POST', '/api/auth/register', { username: 'NoMail', password: 'abcdef' });
+    const adm = await call({ DB: d1, ADMIN_EMAIL: 'boss@example.com' } as unknown as Env, 'POST', '/api/auth/register', { username: 'SiteBoss', email: 'boss@example.com', password: 'abcdef', birthYear: 2000, birthMonth: 1, birthDay: 1 });
+    await call(env, 'POST', '/api/auth/register', { username: 'NoMail', password: 'abcdef', birthYear: 2000, birthMonth: 1, birthDay: 1 });
     const res = await call(env, 'GET', '/api/admin/users?q=nomail', undefined, adm.body.token);
     expect(res.status).toBe(200);
     expect(res.body.users.map((u: { username: string }) => u.username)).toEqual(['NoMail']);

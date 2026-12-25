@@ -445,6 +445,12 @@ export const en = {
   'auth.guestNote': 'Solo Duel is always open to guests. Accounts unlock Online PvP, ELO tracking, and leaderboards.',
   'auth.changeFailed': 'Could not change username',
   'auth.failed': 'Authentication failed',
+  'auth.dob': 'Date of birth',
+  'auth.dobMonth': 'Month',
+  'auth.dobDay': 'Day',
+  'auth.dobYear': 'Year',
+  'auth.dobRequired': 'Please enter your date of birth.',
+  'auth.ageBlocked': 'Accounts are for players aged 14 or older, so we don’t collect any information from players aged 13 and under. You can still play Solo Duel without an account.',
 
   // Leaderboard
   'lb.title': 'Rankings & History',

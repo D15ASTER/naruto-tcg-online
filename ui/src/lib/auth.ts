@@ -119,6 +119,9 @@ export async function registerAccount(input: {
   email?: string;
   password: string;
   ref?: string;
+  birthYear: number;
+  birthMonth: number;
+  birthDay: number;
 }): Promise<AuthUser> {
   const data = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/register', {
     method: 'POST',

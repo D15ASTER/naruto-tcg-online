@@ -1,8 +1,31 @@
 import { t as tr, useI18n } from '../i18n';
-import { useState, type FormEvent } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 import { changeUsername, loginAccount, logoutAccount, registerAccount, canUseAltLeaders, canUseGoldLeaders, copyText, inviteLink, REF_CODE_KEY, type AuthUser } from '../lib/auth';
 import { savePlayerName } from '../lib/pvp';
 import { LogOutIcon, ShieldIcon, SheetHead, UserIcon } from './Icons';
+
+/** Completed years since the birth date, by the device's local date. */
+function ageOn(y: number, m: number, d: number, now = new Date()): number {
+  let age = now.getFullYear() - y;
+  const tm = now.getMonth() + 1;
+  if (tm < m || (tm === m && now.getDate() < d)) age--;
+  return age;
+}
+
+function daysInMonth(y: number, m: number): number {
+  return m ? new Date(y || 2000, m, 0).getDate() : 31;
+}
+
+/** Keep optional analytics off for an underage visitor without depending on the consent module. */
+function disableOptionalAnalytics() {
+  try {
+    localStorage.setItem('naruto_tcg_cookie_consent_v1', JSON.stringify({ version: 1, essential: true, analytics: false, decidedAt: new Date().toISOString() }));
+    window.dispatchEvent(new CustomEvent('naruto-tcg:consent-changed'));
+  } catch { /* private mode */ }
+}
+
+const dobSelect: CSSProperties = { height: 42, minWidth: 0, padding: '0 8px', borderRadius: 10, border: '1px solid rgba(255,255,255,.12)', background: 'rgba(8,12,24,.9)', color: 'var(--surface-textPrimary)', font: "500 14px 'Poppins', sans-serif", outline: 'none' };
+
 
 interface AuthSheetProps {
   user: AuthUser | null;
@@ -28,6 +51,13 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onOpenLeaderboard
   const [renameBusy, setRenameBusy] = useState(false);
   const [renameErr, setRenameErr] = useState<string | null>(null);
   const [renameOk, setRenameOk] = useState(false);
+  const [birthMonth, setBirthMonth] = useState('');
+  const [birthDay, setBirthDay] = useState('');
+  const [birthYear, setBirthYear] = useState('');
+  const [ageBlocked, setAgeBlocked] = useState(false);
+  const { locale } = useI18n();
+  const thisYear = new Date().getFullYear();
+  const monthNames = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(locale, { month: 'short' }).format(new Date(2000, i, 1)));
 
   const isDevAcct = user?.role === 'admin';
   const canRename = Boolean(user && (isDevAcct || (user.usernameChanges ?? 0) < 1));
@@ -53,12 +83,24 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onOpenLeaderboard
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErr(null);
+    const dob = { y: Number(birthYear), m: Number(birthMonth), d: Number(birthDay) };
+    if (mode === 'register') {
+      if (!dob.y || !dob.m || !dob.d) { setErr(tr('auth.dobRequired')); return; }
+      if (ageOn(dob.y, dob.m, dob.d) < 14) {
+        // 13 and under: send nothing and drop everything typed in this form.
+        disableOptionalAnalytics();
+        setUsername(''); setEmail(''); setPassword(''); setRef('');
+        setBirthMonth(''); setBirthDay(''); setBirthYear('');
+        setAgeBlocked(true);
+        return;
+      }
+    }
     setBusy(true);
     try {
       const nextUser =
         mode === 'login'
           ? await loginAccount({ identifier: identifier.trim(), password })
-          : await registerAccount({ username: username.trim(), email: showEmail ? email.trim() || undefined : undefined, password, ref: ref.trim() || undefined });
+          : await registerAccount({ username: username.trim(), email: showEmail ? email.trim() || undefined : undefined, password, ref: ref.trim() || undefined, birthYear: dob.y, birthMonth: dob.m, birthDay: dob.d });
       if (mode === 'register') { try { sessionStorage.removeItem(REF_CODE_KEY); } catch { /* ignore */ } }
       savePlayerName(nextUser.username);
       onAuth(nextUser);
@@ -147,7 +189,12 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onOpenLeaderboard
               <LogOutIcon /> {busy ? tr('auth.signingOut') : tr('common.signOut')}
             </button>
           </div>
-        ) : (
+        ) : ageBlocked ? (
+            <div className="auth-form" role="alert">
+              <p className="auth-prompt">{tr('auth.ageBlocked')}</p>
+              <button type="button" className="btn" onClick={onClose}>{tr('common.close')}</button>
+            </div>
+          ) : (
           <form key={mode} className="auth-form" onSubmit={handleSubmit}>
             {prompt && <p className="auth-prompt">{prompt}</p>}
             <div className="set-seg auth-tabs" role="tablist">
@@ -180,6 +227,26 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onOpenLeaderboard
                   <button type="button" className="auth-email-toggle" onClick={() => setShowEmail(true)}>{tr('auth.adminEmail')}</button>
                 )}
               </>
+            )}
+
+            {mode === 'register' && (
+              <div className="auth-field" role="group" aria-label={tr('auth.dob')}>
+                <span>{tr('auth.dob')}</span>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.3fr .8fr 1fr', gap: 8 }}>
+                  <select aria-label={tr('auth.dobMonth')} required style={dobSelect} value={birthMonth} onChange={(e) => { setBirthMonth(e.target.value); if (Number(birthDay) > daysInMonth(Number(birthYear), Number(e.target.value))) setBirthDay(''); }}>
+                    <option value="">{tr('auth.dobMonth')}</option>
+                    {monthNames.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
+                  </select>
+                  <select aria-label={tr('auth.dobDay')} required style={dobSelect} value={birthDay} onChange={(e) => setBirthDay(e.target.value)}>
+                    <option value="">{tr('auth.dobDay')}</option>
+                    {Array.from({ length: daysInMonth(Number(birthYear), Number(birthMonth)) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+                  </select>
+                  <select aria-label={tr('auth.dobYear')} required style={dobSelect} value={birthYear} onChange={(e) => { setBirthYear(e.target.value); if (Number(birthDay) > daysInMonth(Number(e.target.value), Number(birthMonth))) setBirthDay(''); }}>
+                    <option value="">{tr('auth.dobYear')}</option>
+                    {Array.from({ length: 121 }, (_, i) => <option key={i} value={thisYear - i}>{thisYear - i}</option>)}
+                  </select>
+                </div>
+              </div>
             )}
 
             <label className="auth-field">
