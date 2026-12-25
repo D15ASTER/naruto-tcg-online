@@ -757,6 +757,20 @@ const messages: Messages = {
   "db.deleteConfirm": "{{name}}を削除しますか？",
   "lb.record": "{{w}}勝-{{l}}敗",
   "lb.vs": "vs",
+  "home.acceptableUse": "利用ポリシー",
+  "settings.acceptableUseHint": "フェアプレイと行動のルール",
+  "cookie.title": "Cookieとストレージ",
+  "cookie.body": "必須ストレージはデッキ、設定、言語、ログインを維持します。任意の分析Cookieはサイトの改善に役立ちます。ご希望の設定を選んでください。",
+  "cookie.acceptAll": "すべて許可",
+  "cookie.essentialOnly": "必須のみ",
+  "cookie.manage": "設定を管理",
+  "cookie.essential": "必須ストレージ",
+  "cookie.alwaysActive": "常に有効",
+  "cookie.analytics": "任意の分析",
+  "cookie.save": "設定を保存",
+  "cookie.preferences": "Cookie設定",
+  "cookie.preferencesHint": "Cookieの選択を確認・変更",
+  "cookie.short": "Cookie",
 };
 
 export default messages;

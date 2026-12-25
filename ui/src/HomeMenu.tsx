@@ -14,6 +14,8 @@ import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIc
 import { DeckBuilder } from './components/DeckBuilder';
 import { AuthSheet } from './components/AuthSheet';
 import { LeaderboardModal } from './components/LeaderboardModal';
+import { CookieConsentModal } from './components/CookieConsentModal';
+import { getCookieConsent } from './lib/cookieConsent';
 import { EventRewardModal, eventLaunchKey, eventUnlockKey } from './components/EventRewardModal';
 import { conditionSummary, evaluateEventProgress, getLiveEvents, getLockedEventRewards, loadLiveEvents, rewardKey, subscribeEvents, type GameEvent, type LockedReward } from './lib/events';
 import { WinRewardModal, winRewardLaunchKey, winRewardSeenKey, type WinRewardId } from './components/WinRewardModal';
@@ -84,6 +86,10 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
   }, []);
 
+  // Cookie consent: first visit on Home asks once; while undecided it owns the visit's single auto-popup slot.
+  const [cookieOpen, setCookieOpen] = useState<'required' | 'prefs' | null>(null);
+  const cookiePendingRef = useRef(getCookieConsent() === null);
+
   // Cap non-critical auto-popups to at most 1 per visit/session so modals never chain back-to-back.
   const autoPopupShownRef = useRef<boolean>((() => { try { return Boolean(sessionStorage.getItem('ntcgo_auto_popup_shown')); } catch { return false; } })());
   const claimAutoPopup = (): boolean => {
@@ -95,7 +101,14 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
 
   // Auto-pop at most one intro/news/PWA modal per session in priority order.
   useEffect(() => {
-    if (view !== 'main' || modal !== null || showAdmin || autoPopupShownRef.current) return;
+    if (view !== 'main' || modal !== null || showAdmin || cookieOpen) return;
+    if (cookiePendingRef.current) {
+      claimAutoPopup();
+      cookiePendingRef.current = false;
+      setCookieOpen('required');
+      return;
+    }
+    if (autoPopupShownRef.current) return;
     if (!tutorialDone()) { if (claimAutoPopup()) setModal('tutorial'); return; }
     if (needsWelcome) {
       if (claimAutoPopup()) setModal('welcome');
@@ -122,7 +135,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
       }, 450);
       return () => window.clearTimeout(t);
     }
-  }, [view, modal, showAdmin, needsWelcome, needsRefPromo, hasUnreadNews]);
+  }, [view, modal, showAdmin, needsWelcome, needsRefPromo, hasUnreadNews, cookieOpen]);
 
   const markWelcomeSeen = () => {
     if (authUser) {
@@ -144,7 +157,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
   })();
   const unseenKey = unseenReward ? unseenReward.id + unseenReward.launch : '';
   useEffect(() => {
-    if (unseenReward && view === 'main' && modal === null && !showAdmin && !winReward && tutorialDone() && claimAutoPopup()) { setWinRewardLaunch(unseenReward.launch); setWinReward(unseenReward.id); }
+    if (unseenReward && view === 'main' && modal === null && !cookieOpen && !showAdmin && !winReward && tutorialDone() && claimAutoPopup()) { setWinRewardLaunch(unseenReward.launch); setWinReward(unseenReward.id); }
   }, [unseenKey, view, modal, showAdmin, winReward]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Admin-created events: auto-show one unseen pop-up (unlock celebration first, then launch announcement), after the intro/win-reward pop-ups.
@@ -165,12 +178,12 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
   })();
   const unseenEventKey = unseenEvent ? unseenEvent.ev.id + unseenEvent.unlock : '';
   useEffect(() => {
-    if (unseenEvent && view === 'main' && modal === null && !showAdmin && !winReward && !eventPopup && tutorialDone() && claimAutoPopup()) setEventPopup(unseenEvent);
+    if (unseenEvent && view === 'main' && modal === null && !cookieOpen && !showAdmin && !winReward && !eventPopup && tutorialDone() && claimAutoPopup()) setEventPopup(unseenEvent);
   }, [unseenEventKey, view, modal, showAdmin, winReward]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Invite Rewards reminder: gentle, per-user cadence (every 3 days on Home, or 24h+ after a finished duel), never on top of another pop-up.
   const inviteGate = useRef(false);
-  inviteGate.current = view === 'main' && modal === null && !showAdmin && !winReward && !eventPopup
+  inviteGate.current = view === 'main' && modal === null && !cookieOpen && !showAdmin && !winReward && !eventPopup
     && tutorialDone() && !needsWelcome && !needsRefPromo && !hasUnreadNews && !unseenReward && !unseenEvent && pvp.status === 'idle';
   const inviteUserId = authUser?.id ?? '';
   const inviteRefs = authUser?.referralCount ?? 0;
@@ -246,6 +259,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (cookieOpen) { if (cookieOpen === 'prefs') setCookieOpen(null); return; }
       if (inspect) { setInspect(null); return; }
       if (coverFor) { setCoverFor(null); return; }
       if (newsWin) { setNewsWin(false); return; }
@@ -264,7 +278,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [modal, inspect, coverFor, newsWin, newsEvent, newsInvite, winReward, eventPopup, pvp.status]);
+  }, [modal, inspect, coverFor, newsWin, newsEvent, newsInvite, winReward, eventPopup, pvp.status, cookieOpen]);
   inviteGate.current = inviteGate.current && !coverFor && !inspect;
   const DECKS = allDecks(customDecks);
   const PLAYABLE = allDecks(customDecks.filter((d) => validateDeck(d).ok));
@@ -366,7 +380,11 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
         </nav>
         <footer className="hm-foot">
           {siteData.config.site_tagline && <p className="hm-tagline">{siteData.config.site_tagline}</p>}
-          <a className="hm-privacy" href="/privacy">{tr('home.privacy')}</a>
+          <div className="hm-legal-links">
+            <a className="hm-privacy" href="/privacy">{tr('home.privacy')}</a>
+            <a className="hm-privacy" href="/acceptable-use/">{tr('home.acceptableUse')}</a>
+            <button type="button" className="hm-privacy" onClick={() => setCookieOpen('prefs')}>{tr('cookie.short')}</button>
+          </div>
           <p className="hm-legal">{tr('home.legal')}</p>
         </footer>
         </div>
@@ -529,6 +547,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
       )}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} authUser={authUser} onClose={() => setCoverFor(null)} />}
       {inspect && <CardInspector card={inspect.card} shown={inspect.art} isAdmin={authUser?.role === 'admin'} onClose={() => setInspect(null)} />}
+      {cookieOpen && <CookieConsentModal required={cookieOpen === 'required'} onClose={() => setCookieOpen(null)} />}
     </main></div>
   );
 }
@@ -544,6 +563,7 @@ export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOp
   const [delBusy, setDelBusy] = useState(false);
   const [delErr, setDelErr] = useState<string | null>(null);
   const [delDone, setDelDone] = useState(false);
+  const [cookiePrefs, setCookiePrefs] = useState(false);
   const handleDeleteAccount = async () => {
     setDelBusy(true); setDelErr(null);
     try {
@@ -660,10 +680,19 @@ export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOp
               <span className="set-label">{tr('home.privacy')}<small>{tr('settings.privacyHint')}</small></span>
               <ChevronRightIcon />
             </a>
+            <a className="set-row set-link" href="/acceptable-use/" target="_blank" rel="noopener noreferrer">
+              <span className="set-label">{tr('home.acceptableUse')}<small>{tr('settings.acceptableUseHint')}</small></span>
+              <ChevronRightIcon />
+            </a>
+            <button type="button" className="set-row set-link" onClick={() => setCookiePrefs(true)}>
+              <span className="set-label">{tr('cookie.preferences')}<small>{tr('cookie.preferencesHint')}</small></span>
+              <ChevronRightIcon />
+            </button>
             <div className="set-row"><span className="set-label">{tr('settings.version')}</span><b className="set-ver">v1.0.0 · Online PvP</b></div>
           </div></section>
         </div>
       </div>
+      {cookiePrefs && <CookieConsentModal onClose={() => setCookiePrefs(false)} />}
     </div>
   );
 }

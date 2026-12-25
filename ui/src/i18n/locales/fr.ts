@@ -757,6 +757,20 @@ const messages: Messages = {
   "db.deleteConfirm": "Supprimer {{name}} ?",
   "lb.record": "{{w}}V-{{l}}D",
   "lb.vs": "vs",
+  "home.acceptableUse": "Politique d'utilisation acceptable",
+  "settings.acceptableUseHint": "Règles de fair-play et de conduite",
+  "cookie.title": "Cookies et stockage",
+  "cookie.body": "Le stockage essentiel conserve vos decks, réglages, langue et connexion. Les cookies d'analyse facultatifs aident à améliorer le site — choisissez ce qui vous convient.",
+  "cookie.acceptAll": "Tout accepter",
+  "cookie.essentialOnly": "Essentiels uniquement",
+  "cookie.manage": "Gérer les préférences",
+  "cookie.essential": "Stockage essentiel",
+  "cookie.alwaysActive": "Toujours actif",
+  "cookie.analytics": "Analyse facultative",
+  "cookie.save": "Enregistrer les préférences",
+  "cookie.preferences": "Préférences des cookies",
+  "cookie.preferencesHint": "Consultez ou modifiez votre choix de cookies",
+  "cookie.short": "Cookies",
 };
 
 export default messages;

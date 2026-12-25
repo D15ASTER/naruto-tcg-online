@@ -2286,3 +2286,21 @@ canvas.protected-art { display: block; width: 100%; height: 100%; object-fit: co
 .result.lose .rs-leader { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rs) 45%, transparent), 0 10px 30px rgba(0,0,0,.8); }
 .result.lose .rs-banner { background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--rs) 28%, #000) 18%, color-mix(in srgb, var(--rs) 48%, #000) 50%, color-mix(in srgb, var(--rs) 28%, #000) 82%, transparent 100%); border-color: color-mix(in srgb, var(--rs) 40%, transparent); }
 .result.lose .rs-reason { border-color: color-mix(in srgb, var(--rs) 40%, transparent); background: color-mix(in srgb, var(--rs) 12%, transparent); color: color-mix(in srgb, var(--rs) 30%, #d9d2d0); }
+
+/* ---------- Cookie & Storage consent (centered pop-up) + footer legal links ---------- */
+.hm-legal-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 6px; }
+.hm-legal-links .hm-privacy + .hm-privacy::before { content: '·'; margin-right: 10px; color: rgba(255,255,255,.3); text-decoration: none; display: inline-block; }
+button.hm-privacy { border: 0; background: none; font-family: inherit; cursor: pointer; }
+button.set-link { width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.set-link svg { width: 16px; height: 16px; flex: none; color: var(--surface-textSecondary); }
+.cc-scrim { position: fixed; inset: 0; z-index: 10050; }
+.cc-sheet { gap: 12px; font-family: 'Poppins', sans-serif; }
+.cc-sheet h3 { margin: 0; }
+.cc-body { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--surface-textSecondary); }
+.cc-prefs .set-switch:disabled { opacity: .7; cursor: default; }
+.cc-acts { display: flex; flex-direction: column; gap: 8px; }
+.cc-acts .btn { width: 100%; font-family: 'Poppins', sans-serif; letter-spacing: .04em; }
+.cc-manage { align-self: center; min-height: 36px; padding: 0 10px; border: 0; background: none; cursor: pointer;
+  font: 600 13px 'Poppins', sans-serif; color: #ff9a4d; text-decoration: underline; text-underline-offset: 3px; }
+.cc-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 0; font-size: 11.5px; }
+.cc-links a { color: rgba(255,255,255,.55); text-decoration: underline; text-underline-offset: 2px; }

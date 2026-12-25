@@ -757,6 +757,20 @@ const messages: Messages = {
   "db.deleteConfirm": "¿Eliminar {{name}}?",
   "lb.record": "{{w}}V-{{l}}D",
   "lb.vs": "vs",
+  "home.acceptableUse": "Política de uso aceptable",
+  "settings.acceptableUseHint": "Reglas de juego limpio y conducta",
+  "cookie.title": "Cookies y almacenamiento",
+  "cookie.body": "El almacenamiento esencial mantiene tus mazos, ajustes, idioma e inicio de sesión. Las cookies de analítica opcionales ayudan a mejorar el sitio: elige lo que prefieras.",
+  "cookie.acceptAll": "Aceptar todo",
+  "cookie.essentialOnly": "Solo esenciales",
+  "cookie.manage": "Gestionar preferencias",
+  "cookie.essential": "Almacenamiento esencial",
+  "cookie.alwaysActive": "Siempre activo",
+  "cookie.analytics": "Analítica opcional",
+  "cookie.save": "Guardar preferencias",
+  "cookie.preferences": "Preferencias de cookies",
+  "cookie.preferencesHint": "Revisa o cambia tu elección de cookies",
+  "cookie.short": "Cookies",
 };
 
 export default messages;

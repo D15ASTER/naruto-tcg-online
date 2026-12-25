@@ -811,6 +811,20 @@ export const en = {
   'db.deleteConfirm': 'Delete {{name}}?',
   'lb.record': '{{w}}W-{{l}}L',
   'lb.vs': 'vs',
+  'home.acceptableUse': "Acceptable Use Policy",
+  'settings.acceptableUseHint': "Rules for fair play and conduct",
+  'cookie.title': "Cookies & Storage",
+  'cookie.body': "Essential storage keeps your decks, settings, language, and login working. Optional analytics cookies help improve the site — choose what you're comfortable with.",
+  'cookie.acceptAll': "Accept All",
+  'cookie.essentialOnly': "Essential Only",
+  'cookie.manage': "Manage Preferences",
+  'cookie.essential': "Essential Storage",
+  'cookie.alwaysActive': "Always Active",
+  'cookie.analytics': "Optional Analytics",
+  'cookie.save': "Save Preferences",
+  'cookie.preferences': "Cookie Preferences",
+  'cookie.preferencesHint': "Review or change your cookie choice",
+  'cookie.short': "Cookies",
 } as const;
 
 export type MessageKey = keyof typeof en;
