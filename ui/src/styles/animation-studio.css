@@ -208,17 +208,6 @@
   pointer-events: none;
 }
 
-.as-card--target-hit {
-  box-shadow: 0 0 0 2px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.85);
-  animation: as-target-pulse 360ms var(--ease-out);
-}
-
-@keyframes as-target-pulse {
-  0% { transform: scale(1); }
-  35% { transform: scale(1.08); }
-  100% { transform: scale(1); }
-}
-
 /* Summon Stat Stamp (1.6x -> 1x in 320ms) */
 .as-stat-stamp {
   position: absolute;
@@ -341,52 +330,6 @@
   object-fit: contain;
 }
 
-/* ---- z: 20 SVG Targeting Arrows & Attack Line ---- */
-.as-svg-layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 20;
-  pointer-events: none;
-  overflow: visible;
-}
-
-.as-arrow-path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-dasharray: 420;
-  stroke-dashoffset: 420;
-  animation: as-arrow-draw 240ms var(--ease-out) forwards;
-}
-
-.as-arrow-glow {
-  fill: none;
-  stroke-linecap: round;
-  opacity: 0.45;
-  filter: blur(3px);
-  stroke-dasharray: 420;
-  stroke-dashoffset: 420;
-  animation: as-arrow-draw 240ms var(--ease-out) forwards;
-}
-
-@keyframes as-arrow-draw {
-  to { stroke-dashoffset: 0; }
-}
-
-.as-target-ring {
-  fill: none;
-  stroke-width: 2.5;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: as-ring-pop 420ms var(--ease-out) forwards;
-}
-
-@keyframes as-ring-pop {
-  0% { opacity: 0.95; transform: scale(0.35); }
-  100% { opacity: 0; transform: scale(1.65); }
-}
-
 /* ---- z: 24 Flying Card (Summon & Set Support) ---- */
 .as-fly-card {
   position: absolute;
@@ -447,7 +390,7 @@
   object-fit: contain;
 }
 
-/* ---- z: 25 Procedural Canvas 2D Layer (Smoke / KO Shatter / EX Wind) ---- */
+/* ---- z: 25 Procedural Canvas 2D Layer (Smoke / EX Wind) ---- */
 .as-fx-canvas {
   position: absolute;
   inset: 0;
@@ -551,7 +494,7 @@
   overflow: hidden;
 }
 
-/* ---- z: 40 Center Overlays (Turn Banner, Kunai Coin, Deck Reveal, EX 3D, Defeat Burn) ---- */
+/* ---- z: 40 Center Overlays (Turn Banner, Deck Reveal, EX 3D, Defeat Burn) ---- */
 .as-overlay-40 {
   position: absolute;
   inset: 0;
@@ -604,64 +547,15 @@
   100% { transform: translateX(28px); opacity: 0; }
 }
 
-/* 2. Kunai Coin Toss */
-.as-coin-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  perspective: 700px;
-}
-
-.as-coin-disc {
-  width: 86px;
-  height: 86px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle at 32% 28%, #fde68a, #e86a0c 58%, #7c2d12 100%);
-  border: 2.5px solid #fef3c7;
-  box-shadow: 0 0 28px rgba(232, 106, 12, 0.7), inset 0 2px 8px rgba(255, 255, 255, 0.45);
-  animation: as-coin-spin 920ms cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
-}
-
-.as-coin-disc--opp {
-  background: radial-gradient(circle at 32% 28%, #bae6fd, #0284c7 58%, #0c4a6e 100%);
-  border-color: #e0f2fe;
-  box-shadow: 0 0 28px rgba(56, 189, 248, 0.7), inset 0 2px 8px rgba(255, 255, 255, 0.45);
-}
-
-@keyframes as-coin-spin {
-  0% { transform: translateY(22px) scale(0.55) rotateY(0deg); opacity: 0; }
-  20% { opacity: 1; transform: translateY(-16px) scale(1.12) rotateY(360deg); }
-  65% { transform: translateY(-4px) scale(1.04) rotateY(900deg); }
-  100% { transform: translateY(0) scale(1) rotateY(1080deg); }
-}
-
-.as-coin-badge {
-  padding: 5px 14px;
-  border-radius: 99px;
-  font: 800 12px/1 var(--font-display);
-  letter-spacing: 0.12em;
-  color: #fff;
-  background: rgba(12, 14, 21, 0.9);
-  border: 1px solid rgba(255, 214, 150, 0.6);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
-  animation: as-badge-pop 280ms var(--ease-out) 420ms both;
-}
-
-@keyframes as-badge-pop {
-  from { opacity: 0; transform: scale(0.82) translateY(6px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-/* 4. Deck Reveal (3D rotateY 180deg -> 0deg) */
+/* 4. Deck Reveal (3D rotateY 180deg -> 0deg -> 180deg).
+   Opacity lives on .as-reveal-scene, NOT on the 3D card: animating opacity < 1 on the
+   preserve-3d element forces transform-style: flat, which kills backface culling and
+   shows the mirrored front on both sides. */
 .as-reveal-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  perspective: 900px;
 }
 
 .as-reveal-pill {
@@ -674,20 +568,35 @@
   border: 1px solid rgba(232, 106, 12, 0.55);
 }
 
+.as-reveal-scene {
+  perspective: 900px;
+  -webkit-perspective: 900px;
+  animation: as-reveal-fade 1350ms cubic-bezier(0.22, 0.85, 0.3, 1) forwards;
+}
+
+@keyframes as-reveal-fade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  94% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 .as-reveal-card {
   width: 108px;
   aspect-ratio: 5 / 7;
   position: relative;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
   animation: as-deck-flip 1350ms cubic-bezier(0.22, 0.85, 0.3, 1) forwards;
 }
 
 @keyframes as-deck-flip {
-  0% { transform: scale(0.65) rotateY(180deg); opacity: 0; }
-  12% { transform: scale(1.04) rotateY(180deg); opacity: 1; }
-  40% { transform: scale(1.08) rotateY(0deg); opacity: 1; }
-  82% { transform: scale(1.06) rotateY(0deg); opacity: 1; }
-  100% { transform: scale(0.75) translateY(-14px) rotateY(180deg); opacity: 0; }
+  0% { transform: scale(0.65) rotateY(180deg); }
+  12% { transform: scale(1.04) rotateY(180deg); }
+  40% { transform: scale(1.08) rotateY(0deg); }
+  78% { transform: scale(1.06) rotateY(0deg); }
+  94% { transform: scale(0.86) translateY(-8px) rotateY(180deg); }
+  100% { transform: scale(0.75) translateY(-14px) rotateY(180deg); }
 }
 
 .as-reveal-face {
@@ -695,13 +604,19 @@
   inset: 0;
   border-radius: 9px;
   overflow: hidden;
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 22px rgba(232, 106, 12, 0.38);
   border: 1.5px solid rgba(255, 226, 184, 0.5);
+  background: #0c0e14;
+}
+
+.as-reveal-face--front {
+  transform: rotateY(0deg) translateZ(0.5px);
 }
 
 .as-reveal-face--back {
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(0.5px);
 }
 
 .as-reveal-face img,
@@ -709,6 +624,8 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 /* 10. EX 3D Invocation Showcase */
@@ -817,7 +734,7 @@
 /* Reduced Motion overrides */
 .as-root--reduced .as-turn-banner,
 .as-root--reduced .as-turn-label,
-.as-root--reduced .as-coin-disc,
+.as-root--reduced .as-reveal-scene,
 .as-root--reduced .as-reveal-card,
 .as-root--reduced .as-ex-card,
 .as-root--reduced .as-card--lunging,
@@ -1010,7 +927,6 @@
 
 .as-btn:active { transform: scale(0.97); }
 .as-btn--active { border-color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 14px rgba(232, 106, 12, 0.45); }
-.as-btn--span2 { grid-column: 1 / -1; }
 
 .as-btn--combat {
   background: rgba(232, 106, 12, 0.14);
@@ -1137,6 +1053,8 @@
   .as-hand-card { width: 44px; }
   .as-effect-card { width: 74px; }
   .as-reveal-card { width: 138px; }
+  .as-discard-slot { width: 44px; }
+  .as-discard-label { font-size: 10px; }
   .as-ex-card { width: 164px; }
   .as-controls {
     border-radius: 0;
@@ -1144,4 +1062,77 @@
     border-left: var(--hairline);
     padding: 16px 14px;
   }
+}
+
+/* KO flash (~120ms) on the intact target before it glides to discard */
+.as-card--ko-flash {
+  animation: as-ko-flash 120ms ease-out forwards;
+}
+
+@keyframes as-ko-flash {
+  0% { filter: brightness(1); }
+  35% { filter: brightness(2.1) saturate(0.4); }
+  100% { filter: brightness(0.5) saturate(0.6); }
+}
+
+/* Discard Pile slot (stacked under the Support slots on each side) */
+.as-discard-slot {
+  position: relative;
+  width: 32px;
+  aspect-ratio: 5 / 7;
+  margin-top: 3px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  background: rgba(232, 106, 12, 0.05);
+  border: 1px solid rgba(232, 106, 12, 0.38);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.as-discard-slot--filled {
+  border-color: rgba(255, 214, 150, 0.55);
+}
+
+.as-discard-label {
+  font: 800 8px/1 var(--font-display);
+  letter-spacing: 0.1em;
+  color: rgba(255, 214, 150, 0.7);
+}
+
+/* z: 24 intact KO card gliding from Battle slot to Discard Pile */
+.as-ko-fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 24;
+  pointer-events: none;
+  border-radius: 7px;
+  transform-origin: 50% 50%;
+  animation: as-ko-glide var(--ko-ms, 440ms) cubic-bezier(0.3, 0.7, 0.25, 1) forwards;
+}
+
+@keyframes as-ko-glide {
+  0% {
+    transform: translate(var(--kx0), var(--ky0)) scale(1) rotate(0deg);
+    filter: brightness(0.5) saturate(0.6);
+  }
+  18% {
+    transform: translate(var(--kx0), var(--ky0)) scale(1.06) rotate(0deg);
+    filter: brightness(0.85);
+  }
+  100% {
+    transform: translate(var(--kx1), var(--ky1)) scale(var(--ks1, 0.64)) rotate(var(--kr1, 7deg));
+    filter: brightness(1);
+  }
+}
+
+.as-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.as-grid-3 .as-btn {
+  padding: 0 6px;
+  font-size: 12px;
 }

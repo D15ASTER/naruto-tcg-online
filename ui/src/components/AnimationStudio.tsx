@@ -1,5 +1,5 @@
 // Animation Studio — Top-Level Admin Portal VFX Stage.
-// Implements all 11 board-native whole-card VFX effects (ZERO cropped cards, strict 5:7 intact).
+// Implements all 9 board-native whole-card VFX effects (ZERO cropped cards, strict 5:7 intact).
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ArtImg } from './ProtectedArtCanvas';
@@ -10,7 +10,6 @@ import {
   BOARD_VFX_SPECS,
   clearFxCanvas,
   runExWindCanvas,
-  runKoShatterCanvas,
   runSmokePuffCanvas,
   type BoardVfxId,
   type StageRect,
@@ -102,12 +101,17 @@ function getEffectCopy(entry: CardEntry): { tag: string; title: string; text: st
   };
 }
 
-interface ArrowGeom {
-  id: string;
-  d: string;
-  tx: number;
-  ty: number;
-  delayMs: number;
+interface KoFlySpec {
+  artId: string;
+  w: number;
+  h: number;
+  x0: number;
+  y0: number;
+  dx: number;
+  dy: number;
+  scale: number;
+  rot: number;
+  durationMs: number;
 }
 
 interface FlySpec {
@@ -155,11 +159,12 @@ export function AnimationStudio() {
   // Transient VFX overlay states
   const [flyCard, setFlyCard] = useState<FlySpec | null>(null);
   const [summonStamp, setSummonStamp] = useState<{ side: 'mine' | 'opp'; idx: number; label: string } | null>(null);
-  const [lunge, setLunge] = useState<{ side: 'mine' | 'opp'; idx: number; lx: number; ly: number; line: { x1: number; y1: number; x2: number; y2: number } } | null>(null);
+  const [lunge, setLunge] = useState<{ side: 'mine' | 'opp'; idx: number; lx: number; ly: number } | null>(null);
   const [showEffectStage, setShowEffectStage] = useState(false);
-  const [arrows, setArrows] = useState<ArrowGeom[]>([]);
-  const [hitTargets, setHitTargets] = useState<Set<string>>(new Set());
   const [koHidden, setKoHidden] = useState<{ side: 'mine' | 'opp'; idx: number } | null>(null);
+  const [koFly, setKoFly] = useState<KoFlySpec | null>(null);
+  const [koFlash, setKoFlash] = useState<{ side: 'mine' | 'opp'; idx: number } | null>(null);
+  const [discardTop, setDiscardTop] = useState<{ side: 'mine' | 'opp'; artId: string } | null>(null);
   const [stageDim, setStageDim] = useState(false);
   const [defeatHalf, setDefeatHalf] = useState<'top' | 'bottom' | null>(null);
 
@@ -214,9 +219,10 @@ export function AnimationStudio() {
     setSummonStamp(null);
     setLunge(null);
     setShowEffectStage(false);
-    setArrows([]);
-    setHitTargets(new Set());
     setKoHidden(null);
+    setKoFly(null);
+    setKoFlash(null);
+    setDiscardTop(null);
     setStageDim(false);
     setDefeatHalf(null);
     setLifeHitSide(null);
@@ -256,8 +262,8 @@ export function AnimationStudio() {
       }, ms);
     };
 
-    if (id === 'turn_banner' || id === 'kunai_coin' || id === 'deck_reveal') {
-      if (id === 'deck_reveal' || id === 'kunai_coin') setStageDim(true);
+    if (id === 'turn_banner' || id === 'deck_reveal') {
+      if (id === 'deck_reveal') setStageDim(true);
       finishAfter(dur);
       return;
     }
@@ -359,7 +365,7 @@ export function AnimationStudio() {
         const lx = (tx - ax) * 0.72;
         const ly = (ty - ay) * 0.72;
 
-        setLunge({ side, idx: 0, lx, ly, line: { x1: ax, y1: ay, x2: tx, y2: ty } });
+        setLunge({ side, idx: 0, lx, ly });
 
         const impactAt = reduced ? 100 : 380;
         schedule(() => {
@@ -393,71 +399,48 @@ export function AnimationStudio() {
       return;
     }
 
-    if (id === 'jutsu_arrows') {
-      setShowEffectStage(true);
-      const stageRect = stageRef.current?.getBoundingClientRect();
-      const targetKeys = foe === 'opp'
-        ? ['opp-battle-0', 'opp-battle-1', 'opp-leader']
-        : ['mine-battle-0', 'mine-battle-1', 'mine-leader'];
-
-      if (stageRect) {
-        const originX = stageRect.width * 0.22;
-        const originY = stageRect.height - 46;
-        const built: ArrowGeom[] = [];
-        targetKeys.forEach((key, idx) => {
-          const r = measureInStage(slotRefs.current[key]);
-          if (!r) return;
-          const tx = r.x + r.w * 0.5;
-          const ty = r.y + r.h * 0.5;
-          const cx = (originX + tx) * 0.5 + (idx - 1) * 26;
-          const cy = (originY + ty) * 0.5 - 18;
-          built.push({
-            id: key,
-            d: `M ${originX.toFixed(1)} ${originY.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`,
-            tx,
-            ty,
-            delayMs: reduced ? 0 : 160 + idx * 120,
-          });
-        });
-
-        schedule(() => setArrows(built), reduced ? 40 : 160);
-        built.forEach((a) => {
-          schedule(() => {
-            setHitTargets((prev) => new Set(prev).add(a.id));
-          }, a.delayMs + (reduced ? 60 : 230));
-        });
-      }
-
-      finishAfter(dur, () => {
-        setShowEffectStage(false);
-        setArrows([]);
-        setHitTargets(new Set());
-      });
-      return;
-    }
-
-    if (id === 'ko_shatter') {
+    if (id === 'ko_discard') {
+      // The KO'd card belongs to the defending side and settles on that side's own Discard Pile.
       const tgtKey = foe === 'opp' ? 'opp-battle-1' : 'mine-battle-1';
-      const slotEl = slotRefs.current[tgtKey];
-      const tgtRect = measureInStage(slotEl);
-      if (tgtRect && fxCanvasRef.current && !reduced) {
-        const imgEl = slotEl?.querySelector('img') ?? null;
-        cancelFxRef.current = runKoShatterCanvas(
-          fxCanvasRef.current,
-          tgtRect,
-          imgEl,
-          foe === 'opp' ? 'right' : 'left',
-          dur,
-          () => setKoHidden({ side: foe, idx: 1 }),
-          () => {
-            schedule(() => setKoHidden(null), 260);
-          },
-        );
-      } else {
-        setKoHidden({ side: foe, idx: 1 });
-        schedule(() => setKoHidden(null), dur);
-      }
-      finishAfter(dur + 300, () => setKoHidden(null));
+      const pileKey = foe === 'opp' ? 'opp-discard' : 'mine-discard';
+      const srcRect = measureInStage(slotRefs.current[tgtKey]);
+      const pileRect = measureInStage(slotRefs.current[pileKey]);
+      const artId = (foe === 'opp' ? oppBattle[1] : mineBattle[1]) ?? sel.artId;
+      const flashMs = reduced ? 60 : 120;
+
+      setKoFlash({ side: foe, idx: 1 });
+      schedule(() => {
+        setKoFlash(null);
+        if (srcRect && pileRect && !reduced) {
+          setKoHidden({ side: foe, idx: 1 });
+          setKoFly({
+            artId,
+            w: srcRect.w,
+            h: srcRect.h,
+            x0: srcRect.x,
+            y0: srcRect.y,
+            dx: pileRect.x + (pileRect.w - srcRect.w) * 0.5,
+            dy: pileRect.y + (pileRect.h - srcRect.h) * 0.5,
+            scale: pileRect.w / srcRect.w,
+            rot: foe === 'opp' ? 7 : -7,
+            durationMs: dur - flashMs,
+          });
+          schedule(() => {
+            setKoFly(null);
+            setDiscardTop({ side: foe, artId });
+          }, dur - flashMs);
+        } else {
+          setKoHidden({ side: foe, idx: 1 });
+          setDiscardTop({ side: foe, artId });
+        }
+      }, flashMs);
+
+      finishAfter(dur + 520, () => {
+        setKoFlash(null);
+        setKoFly(null);
+        setKoHidden(null);
+        setDiscardTop(null);
+      });
       return;
     }
 
@@ -504,7 +487,7 @@ export function AnimationStudio() {
     const key = `${side}-battle-${idx}`;
     const isHidden = koHidden?.side === side && koHidden.idx === idx;
     const isLunging = lunge?.side === side && lunge.idx === idx;
-    const isHit = hitTargets.has(key);
+    const isKoFlash = koFlash?.side === side && koFlash.idx === idx;
     const stamp = summonStamp?.side === side && summonStamp.idx === idx ? summonStamp.label : null;
 
     const lungeStyle: CSSProperties | undefined = isLunging
@@ -527,7 +510,7 @@ export function AnimationStudio() {
               'as-card' +
               (isHidden ? ' as-card--hidden' : '') +
               (isLunging ? ' as-card--lunging' + (side === 'opp' ? ' as-card--lunging-opp' : '') : '') +
-              (isHit ? ' as-card--target-hit' : '')
+              (isKoFlash ? ' as-card--ko-flash' : '')
             }
             style={lungeStyle}
           >
@@ -551,7 +534,7 @@ export function AnimationStudio() {
                 ref={(el) => { slotRefs.current['opp-leader'] = el; }}
                 className="as-leader-slot"
               >
-                <div className={'as-card' + (hitTargets.has('opp-leader') ? ' as-card--target-hit' : '')}>
+                <div className="as-card">
                   <ArtImg artId="N-012" src={cardSrc('N-012')} alt="Opponent Leader" draggable={false} />
                 </div>
               </div>
@@ -580,6 +563,19 @@ export function AnimationStudio() {
                   )}
                 </div>
               ))}
+              <div
+                ref={(el) => { slotRefs.current['opp-discard'] = el; }}
+                className={'as-discard-slot' + (discardTop?.side === 'opp' ? ' as-discard-slot--filled' : '')}
+                aria-label="Discard Pile"
+              >
+                {discardTop?.side === 'opp' ? (
+                  <div className="as-card">
+                    <ArtImg artId={discardTop.artId} src={cardSrc(discardTop.artId)} alt="Discarded card" draggable={false} />
+                  </div>
+                ) : (
+                  <span className="as-discard-label" aria-hidden="true">KO</span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -599,7 +595,7 @@ export function AnimationStudio() {
                 ref={(el) => { slotRefs.current['mine-leader'] = el; }}
                 className="as-leader-slot as-leader-slot--mine"
               >
-                <div className={'as-card' + (hitTargets.has('mine-leader') ? ' as-card--target-hit' : '')}>
+                <div className="as-card">
                   <ArtImg artId="N-001" src={cardSrc('N-001')} alt="Player Leader" draggable={false} />
                 </div>
               </div>
@@ -628,6 +624,19 @@ export function AnimationStudio() {
                   )}
                 </div>
               ))}
+              <div
+                ref={(el) => { slotRefs.current['mine-discard'] = el; }}
+                className={'as-discard-slot' + (discardTop?.side === 'mine' ? ' as-discard-slot--filled' : '')}
+                aria-label="Discard Pile"
+              >
+                {discardTop?.side === 'mine' ? (
+                  <div className="as-card">
+                    <ArtImg artId={discardTop.artId} src={cardSrc(discardTop.artId)} alt="Discarded card" draggable={false} />
+                  </div>
+                ) : (
+                  <span className="as-discard-label" aria-hidden="true">KO</span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -639,63 +648,6 @@ export function AnimationStudio() {
               </div>
             ))}
           </div>
-
-          {/* z: 20 SVG Targeting Arrow & Attack Line Overlay */}
-          <svg className="as-svg-layer" aria-hidden="true">
-            <defs>
-              <marker id="as-arrowhead-ember" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-                <path d="M1,1 L7,4 L1,7 Z" fill="#ffb86c" />
-              </marker>
-              <marker id="as-arrowhead-cyan" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-                <path d="M1,1 L7,4 L1,7 Z" fill="#67e8f9" />
-              </marker>
-            </defs>
-
-            {lunge && (
-              <line
-                x1={lunge.line.x1}
-                y1={lunge.line.y1}
-                x2={lunge.line.x2}
-                y2={lunge.line.y2}
-                stroke={mine ? 'rgba(245, 158, 11, 0.72)' : 'rgba(56, 189, 248, 0.72)'}
-                strokeWidth="2"
-                strokeDasharray="6 5"
-              />
-            )}
-
-            {arrows.map((a) => {
-              const stroke = mine ? '#38bdf8' : '#f97316';
-              const marker = mine ? 'url(#as-arrowhead-cyan)' : 'url(#as-arrowhead-ember)';
-              return (
-                <g key={a.id + '-' + runSeq}>
-                  <path
-                    d={a.d}
-                    className="as-arrow-glow"
-                    stroke={stroke}
-                    strokeWidth="7"
-                    style={{ animationDelay: `${a.delayMs}ms` }}
-                  />
-                  <path
-                    d={a.d}
-                    className="as-arrow-path"
-                    stroke={stroke}
-                    strokeWidth="2.8"
-                    markerEnd={marker}
-                    style={{ animationDelay: `${a.delayMs}ms` }}
-                  />
-                  {hitTargets.has(a.id) && (
-                    <circle
-                      cx={a.tx}
-                      cy={a.ty}
-                      r="20"
-                      className="as-target-ring"
-                      stroke={stroke}
-                    />
-                  )}
-                </g>
-              );
-            })}
-          </svg>
 
           {/* z: 24 Flying Card (Summon / Set Support) */}
           {flyCard && (
@@ -728,7 +680,30 @@ export function AnimationStudio() {
             </div>
           )}
 
-          {/* z: 25 Canvas 2D Procedural Layer (Smoke, KO Shatter, EX Wind) */}
+          {/* z: 24 KO card gliding intact from its Battle slot into its owner's Discard Pile */}
+          {koFly && (
+            <div
+              key={'ko-' + runSeq}
+              className="as-ko-fly"
+              style={{
+                width: `${koFly.w}px`,
+                height: `${koFly.h}px`,
+                '--kx0': `${koFly.x0.toFixed(1)}px`,
+                '--ky0': `${koFly.y0.toFixed(1)}px`,
+                '--kx1': `${koFly.dx.toFixed(1)}px`,
+                '--ky1': `${koFly.dy.toFixed(1)}px`,
+                '--ks1': koFly.scale.toFixed(3),
+                '--kr1': `${koFly.rot}deg`,
+                '--ko-ms': `${koFly.durationMs}ms`,
+              } as CSSProperties}
+            >
+              <div className="as-card">
+                <ArtImg artId={koFly.artId} src={cardSrc(koFly.artId)} alt="" draggable={false} />
+              </div>
+            </div>
+          )}
+
+          {/* z: 25 Canvas 2D Procedural Layer (Smoke, EX Wind) */}
           <canvas ref={fxCanvasRef} className="as-fx-canvas" aria-hidden="true" />
 
           {/* z: 30 Bottom Full-Card Effect Stage */}
@@ -763,32 +738,19 @@ export function AnimationStudio() {
             </div>
           )}
 
-          {activeId === 'kunai_coin' && (
-            <div key={'coin-' + runSeq} className="as-overlay-40">
-              <div className="as-coin-wrap">
-                <div className={'as-coin-disc' + (!mine ? ' as-coin-disc--opp' : '')}>
-                  <svg viewBox="0 0 64 64" width="50" height="50" fill="none" aria-hidden="true">
-                    <path d="M49 15 L37 37 L27 27 Z" fill="#fffbeb" stroke="#7c2d12" strokeWidth="2.2" strokeLinejoin="round" />
-                    <path d="M32 32 L21 43" stroke="#fffbeb" strokeWidth="4" strokeLinecap="round" />
-                    <circle cx="16.5" cy="47.5" r="5" stroke="#fffbeb" strokeWidth="3" />
-                  </svg>
-                </div>
-                <span className="as-coin-badge">{mine ? 'GOING FIRST' : 'GOING SECOND'}</span>
-              </div>
-            </div>
-          )}
-
           {activeId === 'deck_reveal' && (
             <div key={'rev-' + runSeq} className="as-overlay-40">
               <div className="as-reveal-wrap">
                 <span className="as-reveal-pill">REVEALED TO BOTH PLAYERS</span>
+                <div className="as-reveal-scene">
                 <div className="as-reveal-card">
-                  <div className="as-reveal-face">
+                  <div className="as-reveal-face as-reveal-face--front">
                     <ArtImg artId={sel.artId} src={cardSrc(sel.artId)} alt={sel.label} draggable={false} />
                   </div>
                   <div className="as-reveal-face as-reveal-face--back">
                     <img src={CARD_BACKS.character} alt="" draggable={false} />
                   </div>
+                </div>
                 </div>
               </div>
             </div>
@@ -855,7 +817,7 @@ export function AnimationStudio() {
         {/* 3. Grouped Trigger Deck */}
         <div>
           <div className="as-group-hd">Board &amp; Turn</div>
-          <div className="as-grid-2">
+          <div className="as-grid-3">
             {boardGroup.map((s) => (
               <button
                 key={s.id}
@@ -872,13 +834,12 @@ export function AnimationStudio() {
         <div>
           <div className="as-group-hd">Combat</div>
           <div className="as-grid-2">
-            {combatGroup.map((s, idx) => (
+            {combatGroup.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 className={
                   'as-btn as-btn--combat' +
-                  (idx === combatGroup.length - 1 ? ' as-btn--span2' : '') +
                   (activeId === s.id ? ' as-btn--active' : '')
                 }
                 onClick={() => trigger(s.id)}

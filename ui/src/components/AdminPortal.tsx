@@ -452,7 +452,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
               <button key={id} type="button" className="adm-hub-card" onClick={() => { setHub(id); setTab(id === 'anim' ? 'animstudio' : null); }}>
                 {id === 'mod' ? <ShieldIcon /> : id === 'anim' ? <AnimStudioIcon /> : <SparklesIcon />}
                 <b>{name}</b>
-                <small>{id === 'anim' ? 'Mini-Board Stage · Combat · Jutsu Arrows · Climax VFX' : items.map(([, label]) => label).join(' · ')}</small>
+                <small>{id === 'anim' ? 'Mini-Board Stage · Summon · Combat · Climax VFX' : items.map(([, label]) => label).join(' · ')}</small>
                 {id === 'mod' && openBugCount > 0 && <em className="adm-menu-badge">{openBugCount} open</em>}
                 {id === 'anim' && <em className="adm-menu-badge">DEV</em>}
               </button>

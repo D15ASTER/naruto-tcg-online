@@ -3,14 +3,12 @@
 
 export type BoardVfxId =
   | 'turn_banner'
-  | 'kunai_coin'
   | 'set_support'
   | 'deck_reveal'
   | 'summon'
   | 'attack_lunge'
   | 'effect_stage'
-  | 'jutsu_arrows'
-  | 'ko_shatter'
+  | 'ko_discard'
   | 'ex_invocation'
   | 'defeat_burn';
 
@@ -27,14 +25,12 @@ export interface BoardVfxSpec {
 
 export const BOARD_VFX_SPECS: readonly BoardVfxSpec[] = [
   { id: 'turn_banner', label: 'Turn Banner', group: 'board', durationMs: 900, reducedMs: 420, telemetry: 'TURN WIPE' },
-  { id: 'kunai_coin', label: 'Kunai Coin Toss', group: 'board', durationMs: 1200, reducedMs: 480, telemetry: 'KUNAI COIN' },
   { id: 'set_support', label: 'Set Support', group: 'board', durationMs: 480, reducedMs: 240, telemetry: 'SET SUPPORT' },
   { id: 'deck_reveal', label: 'Deck Reveal', group: 'board', durationMs: 1350, reducedMs: 650, telemetry: 'DECK REVEAL' },
   { id: 'summon', label: 'Summon', group: 'combat', durationMs: 720, reducedMs: 320, telemetry: 'SUMMON' },
   { id: 'attack_lunge', label: 'Attack Lunge', group: 'combat', durationMs: 950, reducedMs: 380, telemetry: 'ATTACK LUNGE' },
   { id: 'effect_stage', label: 'Effect Stage', group: 'combat', durationMs: 1600, reducedMs: 850, telemetry: 'EFFECT STAGE' },
-  { id: 'jutsu_arrows', label: 'Jutsu Arrows', group: 'combat', durationMs: 1450, reducedMs: 750, telemetry: 'JUTSU ARROWS' },
-  { id: 'ko_shatter', label: 'KO Shatter', group: 'combat', durationMs: 1050, reducedMs: 420, telemetry: 'KO SHATTER' },
+  { id: 'ko_discard', label: 'KO to Discard', group: 'combat', durationMs: 560, reducedMs: 280, telemetry: 'KO TO DISCARD' },
   { id: 'ex_invocation', label: 'EX 3D Invocation', group: 'climax', durationMs: 1850, reducedMs: 700, telemetry: 'EX 3D STAGE' },
   { id: 'defeat_burn', label: 'Defeat Burn', group: 'climax', durationMs: 3200, reducedMs: 900, telemetry: 'DEFEAT BURN' },
 ] as const;
@@ -191,239 +187,6 @@ export function runSmokePuffCanvas(
       ctx.beginPath();
       ctx.arc(sx, sy, s.size * (1 - t * 0.45), 0, Math.PI * 2);
       ctx.fill();
-    }
-
-    if (t < 1) {
-      raf = requestAnimationFrame(frame);
-    } else {
-      clearFxCanvas(canvas);
-      onDone?.();
-    }
-  };
-
-  raf = requestAnimationFrame(frame);
-  return () => {
-    cancelled = true;
-    cancelAnimationFrame(raf);
-    clearFxCanvas(canvas);
-  };
-}
-
-interface Shard {
-  poly: Array<[number, number]>;
-  cx: number;
-  cy: number;
-  vx: number;
-  vy: number;
-  rot: number;
-  vrot: number;
-  delay: number;
-}
-
-/**
- * KO Shatter: Phase 1 draws dark + glowing cyan cracks across the intact card rect;
- * Phase 2 bursts polygonal card shards with cyan fracture rims toward the discard zone.
- */
-export function runKoShatterCanvas(
-  canvas: HTMLCanvasElement,
-  cardRect: StageRect,
-  cardImg: HTMLImageElement | null,
-  discardSide: 'left' | 'right',
-  durationMs: number,
-  onShatterStart?: () => void,
-  onDone?: () => void,
-): () => void {
-  const sized = sizeCanvas(canvas);
-  if (!sized) return () => {};
-  const { ctx, w, h } = sized;
-  const rand = seededRandom(7331);
-
-  const { x, y, w: cw, h: ch } = cardRect;
-  const cx = x + cw * 0.5;
-  const cy = y + ch * 0.48;
-
-  // Build radial polygonal shards tiling the intact 5:7 rectangle cleanly
-  const spokes = 10;
-  const ringPts: Array<[number, number]> = [];
-  const edgePts: Array<[number, number]> = [];
-
-  for (let i = 0; i < spokes; i++) {
-    const a = (i / spokes) * Math.PI * 2 + (rand() - 0.5) * 0.22;
-    const rx = cw * (0.22 + rand() * 0.14);
-    const ry = ch * (0.22 + rand() * 0.14);
-    ringPts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
-
-    // Project ray to rectangle boundary
-    const dx = Math.cos(a);
-    const dy = Math.sin(a);
-    const tx = dx > 0 ? (x + cw - cx) / dx : dx < 0 ? (x - cx) / dx : 1e9;
-    const ty = dy > 0 ? (y + ch - cy) / dy : dy < 0 ? (y - cy) / dy : 1e9;
-    const tMin = Math.min(Math.abs(tx), Math.abs(ty));
-    edgePts.push([cx + dx * tMin, cy + dy * tMin]);
-  }
-
-  const shards: Shard[] = [];
-  const dirX = discardSide === 'right' ? 1 : -1;
-
-  const makeShard = (poly: Array<[number, number]>, outer: boolean): Shard => {
-    const sx = poly.reduce((acc, p) => acc + p[0], 0) / poly.length;
-    const sy = poly.reduce((acc, p) => acc + p[1], 0) / poly.length;
-    const ang = Math.atan2(sy - cy, sx - cx);
-    const burst = outer ? 48 + rand() * 58 : 26 + rand() * 38;
-    return {
-      poly,
-      cx: sx,
-      cy: sy,
-      vx: Math.cos(ang) * burst + dirX * (58 + rand() * 55),
-      vy: Math.sin(ang) * burst - 18 + (rand() - 0.35) * 44,
-      rot: 0,
-      vrot: (rand() - 0.5) * 6.5,
-      delay: outer ? rand() * 0.08 : 0.04 + rand() * 0.09,
-    };
-  };
-
-  for (let i = 0; i < spokes; i++) {
-    const next = (i + 1) % spokes;
-    // Inner triangle
-    shards.push(makeShard([[cx, cy], ringPts[i], ringPts[next]], false));
-    // Outer quad
-    shards.push(makeShard([ringPts[i], edgePts[i], edgePts[next], ringPts[next]], true));
-  }
-
-  // Test if cardImg can be safely drawn to canvas
-  const imgReady = !!(cardImg && cardImg.complete && cardImg.naturalWidth > 0);
-
-  let raf = 0;
-  let cancelled = false;
-  let shatterFired = false;
-  const start = performance.now();
-  const crackEnd = 0.27;
-
-  const frame = (now: number) => {
-    if (cancelled) return;
-    const t = Math.min(1, (now - start) / Math.max(1, durationMs));
-    ctx.clearRect(0, 0, w, h);
-
-    if (t < crackEnd) {
-      // Phase 1: Crisp dark + glowing cyan fracture lines spread from impact center
-      const ct = easeOutCubic(t / crackEnd);
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(x, y, cw, ch, 6);
-      ctx.clip();
-
-      // Brief impact flash tint on card
-      const flash = Math.sin(ct * Math.PI) * 0.22;
-      if (flash > 0.01) {
-        ctx.fillStyle = `rgba(165, 243, 252, ${flash.toFixed(3)})`;
-        ctx.fillRect(x, y, cw, ch);
-      }
-
-      // Draw dark crack cores + cyan glow rims
-      for (let i = 0; i < spokes; i++) {
-        const rp = ringPts[i];
-        const ep = edgePts[i];
-        const mx = cx + (rp[0] - cx) * Math.min(1, ct * 1.4);
-        const my = cy + (rp[1] - cy) * Math.min(1, ct * 1.4);
-        const ex = rp[0] + (ep[0] - rp[0]) * Math.max(0, (ct - 0.35) / 0.65);
-        const ey = rp[1] + (ep[1] - rp[1]) * Math.max(0, (ct - 0.35) / 0.65);
-
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(mx, my);
-        if (ct > 0.35) ctx.lineTo(ex, ey);
-
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.85)';
-        ctx.lineWidth = 3.2;
-        ctx.stroke();
-
-        ctx.strokeStyle = '#090d16';
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-      }
-
-      // Inner ring fracture connecting spokes
-      if (ct > 0.45) {
-        ctx.beginPath();
-        for (let i = 0; i < spokes; i++) {
-          const p = ringPts[i];
-          if (i === 0) ctx.moveTo(p[0], p[1]);
-          else ctx.lineTo(p[0], p[1]);
-        }
-        ctx.closePath();
-        ctx.strokeStyle = `rgba(103, 232, 249, ${((ct - 0.45) / 0.55 * 0.9).toFixed(3)})`;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-
-      ctx.restore();
-    } else {
-      // Phase 2: Hide DOM card & burst polygonal shards toward discard
-      if (!shatterFired) {
-        shatterFired = true;
-        onShatterStart?.();
-      }
-
-      const st = (t - crackEnd) / (1 - crackEnd);
-
-      // Impact ring flash at moment of shatter
-      if (st < 0.32) {
-        const rt = easeOutQuart(st / 0.32);
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx, cy, Math.max(cw, ch) * (0.25 + rt * 0.8), 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(103, 232, 249, ${((1 - rt) * 0.85).toFixed(3)})`;
-        ctx.lineWidth = Math.max(1, (1 - rt) * 4);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      for (const sh of shards) {
-        const lt = Math.max(0, Math.min(1, (st - sh.delay) / Math.max(0.15, 1 - sh.delay)));
-        const move = easeOutCubic(lt);
-        const alpha = lt < 0.55 ? 1 : Math.max(0, 1 - (lt - 0.55) / 0.45);
-        if (alpha <= 0.01) continue;
-
-        const dx = sh.vx * move;
-        const dy = sh.vy * move + lt * lt * 34;
-        const rot = sh.vrot * lt;
-        const scale = 1 - lt * 0.24;
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(sh.cx + dx, sh.cy + dy);
-        ctx.rotate(rot);
-        ctx.scale(scale, scale);
-        ctx.translate(-sh.cx, -sh.cy);
-
-        ctx.beginPath();
-        sh.poly.forEach((p, idx) => {
-          if (idx === 0) ctx.moveTo(p[0], p[1]);
-          else ctx.lineTo(p[0], p[1]);
-        });
-        ctx.closePath();
-
-        ctx.save();
-        ctx.clip();
-        if (imgReady && cardImg) {
-          try {
-            ctx.drawImage(cardImg, x, y, cw, ch);
-          } catch {
-            ctx.fillStyle = '#181e2c';
-            ctx.fillRect(x, y, cw, ch);
-          }
-        } else {
-          ctx.fillStyle = '#1a2030';
-          ctx.fillRect(x, y, cw, ch);
-        }
-        ctx.restore();
-
-        // Glowing cyan shard fracture rim
-        ctx.strokeStyle = `rgba(103, 232, 249, ${(0.9 * alpha).toFixed(3)})`;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        ctx.restore();
-      }
     }
 
     if (t < 1) {
