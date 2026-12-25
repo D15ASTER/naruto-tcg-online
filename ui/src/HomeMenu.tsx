@@ -47,8 +47,8 @@ const TileIcon = ({ v }: { v: 'decks' | 'gallery' }) => {
   return <C />;
 };
 
-export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel, authUser, onAuthUser, siteData }:
-  { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void;
+export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeLeaderColor, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel, authUser, onAuthUser, siteData }:
+  { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; resumeLeaderColor?: string | null; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void;
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
   const [view, setView] = useState<View>('main');
@@ -321,7 +321,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
             <button type="button" className="hm-solo" onClick={() => { setBattleMode('setup'); setPreFromBattle(false); setModal('prebattle'); }}><Icon n="duel" /><span>Solo Duel</span><ChevronRightIcon className="hm-chev" /></button>
             <button type="button" className="hm-pvp" onClick={openPvp}><PvpClashIcon className="hm-ico" /><span>Online PvP</span><ChevronRightIcon className="hm-chev" /></button>
           </div>
-          {canResume && <button type="button" className="hm-resume" onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
+          {canResume && <button type="button" className="hm-resume" data-leader-color={resumeLeaderColor ?? leader.color ?? undefined} onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
         </div>
         <nav className="hm-grid" aria-label="Menu">
           <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>

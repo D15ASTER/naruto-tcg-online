@@ -831,7 +831,7 @@ export function App() {
     {lockAdmin && <Suspense fallback={null}><AdminPortal currentUser={authUser!} onClose={() => setLockAdmin(false)} /></Suspense>}
   </>;
 
-  if (screen === 'home') return <>{adminBar}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
+  if (screen === 'home') return <>{adminBar}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} resumeLeaderColor={getCard(soloS.players.p1.leaderId)?.color} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
     authUser={authUser} onAuthUser={setAuthUser} siteData={siteData}
     onStart={(o) => start(o.tutorial ? { ...o, seed: TUTORIAL_SEED } : { ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))}

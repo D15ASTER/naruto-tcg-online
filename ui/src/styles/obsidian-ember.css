@@ -1634,3 +1634,14 @@ canvas.protected-art {
     filter: none;
   }
 }
+
+/* Resume Duel: steady glow in the resumable duel's Leader color (--rg; red Leaders use deep crimson, not the pink --red token). */
+.hm-resume {
+  --rg: #e86a0c;
+  border-color: color-mix(in srgb, var(--rg) 70%, transparent);
+  color: color-mix(in srgb, var(--rg) 45%, #fff);
+  box-shadow: var(--lg-regular-rim), 0 0 18px color-mix(in srgb, var(--rg) 45%, transparent), inset 0 0 14px color-mix(in srgb, var(--rg) 14%, transparent);
+}
+.hm-resume[data-leader-color="red"] { --rg: #c81e1e; }
+.hm-resume[data-leader-color="blue"] { --rg: var(--blue); }
+.hm-resume[data-leader-color="green"] { --rg: var(--green); }
