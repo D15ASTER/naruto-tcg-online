@@ -9,7 +9,8 @@ import {
   BOARD_VFX_BY_ID,
   BOARD_VFX_SPECS,
   clearFxCanvas,
-  runExWindCanvas,
+  exChakraTint,
+  runExChakraAuraCanvas,
   runSmokePuffCanvas,
   type BoardVfxId,
   type StageRect,
@@ -447,9 +448,9 @@ export function AnimationStudio() {
     if (id === 'ex_invocation') {
       setStageDim(true);
       if (fxCanvasRef.current && !reduced) {
-        cancelFxRef.current = runExWindCanvas(
+        cancelFxRef.current = runExChakraAuraCanvas(
           fxCanvasRef.current,
-          mine ? '#e86a0c' : '#38bdf8',
+          exChakraTint(sel.color),
           dur,
         );
       }
@@ -758,12 +759,21 @@ export function AnimationStudio() {
 
           {activeId === 'ex_invocation' && (
             <div key={'ex-' + runSeq} className="as-overlay-40">
-              <div className="as-ex-wrap">
-                <div className="as-ex-card">
-                  <ArtImg artId={sel.artId} src={cardSrc(sel.artId)} alt={sel.label} draggable={false} />
-                  {!reduced && <div className="as-ex-sheen" />}
+              <div className="as-ex-scene">
+                <div className="as-ex-wrap">
+                  <div className="as-ex-card">
+                    <div className="as-ex-face as-ex-face--front">
+                      <ArtImg artId={sel.artId} src={cardSrc(sel.artId)} alt={sel.label} draggable={false} />
+                      {!reduced && <div className="as-ex-sheen" />}
+                    </div>
+                    {!reduced && (
+                      <div className="as-ex-face as-ex-face--back">
+                        <img src={CARD_BACKS.character} alt="" draggable={false} />
+                      </div>
+                    )}
+                  </div>
+                  <span className="as-ex-tag">EX INVOCATION</span>
                 </div>
-                <span className="as-ex-tag">EX INVOCATION</span>
               </div>
             </div>
           )}
