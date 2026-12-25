@@ -1,4 +1,14 @@
-import { t as tr, useI18n, type MessageKey } from './i18n';
+import {
+  t as tr,
+  useI18n,
+  getCardSkillText,
+  getCardSupportText,
+  getCardEffectSummary,
+  getCardSkillLabel,
+  getCardSupportTiming,
+  getCardTrait,
+  type MessageKey,
+} from './i18n';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { ArtImg } from './components/ProtectedArtCanvas';
 import { handSupportBlock } from '../../engine/engine';
@@ -95,9 +105,15 @@ function newGame(o: Setup): GameState {
 }
 
 function nameOfUid(s: GameState, uid: string): string {
-  if (uid.startsWith('leader:')) return (getCard(s.players[uid.slice(7) as PlayerId].leaderId)?.name.en ?? tr('common.leader')) + tr('duel.leaderSuffix');
+  if (uid.startsWith('leader:')) {
+    const lc = getCard(s.players[uid.slice(7) as PlayerId].leaderId);
+    return (lc ? getCardDisplayName(lc) : tr('common.leader')) + tr('duel.leaderSuffix');
+  }
   for (const p of [s.players.p1, s.players.p2])
-    for (const c of [...p.characters, ...p.hand, ...p.trash]) if (c?.uid === uid) return getCard(c.cardId)?.name.en ?? uid;
+    for (const c of [...p.characters, ...p.hand, ...p.trash]) if (c?.uid === uid) {
+      const card = getCard(c.cardId);
+      return card ? getCardDisplayName(card) : uid;
+    }
   return uid;
 }
 type ExAction = Extract<Action, { type: 'SUMMON_EX' }>;
@@ -146,7 +162,8 @@ const VERB: Partial<Record<GameEventType, string>> = {
   mulligan: 'log.mulligan', keep_hand: 'log.keep', rps_tie: 'log.rpsTie', rps_win: 'log.rpsWin', turn_order_chosen: 'log.turnOrder', scry: 'log.scry', exclude: 'log.exclude', win: 'log.win',
 };
 function aiCallout(e: GameEvent, s: GameState, you: PlayerId, oppName: string): string | null {
-  const name = e.characterName ?? (e.cardId ? getCard(e.cardId)?.name.en : undefined) ?? '';
+  const card = e.cardId ? getCard(e.cardId) : undefined;
+  const name = (card ? getCardDisplayName(card) : undefined) ?? e.characterName ?? '';
   switch (e.type) {
     case 'summon': return tr('call.summoned', { name: oppName, card: name });
     case 'ex_summon': return tr('call.exSummoned', { name: oppName, card: name });
@@ -156,8 +173,10 @@ function aiCallout(e: GameEvent, s: GameState, you: PlayerId, oppName: string): 
     case 'character_ability': return tr('call.activated', { name: oppName, card: name || tr('call.aCharacter') });
     case 'recovery': return tr('call.recovered', { name: oppName });
     case 'attack_declared': {
-      const tgt = e.targetCardId ? getCard(e.targetCardId)?.name.en : undefined;
-      return tr('call.attacked', { name: oppName, target: tgt ?? (e.detail === 'leader' ? (getCard(s.players[you].leaderId)?.name.en ?? tr('common.leader')) : tr('call.yourCharacter')) });
+      const tgtCard = e.targetCardId ? getCard(e.targetCardId) : undefined;
+      const tgt = tgtCard ? getCardDisplayName(tgtCard) : undefined;
+      const leaderCard = getCard(s.players[you].leaderId);
+      return tr('call.attacked', { name: oppName, target: tgt ?? (e.detail === 'leader' ? (leaderCard ? getCardDisplayName(leaderCard) : tr('common.leader')) : tr('call.yourCharacter')) });
     }
     default: return null;
   }
@@ -175,7 +194,8 @@ function eventText(e: GameEvent | undefined, you: PlayerId, oppName: string, tur
   const verb = verbKey ? tr(verbKey as MessageKey) : '';
   if (!e || !verb) return '';
   const who = e.player === you ? tr('duel.you') : e.player !== 'system' ? oppName : '';
-  const name = e.type === 'set_support' ? '' : e.characterName ?? ''; // set Supports stay hidden
+  const evCard = e.cardId ? getCard(e.cardId) : undefined;
+  const name = e.type === 'set_support' ? '' : (evCard ? getCardDisplayName(evCard) : e.characterName ?? ''); // set Supports stay hidden
   const amt = e.amount ? ' (' + e.amount + ')' : '';
   const prefix = turn ? 'T' + turn + ' · ' : '';
   return prefix + [who, verb, name].filter(Boolean).join(' ') + amt;
@@ -232,7 +252,7 @@ function Card({ id, className = '', onClick, style, back, backSrc, src, skin, ch
   const c = isHidden ? undefined : getCard(id);
   return (
     <button type="button" data-card-id={isHidden ? undefined : id} data-card-art={isHidden ? undefined : (skin ?? id)} className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') + ' ' : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
-      onClick={onClick} aria-label={isHidden ? tr('duel.faceDown') : c?.name.en ?? id}>
+      onClick={onClick} aria-label={isHidden ? tr('duel.faceDown') : (c ? getCardDisplayName(c) : id)}>
       {isHidden ? <span className="back" style={{ backgroundImage: 'url(' + (backSrc ?? cardBackArt('character')) + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} /> : <NarutoHoloCard card={c} artId={skin ?? id} chromeOverride={chromeOverride}><img src={src ?? artOf(id)} alt="" draggable={false} /></NarutoHoloCard>}
       {children}
     </button>
@@ -584,7 +604,7 @@ export function App() {
   const exSup = (pay: string[]) => exPicked.every((x) => pay.includes(x));
   const exMore = exOn && exActs.some((a) => a.payment.length > exPicked.length && exSup(a.payment));
   const exCanPick = (uid: string) => exOn && (exPicked.includes(uid) || exActs.some((a) => exSup(a.payment) && a.payment.includes(uid)));
-  const exName = exSel ? requireCard(exSel.cardId).name.en ?? '' : '';
+  const exName = exSel ? getCardDisplayName(requireCard(exSel.cardId)) : '';
   const startEx = (acts: Action[], cardId: string) => {
     const list = acts.filter((a): a is ExAction => a.type === 'SUMMON_EX');
     setSel(null); setPop(null); setPeek(null); setTgt(null); setFxSel(null);
@@ -811,7 +831,7 @@ export function App() {
     cta = <><button type="button" className="btn ghost" data-tut="cancel" onClick={() => setFxSel(null)}>{tr('common.cancel')}</button>
       {!fxList && fxExact && fxMore && <button type="button" className="btn" data-tut="confirm" onClick={() => act(fxExact)}>{tr('duel.confirmN', { n: fxPicked.length })}</button>}</>;
   } else if (targeting) {
-    prompt = tr(swiping ? 'duel.releaseTarget' : 'duel.tapTargetFor', { name: requireCard(atkSel!.cardId).name.en ?? '' });
+    prompt = tr(swiping ? 'duel.releaseTarget' : 'duel.tapTargetFor', { name: getCardDisplayName(requireCard(atkSel!.cardId)) });
     cta = <button type="button" className="btn ghost" data-tut="cancel" onClick={() => setTgt(null)}>{tr('common.cancel')}</button>;
   } else if (s.winner || s.rps) prompt = '';
   else if (s.pendingChoice?.player === YOU) prompt = tr('duel.chooseCard');
@@ -885,7 +905,7 @@ export function App() {
                 </div>
                 <div className="duel-rail-info">
                   <h3>{getCardDisplayName(pc)}</h3>
-                  {pc.traits.length > 0 && <div className="duel-rail-traits">{pc.traits.join(' · ')}</div>}
+                  {pc.traits.length > 0 && <div className="duel-rail-traits">{pc.traits.map(getCardTrait).join(' · ')}</div>}
                   <div className="duel-rail-stats">
                     {pc.stats.damage != null && <span><small>DMG</small><b>{pc.stats.damage}</b></span>}
                     {pc.stats.power != null && <span><small>POW</small><b>{pc.stats.power}</b></span>}
@@ -894,8 +914,8 @@ export function App() {
                   </div>
                   {(pc.skills.length > 0 || pc.support) && (
                     <div className="duel-rail-fx">
-                      {pc.skills.map((sk, i) => <p key={i}>{sk.labels.map((l) => <span key={l} className="insp-kw">{l}</span>)}{sk.text.en}</p>)}
-                      {pc.support && <p><span className="insp-kw">{tr('common.support')}</span><span className="insp-kw">{pc.support.timing}</span>{pc.support.text.en}</p>}
+                      {pc.skills.map((sk, i) => <p key={i}>{sk.labels.map((l) => <span key={l} className="insp-kw">{getCardSkillLabel(l)}</span>)}{getCardSkillText(pc, i)}</p>)}
+                      {pc.support && <p><span className="insp-kw">{tr('common.support')}</span><span className="insp-kw">{getCardSupportTiming(pc.support.timing)}</span>{getCardSupportText(pc)}</p>}
                     </div>
                   )}
                 </div>
@@ -933,7 +953,7 @@ export function App() {
           {(() => { const mid = !targeting && !fxOn && !exOn && (atk || s.chain.length > 0) ? (
             <div className="chain">
               {atk && <span className="atk">{nameOfUid(s, atk.attackerUid)} → {atk.targetKind === 'leader' ? tr('common.leader') : nameOfUid(s, atk.targetUid!)}</span>}
-              {s.chain.map((l, i) => <ArtImg key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
+              {s.chain.map((l, i) => <ArtImg key={l.uid + i} src={artOf(l.cardId)} alt={getCardDisplayName(requireCard(l.cardId))} className={l.player} />)}
               <span className="prio">{s.priority === YOU ? tr('duel.yourPriority') : s.priority === AI ? tr('duel.aiPriority') : tr('duel.resolving')}</span>
             </div>
           ) : <span className={'phase-line' + (isPvp ? ' pvp' : '')}>{(() => {
@@ -990,7 +1010,7 @@ export function App() {
                   return (
                     <div key={t.uid} className="trash-tile">
                       <Card id={t.cardId} {...skinProps(t.cardId, trashView)} onClick={() => setSel({ owner: trashView, zone: 'trash', cardId: t.cardId })} />
-                      <b>{c.name.en}</b><small>{meta}</small>
+                      <b>{getCardDisplayName(c)}</b><small>{meta}</small>
                     </div>
                   );
                 })}</div> : <p className="trash-empty">{tr('duel.noTrash')}</p>}
@@ -1010,13 +1030,13 @@ export function App() {
           const c = requireCard(h.cardId);
           const acts = actionsFor(s, legal, { owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }, YOU);
           const tier = peekTier(cardDisplayId(h.cardId, cosmetics, s.ruleset), c);
-          const snip = [c.support?.text.en, ...c.skills.map((sk) => sk.text.en)].filter(Boolean).join(' '); // full effect, not just the first skill line
+          const snip = getCardEffectSummary(c); // full effect, not just the first skill line
           return (
             <>
               <div className="peek-dismiss" onPointerDown={() => setPeek(null)} />
-              <div className={'hand-peek peek pk-' + tier} role="toolbar" aria-label={c.name.en ?? ''}>
+              <div className={'hand-peek peek pk-' + tier} role="toolbar" aria-label={getCardDisplayName(c)}>
                 <div className="peek-head">
-                  <b>{c.name.en}</b>
+                  <b>{getCardDisplayName(c)}</b>
                   <small>{[c.stats.power != null && tr('duel.pwr', { n: c.stats.power }), c.stats.health != null && tr('duel.hp', { n: c.stats.health }), c.support && tr('duel.supportMeta', { n: c.support.cost })].filter(Boolean).join(' · ')}</small>
                 </div>
                 {snip && <p>{snip}</p>}
@@ -1056,7 +1076,7 @@ export function App() {
           return (
             <>
               <div className="pop-dismiss" onPointerDown={() => setPop(null)} />
-              <div className={'popover ' + (pop.below ? 'below' : 'above')} role="menu" style={{ left: pop.x, top: pop.y }} aria-label={requireCard(q.cardId).name.en ?? ''}>
+              <div className={'popover ' + (pop.below ? 'below' : 'above')} role="menu" style={{ left: pop.x, top: pop.y }} aria-label={getCardDisplayName(requireCard(q.cardId))}>
                 {q.zone === 'leader' ? <>
                   {item(tr('duel.attack'), attack, why, () => { setTgt(q); setPop(null); }, 'attack')}
                   {item(tr('duel.activateEffect'), acts.find((a) => a.type === 'LEADER_EFFECT'), tr('duel.unavailable'), () => startFx(acts), 'activate')}
@@ -1203,10 +1223,10 @@ export function App() {
                 const topCard = getCardForRuleset(topId, s.ruleset) ?? requireCard(topId);
                 return (
                   <>
-                    <h3>{requireCard(s.pendingChoice.source).name.en}{tr('choice.topOfDeck')}</h3>
+                    <h3>{getCardDisplayName(requireCard(s.pendingChoice.source))}{tr('choice.topOfDeck')}</h3>
                     <div className="scry-preview">
-                      <ArtImg src={artOf(rulesetArtId(topId, s.ruleset)) ?? artOf(topId)} alt={topCard.name.en ?? topId} />
-                      <b>{topCard.name.en}</b>
+                      <ArtImg src={artOf(rulesetArtId(topId, s.ruleset)) ?? artOf(topId)} alt={getCardDisplayName(topCard)} />
+                      <b>{getCardDisplayName(topCard)}</b>
                     </div>
                     <div className="actions">
                       <button type="button" className="btn" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: 'top' })}>{tr('choice.placeTop')}</button>
@@ -1216,7 +1236,7 @@ export function App() {
                 );
               })() : (
                 <>
-                  <h3>{requireCard(s.pendingChoice.source).name.en}{tr('choice.choose')}</h3>
+                  <h3>{getCardDisplayName(requireCard(s.pendingChoice.source))}{tr('choice.choose')}</h3>
                   {(() => {
                     const opts = s.pendingChoice.options;
                     const onBoard = (o: typeof opts[number]) => o.zone === 'character' || o.zone === 'leader';
@@ -1226,7 +1246,7 @@ export function App() {
                       <div className="choices">
                         {list.map((o) => (
                           <button type="button" key={o.key} className="choice" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: o.key })}>
-                            <ArtImg src={artOf(rulesetArtId(o.cardId, s.ruleset)) ?? artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? tr('duel.your') : oppLabel(oppName)} {zoneName(o.zone)}</small></span>
+                            <ArtImg src={artOf(rulesetArtId(o.cardId, s.ruleset)) ?? artOf(o.cardId)} alt="" /><span>{getCardDisplayName(requireCard(o.cardId))}<small>{o.owner === YOU ? tr('duel.your') : oppLabel(oppName)} {zoneName(o.zone)}</small></span>
                           </button>
                         ))}
                       </div>

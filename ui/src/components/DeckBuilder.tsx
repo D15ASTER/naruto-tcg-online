@@ -1,4 +1,4 @@
-import { t as tr, useI18n, type MessageKey } from '../i18n';
+import { t as tr, useI18n, matchesCardQuery, type MessageKey } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DECK_CARDS, LEADERS, requireCard, type CardData } from '../../../data/cards';
 import { FORMATS } from '../../../engine';
@@ -286,9 +286,10 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
     setPendingLeader(null);
   };
 
+  const { locale } = useI18n();
   const q = query.trim().toLowerCase();
   const matches = (c: CardData) => {
-    if (q && !(getCardDisplayName(c) ?? '').toLowerCase().includes(q) && !c.id.toLowerCase().includes(q)) return false;
+    if (q && !matchesCardQuery(c, q, getCardDisplayName(c))) return false;
     if (type === 'support' && !c.support) return false;
     if (type !== 'all' && type !== 'support' && c.type !== type) return false;
     if (color !== 'all' && c.color !== color) return false;
@@ -313,7 +314,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
       if (n) counts.set(n, (counts.get(n) ?? 0) + 1);
     }
     return new Set([...counts.entries()].filter(([, n]) => n > 1).map(([k]) => k));
-  }, []);
+  }, [locale]);
   const filtersOn = Boolean(q) || type !== 'all' || color !== 'all' || cost !== 'all' || rarity !== 'all' || setCode !== 'all' || sort !== 'default';
   const clearFilters = () => { setQuery(''); setType('all'); setColor('all'); setCost('all'); setRarity('all'); setSetCode('all'); setSort('default'); };
 

@@ -1,8 +1,8 @@
 /**
- * Naruto TCG Online — localization glossary (Phase 1: UI).
+ * Naruto TCG Online — localization glossary (Phase 1: UI + Phase 2: Card names & effects).
  *
- * Keep these terms consistent across UI, tutorial, and (Phase 2) card names/effects.
- * Card names and card effect text stay in English for Phase 1. Card images are never localized.
+ * Keep these terms consistent across UI, tutorial, and card names/effects (ui/src/i18n/cards/).
+ * Card images are never localized.
  *
  * Term            | en              | es (neutral/LatAm)   | pt-BR              | fr                  | ja
  * ----------------|-----------------|----------------------|--------------------|---------------------|----------------

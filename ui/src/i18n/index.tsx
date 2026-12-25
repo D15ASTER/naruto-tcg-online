@@ -1,5 +1,30 @@
 import { createContext, createElement, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { en, type MessageKey, type Messages } from './locales/en';
+import {
+  loadCardLocale,
+  setActiveCardPack,
+  getCardName,
+  getCardSkillText,
+  getCardSupportName,
+  getCardSupportText,
+  getCardEffectSummary,
+  getCardSkillLabel,
+  getCardSupportTiming,
+  getCardTrait,
+  matchesCardQuery,
+} from './cards';
+
+export {
+  getCardName,
+  getCardSkillText,
+  getCardSupportName,
+  getCardSupportText,
+  getCardEffectSummary,
+  getCardSkillLabel,
+  getCardSupportTiming,
+  getCardTrait,
+  matchesCardQuery,
+};
 
 export type { MessageKey };
 export type Locale = 'en' | 'es' | 'pt-BR' | 'fr' | 'ja';
@@ -81,18 +106,21 @@ async function loadDict(locale: Locale): Promise<Dict> {
   return mod.default;
 }
 
-/** Switch locale (lazy-loads its chunk), persist the choice, and update <html lang>. */
+/** Switch locale (lazy-loads UI + card chunks in parallel), persist the choice, and update <html lang>. */
 export async function setLocale(next: Locale, persist = true): Promise<void> {
   const id = ++seq;
   let loaded: Dict;
+  let cardPack = null;
   try {
-    loaded = await loadDict(next);
+    [loaded, cardPack] = await Promise.all([loadDict(next), loadCardLocale(next)]);
   } catch {
     loaded = en; // chunk failed to load: stay readable in English
+    cardPack = null;
     next = 'en';
   }
   if (id !== seq) return;
   dict = loaded;
+  setActiveCardPack(cardPack);
   active = next;
   if (persist) { try { localStorage.setItem(LANG_STORAGE_KEY, next); } catch { /* private mode */ } }
   applyLangAttr(next);
@@ -130,4 +158,24 @@ export function useI18n(): I18nValue {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error('useI18n must be used inside <I18nProvider>');
   return ctx;
+}
+
+/** Reactive card-text helpers (re-renders when locale or card pack changes). */
+export function useCardText() {
+  const { locale } = useI18n();
+  return useMemo(
+    () => ({
+      locale,
+      getCardName,
+      getCardSkillText,
+      getCardSupportName,
+      getCardSupportText,
+      getCardEffectSummary,
+      getCardSkillLabel,
+      getCardSupportTiming,
+      getCardTrait,
+      matchesCardQuery,
+    }),
+    [locale],
+  );
 }

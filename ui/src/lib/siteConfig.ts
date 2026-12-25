@@ -1,6 +1,7 @@
 // Live public site config, custom art assets, card overrides, cosmetics, and news posts hydrated from Cloudflare D1.
 import type { CardData } from '../../../data/cards';
 import { getApiBaseUrl } from './auth';
+import { getCardName } from '../i18n/cards';
 import { setCustomAssets, setCustomCards, type CustomCardItem, setHoloGlossOverrides, setHoloSecondaryGlossOverrides, setDevLayerViewer, type CustomAssetItem } from './art';
 
 export type AccessRule = 'public' | 'referrals:1' | 'referrals:5' | 'wins:5' | 'admin';
@@ -143,9 +144,9 @@ export async function refreshSiteData(bustCache = false): Promise<PublicSiteData
   return currentData;
 }
 
-/** Display name for a card, applying any live Admin override without mutating data/. */
+/** Display name for a card, applying any live Admin override without mutating data/, else localized card name. */
 export function getCardDisplayName(card: { id: string; name: { en: string | null } }): string {
-  return currentData.cardOverrides[card.id]?.displayName || card.name.en || card.id;
+  return currentData.cardOverrides[card.id]?.displayName || getCardName(card);
 }
 
 export function getCardOverride(cardId: string): CardOverride | undefined {

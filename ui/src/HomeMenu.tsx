@@ -1,4 +1,14 @@
-import { t as tr, useI18n, type MessageKey } from './i18n';
+import {
+  t as tr,
+  useI18n,
+  getCardSkillText,
+  getCardSupportText,
+  getCardSkillLabel,
+  getCardSupportTiming,
+  getCardTrait,
+  matchesCardQuery,
+  type MessageKey,
+} from './i18n';
 import { LanguageSelect } from './i18n/LanguageSelect';
 import { tutorialDone, markTutorialDone } from './TutorialOverlay';
 import { ArtImg, getProtectedArt } from './components/ProtectedArtCanvas';
@@ -1087,7 +1097,7 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
     return { key: cc.id, card, base: card, art: cc.id };
   });
   const colorRank: Record<string, number> = { red: 0, blue: 1, green: 2 };
-  const matchesQuery = ({ card, base, art }: GalleryEntry) => !q || (getCardDisplayName(card) ?? '').toLowerCase().includes(q) || base.id.toLowerCase().includes(q) || art.toLowerCase().includes(q);
+  const matchesQuery = ({ card, base, art }: GalleryEntry) => !q || matchesCardQuery(card, q, getCardDisplayName(card)) || base.id.toLowerCase().includes(q) || art.toLowerCase().includes(q);
   // Registered Alt Arts are listed right after their one base card (and its official variants).
   const alts = getAltArts();
   const placed = new Set<string>();
@@ -1509,10 +1519,10 @@ export function InspectorInfo({ card: rawCard, onClose, onEdit, showStats, child
           {card.rarity && <span><b>{card.rarity}</b></span>}
         </div>
       )}
-      {card.traits.length > 0 && <div className="traits">{card.traits.join(' · ')}</div>}
+      {card.traits.length > 0 && <div className="traits">{card.traits.map(getCardTrait).join(' · ')}</div>}
       {(card.skills.length > 0 || card.support) && <div className="insp-fx">
-        {card.skills.map((sk, i) => <p key={i}>{sk.labels.map((l) => <span key={l} className="insp-kw">{l}</span>)}{sk.text.en}</p>)}
-        {card.support && <p><span className="insp-kw">{tr('common.support')}</span><span className="insp-kw">{card.support.timing}</span>{card.support.text.en}</p>}
+        {card.skills.map((sk, i) => <p key={i}>{sk.labels.map((l) => <span key={l} className="insp-kw">{getCardSkillLabel(l)}</span>)}{getCardSkillText(card, i)}</p>)}
+        {card.support && <p><span className="insp-kw">{tr('common.support')}</span><span className="insp-kw">{getCardSupportTiming(card.support.timing)}</span>{getCardSupportText(card)}</p>}
       </div>}
       {children}
     </div>

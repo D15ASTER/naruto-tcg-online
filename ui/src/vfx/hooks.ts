@@ -2,6 +2,7 @@
 // Pure UI/event logic — reads engine state & events only, never mutates game state.
 import { characterHealth, characterPower, type GameEvent, type GameEventType, type GameState, type PlayerId } from '../../../engine';
 import { getCardForRuleset } from '../../../data/cards';
+import { getCardName, getCardSkillLabel, getCardSkillText, getCardSupportName, getCardSupportText } from '../i18n/cards';
 
 export type VfxKind = 'summon' | 'ex_summon' | 'attack' | 'damage' | 'support' | 'ko' | 'win';
 export type CharacterVfx = (kind: VfxKind, event: GameEvent) => void;
@@ -64,30 +65,31 @@ export interface ExtractDuelVfxResult {
 
 function effectCopyForEvent(e: GameEvent, ruleset: GameState['ruleset']): { tag: string; title: string; text: string } {
   const card = e.cardId ? getCardForRuleset(e.cardId, ruleset) : undefined;
-  const fallbackName = card?.name.en || e.cardId || 'Effect';
+  const fallbackName = (card ? getCardName(card) : undefined) || e.cardId || 'Effect';
 
   if (e.type === 'support_activated') {
     return {
       tag: 'JUTSU / SUPPORT',
-      title: card?.support?.name.en || e.detail || fallbackName,
-      text: card?.support?.text.en || e.detail || 'Support effect activated.',
+      title: (card ? getCardSupportName(card) : '') || e.detail || fallbackName,
+      text: (card ? getCardSupportText(card) : '') || e.detail || 'Support effect activated.',
     };
   }
 
   if (e.type === 'leader_effect') {
-    const skill = card?.skills.find((sk) => sk.text.en);
+    const idx = card ? card.skills.findIndex((sk) => sk.text.en) : -1;
     return {
       tag: 'LEADER EFFECT',
       title: fallbackName,
-      text: skill?.text.en || 'Leader effect activated.',
+      text: (card && idx >= 0 ? getCardSkillText(card, idx) : '') || 'Leader effect activated.',
     };
   }
 
-  const skill = card?.skills.find((sk) => sk.text.en);
+  const idx = card ? card.skills.findIndex((sk) => sk.text.en) : -1;
+  const skill = card && idx >= 0 ? card.skills[idx] : undefined;
   return {
-    tag: skill?.labels[0]?.toUpperCase() || 'ABILITY',
+    tag: (skill?.labels[0] ? getCardSkillLabel(skill.labels[0]).toUpperCase() : '') || 'ABILITY',
     title: fallbackName,
-    text: skill?.text.en || 'Character ability activated.',
+    text: (card && idx >= 0 ? getCardSkillText(card, idx) : '') || 'Character ability activated.',
   };
 }
 
