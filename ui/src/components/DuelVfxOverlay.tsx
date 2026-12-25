@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArtImg } from './ProtectedArtCanvas';
 import { characterDamage, type GameState, type PlayerId } from '../../../engine';
 import { getCard } from '../../../data/cards';
-import { getCutInCrop, cutInCropStyle } from '../lib/art';
+import { getCutInCrop, cutInCropStyle, CUTIN_DEFAULT } from '../lib/art';
 import '../duel-vfx.css';
 
 export type CutIn = { key: number; word: string; art: string; artId: string; color: string; mine: boolean };
@@ -222,7 +222,7 @@ export function DuelVfxOverlay({ s, you, reduced, artFor }:
     <canvas ref={canvas} className="smoke-canvas" aria-hidden="true" />
     {cut && !reduced && (
       <div key={cut.key} className={'cutin cutin-' + cut.color + (cut.mine ? '' : ' theirs')} aria-hidden="true">
-        <ArtImg src={getCutInCrop(cut.artId)?.imageUrl ?? cut.art} alt="" draggable={false} style={cutInCropStyle(getCutInCrop(cut.artId))} />
+        {(() => { const crop = getCutInCrop(cut.artId); return <ArtImg artId={crop?.imageUrl ? undefined : cut.artId} src={crop?.imageUrl ?? cut.art} alt="" draggable={false} style={cutInCropStyle(crop ?? CUTIN_DEFAULT)} />; })()}
         <b>{cut.word}</b>
       </div>
     )}

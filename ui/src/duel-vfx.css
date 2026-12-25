@@ -12,7 +12,7 @@
 .cutin::after { content: ''; position: absolute; inset: -20% 0; pointer-events: none; opacity: .22;
   background: repeating-linear-gradient(-12deg, rgba(255,255,255,.55) 0 2px, transparent 2px 14px, rgba(255,255,255,.25) 14px 15px, transparent 15px 30px);
   animation: cutin-lines .72s linear both; }
-.cutin img { position: absolute; left: 0; top: 0; width: 72%; height: 100%; object-fit: cover; object-position: var(--ci-x, 50%) var(--ci-y, 22%); transform-origin: var(--ci-x, 50%) var(--ci-y, 22%);
+.cutin img, .cutin canvas { position: absolute; left: 0; top: 0; width: 72%; height: 100%; object-fit: cover; object-position: var(--ci-x, 50%) var(--ci-y, 22%); transform-origin: var(--ci-x, 50%) var(--ci-y, 22%);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 70%, transparent);
   animation: cutin-art .72s ease-out both; }
 .cutin b { position: relative; z-index: 1; margin-right: 11vw; font: italic 800 clamp(30px, 11vw, 52px)/1 'Poppins', sans-serif; letter-spacing: .02em;
@@ -24,8 +24,8 @@
 /* Admin Cut-In preview: same banner at real in-game size, centered; .still holds the mid-animation frame. */
 .ci-stage { position: relative; height: calc(24dvh + 13vw); margin: 0 -12px; overflow: hidden; background: #07070a; touch-action: none; cursor: grab; }
 .ci-stage .cutin { position: absolute; }
-.ci-stage .cutin.still, .ci-stage .cutin.still img, .ci-stage .cutin.still b, .ci-stage .cutin.still::after { animation: none; }
-.ci-stage .cutin.still img { transform: scale(calc(1.28 * var(--ci-z, 1))); }
+.ci-stage .cutin.still, .ci-stage .cutin.still img, .ci-stage .cutin.still canvas, .ci-stage .cutin.still b, .ci-stage .cutin.still::after { animation: none; }
+.ci-stage .cutin.still img, .ci-stage .cutin.still canvas { transform: scale(calc(1.28 * var(--ci-z, 1))); }
 .ci-ctl { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .ci-btns { display: flex; gap: 8px; } .ci-btns > * { flex: 1; }
 .ci-saved { position: absolute; top: 4px; right: 4px; padding: 1px 5px; border-radius: 6px; background: #e86a0c; color: #fff; font-size: 9px; font-weight: 700; letter-spacing: .06em; }

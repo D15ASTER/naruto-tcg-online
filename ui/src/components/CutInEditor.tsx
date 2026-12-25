@@ -65,7 +65,7 @@ export function CutInEditor() {
   const [play, setPlay] = useState(0); // >0 replays the in-game entrance animation
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
+  const bannerRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; crop: CutInCrop } | null>(null);
   const [customImg, setCustomImg] = useState<string | null>(null); // data URL (new upload) or saved asset URL
   const fileRef = useRef<HTMLInputElement>(null);
@@ -83,13 +83,16 @@ export function CutInEditor() {
   // Drag-to-pan: convert screen delta into the rotated banner's local axes, then into object-position %.
   const onDown = (e: RPointerEvent<HTMLDivElement>) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, crop }; };
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
-    const d = drag.current, img = imgRef.current;
-    if (!d || !img || !img.naturalWidth) return;
+    const d = drag.current, el = bannerRef.current?.querySelector<HTMLImageElement | HTMLCanvasElement>('img, canvas');
+    if (!d || !el) return;
+    const nw = el instanceof HTMLImageElement ? el.naturalWidth : 744;
+    const nh = el instanceof HTMLImageElement ? el.naturalHeight : 1040;
+    if (!nw || !nh) return;
     const a = (-6 * Math.PI) / 180, dx = e.clientX - d.x, dy = e.clientY - d.y;
     const lx = dx * Math.cos(a) + dy * Math.sin(a), ly = -dx * Math.sin(a) + dy * Math.cos(a);
-    const W = img.offsetWidth, H = img.offsetHeight;
-    const s = Math.max(W / img.naturalWidth, H / img.naturalHeight) * 1.28 * (d.crop.zoom / 100);
-    const ox = W - img.naturalWidth * s, oy = H - img.naturalHeight * s; // <= 0: pannable overflow
+    const W = el.offsetWidth, H = el.offsetHeight;
+    const s = Math.max(W / nw, H / nh) * 1.28 * (d.crop.zoom / 100);
+    const ox = W - nw * s, oy = H - nh * s; // <= 0: pannable overflow
     setCrop({ ...d.crop, x: ox < -0.5 ? Math.round(clamp(d.crop.x + (lx / ox) * 100, 0, 100)) : d.crop.x, y: oy < -0.5 ? Math.round(clamp(d.crop.y + (ly / oy) * 100, 0, 100)) : d.crop.y });
   };
   const onUp = () => { drag.current = null; };
@@ -162,8 +165,8 @@ export function CutInEditor() {
       </header>
       {msg && <button type="button" className={'hme-toast ' + (msg.ok ? 'ok' : 'err')} onClick={() => setMsg(null)} role="status">{msg.text}</button>}
       <div className="ci-stage" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-        <div key={play} className={'cutin cutin-' + sel.color + (play ? '' : ' still')} style={cutInCropStyle(crop) as CSSProperties} aria-hidden="true">
-          <img ref={imgRef} src={customImg ?? artOf(sel.artId) ?? summonArt(sel.artId)} alt="" draggable={false} />
+        <div ref={bannerRef} key={play} className={'cutin cutin-' + sel.color + (play ? '' : ' still')} style={cutInCropStyle(crop) as CSSProperties} aria-hidden="true">
+          <ArtImg artId={customImg ? undefined : sel.artId} src={customImg ?? artOf(sel.artId) ?? summonArt(sel.artId)} alt="" draggable={false} style={{ objectPosition: crop.x + '% ' + crop.y + '%' }} />
           <b>ATTACK</b>
         </div>
       </div>

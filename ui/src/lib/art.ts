@@ -566,7 +566,7 @@ export function getCutInCrop(artId: string): (CutInCrop & { imageUrl?: string })
 }
 /** Framing shared by the in-game cut-in and the Admin preview (CSS vars read by .cutin img). */
 export const cutInCropStyle = (c: CutInCrop | null): React.CSSProperties | undefined =>
-  c ? ({ '--ci-x': c.x + '%', '--ci-y': c.y + '%', '--ci-z': c.zoom / 100 } as React.CSSProperties) : undefined;
+  c ? ({ '--ci-x': c.x + '%', '--ci-y': c.y + '%', '--ci-z': c.zoom / 100, objectPosition: c.x + '% ' + c.y + '%' } as React.CSSProperties) : undefined;
 
 /** Registered Alt Arts: admin-uploaded card images stored as holo_mask assets named `alt__<baseCardId>__<label>~<rand>` (no Worker change).
  *  The asset id (asset_<12-hex>) is the skin/art id; it maps only to the one base card encoded in its name. */
