@@ -2264,3 +2264,14 @@ canvas.protected-art { display: block; width: 100%; height: 100%; object-fit: co
   font-size: 12.5px;
   line-height: 1.35;
 }
+
+/* Victory tinted to the player's Leader color (--rs set inline; falls back to brand orange). */
+.sheet.result.win { --rs: #e86a0c; background: radial-gradient(120% 60% at 50% 18%, color-mix(in srgb, var(--rs) 22%, #0a0706) 0%, color-mix(in srgb, var(--rs) 8%, #0a0706) 55%, #0a0706 100%); }
+.result.win .rs-aura { background: radial-gradient(circle, color-mix(in srgb, var(--rs) 45%, #fff) 0%, color-mix(in srgb, var(--rs) 70%, transparent) 28%, color-mix(in srgb, var(--rs) 14%, transparent) 52%, transparent 68%); }
+.sheet.result.win .rs-leader { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rs) 45%, #fff), 0 10px 30px rgba(0,0,0,.7), 0 0 34px color-mix(in srgb, var(--rs) 55%, transparent); }
+.result.win .rs-embers i { background: color-mix(in srgb, var(--rs) 45%, #fff); box-shadow: 0 0 8px 2px color-mix(in srgb, var(--rs) 70%, transparent); }
+.result.win .rs-banner { background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--rs) 55%, #000) 18%, color-mix(in srgb, var(--rs) 92%, #000) 50%, color-mix(in srgb, var(--rs) 55%, #000) 82%, transparent 100%); border-top-color: color-mix(in srgb, var(--rs) 40%, #fff); border-bottom-color: color-mix(in srgb, var(--rs) 55%, #fff); }
+.result.win .rs-banner h2 { background: linear-gradient(180deg, #fff 0%, color-mix(in srgb, var(--rs) 22%, #fff) 45%, color-mix(in srgb, var(--rs) 55%, #fff) 60%, #fff 100%); -webkit-background-clip: text; background-clip: text; }
+.result.win .rs-reason { border-color: color-mix(in srgb, var(--rs) 55%, transparent); background: color-mix(in srgb, var(--rs) 14%, transparent); color: color-mix(in srgb, var(--rs) 40%, #fff); }
+.result.win .rs-actions .btn:not(.ghost) { background: color-mix(in srgb, var(--rs) 88%, #000); border-color: color-mix(in srgb, var(--rs) 88%, #000); color: #fff; }
+.result.win .btn.rm-accept { box-shadow: 0 0 0 2px color-mix(in srgb, var(--rs) 60%, transparent), 0 0 18px color-mix(in srgb, var(--rs) 50%, transparent); }

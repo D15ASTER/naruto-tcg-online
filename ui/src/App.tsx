@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { ArtImg } from './components/ProtectedArtCanvas';
 import { handSupportBlock } from '../../engine/engine';
 import {
@@ -24,6 +24,7 @@ import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, EMOTE_IDS, seatToPlay
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
+import { BOARD_VFX_BY_ID } from './vfx/boardVfx';
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 import { getSiteData, refreshSiteData, subscribeSiteData, setSiteDevViewer, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
@@ -290,6 +291,10 @@ export function App() {
   const [fxSel, setFxSel] = useState<{ acts: FxAction[]; picked: string[] } | null>(null); // effect-targeting mode: candidate actions + picked target uids
   const [exSel, setExSel] = useState<{ acts: ExAction[]; cardId: string; picked: string[] } | null>(null); // EX Summon: tap the sacrifice(s) on your board
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Hold the result sheet until the end-of-match Defeat Burn has played out.
+  const [resultHeld, setResultHeld] = useState(false);
+  const prevWinnerRef = useRef<string | null | undefined>(undefined);
+  const prevScreenRef = useRef<string | undefined>(undefined);
   const [fx, setFx] = useState<{ kind: VfxKind; key: number } | null>(null);
   const [ticker, setTicker] = useState('');
   const [pop, setPop] = useState<{ sel: Sel; x: number; y: number; below: boolean } | null>(null); // compact inline menu anchored to a field card
@@ -358,6 +363,21 @@ export function App() {
     return chrome ? { chromeOverride: chrome } : {};
   };
   const setCosmetics = (c: Cosmetics) => { setCosmeticsState(c); saveCosmetics(c); };
+  useLayoutEffect(() => {
+    const prev = prevWinnerRef.current;
+    const prevScreen = prevScreenRef.current;
+    prevWinnerRef.current = s.winner ?? null;
+    prevScreenRef.current = screen;
+    // Hold only for a live finish inside an already-open duel (the Defeat Burn plays then); a hydrated/rejoined finished match shows the result at once.
+    if (screen !== 'duel' || !s.winner) { setResultHeld(false); return; }
+    if (prev !== null || prevScreen !== 'duel') return;
+    const spec = BOARD_VFX_BY_ID.defeat_burn;
+    setResultHeld(true);
+    const id = window.setTimeout(() => setResultHeld(false), (reduced || matchMedia('(prefers-reduced-motion: reduce)').matches ? spec.reducedMs : spec.durationMs) + 150);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.winner, screen]);
+
   // Flag a finished duel so the Home Invite Rewards reminder can use its "after a duel" cadence.
   useEffect(() => {
     if (screen === 'duel' && s.winner) { try { sessionStorage.setItem('ntcgo_invite_after_duel', '1'); } catch { /* ignore */ } }
@@ -1047,7 +1067,7 @@ export function App() {
         {isPvp && pvp.status === 'connecting' && <div className="pvp-pill pvp-conn lost" role="status">Connection lost — reconnecting...</div>}
         {isPvp && pvp.status !== 'connecting' && !pvp.stateMsg!.opponentConnected && !s.winner && <OppDropCountdown key={pvp.stateMsg!.opponentDisconnectedAtMs ?? 0} msg={pvp.stateMsg!} name={oppName} />}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
-        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
+        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} leaderColors={{ p1: getCard(s.players.p1.leaderId)?.color ?? null, p2: getCard(s.players.p2.leaderId)?.color ?? null }} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
 
@@ -1183,7 +1203,7 @@ export function App() {
           </div>
         )}
 
-        {s.winner && (() => {
+        {s.winner && !resultHeld && (() => {
           const winEv = s.events.find((e) => e.type === 'win');
           const reason = winEv?.detail === 'resign' ? (s.winner === YOU ? oppName + ' resigned' : 'You resigned')
             : winEv?.detail === 'disconnect' ? oppName + ' disconnected'
@@ -1191,7 +1211,7 @@ export function App() {
             : s.winReason === 'deck_out' ? 'Deck out' : s.winReason === 'self_damage' ? 'Self damage' : 'Leader Life reached 0';
           return (
             <div className="scrim">
-              <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')} role="dialog" aria-label={s.winner === YOU ? 'Victory' : 'Defeat'}>
+              <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')} role="dialog" data-leader-color={s.winner === YOU ? (getCard(s.players[YOU].leaderId)?.color ?? undefined) : undefined} style={s.winner === YOU && getCard(s.players[YOU].leaderId)?.color ? ({ '--rs': 'var(--' + getCard(s.players[YOU].leaderId)!.color + ', #e86a0c)' } as CSSProperties) : undefined} aria-label={s.winner === YOU ? 'Victory' : 'Defeat'}>
                 <div className="rs-hero">
                   <span className="rs-aura" aria-hidden="true" />
                   {s.winner === YOU && <span className="rs-embers" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>}

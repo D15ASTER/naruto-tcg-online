@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArtImg } from './ProtectedArtCanvas';
 import type { GameState, PlayerId } from '../../../engine';
+import type { CardColor } from '../../../data/cards';
 import { CARD_BACKS } from '../lib/art';
 import {
   BOARD_VFX_BY_ID,
@@ -99,11 +100,13 @@ export function DuelVfxOverlay({
   you,
   reduced: reducedProp,
   artFor,
+  leaderColors,
 }: {
   s: GameState;
   you: PlayerId;
   reduced: boolean;
   artFor: (cardId: string, owner: PlayerId) => { src: string; artId: string };
+  leaderColors?: Record<PlayerId, CardColor>;
 }) {
   const [sysReduced, setSysReduced] = useState(
     () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -692,8 +695,12 @@ export function DuelVfxOverlay({
         <div key={'tb-' + activeOverlay.key} className="dvfx-overlay-center">
           <div
             className={'dvfx-turn-banner' + (!activeOverlay.mine ? ' dvfx-turn-banner--opp' : '')}
+            data-leader-color={leaderColors?.[activeOverlay.mine ? you : you === 'p1' ? 'p2' : 'p1'] ?? undefined}
             style={
               {
+                ...(leaderColors?.[activeOverlay.mine ? you : you === 'p1' ? 'p2' : 'p1']
+                  ? { '--tb': 'var(--' + leaderColors[activeOverlay.mine ? you : you === 'p1' ? 'p2' : 'p1'] + ', #e86a0c)' }
+                  : null),
                 '--tb-ms': (reduced ? BOARD_VFX_BY_ID.turn_banner.reducedMs : BOARD_VFX_BY_ID.turn_banner.durationMs) + 'ms',
               } as CSSProperties
             }

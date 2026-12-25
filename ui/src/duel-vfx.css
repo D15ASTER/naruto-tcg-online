@@ -509,3 +509,9 @@
 .app.duel .center-leader.opp .leader.lunging {
   translate: none;
 }
+
+/* Turn Banner tinted to the active player's Leader color (--tb set inline). */
+.dvfx-turn-banner[data-leader-color] {
+  background: linear-gradient(90deg, rgba(10, 11, 15, 0.25) 0%, color-mix(in srgb, var(--tb) 92%, transparent) 22%, color-mix(in srgb, var(--tb) 70%, #fff) 50%, color-mix(in srgb, var(--tb) 92%, transparent) 78%, rgba(10, 11, 15, 0.25) 100%);
+  border-color: color-mix(in srgb, var(--tb) 35%, #fff);
+}
