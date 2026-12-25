@@ -1,3 +1,4 @@
+import { t as tr, useI18n } from '../i18n';
 import { useRef, useState, type PointerEvent } from 'react';
 import { ArtImg } from './ProtectedArtCanvas';
 import { requireCard } from '../../../data/cards';
@@ -28,10 +29,10 @@ export function EventRewardModal({ event, authUser, preview, reward, onClose }: 
   const card = base ? requireCard(LEADER_ALT_BASE[event.rewardId] ?? base) : null;
   const pct = Math.max(0, Math.min(100, (p.current / Math.max(1, p.target)) * 100));
   const windowNote = event.startsAt || event.endsAt
-    ? (p.upcoming && event.startsAt ? 'Starts ' + formatEventDate(event.startsAt) : event.startsAt ? 'Started ' + formatEventDate(event.startsAt) : '') +
-      (event.endsAt ? (event.startsAt || p.upcoming ? ' · ' : '') + (p.expired ? 'Ended ' : 'Ends ') + formatEventDate(event.endsAt) : ' · No end date')
+    ? (p.upcoming && event.startsAt ? tr('reward.starts', { date: formatEventDate(event.startsAt) }) : event.startsAt ? tr('reward.started', { date: formatEventDate(event.startsAt) }) : '') +
+      (event.endsAt ? (event.startsAt || p.upcoming ? ' · ' : '') + (p.expired ? tr('reward.ended', { date: formatEventDate(event.endsAt) }) : tr('reward.ends', { date: formatEventDate(event.endsAt) })) : tr('reward.noEnd'))
     : '';
-  const where = leader ? 'Deck Cosmetics → Skins' : event.rewardType === 'sleeve' ? 'Deck Cosmetics → Sleeves' : 'Deck Cosmetics → Cover';
+  const where = leader ? tr('reward.pathSkins') : event.rewardType === 'sleeve' ? tr('reward.pathSleeves') : tr('reward.pathCover');
   return (
     <div className={'scrim ref-prev-scrim' + (preview ? ' win-reward-preview' : ' event-reward-scrim')} onClick={onClose}>
       <div className="inspector ref-prev" role="dialog" aria-modal="true" aria-label={event.title} onClick={(e) => e.stopPropagation()}>
@@ -49,14 +50,14 @@ export function EventRewardModal({ event, authUser, preview, reward, onClose }: 
         <div className="ref-prev-info">
           <b>{event.rewardLabel}</b>
           {event.description && <small className="event-reward-desc">{event.description}</small>}
-          <span className={'ref-prev-status' + (unlocked ? ' ok' : '')}>{(unlocked ? 'Unlocked · ' : 'Locked · ') + p.label}</span>
+          <span className={'ref-prev-status' + (unlocked ? ' ok' : '')}>{(unlocked ? tr('reward.unlockedDot') : tr('reward.lockedDot')) + p.label}</span>
           {isNumericCondition(event.conditionType) && <div className="win-reward-bar" aria-hidden="true"><i style={{ width: pct + '%' }} /></div>}
-          <small>{unlocked ? 'Equip it from ' + where + '. Drag to tilt and see it shine.' : conditionSummary(event) + ' to unlock ' + event.rewardLabel + '.'}</small>
+          <small>{unlocked ? tr('reward.equipFrom', { path: where }) : tr('reward.toUnlock', { cond: conditionSummary(event), reward: event.rewardLabel }) + '.'}</small>
           {windowNote && <small className="event-reward-window">{windowNote}</small>}
-          {!authUser && <small>Sign in to track your progress</small>}
-          {preview && !event.showPopup && <small>Pop-up is Off for this event — players won’t see this automatically.</small>}
+          {!authUser && <small>{tr('reward.signInProgress')}</small>}
+          {preview && !event.showPopup && <small>{tr('reward.popupOff')}</small>}
         </div>
-        <button type="button" className="btn primary" onClick={onClose}>{reward ? 'Awesome!' : preview ? 'Close Preview' : 'Close'}</button>
+        <button type="button" className="btn primary" onClick={onClose}>{reward ? tr('reward.awesome') : preview ? tr('reward.closePreview') : tr('common.close')}</button>
       </div>
     </div>
   );

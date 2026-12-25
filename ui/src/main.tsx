@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import tokens from '../../data/design-tokens.json';
 import { App } from './App';
+import { I18nProvider, initI18n } from './i18n';
 import './styles.css';
 import './styles/holo-card.css';
 import './playmats.css';
@@ -23,7 +24,9 @@ for (const [group, values] of Object.entries({ brand: tokens.brand, surface: tok
   for (const [k, v] of Object.entries(values)) if (k !== 'note') root.setProperty(`--${group}-${k}`, v as string);
 for (const color of ['red', 'blue', 'green'] as const) root.setProperty('--' + color, tokens.cardColors[color].frame);
 
-createRoot(document.getElementById('root')!).render(<App />);
+void initI18n().finally(() => {
+  createRoot(document.getElementById('root')!).render(<I18nProvider><App /></I18nProvider>);
+});
 
 // iPhone landscape letterboxes the page (no viewport-fit=cover), which offsets touch hit-testing.
 // Enable cover only for short phone landscape so portrait stays unchanged.

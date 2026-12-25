@@ -1,3 +1,4 @@
+import { t as tr, useI18n, type MessageKey } from './i18n';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { ArtImg } from './components/ProtectedArtCanvas';
 import { handSupportBlock } from '../../engine/engine';
@@ -59,12 +60,23 @@ function clearSoloResume() {
 
 const EMOTE_LABELS: Record<EmoteId, string> = {
   gg: 'GG!',
-  nice: 'Nice play!',
-  thinking: 'Thinking…',
+  nice: 'emote.nice',
+  thinking: 'emote.thinking',
   rasengan: 'Rasengan!',
-  ouch: 'Ouch!',
-  gl: 'Good luck!',
+  ouch: 'emote.ouch',
+  gl: 'emote.gl',
 };
+
+
+const emoteLabel = (id: string) => {
+  const v = EMOTE_LABELS[id as EmoteId];
+  if (!v) return id;
+  return v.startsWith('emote.') ? tr(v as MessageKey) : v;
+};
+const rpsHand = (c?: string) => c === 'rock' ? tr('rps.rock') : c === 'paper' ? tr('rps.paper') : c === 'scissors' ? tr('rps.scissors') : '';
+const phaseName = (phase: string) => phase === 'refresh' ? tr('duel.phaseRefresh') : phase === 'draw' ? tr('duel.phaseDraw') : phase === 'main' ? tr('duel.phaseMain') : phase === 'end' ? tr('duel.phaseEnd') : phase;
+const zoneName = (zone: string) => zone === 'leader' ? tr('common.leader') : zone === 'character' ? tr('common.character') : zone === 'hand' ? tr('duel.hand') : zone === 'deck' ? tr('duel.deck') : zone === 'trash' ? tr('duel.trash') : zone;
+const typeName = (type: string) => type === 'leader' ? tr('common.leader') : type === 'character' ? tr('common.character') : type === 'ex_character' ? tr('common.ex') : type === 'chakra' ? tr('common.chakra') : type === 'summon' ? tr('cosm.tabSummon') : type.replace('_', ' ');
 
 const params = new URLSearchParams(location.search);
 const randomSeed = () => Math.floor(Math.random() * 0x7fffffff);
@@ -79,11 +91,11 @@ function newGame(o: Setup): GameState {
   const order = o.turnOrder ?? 'rps';
   return createGame({ seed: o.seed, format: (findDeck(o.you) ?? DECKS[0]).format, ruleset: o.ruleset ?? 'gencon26',
     ...(order === 'rps' ? { rps: true } : { first: order === 'second' ? 'p2' : 'p1' }),
-    decks: { p1: deckList(o.you), p2: deckList(o.ai) }, names: { p1: 'You', p2: 'AI' } });
+    decks: { p1: deckList(o.you), p2: deckList(o.ai) }, names: { p1: tr('duel.you'), p2: 'AI' } });
 }
 
 function nameOfUid(s: GameState, uid: string): string {
-  if (uid.startsWith('leader:')) return (getCard(s.players[uid.slice(7) as PlayerId].leaderId)?.name.en ?? 'Leader') + ' (Leader)';
+  if (uid.startsWith('leader:')) return (getCard(s.players[uid.slice(7) as PlayerId].leaderId)?.name.en ?? tr('common.leader')) + tr('duel.leaderSuffix');
   for (const p of [s.players.p1, s.players.p2])
     for (const c of [...p.characters, ...p.hand, ...p.trash]) if (c?.uid === uid) return getCard(c.cardId)?.name.en ?? uid;
   return uid;
@@ -109,42 +121,43 @@ function actionsFor(s: GameState, legal: Action[], sel: Sel, you: PlayerId): Act
   });
 }
 
+const tutTag = (a: Action) => a.type === 'SUMMON' ? 'summon' : a.type === 'SET_SUPPORT' ? 'set-support' : (a.type === 'ACTIVATE_SUPPORT' || a.type === 'ACTIVATE_SUPPORT_FROM_HAND') ? 'play-support' : undefined;
 function label(s: GameState, a: Action, you: PlayerId): string {
   const targets = 'targets' in a && a.targets?.length ? ' → ' + a.targets.map((t) => nameOfUid(s, t)).join(', ') : '';
   switch (a.type) {
-    case 'SUMMON': return 'Summon';
-    case 'SUMMON_EX': return 'EX Summon · trash ' + a.payment.map((u) => nameOfUid(s, u)).join(' + ');
-    case 'SET_SUPPORT': return 'Set Support';
+    case 'SUMMON': return tr('duel.summon');
+    case 'SUMMON_EX': return tr('duel.exSummonTrash', { names: a.payment.map((u) => nameOfUid(s, u)).join(' + ') });
+    case 'SET_SUPPORT': return tr('duel.setSupport');
     case 'ACTIVATE_SUPPORT_FROM_HAND': case 'ACTIVATE_SUPPORT': {
       const id = a.type === 'ACTIVATE_SUPPORT' ? s.players[you].supports[a.slot]!.cardId : handCardId(s, a.handUid, you)!;
-      return 'Play Support (' + (requireCard(id).support?.cost ?? 0) + ' Chakra)' + targets;
+      return tr('duel.playSupport', { n: requireCard(id).support?.cost ?? 0 }) + targets;
     }
-    case 'ACTIVATE_CHARACTER': return 'Activate Skill';
-    case 'DECLARE_ATTACK': return 'Attack → ' + (a.targetKind === 'leader' ? 'Leader' : nameOfUid(s, a.targetUid!));
-    case 'LEADER_EFFECT': return 'Leader Effect';
-    case 'RECOVERY': return 'Recovery · refresh Chakra';
+    case 'ACTIVATE_CHARACTER': return tr('duel.activateSkill');
+    case 'DECLARE_ATTACK': return tr('duel.attackTo', { target: a.targetKind === 'leader' ? tr('common.leader') : nameOfUid(s, a.targetUid!) });
+    case 'LEADER_EFFECT': return tr('duel.leaderEffect');
+    case 'RECOVERY': return tr('duel.recoveryRefresh');
     default: return a.type;
   }
 }
 
 const VERB: Partial<Record<GameEventType, string>> = {
-  summon: 'summoned', ex_summon: 'EX summoned', set_support: 'set a Support', support_activated: 'activated', negate: 'negated with',
-  attack_declared: 'attacked with', ko: 'lost', leader_effect: 'used', character_ability: 'activated', recovery: 'used Recovery',
-  mulligan: 'redrew the hand', keep_hand: 'kept the hand', rps_tie: 'tied Rock-Paper-Scissors', rps_win: 'won Rock-Paper-Scissors', turn_order_chosen: 'chose turn order', scry: 'checked top of deck', exclude: 'excluded', win: 'won the match',
+  summon: 'log.summoned', ex_summon: 'log.exSummoned', set_support: 'log.setSupport', support_activated: 'log.activated', negate: 'log.negated',
+  attack_declared: 'log.attackedWith', ko: 'log.lost', leader_effect: 'log.used', character_ability: 'log.activated', recovery: 'log.recovery',
+  mulligan: 'log.mulligan', keep_hand: 'log.keep', rps_tie: 'log.rpsTie', rps_win: 'log.rpsWin', turn_order_chosen: 'log.turnOrder', scry: 'log.scry', exclude: 'log.exclude', win: 'log.win',
 };
 function aiCallout(e: GameEvent, s: GameState, you: PlayerId, oppName: string): string | null {
   const name = e.characterName ?? (e.cardId ? getCard(e.cardId)?.name.en : undefined) ?? '';
   switch (e.type) {
-    case 'summon': return oppName + ' summoned ' + name;
-    case 'ex_summon': return oppName + ' EX summoned ' + name;
-    case 'set_support': return oppName + ' set a Support';
-    case 'support_activated': return oppName + ' activated Support' + (name ? ': ' + name : '');
-    case 'leader_effect': return oppName + ' used Leader effect';
-    case 'character_ability': return oppName + ' activated ' + (name || 'a Character');
-    case 'recovery': return oppName + ' recovered Chakra';
+    case 'summon': return tr('call.summoned', { name: oppName, card: name });
+    case 'ex_summon': return tr('call.exSummoned', { name: oppName, card: name });
+    case 'set_support': return tr('call.setSupport', { name: oppName });
+    case 'support_activated': return tr('call.activatedSupport', { name: oppName, card: name ? ': ' + name : '' });
+    case 'leader_effect': return tr('call.leaderEffect', { name: oppName });
+    case 'character_ability': return tr('call.activated', { name: oppName, card: name || tr('call.aCharacter') });
+    case 'recovery': return tr('call.recovered', { name: oppName });
     case 'attack_declared': {
       const tgt = e.targetCardId ? getCard(e.targetCardId)?.name.en : undefined;
-      return oppName + ' attacked ' + (tgt ?? (e.detail === 'leader' ? (getCard(s.players[you].leaderId)?.name.en ?? 'Leader') : 'your Character'));
+      return tr('call.attacked', { name: oppName, target: tgt ?? (e.detail === 'leader' ? (getCard(s.players[you].leaderId)?.name.en ?? tr('common.leader')) : tr('call.yourCharacter')) });
     }
     default: return null;
   }
@@ -158,9 +171,10 @@ function devName(text: string, name: string, gold: boolean): ReactNode {
 }
 
 function eventText(e: GameEvent | undefined, you: PlayerId, oppName: string, turn?: number): string {
-  const verb = e && VERB[e.type];
+  const verbKey = e && VERB[e.type];
+  const verb = verbKey ? tr(verbKey as MessageKey) : '';
   if (!e || !verb) return '';
-  const who = e.player === you ? 'You' : e.player !== 'system' ? oppName : '';
+  const who = e.player === you ? tr('duel.you') : e.player !== 'system' ? oppName : '';
   const name = e.type === 'set_support' ? '' : e.characterName ?? ''; // set Supports stay hidden
   const amt = e.amount ? ' (' + e.amount + ')' : '';
   const prefix = turn ? 'T' + turn + ' · ' : '';
@@ -185,7 +199,7 @@ function OppDropCountdown({ msg, name }: { msg: PvpStateMsg; name: string }) {
     left = localEnd.current - Date.now();
   }
   const sec = Math.max(0, Math.min(60, Math.ceil(left / 1000)));
-  return <div className="pvp-pill pvp-conn opp" role="status">{name} disconnected — auto-win in {sec}s</div>;
+  return <div className="pvp-pill pvp-conn opp" role="status">{name}  {tr('duel.disconnected')} {sec}s</div>;
 }
 
 function TurnClock({ msg, windowKey, mine, children }: { msg: PvpStateMsg; windowKey: string; mine: boolean; children: ReactNode }) {
@@ -204,7 +218,7 @@ function TurnClock({ msg, windowKey, mine, children }: { msg: PvpStateMsg; windo
   const sec = Math.max(0, Math.min(240, Math.ceil(left / 1000)));
   const text = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   return (
-    <div className={'turn-clock' + (sec <= 30 ? ' urgent' : sec <= 60 ? ' warn' : '') + (mine ? ' mine' : '')} role="timer" aria-label={'Time left ' + text}>
+    <div className={'turn-clock' + (sec <= 30 ? ' urgent' : sec <= 60 ? ' warn' : '') + (mine ? ' mine' : '')} role="timer" aria-label={tr('duel.timeLeft', { time: text })}>
       {children}
       <b>{text}</b>
       {msg.timerNotice && <small className="turn-notice">{msg.timerNotice}</small>}
@@ -218,7 +232,7 @@ function Card({ id, className = '', onClick, style, back, backSrc, src, skin, ch
   const c = isHidden ? undefined : getCard(id);
   return (
     <button type="button" data-card-id={isHidden ? undefined : id} data-card-art={isHidden ? undefined : (skin ?? id)} className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') + ' ' : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
-      onClick={onClick} aria-label={isHidden ? 'Face-down card' : c?.name.en ?? id}>
+      onClick={onClick} aria-label={isHidden ? tr('duel.faceDown') : c?.name.en ?? id}>
       {isHidden ? <span className="back" style={{ backgroundImage: 'url(' + (backSrc ?? cardBackArt('character')) + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} /> : <NarutoHoloCard card={c} artId={skin ?? id} chromeOverride={chromeOverride}><img src={src ?? artOf(id)} alt="" draggable={false} /></NarutoHoloCard>}
       {children}
     </button>
@@ -230,6 +244,7 @@ const loadEquippedDeck = (): string | null => { try { return localStorage.getIte
 const saveEquippedDeck = (key: string) => { try { localStorage.setItem(EQUIPPED_DECK_KEY, key); } catch { /* private mode */ } };
 
 export function App() {
+  useI18n();
   const initialSoloResume = useRef<SoloResumePayload | null>(null);
   if (initialSoloResume.current === null && !params.has('deck')) {
     initialSoloResume.current = loadSoloResume();
@@ -419,7 +434,7 @@ export function App() {
   useEffect(() => {
     const ev = pvp.lastEmote;
     if (!ev) return;
-    const labelText = EMOTE_LABELS[ev.emoteId] ?? ev.emoteId;
+    const labelText = emoteLabel(ev.emoteId);
     setEmoteToast({ from: ev.from, text: labelText, key: ev.at });
     const t = setTimeout(() => setEmoteToast((cur) => (cur?.key === ev.at ? null : cur)), 2600);
     return () => clearTimeout(t);
@@ -478,7 +493,7 @@ export function App() {
   const autoFire = autoPass && screen === 'duel' && !!autoOnly && !paused && !journal && !trashView;
   useEffect(() => {
     if (!autoFire || !autoOnly) return;
-    setCallout({ text: 'No moves — Auto-Passing', key: Date.now() });
+    setCallout({ text: tr('duel.autoPassing'), key: Date.now() });
     const t = setTimeout(() => act(autoOnly), 500);
     return () => clearTimeout(t);
   }, [autoFire, s]);
@@ -725,7 +740,7 @@ export function App() {
   const lifeOf = (p: PlayerId) => {
     const pl = s.players[p];
     const maxLife = pl.maxLife ?? (requireCard(pl.leaderId)?.stats.life ?? 20);
-    return <b key={pl.life} className={'life' + (pl.life <= maxLife / 4 ? ' low' : pl.life <= maxLife / 2 ? ' mid' : '')} aria-label={'Life ' + pl.life}>{pl.life}</b>;
+    return <b key={pl.life} className={'life' + (pl.life <= maxLife / 4 ? ' low' : pl.life <= maxLife / 2 ? ' mid' : '')} aria-label={tr('duel.life', { n: pl.life })}>{pl.life}</b>;
   };
   const resbar = (p: PlayerId) => {
     const pl = s.players[p];
@@ -733,18 +748,18 @@ export function App() {
     const pile = (n: number, label: string, inner?: ReactNode) => <span className="pile">{inner}<b>{n}</b><small>{label}</small></span>;
     return (
       <div className={'resbar ' + p + (s.activePlayer === p ? ' active' : '') + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')}>
-        <div className="chakra-strip" aria-label={up + ' of ' + pl.chakra.length + ' Chakra'}>
+        <div className="chakra-strip" aria-label={tr('duel.chakraOf', { n: up, max: pl.chakra.length })}>
           {pl.chakra.map((c) => <Card key={c.uid} id={c.cardId} src={p === YOU ? artOf(cosmetics.chakra) : oppCosmetics?.chakra ? artOf(oppCosmetics.chakra) : undefined} chromeOverride={p === YOU ? activeDevSkin : null} back={!c.faceUp} backSrc={cardBackArt('chakra')} className={'chakra-card ' + (c.faceUp ? '' : 'spent')} />)}
         </div>
         <Card id={pl.summonCardId} src={p === YOU ? summonArt(cosmetics.summon) : oppCosmetics?.summon ? summonArt(oppCosmetics.summon) : undefined} chromeOverride={p === YOU ? activeDevSkin : null} className={'summon-card ' + (pl.summonRested ? 'rested' : '')} onClick={() => fxOn ? setFxSel(null) : exOn ? setExSel(null) : !targeting && setSel({ owner: p, zone: 'summon', cardId: pl.summonCardId })} />
         <div className="piles">
           {(() => {
             const sid = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
-            return pile(pl.deck.length, 'Deck', <i className={'deck-stack' + (hasSleeve(sid) ? ' sleeved' : '')} style={{ backgroundImage: 'url(' + cardBackArt('character', sid) + ')' }} />);
+            return pile(pl.deck.length, tr('duel.deck'), <i className={'deck-stack' + (hasSleeve(sid) ? ' sleeved' : '')} style={{ backgroundImage: 'url(' + cardBackArt('character', sid) + ')' }} />);
           })()}
-          <button type="button" data-vfx-trash={p} className={'pile trash-pile' + (pl.trash.length ? ' has' : '')} aria-label={(p === YOU ? 'Your' : 'Opponent') + ' Trash, ' + pl.trash.length + ' cards'}
-            onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>Trash</small></button>
-          {p === AI && pile(pl.hand.length, 'Hand', <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />)}
+          <button type="button" data-vfx-trash={p} className={'pile trash-pile' + (pl.trash.length ? ' has' : '')} aria-label={tr('duel.trashAria', { who: p === YOU ? tr('duel.your') : tr('duel.opponent'), n: pl.trash.length })}
+            onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>{tr('duel.trash')}</small></button>
+          {p === AI && pile(pl.hand.length, tr('duel.hand'), <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />)}
         </div>
       </div>
     );
@@ -786,30 +801,30 @@ export function App() {
   const step = hand.length > 1 ? Math.max(44, Math.min(76, (374 - 100) / (hand.length - 1))) : 0; // >=44px visible per card; tray scrolls beyond that
   const legalHand = new Set(legal.flatMap((a) => ('handUid' in a ? [handCardId(s, a.handUid, YOU)] : [])));
 
-  let prompt = isPvp ? 'Waiting for ' + oppName + '…' : 'AI is thinking…';
+  let prompt = isPvp ? tr('duel.waitingFor', { name: oppName }) : tr('duel.aiThinking');
   let cta: ReactNode = null;
   if (exOn) {
-    prompt = (exMore && exPicked.length ? 'Tap another Character to sacrifice for ' : 'Tap a Character to sacrifice for ') + exName;
-    cta = <button type="button" className="btn ghost" onClick={() => setExSel(null)}>Cancel</button>;
+    prompt = tr(exMore && exPicked.length ? 'duel.sacrificeMore' : 'duel.sacrifice', { name: exName });
+    cta = <button type="button" className="btn ghost" data-tut="cancel" onClick={() => setExSel(null)}>{tr('common.cancel')}</button>;
   } else if (fxOn) {
-    prompt = fxList ? 'Choose targets for the effect' : fxPicked.length ? 'Tap more targets, or confirm' : 'Tap a target card';
-    cta = <><button type="button" className="btn ghost" onClick={() => setFxSel(null)}>Cancel</button>
-      {!fxList && fxExact && fxMore && <button type="button" className="btn" onClick={() => act(fxExact)}>Confirm ({fxPicked.length})</button>}</>;
+    prompt = fxList ? tr('duel.chooseTargets') : fxPicked.length ? tr('duel.moreTargets') : tr('duel.tapTarget');
+    cta = <><button type="button" className="btn ghost" data-tut="cancel" onClick={() => setFxSel(null)}>{tr('common.cancel')}</button>
+      {!fxList && fxExact && fxMore && <button type="button" className="btn" data-tut="confirm" onClick={() => act(fxExact)}>{tr('duel.confirmN', { n: fxPicked.length })}</button>}</>;
   } else if (targeting) {
-    prompt = (swiping ? 'Release on a target for ' : 'Tap a target for ') + (requireCard(atkSel!.cardId).name.en ?? '');
-    cta = <button type="button" className="btn ghost" onClick={() => setTgt(null)}>Cancel</button>;
+    prompt = tr(swiping ? 'duel.releaseTarget' : 'duel.tapTargetFor', { name: requireCard(atkSel!.cardId).name.en ?? '' });
+    cta = <button type="button" className="btn ghost" data-tut="cancel" onClick={() => setTgt(null)}>{tr('common.cancel')}</button>;
   } else if (s.winner || s.rps) prompt = '';
-  else if (s.pendingChoice?.player === YOU) prompt = 'Choose a card for the effect';
+  else if (s.pendingChoice?.player === YOU) prompt = tr('duel.chooseCard');
   else if (s.awaitingMulligan === YOU) {
-    prompt = 'Keep this opening hand?';
-    cta = <><button type="button" className="btn ghost" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: false })}>Mulligan</button>
-      <button type="button" className="btn" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: true })}>Keep This Hand</button></>;
+    prompt = tr('duel.keepOpening');
+    cta = <><button type="button" className="btn ghost" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: false })}>{tr('duel.mulligan')}</button>
+      <button type="button" className="btn" data-tut="keep" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: true })}>{tr('duel.keepHand')}</button></>;
   } else if (decider === YOU && s.step === 'counter') {
-    prompt = 'Respond with a set Support, or pass';
-    cta = <button type="button" className="btn" onClick={() => act({ type: 'PASS', player: YOU })}>Pass</button>;
+    prompt = tr('duel.respond');
+    cta = <button type="button" className="btn" data-tut="pass" onClick={() => act({ type: 'PASS', player: YOU })}>{tr('duel.pass')}</button>;
   } else if (decider === YOU) {
-    prompt = 'Tap a glowing card to act';
-    cta = <button type="button" className="btn" onClick={() => act({ type: 'END_TURN', player: YOU })}>End Turn</button>;
+    prompt = tr('duel.tapGlowing');
+    cta = <button type="button" className="btn" data-tut="end" onClick={() => act({ type: 'END_TURN', player: YOU })}>{tr('duel.endTurn')}</button>;
   }
 
   const selCard = sel && requireCardForRuleset(sel.cardId, s.ruleset);
@@ -825,20 +840,20 @@ export function App() {
       <div className="app mnt">
         <main className="mnt-card" role="main">
           <img className="mnt-logo" src={import.meta.env.BASE_URL + 'assets/ntcgo-logo.png'} alt="NARUTO CARD GAME" />
-          <h1>Under Maintenance</h1>
-          <p>{siteData.config.announcement_text.trim() || "We're making updates right now and will be back shortly."}</p>
+          <h1>{tr('duel.maintenance')}</h1>
+          <p>{siteData.config.announcement_text.trim() || tr('duel.maintenanceDefault')}</p>
           {authUser ? <>
-            <small className="mnt-user">Signed in as @{authUser.username}</small>
-            <button type="button" className="btn ghost" onClick={() => { void logoutAccount(); setAuthUser(null); }}>Sign Out</button>
-          </> : <button type="button" className="btn" onClick={() => setLockAuth(true)}>Sign In</button>}
+            <small className="mnt-user">{tr('duel.signedInAs')}{authUser.username}</small>
+            <button type="button" className="btn ghost" onClick={() => { void logoutAccount(); setAuthUser(null); }}>{tr('common.signOut')}</button>
+          </> : <button type="button" className="btn" onClick={() => setLockAuth(true)}>{tr('common.signIn')}</button>}
         </main>
         {lockAuth && !authUser && <AuthSheet user={null} onAuth={(u) => { setAuthUser(u); if (u) setLockAuth(false); }} onClose={() => setLockAuth(false)} />}
       </div>
     );
   }
   const adminBar = maint && isAdmin && <>
-    <div className="mnt-bar" role="status"><span>Maintenance Lock is ON — only admins can access the site</span>
-      <button type="button" onClick={() => setLockAdmin(true)}>Admin Portal</button></div>
+    <div className="mnt-bar" role="status"><span>{tr('duel.maintenanceLock')}</span>
+      <button type="button" onClick={() => setLockAdmin(true)}>{tr('home.adminPortal')}</button></div>
     {lockAdmin && <Suspense fallback={null}><AdminPortal currentUser={authUser!} onClose={() => setLockAdmin(false)} /></Suspense>}
   </>;
 
@@ -858,10 +873,10 @@ export function App() {
         const previewArt = hoveredCard?.artId ?? cardDisplayId(s.players[YOU].leaderId, cosmetics, s.ruleset);
         const pc = getCard(previewId);
         return (
-          <aside className="duel-rail" aria-label="Live card preview">
+          <aside className="duel-rail" aria-label={tr('duel.livePreviewAria')}>
             <div className="duel-rail-head">
-              <span className="duel-rail-kicker">{hoveredCard ? 'Live Preview' : 'Your Leader'}</span>
-              <span className="duel-rail-turn">Turn {s.turn} · {s.phase}</span>
+              <span className="duel-rail-kicker">{hoveredCard ? tr('duel.livePreview') : tr('duel.yourLeader')}</span>
+              <span className="duel-rail-turn">{tr('duel.turn')} {s.turn} · {phaseName(s.phase)}</span>
             </div>
             {pc && (
               <>
@@ -880,13 +895,13 @@ export function App() {
                   {(pc.skills.length > 0 || pc.support) && (
                     <div className="duel-rail-fx">
                       {pc.skills.map((sk, i) => <p key={i}>{sk.labels.map((l) => <span key={l} className="insp-kw">{l}</span>)}{sk.text.en}</p>)}
-                      {pc.support && <p><span className="insp-kw">Support</span><span className="insp-kw">{pc.support.timing}</span>{pc.support.text.en}</p>}
+                      {pc.support && <p><span className="insp-kw">{tr('common.support')}</span><span className="insp-kw">{pc.support.timing}</span>{pc.support.text.en}</p>}
                     </div>
                   )}
                 </div>
               </>
             )}
-            <div className="duel-rail-foot">{hoveredCard ? 'Click any card for actions' : 'Hover any card to inspect'}</div>
+            <div className="duel-rail-foot">{hoveredCard ? tr('duel.clickActions') : tr('duel.hoverInspect')}</div>
           </aside>
         );
       })()}
@@ -900,14 +915,14 @@ export function App() {
             <span>{oppDev ? <span className="dev-gold-name">{oppName}</span> : oppName}</span>
             <div className="hud-acts">
               {isPvp && (
-                <button type="button" className={'hud-btn' + (emoteOpen ? ' on' : '')} disabled={targeting || fxOn || exOn} aria-label="Quick emotes" aria-expanded={emoteOpen} onClick={() => setEmoteOpen((o) => !o)}>
+                <button type="button" className={'hud-btn' + (emoteOpen ? ' on' : '')} disabled={targeting || fxOn || exOn} aria-label={tr('duel.quickEmotes')} aria-expanded={emoteOpen} onClick={() => setEmoteOpen((o) => !o)}>
                   <span aria-hidden="true">💬</span>
                 </button>
               )}
-              <button type="button" className="hud-btn" disabled={targeting || fxOn || exOn} aria-label="Duel journal" aria-haspopup="dialog" aria-expanded={journal} onClick={() => { setEmoteOpen(false); setJournal(true); }}>
+              <button type="button" className="hud-btn" disabled={targeting || fxOn || exOn} aria-label={tr('duel.journalAria')} aria-haspopup="dialog" aria-expanded={journal} onClick={() => { setEmoteOpen(false); setJournal(true); }}>
                 <ScrollIcon />
               </button>
-              <button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setEmoteOpen(false); setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button>
+              <button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label={tr('duel.matchMenu')} aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setEmoteOpen(false); setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button>
             </div>
           </div>
           {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>
@@ -917,19 +932,19 @@ export function App() {
           <div className="center-leader opp">{leaderOf(AI)}{lifeOf(AI)}</div>
           {(() => { const mid = !targeting && !fxOn && !exOn && (atk || s.chain.length > 0) ? (
             <div className="chain">
-              {atk && <span className="atk">{nameOfUid(s, atk.attackerUid)} → {atk.targetKind === 'leader' ? 'Leader' : nameOfUid(s, atk.targetUid!)}</span>}
+              {atk && <span className="atk">{nameOfUid(s, atk.attackerUid)} → {atk.targetKind === 'leader' ? tr('common.leader') : nameOfUid(s, atk.targetUid!)}</span>}
               {s.chain.map((l, i) => <ArtImg key={l.uid + i} src={artOf(l.cardId)} alt={requireCard(l.cardId).name.en ?? ''} className={l.player} />)}
-              <span className="prio">{s.priority === YOU ? 'Your priority' : s.priority === AI ? 'AI priority' : 'Resolving'}</span>
+              <span className="prio">{s.priority === YOU ? tr('duel.yourPriority') : s.priority === AI ? tr('duel.aiPriority') : tr('duel.resolving')}</span>
             </div>
           ) : <span className={'phase-line' + (isPvp ? ' pvp' : '')}>{(() => {
-              const who = targeting || fxOn || exOn ? prompt : s.awaitingMulligan === YOU ? 'Keep this hand or draw a new one'
-                : decider === YOU && s.step === 'counter' ? 'Response'
-                : s.pendingChoice?.player === YOU ? 'Choose a card'
-                : s.activePlayer === YOU ? 'Your Turn' : 'Enemy Turn';
-              const phase = !targeting && !fxOn && !exOn && s.phase;
+              const who = targeting || fxOn || exOn ? prompt : s.awaitingMulligan === YOU ? tr('duel.keepOrDraw')
+                : decider === YOU && s.step === 'counter' ? tr('duel.response')
+                : s.pendingChoice?.player === YOU ? tr('duel.chooseCard')
+                : s.activePlayer === YOU ? tr('duel.yourTurn') : tr('duel.enemyTurn');
+              const phase = !targeting && !fxOn && !exOn && s.phase ? phaseName(s.phase) : '';
               // Stacked status lines (no middle dots): Solo = Turn / Who / Phase; PvP = Turn - Who / Phase (timer sits between).
-              return isPvp ? <><span>{oppLabel('Turn ' + s.turn + ' - ' + who)}</span>{phase && <span>{phase}</span>}</>
-                : <><span>{'Turn ' + s.turn}</span><span>{who}</span>{phase && <span>{phase}</span>}</>;
+              return isPvp ? <><span>{oppLabel(tr('duel.turnN', { n: s.turn }) + ' - ' + who)}</span>{phase && <span>{phase}</span>}</>
+                : <><span>{tr('duel.turnN', { n: s.turn })}</span><span>{who}</span>{phase && <span>{phase}</span>}</>;
             })()}</span>;
             return isPvp && !s.winner ? <TurnClock msg={pvp.stateMsg!} mine={decider === YOU}
               windowKey={[s.turn, s.activePlayer, decider, s.step, s.awaitingMulligan, !!s.rps, s.pendingChoice?.player].join('|')}>{mid}</TurnClock> : mid;
@@ -939,7 +954,7 @@ export function App() {
 
         <section className={'side you' + (s.activePlayer === YOU ? ' active' : '')} data-playmat={youPlaymat}><div className="arena">{charRow(YOU)}</div>{supportRow(YOU)}{resbar(YOU)}</section>
 
-        <section className="hand" data-vfx-hand aria-label="Your hand">
+        <section className="hand" data-vfx-hand aria-label={tr('duel.yourHand')}>
           <div className="fan" style={{ width: `calc(${step * Math.max(0, hand.length - 1)}px + var(--hand-card-w))` }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
@@ -954,32 +969,32 @@ export function App() {
 
         {journal && (
           <div className="scrim" onClick={() => setJournal(false)}>
-            <div className="sheet journal" role="dialog" aria-label="Battle journal" onClick={(e) => e.stopPropagation()}>
-              <SheetHead title="Journal" onClose={() => setJournal(false)} />
-              <ol>{log.length ? log.map((t, i) => <li key={i}>{oppLabel(t)}</li>) : <li>No actions yet.</li>}</ol>
-              <button type="button" className="btn ghost" onClick={() => setJournal(false)}>Close</button>
+            <div className="sheet journal" role="dialog" aria-label={tr('duel.battleJournal')} onClick={(e) => e.stopPropagation()}>
+              <SheetHead title={tr('duel.journal')} onClose={() => setJournal(false)} />
+              <ol>{log.length ? log.map((t, i) => <li key={i}>{oppLabel(t)}</li>) : <li>{tr('duel.noActions')}</li>}</ol>
+              <button type="button" className="btn ghost" onClick={() => setJournal(false)}>{tr('common.close')}</button>
             </div>
           </div>
         )}
 
         {trashView && (() => {
           const cards = [...s.players[trashView].trash].reverse(); // newest on top
-          const title = (trashView === YOU ? 'Your Trash' : 'Opponent Trash') + ' (' + cards.length + ')';
+          const title = (trashView === YOU ? tr('duel.yourTrash') : tr('duel.oppTrash')) + ' (' + cards.length + ')';
           return (
             <div className="scrim" onClick={() => setTrashView(null)}>
               <div className="sheet journal trash-view" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
                 <SheetHead title={title} onClose={() => setTrashView(null)} />
                 {cards.length ? <div className="trash-grid">{cards.map((t) => {
                   const c = requireCard(t.cardId);
-                  const meta = [c.support && c.support.cost + ' Chakra', c.stats.power != null && 'PWR ' + c.stats.power, c.type.replace('_', ' ')].filter(Boolean).join(' · ');
+                  const meta = [c.support && tr('duel.chakraCost', { n: c.support.cost }), c.stats.power != null && tr('duel.pwr', { n: c.stats.power }), typeName(c.type)].filter(Boolean).join(' · ');
                   return (
                     <div key={t.uid} className="trash-tile">
                       <Card id={t.cardId} {...skinProps(t.cardId, trashView)} onClick={() => setSel({ owner: trashView, zone: 'trash', cardId: t.cardId })} />
                       <b>{c.name.en}</b><small>{meta}</small>
                     </div>
                   );
-                })}</div> : <p className="trash-empty">No cards in Trash yet</p>}
-                <button type="button" className="btn ghost" onClick={() => setTrashView(null)}>Done</button>
+                })}</div> : <p className="trash-empty">{tr('duel.noTrash')}</p>}
+                <button type="button" className="btn ghost" onClick={() => setTrashView(null)}>{tr('common.done')}</button>
               </div>
             </div>
           );
@@ -987,7 +1002,7 @@ export function App() {
 
         {hd?.moved && <div className="hand-ghost" style={{ left: hd.x, top: hd.y }}><Card id={hd.cardId} {...skinProps(hd.cardId, YOU)} /></div>}
         {hd?.moved && hd.y - hd.y0 > 18 && legal.some((a) => a.type === 'ACTIVATE_SUPPORT_FROM_HAND' && a.handUid === hd.uid) &&
-          <div className={'fx-drop' + (hd.y - hd.y0 > 38 ? ' armed' : '')} data-fx-drop>Activate Effect</div>}
+          <div className={'fx-drop' + (hd.y - hd.y0 > 38 ? ' armed' : '')} data-fx-drop>{tr('duel.activateEffect')}</div>}
 
         {peek && !hd?.moved && (() => {
           const h = hand.find((x) => x.uid === peek);
@@ -1002,21 +1017,21 @@ export function App() {
               <div className={'hand-peek peek pk-' + tier} role="toolbar" aria-label={c.name.en ?? ''}>
                 <div className="peek-head">
                   <b>{c.name.en}</b>
-                  <small>{[c.stats.power != null && 'PWR ' + c.stats.power, c.stats.health != null && 'HP ' + c.stats.health, c.support && 'Support · ' + c.support.cost + ' Chakra'].filter(Boolean).join(' · ')}</small>
+                  <small>{[c.stats.power != null && tr('duel.pwr', { n: c.stats.power }), c.stats.health != null && tr('duel.hp', { n: c.stats.health }), c.support && tr('duel.supportMeta', { n: c.support.cost })].filter(Boolean).join(' · ')}</small>
                 </div>
                 {snip && <p>{snip}</p>}
                 {peekHint && <div className="peek-hint" role="status">{peekHint}</div>}
                 <div className="peek-acts">
-                  {acts.filter((a) => !isFx(a) && a.type !== 'SUMMON_EX').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
-                  {acts.some((a) => a.type === 'SUMMON_EX') && <button type="button" className="btn" onClick={() => startEx(acts, h.cardId)}>EX Summon</button>}
-                  {acts.some(isFx) ? <button type="button" className="btn" onClick={() => startFx(acts)}>Activate Effect</button>
+                  {acts.filter((a) => !isFx(a) && a.type !== 'SUMMON_EX').map((a, i) => <button type="button" key={i} className="btn" data-tut={tutTag(a)} onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
+                  {acts.some((a) => a.type === 'SUMMON_EX') && <button type="button" className="btn" data-tut="ex-summon" onClick={() => startEx(acts, h.cardId)}>{tr('duel.exSummon')}</button>}
+                  {acts.some(isFx) ? <button type="button" className="btn" data-tut="activate" onClick={() => startFx(acts)}>{tr('duel.activateEffect')}</button>
                     : c.support && (() => {
                       const blk = handSupportBlock(s, YOU, h.uid);
                       if (blk !== 'noChakra' && blk !== 'noSlot' && blk !== 'noTarget') return null;
-                      const msg = blk === 'noChakra' ? 'Not enough Chakra (need ' + c.support!.cost + ')' : blk === 'noSlot' ? 'No open Support slot' : 'No valid target';
-                      return <button type="button" className="btn dim" aria-disabled="true" onClick={() => setPeekHint(msg)}>Activate Effect</button>;
+                      const msg = blk === 'noChakra' ? tr('duel.noChakra', { n: c.support!.cost }) : blk === 'noSlot' ? tr('duel.noSlot') : tr('duel.noTarget');
+                      return <button type="button" className="btn dim" aria-disabled="true" data-tut="activate" onClick={() => setPeekHint(msg)}>{tr('duel.activateEffect')}</button>;
                     })()}
-                  <button type="button" className="btn ghost" onClick={() => { setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); setPeek(null); }}>Inspect</button>
+                  <button type="button" className="btn ghost" onClick={() => { setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); setPeek(null); }}>{tr('duel.inspect')}</button>
                 </div>
               </div>
             </>
@@ -1035,22 +1050,22 @@ export function App() {
           const acts = actionsFor(s, legal, q, YOU);
           const attack = acts.find((a) => a.type === 'DECLARE_ATTACK');
           const others = acts.filter((a) => a.type !== 'DECLARE_ATTACK' && a.type !== 'LEADER_EFFECT' && a.type !== 'RECOVERY');
-          const why = s.turn <= 2 ? 'From turn 3' : 'Unavailable now';
-          const item = (text: string, a: Action | undefined, hint: string, run: () => void) =>
-            <button type="button" className="pop-btn" disabled={!a} onClick={run}><span>{text}</span>{!a && <small>{hint}</small>}</button>;
+          const why = s.turn <= 2 ? tr('duel.fromTurn3') : tr('duel.unavailable');
+          const item = (text: string, a: Action | undefined, hint: string, run: () => void, tut?: string) =>
+            <button type="button" className="pop-btn" data-tut={tut} disabled={!a} onClick={run}><span>{text}</span>{!a && <small>{hint}</small>}</button>;
           return (
             <>
               <div className="pop-dismiss" onPointerDown={() => setPop(null)} />
               <div className={'popover ' + (pop.below ? 'below' : 'above')} role="menu" style={{ left: pop.x, top: pop.y }} aria-label={requireCard(q.cardId).name.en ?? ''}>
                 {q.zone === 'leader' ? <>
-                  {item('Attack', attack, why, () => { setTgt(q); setPop(null); })}
-                  {item('Activate Effect', acts.find((a) => a.type === 'LEADER_EFFECT'), 'Unavailable now', () => startFx(acts))}
-                  {item('Recover Chakra', acts.find((a) => a.type === 'RECOVERY'), s.players[YOU].leaderRested ? 'Leader rested' : 'Unavailable now', () => act(acts.find((a) => a.type === 'RECOVERY')!))}
+                  {item(tr('duel.attack'), attack, why, () => { setTgt(q); setPop(null); }, 'attack')}
+                  {item(tr('duel.activateEffect'), acts.find((a) => a.type === 'LEADER_EFFECT'), tr('duel.unavailable'), () => startFx(acts), 'activate')}
+                  {item(tr('duel.recoverChakra'), acts.find((a) => a.type === 'RECOVERY'), s.players[YOU].leaderRested ? tr('duel.leaderRested') : tr('duel.unavailable'), () => act(acts.find((a) => a.type === 'RECOVERY')!), 'recover')}
                 </> : <>
-                  {attack && <button type="button" className="pop-btn" onClick={() => { setTgt(q); setPop(null); }}><span>Attack</span></button>}
-                  {others.some(isFx) && <button type="button" className="pop-btn" onClick={() => startFx(others)}><span>Activate Effect</span></button>}
+                  {attack && <button type="button" className="pop-btn" data-tut="attack" onClick={() => { setTgt(q); setPop(null); }}><span>{tr('duel.attack')}</span></button>}
+                  {others.some(isFx) && <button type="button" className="pop-btn" data-tut="activate" onClick={() => startFx(others)}><span>{tr('duel.activateEffect')}</span></button>}
                 </>}
-                <button type="button" className="pop-btn inspect" onClick={() => { setSel(q); setPop(null); }}><span>Inspect</span></button>
+                <button type="button" className="pop-btn inspect" onClick={() => { setSel(q); setPop(null); }}><span>{tr('duel.inspect')}</span></button>
               </div>
             </>
           );
@@ -1060,10 +1075,10 @@ export function App() {
         {isPvp && emoteOpen && (
           <>
             <div className="pop-dismiss" onPointerDown={() => setEmoteOpen(false)} />
-            <div className="emote-pop" role="menu" aria-label="Quick emotes">
+            <div className="emote-pop" role="menu" aria-label={tr('duel.quickEmotes')}>
               {EMOTE_IDS.map((id) => (
                 <button key={id} type="button" className="emote-opt" role="menuitem" onClick={() => { pvpRef.current?.sendEmote(id); setEmoteOpen(false); }}>
-                  {EMOTE_LABELS[id]}
+                  {emoteLabel(id)}
                 </button>
               ))}
             </div>
@@ -1075,7 +1090,7 @@ export function App() {
             <b>{emoteToast.text}</b>
           </div>
         )}
-        {isPvp && pvp.status === 'connecting' && <div className="pvp-pill pvp-conn lost" role="status">Connection lost — reconnecting...</div>}
+        {isPvp && pvp.status === 'connecting' && <div className="pvp-pill pvp-conn lost" role="status">{tr('duel.connectionLost')}</div>}
         {isPvp && pvp.status !== 'connecting' && !pvp.stateMsg!.opponentConnected && !s.winner && <OppDropCountdown key={pvp.stateMsg!.opponentDisconnectedAtMs ?? 0} msg={pvp.stateMsg!} name={oppName} />}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
         <DuelVfxOverlay s={s} you={YOU} reduced={reduced} leaderColors={{ p1: getCard(s.players.p1.leaderId)?.color ?? null, p2: getCard(s.players.p2.leaderId)?.color ?? null }} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
@@ -1100,15 +1115,15 @@ export function App() {
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>
                 {peekHint && <div className="peek-hint" role="status">{peekHint}</div>}
                 {(selActs.length > 0 || (sel.zone === 'hand' && sel.owner === YOU && sel.uid && selCard.support && ['noChakra', 'noSlot', 'noTarget'].includes(handSupportBlock(s, YOU, sel.uid) ?? ''))) && <div className="actions">
-                  {selActs.some((a) => a.type === 'DECLARE_ATTACK') && <button type="button" className="btn" onClick={() => { setTgt(sel); setSel(null); }}>Attack</button>}
-                  {selActs.filter((a) => a.type !== 'DECLARE_ATTACK' && !isFx(a) && a.type !== 'SUMMON_EX').map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
-                  {selActs.some((a) => a.type === 'SUMMON_EX') && <button type="button" className="btn" onClick={() => startEx(selActs, sel!.cardId)}>EX Summon</button>}
-                  {selActs.some(isFx) ? <button type="button" className="btn" onClick={() => startFx(selActs)}>Activate Effect</button>
+                  {selActs.some((a) => a.type === 'DECLARE_ATTACK') && <button type="button" className="btn" data-tut="attack" onClick={() => { setTgt(sel); setSel(null); }}>{tr('duel.attack')}</button>}
+                  {selActs.filter((a) => a.type !== 'DECLARE_ATTACK' && !isFx(a) && a.type !== 'SUMMON_EX').map((a, i) => <button type="button" key={i} className="btn" data-tut={tutTag(a)} onClick={() => act(a)}>{label(s, a, YOU)}</button>)}
+                  {selActs.some((a) => a.type === 'SUMMON_EX') && <button type="button" className="btn" data-tut="ex-summon" onClick={() => startEx(selActs, sel!.cardId)}>{tr('duel.exSummon')}</button>}
+                  {selActs.some(isFx) ? <button type="button" className="btn" data-tut="activate" onClick={() => startFx(selActs)}>{tr('duel.activateEffect')}</button>
                     : sel.zone === 'hand' && sel.owner === YOU && sel.uid && selCard.support && (() => {
                       const blk = handSupportBlock(s, YOU, sel.uid);
                       if (blk !== 'noChakra' && blk !== 'noSlot' && blk !== 'noTarget') return null;
-                      const msg = blk === 'noChakra' ? 'Not enough Chakra (need ' + selCard.support!.cost + ')' : blk === 'noSlot' ? 'No open Support slot' : 'No valid target';
-                      return <button type="button" className="btn dim" aria-disabled="true" onClick={() => setPeekHint(msg)}>Activate Effect</button>;
+                      const msg = blk === 'noChakra' ? tr('duel.noChakra', { n: selCard.support!.cost }) : blk === 'noSlot' ? tr('duel.noSlot') : tr('duel.noTarget');
+                      return <button type="button" className="btn dim" aria-disabled="true" data-tut="activate" onClick={() => setPeekHint(msg)}>{tr('duel.activateEffect')}</button>;
                     })()}
                 </div>}
               </InspectorInfo>
@@ -1128,23 +1143,23 @@ export function App() {
             : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M8.3 15.7 19 5"/><path d="M15.7 15.7 5 5"/></svg>;
           const lastSummary = rps.lastPicks
             ? (rps.lastPicks[YOU] === rps.lastPicks[AI]
-              ? 'Tie! Both threw ' + cap(rps.lastPicks[YOU]) + ' — throw again'
-              : 'You threw ' + cap(rps.lastPicks[YOU]) + ' · ' + oppName + ' threw ' + cap(rps.lastPicks[AI]))
+              ? tr('rps.tie', { hand: rpsHand(rps.lastPicks[YOU]) })
+              : tr('rps.youThrew', { you: rpsHand(rps.lastPicks[YOU]), name: oppName, them: rpsHand(rps.lastPicks[AI]) }))
             : null;
           return (
             <div className="scrim">
-              <div className="sheet rps-modal" role="dialog" aria-label="Rock Paper Scissors">
-                <span className="rps-kicker">Turn Order · Round {rps.round}</span>
-                <h3>{rps.winner === YOU ? 'You Won! Choose Turn Order' : rps.winner === AI ? oppLabel(oppName + ' Won RPS') : 'Rock, Paper, Scissors'}</h3>
+              <div className="sheet rps-modal" role="dialog" aria-label={tr('rps.aria')}>
+                <span className="rps-kicker">{tr('rps.title', { n: rps.round })}</span>
+                <h3>{rps.winner === YOU ? tr('rps.youWon') : rps.winner === AI ? oppLabel(tr('rps.oppWon', { name: oppName })) : tr('rps.prompt')}</h3>
                 {lastSummary && <p className="rps-sub">{oppLabel(lastSummary)}</p>}
                 {!rps.winner ? (
                   myPick ? (
-                    <p className="rps-wait">Locked in <b>{cap(myPick)}</b> — waiting for {oppLabel(oppName)}{oppPicked ? '…' : '…'}</p>
+                    <p className="rps-wait">{tr('rps.lockedIn')} <b>{rpsHand(myPick)}</b> {oppLabel(tr('rps.waitingFor', { name: oppName }))}</p>
                   ) : (
                     <div className="rps-choices">
                       {(['rock', 'paper', 'scissors'] as const).map((c) => (
                         <button type="button" key={c} className="rps-btn" onClick={() => act({ type: 'RPS_PICK', player: YOU, choice: c })}>
-                          {rpsIcon(c)}<span>{cap(c)}</span>
+                          {rpsIcon(c)}<span>{rpsHand(c)}</span>
                         </button>
                       ))}
                     </div>
@@ -1152,14 +1167,16 @@ export function App() {
                 ) : rps.winner === YOU ? (
                   <div className="rps-order">
                     <button type="button" className="btn" onClick={() => act({ type: 'CHOOSE_TURN_ORDER', player: YOU, first: YOU })}>
-                      Go First <small>20 Life · Draw 1</small>
+                      
+                      {tr('rps.goFirst')} <small>{tr('rps.firstDetail')}</small>
                     </button>
                     <button type="button" className="btn ghost" onClick={() => act({ type: 'CHOOSE_TURN_ORDER', player: YOU, first: AI })}>
-                      Go Second <small>22 Life (+2) · Draw 2</small>
+                      
+                      {tr('rps.goSecond')} <small>{tr('rps.secondDetail')}</small>
                     </button>
                   </div>
                 ) : (
-                  <p className="rps-wait">{oppLabel(oppName)} is choosing whether to go First or Second…</p>
+                  <p className="rps-wait">{oppLabel(oppName)}  {tr('rps.choosing')}</p>
                 )}
               </div>
             </div>
@@ -1169,11 +1186,11 @@ export function App() {
         {fxOn && fxList && (
           <div className="scrim" onClick={() => setFxSel(null)}>
             <div className="sheet" onClick={(e) => e.stopPropagation()}>
-              <h3>Activate Effect: choose</h3>
+              <h3>{tr('choice.activate')}</h3>
               <div className="actions">
-                {fxActs.map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{fxTargets(a).length ? fxTargets(a).map((t) => nameOfUid(s, t)).join(', ') : 'No target'}</button>)}
+                {fxActs.map((a, i) => <button type="button" key={i} className="btn" onClick={() => act(a)}>{fxTargets(a).length ? fxTargets(a).map((t) => nameOfUid(s, t)).join(', ') : tr('choice.noTarget')}</button>)}
               </div>
-              <button type="button" className="btn ghost" onClick={() => setFxSel(null)}>Cancel</button>
+              <button type="button" className="btn ghost" data-tut="cancel" onClick={() => setFxSel(null)}>{tr('common.cancel')}</button>
             </div>
           </div>
         )}
@@ -1186,20 +1203,20 @@ export function App() {
                 const topCard = getCardForRuleset(topId, s.ruleset) ?? requireCard(topId);
                 return (
                   <>
-                    <h3>{requireCard(s.pendingChoice.source).name.en}: Top of Deck</h3>
+                    <h3>{requireCard(s.pendingChoice.source).name.en}{tr('choice.topOfDeck')}</h3>
                     <div className="scry-preview">
                       <ArtImg src={artOf(rulesetArtId(topId, s.ruleset)) ?? artOf(topId)} alt={topCard.name.en ?? topId} />
                       <b>{topCard.name.en}</b>
                     </div>
                     <div className="actions">
-                      <button type="button" className="btn" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: 'top' })}>Place on Top of Deck</button>
-                      <button type="button" className="btn ghost" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: 'bottom' })}>Place on Bottom of Deck</button>
+                      <button type="button" className="btn" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: 'top' })}>{tr('choice.placeTop')}</button>
+                      <button type="button" className="btn ghost" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: 'bottom' })}>{tr('choice.placeBottom')}</button>
                     </div>
                   </>
                 );
               })() : (
                 <>
-                  <h3>{requireCard(s.pendingChoice.source).name.en}: choose</h3>
+                  <h3>{requireCard(s.pendingChoice.source).name.en}{tr('choice.choose')}</h3>
                   {(() => {
                     const opts = s.pendingChoice.options;
                     const onBoard = (o: typeof opts[number]) => o.zone === 'character' || o.zone === 'leader';
@@ -1209,7 +1226,7 @@ export function App() {
                       <div className="choices">
                         {list.map((o) => (
                           <button type="button" key={o.key} className="choice" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: o.key })}>
-                            <ArtImg src={artOf(rulesetArtId(o.cardId, s.ruleset)) ?? artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? 'Your' : oppLabel(oppName)} {o.zone}</small></span>
+                            <ArtImg src={artOf(rulesetArtId(o.cardId, s.ruleset)) ?? artOf(o.cardId)} alt="" /><span>{requireCard(o.cardId).name.en}<small>{o.owner === YOU ? tr('duel.your') : oppLabel(oppName)} {zoneName(o.zone)}</small></span>
                           </button>
                         ))}
                       </div>
@@ -1217,12 +1234,12 @@ export function App() {
                     if (!mine.length || !theirs.length || !opts.every(onBoard)) return grid(opts);
                     return (
                       <>
-                        <section className="choice-side mine"><h4>Your Board</h4>{grid(mine)}</section>
-                        <section className="choice-side theirs"><h4>{oppLabel(oppName)}&apos;s Board</h4>{grid(theirs)}</section>
+                        <section className="choice-side mine"><h4>{tr('choice.yourBoard')}</h4>{grid(mine)}</section>
+                        <section className="choice-side theirs"><h4>{oppLabel(tr('choice.oppBoard', { name: oppName }))}</h4>{grid(theirs)}</section>
                       </>
                     );
                   })()}
-                  {s.pendingChoice.cancellable && <button type="button" className="btn ghost" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: null })}>Skip</button>}
+                  {s.pendingChoice.cancellable && <button type="button" className="btn ghost" onClick={() => act({ type: 'RESOLVE_CHOICE', player: YOU, key: null })}>{tr('common.skip')}</button>}
                 </>
               )}
             </div>
@@ -1231,41 +1248,41 @@ export function App() {
 
         {s.winner && !resultHeld && (() => {
           const winEv = s.events.find((e) => e.type === 'win');
-          const reason = winEv?.detail === 'resign' || winEv?.detail === 'forfeit' ? (s.winner === YOU ? oppName + ' forfeited' : 'You forfeited')
-            : winEv?.detail === 'disconnect' ? oppName + ' disconnected'
-            : winEv?.detail === 'timeout' ? (s.winner === YOU ? oppName + ' ran out of time twice' : 'You ran out of time twice')
-            : s.winReason === 'deck_out' ? 'Deck out' : s.winReason === 'self_damage' ? 'Self damage' : 'Leader Life reached 0';
+          const reason = winEv?.detail === 'resign' || winEv?.detail === 'forfeit' ? (s.winner === YOU ? tr('result.oppForfeited', { name: oppName }) : tr('result.youForfeited'))
+            : winEv?.detail === 'disconnect' ? tr('result.oppDisconnected', { name: oppName })
+            : winEv?.detail === 'timeout' ? (s.winner === YOU ? tr('result.oppTimeout', { name: oppName }) : tr('result.youTimeout'))
+            : s.winReason === 'deck_out' ? tr('result.deckOut') : s.winReason === 'self_damage' ? tr('result.selfDamage') : tr('result.lifeZero');
           return (
             <div className="scrim">
-              <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')} role="dialog" data-leader-color={getCard(s.players[s.winner!].leaderId)?.color ?? undefined} style={getCard(s.players[s.winner!].leaderId)?.color ? ({ '--rs': 'var(--' + getCard(s.players[s.winner!].leaderId)!.color + ', #e86a0c)' } as CSSProperties) : undefined} aria-label={s.winner === YOU ? 'Victory' : 'Defeat'}>
+              <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')} role="dialog" data-leader-color={getCard(s.players[s.winner!].leaderId)?.color ?? undefined} style={getCard(s.players[s.winner!].leaderId)?.color ? ({ '--rs': 'var(--' + getCard(s.players[s.winner!].leaderId)!.color + ', #e86a0c)' } as CSSProperties) : undefined} aria-label={s.winner === YOU ? tr('result.victory') : tr('result.defeat')}>
                 <div className="rs-hero">
                   <span className="rs-aura" aria-hidden="true" />
                   {s.winner === YOU && <span className="rs-embers" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>}
                   <Card id={s.players[YOU].leaderId} {...skinProps(s.players[YOU].leaderId, YOU)} className="rs-leader" />
                 </div>
-                <div className="rs-banner"><h2>{s.winner === YOU ? 'Victory' : 'Defeat'}</h2></div>
-                <div className="rs-meta"><span className="rs-reason">{oppLabel(reason)}</span><span className="rs-vs">{oppLabel('vs. ' + oppName)}</span></div>
+                <div className="rs-banner"><h2>{s.winner === YOU ? tr('result.victory') : tr('result.defeat')}</h2></div>
+                <div className="rs-meta"><span className="rs-reason">{oppLabel(reason)}</span><span className="rs-vs">{oppLabel(tr('result.vs', { name: oppName }))}</span></div>
                 <div className="rs-stats">
-                  <div><small>Turns</small><b>{s.turn}</b></div>
-                  <div><small>Final Life</small><b>{s.players[YOU].life} – {s.players[AI].life}</b></div>
-                  <div><small>Enemy KOs</small><b>{s.events.filter((e) => e.type === 'ko' && e.player === AI).length}</b></div>
+                  <div><small>{tr('result.turns')}</small><b>{s.turn}</b></div>
+                  <div><small>{tr('result.finalLife')}</small><b>{s.players[YOU].life} – {s.players[AI].life}</b></div>
+                  <div><small>{tr('result.enemyKos')}</small><b>{s.events.filter((e) => e.type === 'ko' && e.player === AI).length}</b></div>
                 </div>
                 <div className="rs-actions">
                 {isPvp ? <>
-                  {!pvp.stateMsg!.opponentConnected ? <p className="rm-note" role="status">Opponent left</p>
-                    : !pvp.stateMsg!.yourRematchVote && pvp.stateMsg!.rematchVotes > 0 ? <p className="rm-note" role="status">{oppLabel(oppName + ' wants a rematch!')}</p> : null}
+                  {!pvp.stateMsg!.opponentConnected ? <p className="rm-note" role="status">{tr('result.oppLeft')}</p>
+                    : !pvp.stateMsg!.yourRematchVote && pvp.stateMsg!.rematchVotes > 0 ? <p className="rm-note" role="status">{oppLabel(tr('result.wantsRematch', { name: oppName }))}</p> : null}
                   <button type="button" className={'btn' + (pvp.stateMsg!.opponentConnected && !pvp.stateMsg!.yourRematchVote && pvp.stateMsg!.rematchVotes > 0 ? ' rm-accept' : '')}
                     disabled={!pvp.stateMsg!.opponentConnected || !!pvp.stateMsg!.yourRematchVote} onClick={() => pvpRef.current?.sendRematch()}>
-                    {!pvp.stateMsg!.opponentConnected ? 'Rematch'
-                      : pvp.stateMsg!.yourRematchVote ? 'Waiting for opponent...'
-                      : pvp.stateMsg!.rematchVotes > 0 ? 'Accept Rematch' : 'Rematch'}
+                    {!pvp.stateMsg!.opponentConnected ? tr('result.rematch')
+                      : pvp.stateMsg!.yourRematchVote ? tr('result.waitingOpp')
+                      : pvp.stateMsg!.rematchVotes > 0 ? tr('result.acceptRematch') : tr('result.rematch')}
                   </button>
-                  <button type="button" className="btn ghost" onClick={leavePvp}>Leave Room</button>
+                  <button type="button" className="btn ghost" onClick={leavePvp}>{tr('result.leaveRoom')}</button>
                 </> : <>
-                  <button type="button" className="btn" onClick={() => start({ ...setup, tutorial: tutOn, seed: tutOn ? TUTORIAL_SEED : randomSeed() })}>Rematch</button>
+                  <button type="button" className="btn" onClick={() => start({ ...setup, tutorial: tutOn, seed: tutOn ? TUTORIAL_SEED : randomSeed() })}>{tr('result.rematch')}</button>
                   <div className="rs-sub">
-                    <button type="button" className="btn ghost" onClick={() => { setPauseSetup(true); setPaused(true); }}>Change Decks</button>
-                    <button type="button" className="btn ghost" onClick={() => setScreen('home')}>Home</button>
+                    <button type="button" className="btn ghost" onClick={() => { setPauseSetup(true); setPaused(true); }}>{tr('result.changeDecks')}</button>
+                    <button type="button" className="btn ghost" onClick={() => setScreen('home')}>{tr('common.home')}</button>
                   </div>
                 </>}
                 </div>
@@ -1334,7 +1351,7 @@ function PauseMenu({ setup, cosmetics, isPvp, hasWinner, onLeavePvp, canForfeit,
   const [fmtOpen, setFmtOpen] = useState(false);
   if (setupOpen && !isPvp) return (
         <>
-          <SetupSheet decks={DECKS} setup={setup} cosmetics={cosmetics} format={fmt} ruleset={rs} title="New Match" startLabel="Start Match"
+          <SetupSheet decks={DECKS} setup={setup} cosmetics={cosmetics} format={fmt} ruleset={rs} title={tr('setup.newMatch')} startLabel={tr('setup.startMatch')}
             onChangeFormat={() => setFmtOpen(true)} onClose={onClose} onBack={() => setSetupOpen(false)}
             onStart={(n) => onStart({ ...setup, ...n, tutorial: false, seed: randomSeed() })} />
           {fmtOpen && <PreBattleSheet mode="setup" format={fmt} ruleset={rs} onClose={() => setFmtOpen(false)}
@@ -1347,43 +1364,43 @@ function PauseMenu({ setup, cosmetics, isPvp, hasWinner, onLeavePvp, canForfeit,
   return (
     <div className="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" onClick={(e) => e.stopPropagation()}>
       <div className="sheet-head">
-        <h3 id="pause-title">{isPvp ? 'Match Menu' : 'Paused'}</h3>
-        <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
+        <h3 id="pause-title">{isPvp ? tr('pause.matchMenu') : tr('pause.paused')}</h3>
+        <button type="button" className="sheet-x" aria-label={tr('common.close')} onClick={onClose}><CloseIcon /></button>
       </div>
         <>
-          <button type="button" className="btn pause-resume" onClick={onClose}>Resume</button>
-          <div className="pause-toggles" role="group" aria-label="Match toggles">
-            <button type="button" className={'pause-tile snd' + (sound ? ' on' : '')} aria-label={sound ? 'Mute sound effects' : 'Unmute sound effects'} aria-pressed={sound} onClick={onSound}>
+          <button type="button" className="btn pause-resume" onClick={onClose}>{tr('pause.resume')}</button>
+          <div className="pause-toggles" role="group" aria-label={tr('pause.toggles')}>
+            <button type="button" className={'pause-tile snd' + (sound ? ' on' : '')} aria-label={sound ? tr('pause.mute') : tr('pause.unmute')} aria-pressed={sound} onClick={onSound}>
               {sound ? <VolumeOnIcon /> : <VolumeOffIcon />}
-              <span>SFX</span>
+              <span>{tr('pause.sfx')}</span>
               <b>{sound ? 'ON' : 'OFF'}</b>
             </button>
-            <button type="button" className={'pause-tile auto' + (autoPass ? ' on' : '')} aria-pressed={autoPass} title="Auto-Pass when no legal moves remain" onClick={onAuto}>
+            <button type="button" className={'pause-tile auto' + (autoPass ? ' on' : '')} aria-pressed={autoPass} title={tr('pause.autoTitle')} onClick={onAuto}>
               <BoltIcon />
-              <span>Auto</span>
+              <span>{tr('pause.auto')}</span>
               <b>{autoPass ? 'ON' : 'OFF'}</b>
             </button>
           </div>
           <div className="pause-rows">
-            <button type="button" className="pause-row" onClick={onJournal}><ScrollIcon /><span>Journal</span><ChevronRightIcon /></button>
-            <button type="button" className="pause-row" onClick={onSettings}><SettingsIcon /><span>Settings</span><ChevronRightIcon /></button>
-            {!isPvp && <button type="button" className="pause-row" onClick={() => setSetupOpen(true)}><BoltIcon /><span>New Match</span><ChevronRightIcon /></button>}
+            <button type="button" className="pause-row" onClick={onJournal}><ScrollIcon /><span>{tr('duel.journal')}</span><ChevronRightIcon /></button>
+            <button type="button" className="pause-row" onClick={onSettings}><SettingsIcon /><span>{tr('common.settings')}</span><ChevronRightIcon /></button>
+            {!isPvp && <button type="button" className="pause-row" onClick={() => setSetupOpen(true)}><BoltIcon /><span>{tr('setup.newMatch')}</span><ChevronRightIcon /></button>}
           </div>
           <i className="pause-div" aria-hidden="true" />
           {confirmConcede && canForfeit ? (
             <div className="pause-confirm">
-              <p>{isPvp ? 'Forfeit this match? Your opponent wins.' : 'Forfeit this match? It will count as a Defeat.'}</p>
+              <p>{isPvp ? tr('pause.forfeitPvp') : tr('pause.forfeitSolo')}</p>
               <div className="pause-confirm-acts">
-                <button type="button" className="btn ghost" onClick={() => setConfirmConcede(false)}>Cancel</button>
-                <button type="button" className="btn danger" onClick={onForfeit}>Confirm Forfeit</button>
+                <button type="button" className="btn ghost" onClick={() => setConfirmConcede(false)}>{tr('common.cancel')}</button>
+                <button type="button" className="btn danger" onClick={onForfeit}>{tr('pause.confirmForfeit')}</button>
               </div>
             </div>
           ) : (<>
-            {canForfeit && <button type="button" className="pause-row pause-home" onClick={() => setConfirmConcede(true)}><LogOutIcon /><span>Forfeit</span><ChevronRightIcon /></button>}
+            {canForfeit && <button type="button" className="pause-row pause-home" onClick={() => setConfirmConcede(true)}><LogOutIcon /><span>{tr('pause.forfeit')}</span><ChevronRightIcon /></button>}
             {isPvp ? (
-              hasWinner && <button type="button" className="pause-row pause-home" onClick={onLeavePvp}><HomeIcon /><span>Leave Room</span><ChevronRightIcon /></button>
+              hasWinner && <button type="button" className="pause-row pause-home" onClick={onLeavePvp}><HomeIcon /><span>{tr('result.leaveRoom')}</span><ChevronRightIcon /></button>
             ) : (
-              <button type="button" className="pause-row pause-home" onClick={onHome}><HomeIcon /><span>Return to Home</span><ChevronRightIcon /></button>
+              <button type="button" className="pause-row pause-home" onClick={onHome}><HomeIcon /><span>{tr('pause.returnHome')}</span><ChevronRightIcon /></button>
             )}
           </>)}
         </>

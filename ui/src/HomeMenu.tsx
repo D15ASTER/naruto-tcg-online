@@ -1,3 +1,5 @@
+import { t as tr, useI18n, type MessageKey } from './i18n';
+import { LanguageSelect } from './i18n/LanguageSelect';
 import { tutorialDone, markTutorialDone } from './TutorialOverlay';
 import { ArtImg, getProtectedArt } from './components/ProtectedArtCanvas';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
@@ -31,13 +33,13 @@ type DeckFormat = StarterDeck['format'];
 const FORMAT_KEY = 'naruto_tcg_format_v1';
 const loadFormat = (): DeckFormat => { try { return localStorage.getItem(FORMAT_KEY) === 'classic' ? 'classic' : 'standard'; } catch { return 'standard'; } };
 const saveFormat = (f: DeckFormat) => { try { localStorage.setItem(FORMAT_KEY, f); } catch { /* ignore */ } };
-const fmtName = (f: DeckFormat) => (f === 'standard' ? 'Vanilla' : 'Classic');
+const fmtName = (f: DeckFormat) => (f === 'standard' ? tr('format.vanilla') : tr('format.classic'));
 const rsName = (r: Ruleset) => (r === 'jumpfesta27' ? "Jump Festa '27" : "GenCon '26");
 /** 30-card decks play only Classic, 50-card decks play only Vanilla. */
 const inFormat = (d: StarterDeck, f: DeckFormat) => d.format === f && deckCount(d) === (f === 'classic' ? 30 : 50);
-const noDeckMsg = (f: DeckFormat) => 'No ' + (f === 'classic' ? '30-card Classic' : '50-card Vanilla') + ' decks';
+const noDeckMsg = (f: DeckFormat) => tr(f === 'classic' ? 'format.noDecksClassic' : 'format.noDecksVanilla');
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
-const fmt = (f: string) => (f === 'standard' ? 'Vanilla · 50' : 'Classic · 30');
+const fmt = (f: string) => (f === 'standard' ? tr('format.vanilla50') : tr('format.classic30'));
 const Icon = ({ n, className }: { n: 'emblem' | 'gear' | 'duel'; className?: string }) => {
   const C = { emblem: EmblemIcon, gear: SettingsIcon, duel: SwordsIcon }[n];
   return <C className={className ?? 'hm-ico'} />;
@@ -51,13 +53,14 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
   { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; resumeLeaderColor?: string | null; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void;
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
     authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
+  useI18n();
   const [view, setView] = useState<View>('main');
   const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'rules' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | 'inviteRemind' | 'tutorial' | 'leaderboard' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
   const [battleMode, setBattleMode] = useState<'setup' | 'pvp'>('pvp');
   const [battleFormat, setBattleFormat] = useState<DeckFormat>(loadFormat);
   const [battleRuleset, setBattleRuleset] = useState<Ruleset>(loadRuleset);
   const [preFromBattle, setPreFromBattle] = useState(false);
-  const [authPrompt, setAuthPrompt] = useState<string | null>(initialRoomCode && !authUser ? 'Sign in or create a free account to join room ' + initialRoomCode + ' — Solo Duel is always open for guests.' : null);
+  const [authPrompt, setAuthPrompt] = useState<string | null>(initialRoomCode && !authUser ? tr('home.roomSignInPrompt', { code: initialRoomCode }) : null);
   const [pendingPvp, setPendingPvp] = useState<boolean>(Boolean(initialRoomCode && !authUser));
   const [showAdmin, setShowAdmin] = useState(false);
   const [installEvt, setInstallEvt] = useState<{ prompt: () => Promise<void> } | null>(null);
@@ -230,7 +233,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
   };
   const openPvp = () => {
     if (!authUser) {
-      setAuthPrompt('Sign in or create a free account to play Online PvP — Solo Duel is always open for guests.');
+      setAuthPrompt(tr('home.pvpSignInPrompt'));
       setPendingPvp(true);
       setModal('auth');
       return;
@@ -278,23 +281,23 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
         </svg>
         <header className="hm-head">
           <div className="hm-hud-left">
-            <button type="button" className={'hm-acct' + (authUser ? ' on' : '')} onClick={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} aria-label={authUser ? 'Account (@' + authUser.username + ')' : 'Sign In'}>
+            <button type="button" className={'hm-acct' + (authUser ? ' on' : '')} onClick={() => { setAuthPrompt(null); setPendingPvp(false); setModal('auth'); }} aria-label={authUser ? tr('home.accountAria', { name: authUser.username }) : tr('common.signIn')}>
               <UserIcon />
-              {!authUser && <span>Sign In</span>}
+              {!authUser && <span>{tr('common.signIn')}</span>}
             </button>
             {authUser?.role === 'admin' && (
-              <button type="button" className="hm-admin-ico" aria-label="Admin Portal" title="Admin Portal" onClick={() => setShowAdmin(true)}><ShieldIcon /></button>
+              <button type="button" className="hm-admin-ico" aria-label={tr('home.adminPortal')} title={tr('home.adminPortal')} onClick={() => setShowAdmin(true)}><ShieldIcon /></button>
             )}
           </div>
           <img className="hm-logo" src={import.meta.env.BASE_URL + 'assets/ntcgo-logo.png'} alt="NARUTO CARD GAME" />
           <div className="hm-hud-right">
-            <button type="button" className="hm-reload" aria-label="Reload app" title="Reload" onClick={() => window.location.reload()}>
+            <button type="button" className="hm-reload" aria-label={tr('home.reloadApp')} title={tr('home.reload')} onClick={() => window.location.reload()}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                 <polyline points="21 3 21 9 15 9" />
               </svg>
             </button>
-            <button type="button" className="hm-gear" aria-label="Settings" onClick={() => setModal('settings')}><Icon n="gear" /></button>
+            <button type="button" className="hm-gear" aria-label={tr('common.settings')} onClick={() => setModal('settings')}><Icon n="gear" /></button>
           </div>
         </header>
         {siteData.config.announcement_enabled && siteData.config.announcement_text && (
@@ -308,32 +311,32 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
         </section>
         <div className="hm-front">
           <div className="hm-plate">
-            <small><i className="hm-dot" />{leader.color} Leader</small>
+            <small><i className="hm-dot" />{leader.color}  {tr('common.leader')}</small>
             <h2>{getCardDisplayName(leader)}</h2>
             <p>{deck.name} <em>· {fmt(deck.format)}</em></p>
             <div className="hm-hero-acts">
-              <button type="button" className="hm-swap" aria-label="Swap active deck" onClick={() => setModal('swap')}>Swap <ChevronRightIcon /></button>
-              <button type="button" className="hm-swap hm-hero-edit" aria-label={'Customize deck ' + deck.name} onClick={() => setCoverFor(deck.key)}><PencilIcon />Customize</button>
+              <button type="button" className="hm-swap" aria-label={tr('home.swapAria')} onClick={() => setModal('swap')}>{tr('home.swap')} <ChevronRightIcon /></button>
+              <button type="button" className="hm-swap hm-hero-edit" aria-label={tr('home.customizeAria', { name: deck.name })} onClick={() => setCoverFor(deck.key)}><PencilIcon />{tr('home.customize')}</button>
             </div>
           </div>
         <div className="hm-cta">
           <div className="hm-cta-row">
-            <button type="button" className="hm-solo" onClick={() => { setBattleMode('setup'); setPreFromBattle(false); setModal('prebattle'); }}><Icon n="duel" /><span>Solo Duel</span><ChevronRightIcon className="hm-chev" /></button>
-            <button type="button" className="hm-pvp" onClick={openPvp}><PvpClashIcon className="hm-ico" /><span>Online PvP</span><ChevronRightIcon className="hm-chev" /></button>
+            <button type="button" className="hm-solo" onClick={() => { setBattleMode('setup'); setPreFromBattle(false); setModal('prebattle'); }}><Icon n="duel" /><span>{tr('home.soloDuel')}</span><ChevronRightIcon className="hm-chev" /></button>
+            <button type="button" className="hm-pvp" onClick={openPvp}><PvpClashIcon className="hm-ico" /><span>{tr('home.onlinePvp')}</span><ChevronRightIcon className="hm-chev" /></button>
           </div>
-          {canResume && <button type="button" className="hm-resume" data-leader-color={resumeLeaderColor ?? leader.color ?? undefined} onClick={onResume}><ChevronRightIcon /> Resume Duel · Turn in progress</button>}
+          {canResume && <button type="button" className="hm-resume" data-leader-color={resumeLeaderColor ?? leader.color ?? undefined} onClick={onResume}><ChevronRightIcon />  {tr('home.resume')}</button>}
         </div>
-        <nav className="hm-grid" aria-label="Menu">
+        <nav className="hm-grid" aria-label={tr('home.menu')}>
           <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>
             <span className="hm-badge"><NewsIcon /></span>
-            <b>News &amp; Announcements</b>
+            <b>{tr('home.news')}</b>
             <span className="hm-news-preview">
-              <strong>{siteData.newsPosts?.[0]?.title ?? liveEvents[0]?.title ?? siteData.news?.title ?? 'Latest Patch Notes & Events'}</strong>
-              <span>{siteData.newsPosts?.[0]?.body ?? liveEvents[0]?.description ?? siteData.news?.body ?? 'Check active online events, balance updates, and patch notes.'}</span>
+              <strong>{siteData.newsPosts?.[0]?.title ?? liveEvents[0]?.title ?? siteData.news?.title ?? tr('home.newsFallbackTitle')}</strong>
+              <span>{siteData.newsPosts?.[0]?.body ?? liveEvents[0]?.description ?? siteData.news?.body ?? tr('home.newsFallbackBody')}</span>
             </span>
             <ChevronRightIcon className="hm-chev" />
           </button>
-          {([['decks', 'Deck Builder'], ['gallery', 'Card Gallery']] as const).map(([v, t]) => (
+          {([['decks', tr('home.deckBuilder')], ['gallery', tr('home.cardGallery')]] as const).map(([v, t]) => (
             <button type="button" key={v} className={'hm-tile t-' + v} onClick={() => setView(v)}>
               <span className="hm-badge"><TileIcon v={v} /></span>
               <b>{t}</b>
@@ -341,30 +344,30 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
             </button>
           ))}
           <button type="button" className="hm-tile hm-tab" onClick={() => setModal('rules')}>
-            <span className="hm-badge"><ScrollIcon /></span><b>How to Play / Rules</b>
+            <span className="hm-badge"><ScrollIcon /></span><b>{tr('home.rules')}</b>
           </button>
           <button type="button" className="hm-tile hm-tab" onClick={() => setModal('settings')}>
-            <span className="hm-badge"><SettingsIcon /></span><b>Settings</b>
+            <span className="hm-badge"><SettingsIcon /></span><b>{tr('common.settings')}</b>
           </button>
-          <a className="hm-tile hm-tab" href={siteData.config.x_url || 'https://x.com/NarutoTCGOnline'} target="_blank" rel="noopener noreferrer" aria-label="Socials: Naruto TCG Online on X">
-            <span className="hm-badge"><XLogoIcon /></span><b>Socials</b>
+          <a className="hm-tile hm-tab" href={siteData.config.x_url || 'https://x.com/NarutoTCGOnline'} target="_blank" rel="noopener noreferrer" aria-label={tr('home.socialsAria')}>
+            <span className="hm-badge"><XLogoIcon /></span><b>{tr('home.socials')}</b>
           </a>
           {donationUrl && (
             <a className="hm-tile hm-tab t-donate" href={donationUrl} target="_blank" rel="noopener noreferrer">
-              <span className="hm-badge"><KofiIcon /></span><b>Donate</b>
+              <span className="hm-badge"><KofiIcon /></span><b>{tr('home.donate')}</b>
             </a>
           )}
           <button type="button" className="hm-tile hm-tab" onClick={() => setModal('bug')}>
-            <span className="hm-badge"><BugIcon /></span><b>Report a Bug</b>
+            <span className="hm-badge"><BugIcon /></span><b>{tr('home.reportBug')}</b>
           </button>
-          <a className="hm-tile hm-tab" href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-online'} target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub">
+          <a className="hm-tile hm-tab" href={siteData.config.github_url || 'https://github.com/D15ASTER/naruto-tcg-online'} target="_blank" rel="noopener noreferrer" aria-label={tr('home.githubAria')}>
             <span className="hm-badge"><GitHubIcon /></span><b>GitHub</b>
           </a>
         </nav>
         <footer className="hm-foot">
           {siteData.config.site_tagline && <p className="hm-tagline">{siteData.config.site_tagline}</p>}
-          <a className="hm-privacy" href="/privacy">Privacy Policy</a>
-          <p className="hm-legal">Unofficial fan-made simulator. Not affiliated with Bandai, Masashi Kishimoto, Shueisha, TV Tokyo, or Studio Pierrot. All rights belong to their respective owners.</p>
+          <a className="hm-privacy" href="/privacy">{tr('home.privacy')}</a>
+          <p className="hm-legal">{tr('home.legal')}</p>
         </footer>
         </div>
       </> : view === 'decks' ? (
@@ -406,10 +409,10 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
       {showAdmin && authUser?.role === 'admin' && <Suspense fallback={null}><AdminPortal currentUser={authUser} onClose={() => setShowAdmin(false)} /></Suspense>}
       {modal === 'swap' && (
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
-          <div className="hm-sheet" role="dialog" aria-label="Swap active deck" onClick={(e) => e.stopPropagation()}>
-            <SheetHead title="Active Deck" onClose={() => setModal(null)} />
-            <DeckPicker decks={PLAYABLE} label="Active deck" value={deck.key} cosmetics={cosmetics} onPick={(you) => { onSelectDeck(you); setModal(null); }} />
-            <button type="button" className="btn ghost" onClick={() => setModal(null)}>Close</button>
+          <div className="hm-sheet" role="dialog" aria-label={tr('home.swapAria')} onClick={(e) => e.stopPropagation()}>
+            <SheetHead title={tr('home.activeDeck')} onClose={() => setModal(null)} />
+            <DeckPicker decks={PLAYABLE} label={tr('home.activeDeckLabel')} value={deck.key} cosmetics={cosmetics} onPick={(you) => { onSelectDeck(you); setModal(null); }} />
+            <button type="button" className="btn ghost" onClick={() => setModal(null)}>{tr('common.close')}</button>
           </div>
         </div>
       )}
@@ -430,24 +433,24 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
       )}
       {modal === 'tutorial' && (
         <div className="scrim hm-scrim" onClick={() => { markTutorialDone(); setModal(null); }}>
-          <div className="hm-sheet tut-welcome" role="dialog" aria-modal="true" aria-label="Welcome to Naruto TCG Online" onClick={(e) => e.stopPropagation()}>
-            <h3>Welcome to Naruto TCG Online</h3>
-            <p>Hey, I’m Collin, and I built this solo. New here? Try a quick interactive tutorial duel and I’ll walk you through how to play, step by step. Or skip and jump straight in.</p>
-            <button type="button" className="btn" onClick={() => { setModal(null); onStart({ ...setup, you: 'teamTen', ai: 'theTaka', aiDifficulty: 'casual', turnOrder: 'first', ruleset: 'gencon26', tutorial: true }); }}>Start Tutorial</button>
-            <button type="button" className="btn ghost" onClick={() => { markTutorialDone(); setModal(null); }}>Skip</button>
+          <div className="hm-sheet tut-welcome" role="dialog" aria-modal="true" aria-label={tr('welcome.title')} onClick={(e) => e.stopPropagation()}>
+            <h3>{tr('welcome.title')}</h3>
+            <p>{tr('welcome.tutorialBody')}</p>
+            <button type="button" className="btn" onClick={() => { setModal(null); onStart({ ...setup, you: 'teamTen', ai: 'theTaka', aiDifficulty: 'casual', turnOrder: 'first', ruleset: 'gencon26', tutorial: true }); }}>{tr('welcome.startTutorial')}</button>
+            <button type="button" className="btn ghost" onClick={() => { markTutorialDone(); setModal(null); }}>{tr('common.skip')}</button>
           </div>
         </div>
       )}
       {modal === 'welcome' && (
         <div className="scrim hm-scrim" onClick={() => { markWelcomeSeen(); setModal(null); }}>
-          <div className="hm-sheet" role="dialog" aria-label="Welcome to Naruto TCG Online" onClick={(e) => e.stopPropagation()}>
-            <SheetHead title="Welcome to Naruto TCG Online" onClose={() => { markWelcomeSeen(); setModal(null); }} />
+          <div className="hm-sheet" role="dialog" aria-label={tr('welcome.title')} onClick={(e) => e.stopPropagation()}>
+            <SheetHead title={tr('welcome.title')} onClose={() => { markWelcomeSeen(); setModal(null); }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13.5, lineHeight: 1.55, color: 'var(--surface-textSecondary)' }}>
-              <p style={{ margin: 0 }}>Hey, thanks for checking out the site. I’m building this solo because I wanted a clean, fast way to actually play the Naruto Card Game online — especially on mobile — with Solo Duel, live PvP, custom decks, and full holo/cosmetic customization.</p>
-              <p style={{ margin: 0 }}>Everything here is still being improved as new cards and rulings drop. If something breaks, looks off, or you have ideas for what to add next, hit <strong style={{ color: 'var(--surface-textPrimary)' }}>Report a Bug</strong> on the home screen — I read every single one.</p>
-              <p style={{ margin: 0, color: 'var(--surface-textPrimary)' }}>Appreciate you being here early. Have fun and good luck in your matches.</p>
+              <p style={{ margin: 0 }}>{tr('welcome.body1')}</p>
+              <p style={{ margin: 0 }}>{tr('welcome.body2a')} <strong style={{ color: 'var(--surface-textPrimary)' }}>{tr('home.reportBug')}</strong>  {tr('welcome.body2b')}</p>
+              <p style={{ margin: 0, color: 'var(--surface-textPrimary)' }}>{tr('welcome.body3')}</p>
             </div>
-            <button type="button" className="btn primary" style={{ marginTop: 6 }} onClick={() => { markWelcomeSeen(); setModal(null); }}>Let’s Play</button>
+            <button type="button" className="btn primary" style={{ marginTop: 6 }} onClick={() => { markWelcomeSeen(); setModal(null); }}>{tr('welcome.letsPlay')}</button>
           </div>
         </div>
       )}
@@ -492,7 +495,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
       {modal === 'news' && newsWin && <WinRewardModal authUser={authUser} cardId={((authUser?.blueWins ?? 0) > (authUser?.redWins ?? 0)) ? 'ST02-001-CUSTOM' : 'ST01-001-CUSTOM'} onClose={() => setNewsWin(false)} />}
       {modal === 'news' && newsEvent && <EventRewardModal event={newsEvent} authUser={authUser} onClose={() => setNewsEvent(null)} />}
       {modal === 'news' && newsInvite && (
-        <InviteRewardsReminder authUser={authUser} manual onSignIn={() => { setNewsInvite(false); setAuthPrompt('Sign in or create a free account to get your invite link and earn referral rewards.'); setModal('auth'); }} onClose={() => setNewsInvite(false)} />
+        <InviteRewardsReminder authUser={authUser} manual onSignIn={() => { setNewsInvite(false); setAuthPrompt(tr('home.inviteSignInPrompt')); setModal('auth'); }} onClose={() => setNewsInvite(false)} />
       )}
       {modal === 'pwa' && (
         <PwaInstallModal
@@ -503,8 +506,8 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
       )}
       {modal === 'rules' && (
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
-          <div className="hm-sheet set-sheet" role="dialog" aria-modal="true" aria-label="How to Play / Rules" onClick={(e) => e.stopPropagation()}>
-            <SheetHead title="How to Play / Rules" onClose={() => setModal(null)} />
+          <div className="hm-sheet set-sheet" role="dialog" aria-modal="true" aria-label={tr('home.rules')} onClick={(e) => e.stopPropagation()}>
+            <SheetHead title={tr('home.rules')} onClose={() => setModal(null)} />
             <div className="set-body">
               <Rules onTutorial={() => { setModal(null); onStart({ ...setup, you: 'teamTen', ai: 'theTaka', aiDifficulty: 'casual', turnOrder: 'first', ruleset: 'gencon26', tutorial: true }); }} />
             </div>
@@ -520,7 +523,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
       {modal === 'leaderboard' && (
         <LeaderboardModal
           authUser={authUser}
-          onSignIn={() => { setAuthPrompt('Sign in to view your Online PvP match history.'); setModal('auth'); }}
+          onSignIn={() => { setAuthPrompt(tr('home.historySignInPrompt')); setModal('auth'); }}
           onClose={() => setModal(null)}
         />
       )}
@@ -531,6 +534,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
 }
 
 export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOpenAuth, onOpenAdmin, onOpenNews, onOpenPwa, onOpenBug, onOpenSupport, onClose, reduced, onReduced }: { authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; hasNews: boolean; donationUrl: string; onOpenAuth: () => void; onOpenAdmin: () => void; onOpenNews: () => void; onOpenPwa: () => void; onOpenBug: () => void; onOpenSupport: () => void; onClose: () => void; reduced?: boolean; onReduced?: (v: boolean) => void }) {
+  useI18n();
   const [, bump] = useState(0);
   const refresh = () => bump((n) => n + 1);
   const [name, setName] = useState(loadPlayerName);
@@ -546,69 +550,71 @@ export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOp
       await deleteAccount(delPw);
       onAuthUser(null); setDelOpen(false); setDelPw(''); setDelDone(true);
     } catch (e) {
-      setDelErr(e instanceof Error ? e.message : 'Could not delete account');
+      setDelErr(e instanceof Error ? e.message : tr('settings.deleteFailed'));
     } finally { setDelBusy(false); }
   };
   const sound = loadSfx(), vol = Math.round(sfxVolume() * 100), autoPass = loadAutoPass(), callouts = loadCallouts(), diff = loadAiDiff(), fast = fastDuel(), fx = loadFx();
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
-      <div className="hm-sheet set-sheet" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title="Settings" onClose={onClose} />
+      <div className="hm-sheet set-sheet" role="dialog" aria-modal="true" aria-label={tr('common.settings')} onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={tr('common.settings')} onClose={onClose} />
         <div className="set-body">
-          <section className="set-sec"><h4>Audio</h4><div className="set-group">
-            <Switch label="Sound Effects" on={sound} onChange={(v) => { setSfx(v); refresh(); }} />
+          <section className="set-sec"><h4>{tr('settings.language')}</h4><div className="set-group"><LanguageSelect /></div></section>
+
+          <section className="set-sec"><h4>{tr('settings.audio')}</h4><div className="set-group">
+            <Switch label={tr('settings.sfx')} on={sound} onChange={(v) => { setSfx(v); refresh(); }} />
             <div className={'set-row set-vol' + (sound ? '' : ' off')}>
-              <label htmlFor="set-vol">SFX Volume</label>
+              <label htmlFor="set-vol">{tr('settings.sfxVolume')}</label>
               <input id="set-vol" type="range" min={0} max={100} step={5} value={vol} disabled={!sound} style={{ '--p': vol + '%' } as CSSProperties}
                 onChange={(e) => { setSfxVolume(Number(e.target.value) / 100); refresh(); }} />
               <output htmlFor="set-vol">{vol}%</output>
             </div>
           </div></section>
 
-          <section className="set-sec"><h4>Gameplay</h4><div className="set-group">
-            <Switch label="Auto-Pass (No Moves)" hint="Automatically pass when no legal moves remain" on={autoPass} onChange={(v) => { saveAutoPass(v); refresh(); }} />
-            <Switch label="Play Callouts" hint="Show opponent action banners during duels" on={callouts} onChange={(v) => { saveCallouts(v); refresh(); }} />
-            <Segment label="AI Difficulty" value={diff} options={[['casual', 'Casual'], ['standard', 'Standard'], ['jonin', 'Jonin']]} onChange={(v) => { saveAiDiff(v); refresh(); }} />
-            <Segment label="Duel Speed" value={fast ? 'fast' : 'normal'} options={[['normal', 'Normal'], ['fast', 'Fast']]} onChange={(v) => { saveFastDuel(v === 'fast'); refresh(); }} />
+          <section className="set-sec"><h4>{tr('settings.gameplay')}</h4><div className="set-group">
+            <Switch label={tr('settings.autoPass')} hint={tr('settings.autoPassHint')} on={autoPass} onChange={(v) => { saveAutoPass(v); refresh(); }} />
+            <Switch label={tr('settings.callouts')} hint={tr('settings.calloutsHint')} on={callouts} onChange={(v) => { saveCallouts(v); refresh(); }} />
+            <Segment label={tr('settings.aiDifficulty')} value={diff} options={[['casual', tr('settings.casual')], ['standard', tr('settings.standard')], ['jonin', tr('settings.jonin')]]} onChange={(v) => { saveAiDiff(v); refresh(); }} />
+            <Segment label={tr('settings.duelSpeed')} value={fast ? 'fast' : 'normal'} options={[['normal', tr('settings.normal')], ['fast', tr('settings.fast')]]} onChange={(v) => { saveFastDuel(v === 'fast'); refresh(); }} />
           </div></section>
 
-          <section className="set-sec"><h4>Visuals</h4><div className="set-group">
-            <Switch label="Foil & Glow Effects" hint="Animated foil shimmer and glow pulses" on={fx} onChange={(v) => { setFx(v); refresh(); }} />
-            {onReduced && <Switch label="Reduced Motion" hint="Tone down duel shakes, rings, and UI motion" on={Boolean(reduced)} onChange={onReduced} />}
+          <section className="set-sec"><h4>{tr('settings.visuals')}</h4><div className="set-group">
+            <Switch label={tr('settings.foil')} hint={tr('settings.foilHint')} on={fx} onChange={(v) => { setFx(v); refresh(); }} />
+            {onReduced && <Switch label={tr('settings.reducedMotion')} hint={tr('settings.reducedMotionHint')} on={Boolean(reduced)} onChange={onReduced} />}
           </div></section>
 
-          <section className="set-sec"><h4>Online Profile</h4><div className="set-group">
+          <section className="set-sec"><h4>{tr('settings.onlineProfile')}</h4><div className="set-group">
             <div className="set-row">
-              <span className="set-label">{authUser ? '@' + authUser.username : 'Guest Mode'}<small>{authUser ? `ELO ${authUser.elo} · ${authUser.wins}W-${authUser.losses}L` : 'Sign in to play Online PvP & track ELO'}</small></span>
-              <button type="button" className="hm-chip on" onClick={onOpenAuth}>{authUser ? 'Account' : 'Sign In'}</button>
+              <span className="set-label">{authUser ? '@' + authUser.username : tr('settings.guestMode')}<small>{authUser ? tr('settings.record', { elo: authUser.elo, wins: authUser.wins, losses: authUser.losses }) : tr('settings.guestHint')}</small></span>
+              <button type="button" className="hm-chip on" onClick={onOpenAuth}>{authUser ? tr('common.account') : tr('common.signIn')}</button>
             </div>
             {authUser?.role === 'admin' && (
               <div className="set-row">
-                <span className="set-label">Admin Portal<small>Manage site, players, maintenance, and card holo masks</small></span>
-                <button type="button" className="hm-chip on" onClick={onOpenAdmin}><ShieldIcon />Open</button>
+                <span className="set-label">{tr('home.adminPortal')}<small>{tr('settings.adminHint')}</small></span>
+                <button type="button" className="hm-chip on" onClick={onOpenAdmin}><ShieldIcon />{tr('settings.open')}</button>
               </div>
             )}
             {authUser && (
               <div className="set-row set-del">
-                <span className="set-label">Delete My Account<small>Permanently remove your account &amp; sessions</small></span>
-                {!delOpen && <button type="button" className="hm-chip set-danger" onClick={() => { setDelOpen(true); setDelDone(false); }}>Delete</button>}
+                <span className="set-label">{tr('settings.deleteAccount')}<small>{tr('settings.deleteHint')}</small></span>
+                {!delOpen && <button type="button" className="hm-chip set-danger" onClick={() => { setDelOpen(true); setDelDone(false); }}>{tr('settings.delete')}</button>}
                 {delOpen && (
                   <div className="set-del-confirm">
-                    <p>Deletes your account, sessions, and anonymizes match history. This cannot be undone.</p>
-                    <input className="pvp-input" type="password" autoComplete="current-password" aria-label="Confirm password to delete account" placeholder="Enter your password to confirm" value={delPw} onChange={(e) => setDelPw(e.target.value)} />
+                    <p>{tr('settings.deleteWarn')}</p>
+                    <input className="pvp-input" type="password" autoComplete="current-password" aria-label={tr('settings.deletePwAria')} placeholder={tr('settings.deletePwPlaceholder')} value={delPw} onChange={(e) => setDelPw(e.target.value)} />
                     {delErr && <p className="pvp-err" role="alert">{delErr}</p>}
                     <div className="set-del-acts">
-                      <button type="button" className="hm-chip" disabled={delBusy} onClick={() => { setDelOpen(false); setDelPw(''); setDelErr(null); }}>Cancel</button>
-                      <button type="button" className="hm-chip set-danger solid" disabled={delBusy || !delPw} onClick={() => void handleDeleteAccount()}>{delBusy ? 'Deleting…' : 'Permanently Delete Account'}</button>
+                      <button type="button" className="hm-chip" disabled={delBusy} onClick={() => { setDelOpen(false); setDelPw(''); setDelErr(null); }}>{tr('common.cancel')}</button>
+                      <button type="button" className="hm-chip set-danger solid" disabled={delBusy || !delPw} onClick={() => void handleDeleteAccount()}>{delBusy ? tr('settings.deleting') : tr('settings.deleteConfirm')}</button>
                     </div>
                   </div>
                 )}
               </div>
             )}
-            {delDone && !authUser && <div className="set-row" role="status"><span className="set-label">Account deleted<small>Your account and sessions were permanently removed.</small></span></div>}
+            {delDone && !authUser && <div className="set-row" role="status"><span className="set-label">{tr('settings.deleted')}<small>{tr('settings.deletedHint')}</small></span></div>}
             {!authUser && (
               <div className="set-row">
-                <label htmlFor="set-name">Solo Display Name</label>
+                <label htmlFor="set-name">{tr('settings.soloName')}</label>
                 <input id="set-name" className="pvp-input set-name" type="text" maxLength={18} value={name} autoComplete="off" spellCheck={false} enterKeyHint="done"
                   onChange={(e) => { setName(e.target.value); savePlayerName(e.target.value); }}
                   onBlur={() => setName(loadPlayerName())} />
@@ -616,45 +622,45 @@ export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOp
             )}
           </div></section>
 
-          <section className="set-sec"><h4>Community &amp; Support</h4><div className="set-group">
+          <section className="set-sec"><h4>{tr('settings.community')}</h4><div className="set-group">
             {hasNews && (
               <div className="set-row">
-                <span className="set-label">Latest News<small>View the latest patch notes &amp; announcements</small></span>
-                <button type="button" className="hm-chip" onClick={onOpenNews}><NewsIcon />Read</button>
+                <span className="set-label">{tr('settings.latestNews')}<small>{tr('settings.latestNewsHint')}</small></span>
+                <button type="button" className="hm-chip" onClick={onOpenNews}><NewsIcon />{tr('settings.read')}</button>
               </div>
             )}
             <div className="set-row">
-              <span className="set-label">Report a Bug<small>Send an issue directly to the developer</small></span>
-              <button type="button" className="hm-chip" onClick={onOpenBug}><BugIcon />Report</button>
+              <span className="set-label">{tr('home.reportBug')}<small>{tr('settings.bugHint')}</small></span>
+              <button type="button" className="hm-chip" onClick={onOpenBug}><BugIcon />{tr('settings.report')}</button>
             </div>
             {donationUrl && (
               <div className="set-row">
-                <span className="set-label">Support the Project<small>Help cover hosting &amp; development</small></span>
-                <a className="hm-chip on set-support-link" href={donationUrl} target="_blank" rel="noopener noreferrer"><HeartIcon />Donate</a>
+                <span className="set-label">{tr('settings.supportProject')}<small>{tr('settings.supportHint')}</small></span>
+                <a className="hm-chip on set-support-link" href={donationUrl} target="_blank" rel="noopener noreferrer"><HeartIcon />{tr('home.donate')}</a>
               </div>
             )}
           </div></section>
 
-          <section className="set-sec"><h4>App &amp; Data</h4><div className="set-group">
+          <section className="set-sec"><h4>{tr('settings.appData')}</h4><div className="set-group">
             <div className="set-row">
-              <span className="set-label">Install Web App<small>Add to Home Screen for fullscreen play &amp; smoother holo</small></span>
-              <button type="button" className="hm-chip" onClick={onOpenPwa}><PhoneAppIcon />Guide</button>
+              <span className="set-label">{tr('settings.installApp')}<small>{tr('settings.installHint')}</small></span>
+              <button type="button" className="hm-chip" onClick={onOpenPwa}><PhoneAppIcon />{tr('settings.guide')}</button>
             </div>
             <div className="set-row">
-              <span className="set-label">Refresh Build<small>Force-reload the latest deploy on iPhone Home Screen</small></span>
-              <button type="button" className="hm-chip hm-refresh" onClick={refreshBuild}><RefreshIcon />Refresh Build</button>
+              <span className="set-label">{tr('settings.refreshBuild')}<small>{tr('settings.refreshHint')}</small></span>
+              <button type="button" className="hm-chip hm-refresh" onClick={refreshBuild}><RefreshIcon />{tr('settings.refreshBuild')}</button>
             </div>
             <div className="set-row">
-              <span className="set-label">Reset Settings<small>Restores Audio, Gameplay and Visuals defaults</small></span>
+              <span className="set-label">{tr('settings.reset')}<small>{tr('settings.resetHint')}</small></span>
               <button type="button" className={'hm-chip set-reset' + (confirmReset ? ' confirm' : '')}
                 onClick={() => { if (!confirmReset) { setConfirmReset(true); return; } resetGameSettings(); setConfirmReset(false); refresh(); }}>
-                {confirmReset ? 'Tap again to confirm' : 'Reset Settings'}</button>
+                {confirmReset ? tr('settings.tapAgain') : tr('settings.reset')}</button>
             </div>
             <a className="set-row set-link" href="/privacy" target="_blank" rel="noopener noreferrer">
-              <span className="set-label">Privacy Policy<small>How your data is handled</small></span>
+              <span className="set-label">{tr('home.privacy')}<small>{tr('settings.privacyHint')}</small></span>
               <ChevronRightIcon />
             </a>
-            <div className="set-row"><span className="set-label">Version</span><b className="set-ver">v1.0.0 · Online PvP</b></div>
+            <div className="set-row"><span className="set-label">{tr('settings.version')}</span><b className="set-ver">v1.0.0 · Online PvP</b></div>
           </div></section>
         </div>
       </div>
@@ -698,8 +704,8 @@ function DeckPicker({ decks, value, onPick, label, only, cosmetics }: { decks: S
 
 function FormatSummary({ format, ruleset, onClick }: { format: DeckFormat; ruleset: Ruleset; onClick: () => void }) {
   return (
-    <button type="button" className="fr-summary" onClick={onClick} aria-label={'Format ' + fmtName(format) + ', rulings ' + rsName(ruleset) + '. Tap to change'}>
-      <span>{fmtName(format)}</span><i>·</i><span>{rsName(ruleset)}</span><em>Change</em>
+    <button type="button" className="fr-summary" onClick={onClick} aria-label={tr('format.summaryAria', { format: fmtName(format), rulings: rsName(ruleset) })}>
+      <span>{fmtName(format)}</span><i>·</i><span>{rsName(ruleset)}</span><em>{tr('common.change')}</em>
     </button>
   );
 }
@@ -720,17 +726,17 @@ export function PreBattleSheet({ mode, format, ruleset, onContinue, onClose }:
   );
   return (
     <div className="scrim hm-scrim fr-scrim" onClick={onClose}>
-      <div className="hm-sheet fr-sheet" role="dialog" aria-modal="true" aria-label="Format and Rulings" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title={<span className="solo-head-title">{mode === 'setup' ? <SwordsIcon /> : <PvpClashIcon />}{mode === 'setup' ? 'Solo Duel' : 'Online PvP'}</span>} onClose={onClose} />
-        {opts('Format', f, [['standard', 'Vanilla', '50-Card Decks'], ['classic', 'Classic', '30-Card Decks']] as const, setF)}
-        {opts('Rulings', r, [['gencon26', "GenCon '26", 'Original Demo Rulings'], ['jumpfesta27', "Jump Festa '27", 'Updated Rulings']] as const, setR)}
-        <button type="button" className="btn hm-start fr-continue" onClick={() => onContinue(f, r)}>Continue</button>
+      <div className="hm-sheet fr-sheet" role="dialog" aria-modal="true" aria-label={tr('format.andRulings')} onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title">{mode === 'setup' ? <SwordsIcon /> : <PvpClashIcon />}{mode === 'setup' ? tr('home.soloDuel') : tr('home.onlinePvp')}</span>} onClose={onClose} />
+        {opts(tr('format.label'), f, [['standard', tr('format.vanilla'), tr('format.vanillaDecks')], ['classic', tr('format.classic'), tr('format.classicDecks')]] as const, setF)}
+        {opts(tr('format.rulings'), r, [['gencon26', "GenCon '26", tr('format.originalDemo')], ['jumpfesta27', "Jump Festa '27", tr('format.updated')]] as const, setR)}
+        <button type="button" className="btn hm-start fr-continue" onClick={() => onContinue(f, r)}>{tr('setup.continue')}</button>
       </div>
     </div>
   );
 }
 
-export function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, onChangeFormat, onStart, onClose, title = 'Solo Duel Setup', startLabel = 'Start Duel', onBack }:
+export function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, onChangeFormat, onStart, onClose, title = tr('setup.title'), startLabel = tr('setup.startDuel'), onBack }:
   { decks: StarterDeck[]; setup: DuelSetup; cosmetics: Cosmetics; format: DeckFormat; ruleset: Ruleset; onChangeFormat: () => void; onStart: (o: DuelSetup) => void; onClose: () => void; title?: string; startLabel?: string; onBack?: () => void }) {
   const pool = STARTER_DECKS.filter((d) => inFormat(d, format));
   const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff(), turnOrder: 'rps' as TurnOrderPref }));
@@ -748,39 +754,39 @@ export function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, rul
   return (
     <>
       <div className="scrim hm-scrim" onClick={onClose}>
-        <div className="hm-sheet solo-sheet" role="dialog" aria-label="Solo Duel setup" onClick={(e) => e.stopPropagation()}>
+        <div className="hm-sheet solo-sheet" role="dialog" aria-label={tr('setup.aria')} onClick={(e) => e.stopPropagation()}>
           <SheetHead title={<span className="solo-head-title"><SwordsIcon />{title}</span>} onClose={onClose} />
           <FormatSummary format={format} ruleset={ruleset} onClick={onChangeFormat} />
-          <div className="solo-match" aria-label="Selected matchup">
-            <button type="button" className="solo-card" onClick={() => setSub('you')} aria-label={'Your deck: ' + (youDeck?.name ?? 'none') + '. Tap to change'}>
-              <small>YOUR DECK</small>
+          <div className="solo-match" aria-label={tr('setup.matchupAria')}>
+            <button type="button" className="solo-card" onClick={() => setSub('you')} aria-label={tr('setup.yourDeckAria', { name: youDeck?.name ?? tr('setup.none') })}>
+              <small>{tr('setup.yourDeck')}</small>
               {youDeck ? <ArtImg src={deckCoverArt(youDeck.key, youDeck.leaderId, cosmetics)} alt="" /> : <span className="solo-nodeck" aria-hidden="true" />}
-              <b>{youDeck?.name ?? 'No Deck'}</b>
+              <b>{youDeck?.name ?? tr('setup.noDeck')}</b>
               <span className="solo-pill">{fmtName(format)}</span>
-              <em>Tap to change</em>
+              <em>{tr('setup.tapToChange')}</em>
             </button>
-            <span className="solo-vs-badge">VS</span>
-            <button type="button" className="solo-card" onClick={() => setSub('ai')} aria-label={'AI opponent: ' + (aiDeck?.name ?? 'none') + ', ' + fmtName(format) + ', ' + diff + '. Tap to change'}>
-              <small>AI OPPONENT</small>
+            <span className="solo-vs-badge">{tr('common.vs')}</span>
+            <button type="button" className="solo-card" onClick={() => setSub('ai')} aria-label={tr('setup.aiAria', { name: aiDeck?.name ?? tr('setup.none'), format: fmtName(format), diff })}>
+              <small>{tr('setup.aiOpponent')}</small>
               {aiDeck ? <ArtImg src={deckCoverArt(aiDeck.key, aiDeck.leaderId, cosmetics)} alt="" /> : <span className="solo-nodeck" aria-hidden="true" />}
-              <b>{aiDeck?.name ?? 'No Deck'}</b>
+              <b>{aiDeck?.name ?? tr('setup.noDeck')}</b>
               <span className="solo-pill">{fmtName(format)}</span>
-              <em>Tap to change</em>
+              <em>{tr('setup.tapToChange')}</em>
             </button>
           </div>
-          {pool.length === 0 && <p className="fr-empty" role="status">{noDeckMsg(format)}. Build one in Deck Builder or change Format.</p>}
+          {pool.length === 0 && <p className="fr-empty" role="status">{noDeckMsg(format)}{tr('format.buildOrChange')}</p>}
           <div className="solo-acts">
             <button type="button" className="btn hm-start" disabled={!ready} onClick={start}><SwordsIcon />{startLabel}</button>
-            {onBack && <button type="button" className="btn ghost" onClick={onBack}>Back</button>}
+            {onBack && <button type="button" className="btn ghost" onClick={onBack}>{tr('common.back')}</button>}
           </div>
         </div>
       </div>
       {sub && (
         <div className="scrim hm-scrim solo-sub" onClick={() => setSub(null)}>
-          <div className="hm-sheet" role="dialog" aria-label={sub === 'you' ? 'Choose Your Deck' : 'Opponent & Difficulty'} onClick={(e) => e.stopPropagation()}>
-            <SheetHead title={sub === 'you' ? 'Choose Your Deck' : 'Opponent & Difficulty'} onClose={() => setSub(null)} />
+          <div className="hm-sheet" role="dialog" aria-label={sub === 'you' ? tr('setup.chooseDeck') : tr('setup.opponentDiff')} onClick={(e) => e.stopPropagation()}>
+            <SheetHead title={sub === 'you' ? tr('setup.chooseDeck') : tr('setup.opponentDiff')} onClose={() => setSub(null)} />
             {sub === 'ai' && (
-              <div className="hm-chips" role="radiogroup" aria-label="AI Difficulty">
+              <div className="hm-chips" role="radiogroup" aria-label={tr('settings.aiDifficulty')}>
                 {(['casual', 'standard', 'jonin'] as const).map((d) => (
                   <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => { saveAiDiff(d); setO({ ...o, aiDifficulty: d }); }}>{cap(d)}</button>
                 ))}
@@ -788,10 +794,10 @@ export function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, rul
             )}
             <div className="hm-scroll solo-pick">
               {sub === 'you'
-                ? <DeckPicker decks={pool} only={format} label="Your deck" value={o.you} cosmetics={cosmetics} onPick={(you) => { setO({ ...o, you }); setSub(null); }} />
-                : <DeckPicker decks={pool} only={format} label="Opponent deck" value={o.ai} cosmetics={cosmetics} onPick={(ai) => { setO({ ...o, ai }); setSub(null); }} />}
+                ? <DeckPicker decks={pool} only={format} label={tr('setup.yourDeckLabel')} value={o.you} cosmetics={cosmetics} onPick={(you) => { setO({ ...o, you }); setSub(null); }} />
+                : <DeckPicker decks={pool} only={format} label={tr('setup.opponentDeckLabel')} value={o.ai} cosmetics={cosmetics} onPick={(ai) => { setO({ ...o, ai }); setSub(null); }} />}
             </div>
-            {sub === 'ai' && <button type="button" className="btn hm-start" onClick={() => setSub(null)}>Done</button>}
+            {sub === 'ai' && <button type="button" className="btn hm-start" onClick={() => setSub(null)}>{tr('common.done')}</button>}
           </div>
         </div>
       )}
@@ -801,7 +807,7 @@ export function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, rul
 
 const SUMMON_COVERS = ['S-001', ...CARDS.filter((c) => c.type === 'summon' && c.id !== 'S-001').map((c) => c.id), ...SUMMON_ALTS];
 
-const TABS = [['cover', 'Cover'], ['summon', 'Summon'], ['chakra', 'Chakra'], ['sleeve', 'Sleeves'], ['playmat', 'Playmat'], ['skins', 'Skins']] as const;
+const TABS = [['cover', 'cosm.tabCover'], ['summon', 'cosm.tabSummon'], ['chakra', 'common.chakra'], ['sleeve', 'cosm.tabSleeves'], ['playmat', 'cosm.tabPlaymat'], ['skins', 'cosm.tabSkins']] as const;
 /** Per-deck cosmetics sheet: cover, Summon card art, Chakra card art, sleeves, playmat, rarity skins. Visual only. */
 function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose }: { deckKey: string; decks: StarterDeck[]; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; authUser: AuthUser | null; onClose: () => void }) {
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -840,8 +846,8 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
     <div className="hm-gallery" role="radiogroup" aria-label={label}>
       {ids.map((id) => (
         <button type="button" role="radio" aria-checked={isOn(id)} key={id} className={'hm-pick ' + (isOn(id) ? 'on' : '')} onClick={() => onPick(id)}>
-          <span className={'card' + (label === 'Card sleeves' && id !== 'none' ? ' sleeved' : '')}><ArtImg src={src(id)} alt="" loading="lazy" decoding="async" /></span>
-          <small>{name(id)}{isOn(id) ? ' · Equipped' : ''}</small>
+          <span className={'card' + (label === tr('cosm.sleevesAria') && id !== 'none' ? ' sleeved' : '')}><ArtImg src={src(id)} alt="" loading="lazy" decoding="async" /></span>
+          <small>{name(id)}{isOn(id) ? tr('common.equipped') : ''}</small>
         </button>
       ))}
     </div>
@@ -850,46 +856,46 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
   const skinBases = Object.keys(CARD_SKIN_OPTIONS).filter((b) => (b === cd.leaderId || cd.counts[b]) && CARD_SKIN_OPTIONS[b].some((id) => isAdminUser || !isDevOnlySkin(id)));
   return (<>
   <div className="scrim hm-scrim" onClick={onClose}>
-    <div className="hm-sheet tall dc-sheet" role="dialog" aria-label={'Deck cosmetics for ' + cd.name} onClick={(e) => e.stopPropagation()}>
-      <SheetHead title="Deck Cosmetics" onClose={onClose} />
-      <p className="hm-note">{cd.name} · saved for this deck only</p>
-      <div className="hm-chips dc-tabs" role="tablist" aria-label="Cosmetic type">
-        {TABS.map(([k, t]) => <button type="button" role="tab" aria-selected={tab === k} key={k} className={'hm-chip ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)}>{t}</button>)}
+    <div className="hm-sheet tall dc-sheet" role="dialog" aria-label={tr('cosm.aria', { name: cd.name })} onClick={(e) => e.stopPropagation()}>
+      <SheetHead title={tr('cosm.title')} onClose={onClose} />
+      <p className="hm-note">{cd.name}{tr('cosm.savedForDeck')}</p>
+      <div className="hm-chips dc-tabs" role="tablist" aria-label={tr('cosm.typeAria')}>
+        {TABS.map(([k, t]) => <button type="button" role="tab" aria-selected={tab === k} key={k} className={'hm-chip ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)}>{tr(t)}</button>)}
       </div>
       {tab === 'cover' && (() => { const allSummonIds = [...SUMMON_ALTS, ...getCustomAssets('summon').map((a) => a.id)]; const customCovers = getCustomCovers(); return <>
         <section className="hm-cover">
-          <h3>Preview</h3>
+          <h3>{tr('cosm.preview')}</h3>
           {eventLockNote && <p className="hm-note evt-lock-note">{eventLockNote}</p>}
-          <div className="hm-covers" role="radiogroup" aria-label="Preview">
+          <div className="hm-covers" role="radiogroup" aria-label={tr('cosm.preview')}>
             {customCovers.map((cov) => {
               const acc = checkAccessRule(cov.access, authUser);
               if (acc.hidden) return null;
               if (!acc.unlocked) {
-                return <button type="button" key={cov.id} className="hm-cover-opt cs-locked" onClick={() => setEventLockNote('Requires ' + acc.label + ' to unlock.')}><span className="hm-cover-img"><ArtImg src={cov.url} alt="" loading="lazy" /><i className="cs-lock">{acc.label}</i></span><small>{cov.name}</small></button>;
+                return <button type="button" key={cov.id} className="hm-cover-opt cs-locked" onClick={() => setEventLockNote(tr('cosm.requires', { label: acc.label }))}><span className="hm-cover-img"><ArtImg src={cov.url} alt="" loading="lazy" /><i className="cs-lock">{acc.label}</i></span><small>{cov.name}</small></button>;
               }
               return tile(cov.id, cov.url, cov.name, cur === cov.id, () => { setEventLockNote(null); pickCover(cov.id); });
             })}
             {allSummonIds.map((id) => { const lk = evLock('cover', id); return lk
-              ? <button type="button" key={id} className="hm-cover-opt cs-locked" onClick={() => setEventPreview(lk.event)}><span className="hm-cover-img"><ArtImg src={summonArt(id)} alt="" loading="lazy" /><i className="cs-lock">Locked</i></span><small>{assetDisplayName(id)}</small></button>
+              ? <button type="button" key={id} className="hm-cover-opt cs-locked" onClick={() => setEventPreview(lk.event)}><span className="hm-cover-img"><ArtImg src={summonArt(id)} alt="" loading="lazy" /><i className="cs-lock">{tr('common.locked')}</i></span><small>{assetDisplayName(id)}</small></button>
               : tile(id, summonArt(id), assetDisplayName(id), !evLock('cover', cur) && (isSummonCover(cur) ? cur === id : deckCoverArt(cd.key, cd.leaderId, cosmetics) === summonArt(id)), () => { setEventLockNote(null); pickCover(id); }); })}
           </div>
         </section>
       </>; })()}
       {tab === 'summon' && <section className="hm-cosm">
-        <h3>Summon Card</h3>
-        <p className="hm-note">Shown on this deck's Summon slot in Solo Duels.</p>
-        {artGrid('Summon card art', [...SUMMON_COVERS, ...getCustomAssets('summon').map((a) => a.id), ...customCards.filter((c) => c.cardType === 'summon').map((c) => c.id)], (id) => dc.summon === id, (id) => set({ summon: id }), summonArt, assetDisplayName)}
+        <h3>{tr('cosm.summonCard')}</h3>
+        <p className="hm-note">{tr('cosm.summonNote')}</p>
+        {artGrid(tr('cosm.summonArt'), [...SUMMON_COVERS, ...getCustomAssets('summon').map((a) => a.id), ...customCards.filter((c) => c.cardType === 'summon').map((c) => c.id)], (id) => dc.summon === id, (id) => set({ summon: id }), summonArt, assetDisplayName)}
       </section>}
       {tab === 'chakra' && <section className="hm-cosm">
-        <h3>Chakra Card</h3>
-        <p className="hm-note">Shown on this deck's face-up Chakra in Solo Duels. Spent Chakra flips to the standard back.</p>
-        {artGrid('Chakra card art', [...CARDS.filter((c) => c.type === 'chakra').map((c) => c.id), ...getCustomAssets('chakra').map((a) => a.id), ...customCards.filter((c) => c.cardType === 'chakra').map((c) => c.id)], (id) => dc.chakra === id, (id) => set({ chakra: id }), artOf, assetDisplayName)}
+        <h3>{tr('cosm.chakraCard')}</h3>
+        <p className="hm-note">{tr('cosm.chakraNote')}</p>
+        {artGrid(tr('cosm.chakraArt'), [...CARDS.filter((c) => c.type === 'chakra').map((c) => c.id), ...getCustomAssets('chakra').map((a) => a.id), ...customCards.filter((c) => c.cardType === 'chakra').map((c) => c.id)], (id) => dc.chakra === id, (id) => set({ chakra: id }), artOf, assetDisplayName)}
       </section>}
       {tab === 'sleeve' && <section className="hm-cosm">
-        <h3>Card Sleeves</h3>
-        <p className="hm-note">Back of this deck's deck pile and face-down Supports.</p>
+        <h3>{tr('cosm.sleeves')}</h3>
+        <p className="hm-note">{tr('cosm.sleevesNote')}</p>
         {eventLockNote && <p className="hm-note evt-lock-note">{eventLockNote}</p>}
-        <div className="hm-gallery" role="radiogroup" aria-label="Card sleeves">
+        <div className="hm-gallery" role="radiogroup" aria-label={tr('cosm.sleevesAria')}>
           {getAllSleeves().map((sl) => {
             const id = sl.id;
             const acc = checkAccessRule('access' in sl ? (sl.access as AccessRule | undefined) : undefined, authUser);
@@ -898,16 +904,16 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
             const locked = Boolean(lk) || !acc.unlocked;
             const on = !locked && sleeveArt(evLock('sleeve', dc.sleeve ?? 'none') ? 'none' : dc.sleeve) === sleeveArt(id);
             return (
-              <button type="button" role="radio" aria-checked={on} key={id} className={'hm-pick ' + (on ? 'on ' : '') + (locked ? 'cs-locked' : '')} onClick={() => { if (lk) { setEventLockNote(lk.reason); setEventPreview(lk.event); return; } if (!acc.unlocked) { setEventLockNote('Requires ' + acc.label + ' to unlock.'); return; } setEventLockNote(null); set({ sleeve: id }); }}>
-                <span className={'card' + (id !== 'none' ? ' sleeved' : '')}><img src={sleeveArt(id)} alt="" loading="lazy" decoding="async" />{locked && <i className="cs-lock">{lk ? 'Locked' : acc.label}</i>}</span>
-                <small>{sleeveName(id)}{on ? ' · Equipped' : ''}</small>
+              <button type="button" role="radio" aria-checked={on} key={id} className={'hm-pick ' + (on ? 'on ' : '') + (locked ? 'cs-locked' : '')} onClick={() => { if (lk) { setEventLockNote(lk.reason); setEventPreview(lk.event); return; } if (!acc.unlocked) { setEventLockNote(tr('cosm.requires', { label: acc.label })); return; } setEventLockNote(null); set({ sleeve: id }); }}>
+                <span className={'card' + (id !== 'none' ? ' sleeved' : '')}><img src={sleeveArt(id)} alt="" loading="lazy" decoding="async" />{locked && <i className="cs-lock">{lk ? tr('common.locked') : acc.label}</i>}</span>
+                <small>{sleeveName(id)}{on ? tr('common.equipped') : ''}</small>
               </button>
             );
           })}
         </div>
       </section>}
       {tab === 'playmat' && <section className="hm-cosm">
-        <h3>Battlefield / Playmat</h3>
+        <h3>{tr('cosm.playmat')}</h3>
         <div className="pm-grid">
           {PLAYMATS.map((m) => {
             const on = (dc.playmat ?? 'leaf') === m.id;
@@ -915,21 +921,21 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
               <button type="button" key={m.id} className={'hm-pick pm-pick ' + (on ? 'on' : '')} aria-pressed={on} onClick={() => set({ playmat: m.id })}>
                 <span className="pm-swatch" data-playmat={m.id} aria-hidden="true"><i /></span>
                 <b>{m.name}</b>
-                <small>{m.sub}{on ? ' · Equipped' : ''}</small>
+                <small>{m.sub}{on ? tr('common.equipped') : ''}</small>
               </button>
             );
           })}
         </div>
       </section>}
       {tab === 'skins' && <section className="hm-cosm">
-        <h3>Card &amp; Leader Rarity Skins</h3>
-        <p className="hm-note">Equip a Manga or Alt Art variant for this deck in Solo Duels. Visual only; rules are unchanged.</p>
-        {skinBases.length === 0 && <p className="hm-note">No cards in this deck have Alt Art variants yet.</p>}
+        <h3>{tr('cosm.skins')}</h3>
+        <p className="hm-note">{tr('cosm.skinsNote')}</p>
+        {skinBases.length === 0 && <p className="hm-note">{tr('cosm.noAlt')}</p>}
         {(!altLeadersOk || !goldLeadersOk) && skinBases.some((b) => CARD_SKIN_OPTIONS[b].some((id) => ALT_LEADER_SKINS.includes(id))) && (
           <div className="cs-lock-note">
-            <span>{[!altLeadersOk && (authUser ? 'Refer 1 friend to unlock Alt Art Leaders' : 'Sign in & refer 1 friend to unlock Alt Art Leaders'),
-              !goldLeadersOk && (authUser ? 'Refer 5 friends to unlock Gold Holo Leaders (' + Math.min(refs, 5) + '/5)' : 'Sign in & refer 5 friends to unlock Gold Holo Leaders')].filter(Boolean).join(' · ')}</span>
-            {authUser && <button type="button" className="btn ghost" onClick={async () => { if (await copyText(inviteLink(authUser.username))) { setInviteCopied(true); setTimeout(() => setInviteCopied(false), 1800); } }}>{inviteCopied ? 'Copied!' : 'Copy Invite Link'}</button>}
+            <span>{[!altLeadersOk && (authUser ? tr('cosm.referAlt') : tr('cosm.signInReferAlt')),
+              !goldLeadersOk && (authUser ? tr('cosm.referGold', { n: Math.min(refs, 5) }) : tr('cosm.signInReferGold'))].filter(Boolean).join(' · ')}</span>
+            {authUser && <button type="button" className="btn ghost" onClick={async () => { if (await copyText(inviteLink(authUser.username))) { setInviteCopied(true); setTimeout(() => setInviteCopied(false), 1800); } }}>{inviteCopied ? tr('common.copied') : tr('common.copyInvite')}</button>}
           </div>
         )}
         {skinBases.map((base) => {
@@ -945,23 +951,23 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
             const locked = (!altLeadersOk && ALT_LEADER_SKINS.includes(id)) || (!goldLeadersOk && isGoldHoloId(id)) || rewardLocked(id) || Boolean(evLk);
             return (
             <button type="button" key={id} className={'hm-pick ' + (sel === id ? 'on' : '') + (locked ? ' cs-locked' : '')} aria-pressed={sel === id} onClick={() => { if (locked) { if (rewardLocked(id) && reward) setWinPreview(id as WinRewardId); else if (evLk) setEventPreview(evLk.event); else setRefPreview(id); return; } set({ cardSkins: { ...(dc.cardSkins ?? {}), [base]: id } }); }}>
-              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><ArtImg src={artOf(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>{locked && <i className="cs-lock">{reward && rewardLocked(id) ? rewardWins(id) + '/5 ' + (id === 'ST02-001-CUSTOM' ? 'Blue' : 'Red') + ' Wins' : isGoldHoloId(id) ? '5 Refs' : 'Locked'}</i>}</span>
-              <small>{label}{sel === id ? ' · Equipped' : ''}</small>
+              <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><ArtImg src={artOf(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard>{locked && <i className="cs-lock">{reward && rewardLocked(id) ? tr('cosm.winsLock', { n: rewardWins(id), color: id === 'ST02-001-CUSTOM' ? tr('common.blue') : tr('common.red') }) : isGoldHoloId(id) ? tr('cosm.refs5') : tr('common.locked')}</i>}</span>
+              <small>{label}{sel === id ? tr('common.equipped') : ''}</small>
             </button>
             );
           };
           return (
             <div key={base} className="cs-row">
-              <b>{getCardDisplayName(requireCard(base))} <small>{idPrefix(base)}{requireCard(base).type === 'leader' ? 'Leader' : requireCard(base).type === 'ex_character' ? 'EX' : requireCard(base).support ? 'Support' : 'Character'}</small></b>
+              <b>{getCardDisplayName(requireCard(base))} <small>{idPrefix(base)}{requireCard(base).type === 'leader' ? tr('common.leader') : requireCard(base).type === 'ex_character' ? tr('common.ex') : requireCard(base).support ? tr('common.support') : tr('common.character')}</small></b>
               <div className="cs-opts">
-                {opt(base, 'Default')}
-                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id) || (rewardsLive && WIN_REWARD_LEADER_SKINS.has(id))).map((id) => opt(id, (WIN_REWARD_LEADER_SKINS.has(id) ? 'Custom' : isDevOnlySkin(id) ? (isGoldHoloId(id) ? 'Gold Holo · Dev' : CUSTOM_ALT_LEADER_SKINS.has(id) ? 'Custom' : 'Alt Art · Dev') : isGoldHoloId(id) ? 'Gold Holo' : chaseTier(id) === 'manga' ? 'Manga Alt Art' : getAltArt(id)?.label ?? 'Alt Art') + (shownId(id) ? ' · ' + id : '')))}
+                {opt(base, tr('common.default'))}
+                {CARD_SKIN_OPTIONS[base].filter((id) => isAdminUser || !isDevOnlySkin(id) || (rewardsLive && WIN_REWARD_LEADER_SKINS.has(id))).map((id) => opt(id, (WIN_REWARD_LEADER_SKINS.has(id) ? tr('common.custom') : isDevOnlySkin(id) ? (isGoldHoloId(id) ? tr('cosm.goldDev') : CUSTOM_ALT_LEADER_SKINS.has(id) ? tr('common.custom') : tr('cosm.altDev')) : isGoldHoloId(id) ? tr('common.goldHolo') : chaseTier(id) === 'manga' ? tr('common.mangaAltArt') : getAltArt(id)?.label ?? tr('common.altArt')) + (shownId(id) ? ' · ' + id : '')))}
               </div>
             </div>
           );
         })}
       </section>}
-      <button type="button" className="btn" onClick={onClose}>Done</button>
+      <button type="button" className="btn" onClick={onClose}>{tr('common.done')}</button>
     </div>
   </div>
   {refPreview && <ReferralPreviewModal authUser={authUser} cardId={refPreview} onClose={() => setRefPreview(null)} />}
@@ -970,7 +976,7 @@ function CoverSheet({ decks, deckKey, cosmetics, onCosmetics, authUser, onClose 
   </>);
 }
 
-const TYPES = [['all', 'All'], ['leader', 'Leaders'], ['character', 'Characters'], ['ex', 'EX'], ['chakra', 'Chakra'], ['summon', 'Summon Cards']] as const;
+const TYPES = [['all', 'common.all'], ['leader', 'gallery.leaders'], ['character', 'common.characters'], ['ex', 'common.ex'], ['chakra', 'common.chakra'], ['summon', 'gallery.summonCards']] as const;
 /** Card id for display; temporary SAMPLE-* ids are hidden from users until official scans arrive. */
 const shownId = (id: string) => (id.startsWith('SAMPLE-') || !CARDS.some((c) => c.id === id) ? '' : id);
 const idPrefix = (id: string) => (shownId(id) ? id + ' · ' : '');
@@ -996,20 +1002,20 @@ const SUMMON_ALT_GALLERY: GalleryEntry[] = SUMMON_ALTS.map((id) => {
 });
 type GalleryArt = { id: string; label: string; locked: boolean; badge?: string };
 const artLabel = (art: string, baseId: string) => {
-  if (art === baseId) return 'Default';
-  if (isGoldHoloId(art)) return 'Gold Holo';
-  if (CUSTOM_ALT_LEADER_SKINS.has(art)) return 'Custom';
-  if (chaseTier(art) === 'manga') return 'Manga Alt Art';
-  return getAltArt(art)?.label ?? (SUMMON_ALTS.includes(art) ? assetDisplayName(art) : 'Alt Art');
+  if (art === baseId) return tr('common.default');
+  if (isGoldHoloId(art)) return tr('common.goldHolo');
+  if (CUSTOM_ALT_LEADER_SKINS.has(art)) return tr('common.custom');
+  if (chaseTier(art) === 'manga') return tr('common.mangaAltArt');
+  return getAltArt(art)?.label ?? (SUMMON_ALTS.includes(art) ? assetDisplayName(art) : tr('common.altArt'));
 };
 const UNRELEASED_GALLERY: GalleryEntry[] = UNRELEASED_CARDS.map((c) => ({ key: c.id, card: c, base: c, art: c.id }));
-const GALLERY_SECTIONS: readonly (readonly [string, string])[] = [
-  ['leader', 'Leaders'],
-  ['character', 'Characters'],
-  ['ex_character', 'EX'],
-  ['support', 'Support'],
-  ['chakra', 'Chakra'],
-  ['summon', 'Summon Cards'],
+const GALLERY_SECTIONS: readonly (readonly [string, MessageKey])[] = [
+  ['leader', 'gallery.leaders'],
+  ['character', 'common.characters'],
+  ['ex_character', 'common.ex'],
+  ['support', 'common.support'],
+  ['chakra', 'common.chakra'],
+  ['summon', 'gallery.summonCards'],
 ];
 function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUser: AuthUser | null; liveEvents: GameEvent[]; isAdmin: boolean; cosmetics: Cosmetics; onHome: () => void }) {
   const [refPreview, setRefPreview] = useState<string | null>(null);
@@ -1027,13 +1033,13 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
       const ok = art === 'ST02-001-CUSTOM' ? customSasukeOk : customNarutoOk;
       if (!ok) {
         const w = Math.min((art === 'ST02-001-CUSTOM' ? authUser?.blueWins : authUser?.redWins) ?? 0, 5);
-        return { kind: 'win', badge: w + '/5 ' + (art === 'ST02-001-CUSTOM' ? 'Blue' : 'Red') + ' Wins' };
+        return { kind: 'win', badge: tr('cosm.winsLock', { n: w, color: art === 'ST02-001-CUSTOM' ? tr('common.blue') : tr('common.red') }) };
       }
     }
-    if (!goldLeadersOk && isGoldHoloId(art)) return { kind: 'ref', badge: '5 Refs' };
-    if (!altLeadersOk && ALT_LEADER_SKINS.includes(art)) return { kind: 'ref', badge: '1 Ref' };
+    if (!goldLeadersOk && isGoldHoloId(art)) return { kind: 'ref', badge: tr('cosm.refs5') };
+    if (!altLeadersOk && ALT_LEADER_SKINS.includes(art)) return { kind: 'ref', badge: tr('cosm.ref1') };
     const ev = eventLocks.get(rewardKey('leader_skin', art)) ?? eventLocks.get(rewardKey('cover', art));
-    if (ev) return { kind: 'event', badge: 'Locked', event: ev.event };
+    if (ev) return { kind: 'event', badge: tr('common.locked'), event: ev.event };
     return null;
   };
   const customCards = useCustomCards();
@@ -1073,7 +1079,7 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
     if (sort === 'power') return (b.card.stats.power ?? -1) - (a.card.stats.power ?? -1);
     return (b.card.stats.damage ?? -1) - (a.card.stats.damage ?? -1);
   });
-  const tabs: readonly (readonly [typeof type, string])[] = isAdmin ? [...TYPES, ['unreleased', 'Unreleased'] as const, ['custom', 'Custom'] as const] : TYPES;
+  const tabs: readonly (readonly [typeof type, string])[] = isAdmin ? [...TYPES, ['unreleased', 'gallery.unreleased'] as const, ['custom', 'common.custom'] as const] : TYPES;
   const grouped = (() => {
     const order: string[] = [];
     const byBase = new Map<string, GalleryEntry[]>();
@@ -1096,7 +1102,7 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
     });
   })();
   const sections: { id: string; label: string; items: typeof grouped }[] = activeType === 'all'
-    ? GALLERY_SECTIONS.map(([id, label]) => ({ id, label, items: grouped.filter(({ entry }) => entry.base.type === id) })).filter((s) => s.items.length > 0)
+    ? GALLERY_SECTIONS.map(([id, label]) => ({ id, label: tr(label), items: grouped.filter(({ entry }) => entry.base.type === id) })).filter((s) => s.items.length > 0)
     : grouped.length > 0
       ? [{ id: activeType, label: tabs.find(([k]) => k === activeType)?.[1] ?? activeType, items: grouped }]
       : [];
@@ -1124,40 +1130,40 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
     const isDup = dupGalleryNames.has((getCardDisplayName(shownCard) ?? '').toLowerCase());
     const dupTag = !base.id.startsWith('SAMPLE-') && !base.id.startsWith('UNRELEASED-')
       ? (shownCard.type === 'ex_character' ? base.id + ' · EX' : shownCard.type === 'leader' ? base.id + ' · L' : base.id)
-      : (shownCard.type === 'ex_character' ? 'EX' : shownCard.support ? 'Sup ' + shownCard.support.cost : 'Pwr ' + (shownCard.stats?.power ?? 0));
+      : (shownCard.type === 'ex_character' ? tr('common.ex') : shownCard.support ? tr('common.sup', { n: shownCard.support.cost }) : tr('common.pwr', { n: shownCard.stats?.power ?? 0 }));
     return (
-      <button type="button" key={base.id} className={'card gal-tile' + (isFoil(shownCard) ? ' foil' : '') + (tier ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => setInspect({ card: shownCard, art: shownArt, arts })} aria-label={(getCardDisplayName(shownCard) ?? base.id) + (unlockedCount > 1 ? ', ' + unlockedCount + ' arts' : '')}>
+      <button type="button" key={base.id} className={'card gal-tile' + (isFoil(shownCard) ? ' foil' : '') + (tier ? chaseFoil(shownArt) + ' el-' + (base.color ?? 'red') : '')} onClick={() => setInspect({ card: shownCard, art: shownArt, arts })} aria-label={(getCardDisplayName(shownCard) ?? base.id) + (unlockedCount > 1 ? tr('gallery.artsSuffix', { n: unlockedCount }) : '')}>
         <NarutoHoloCard card={shownCard} artId={shownArt}><img src={summonArt(shownArt)} alt="" /></NarutoHoloCard>
         {isDup && <i className="gal-dup">{dupTag}</i>}
-        {unlockedCount > 1 && <i className="gal-arts">{unlockedCount} Arts</i>}
+        {unlockedCount > 1 && <i className="gal-arts">{unlockedCount}  {tr('gallery.arts')}</i>}
       </button>
     );
   };
   return (
     <div className="gal-shell">
       <header className="gal-head">
-        <button type="button" className="gal-back" onClick={onHome}><ChevronLeftIcon /><span>Home</span></button>
-        <h1>Card Gallery</h1>
+        <button type="button" className="gal-back" onClick={onHome}><ChevronLeftIcon /><span>{tr('common.home')}</span></button>
+        <h1>{tr('home.cardGallery')}</h1>
         <b className="gal-count">{grouped.length}</b>
       </header>
-      <div className="rs-seg gal-ver-seg" role="tablist" aria-label="Card Gallery Version">
+      <div className="rs-seg gal-ver-seg" role="tablist" aria-label={tr('gallery.versionAria')}>
         <button type="button" role="tab" aria-selected={galleryRuleset === 'gencon26'} className={'rs-btn' + (galleryRuleset === 'gencon26' ? ' on' : '')} onClick={() => setGalleryRuleset('gencon26')}>GenCon '26</button>
         <button type="button" role="tab" aria-selected={galleryRuleset === 'jumpfesta27'} className={'rs-btn' + (galleryRuleset === 'jumpfesta27' ? ' on' : '')} onClick={() => setGalleryRuleset('jumpfesta27')}>Jump Festa '27</button>
       </div>
       <label className="gal-search">
         <SearchIcon />
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cards" aria-label="Search cards" />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('common.searchCards')} aria-label={tr('common.searchCards')} />
       </label>
-      <div className="gal-chips-wrap"><div className="gal-chips" role="toolbar" aria-label="Gallery filters">
-        <span className="gal-chip-grp">Type</span>
-        {tabs.map(([k, t]) => <button type="button" key={k} className={'gal-chip' + (activeType === k ? ' on' : '')} onClick={() => setType(k)}>{t}</button>)}
-        <span className="gal-chip-grp">Color</span>
-        {(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'gal-chip c-' + k + (color === k ? ' on' : '')} onClick={() => setColor(k)}>{k}</button>)}
-        <span className="gal-chip-grp">Sort</span>
-        {([['default', 'Default'], ['name', 'Name'], ['color', 'Color'], ['power', 'Power'], ['damage', 'Damage']] as const).map(([k, t]) => (
+      <div className="gal-chips-wrap"><div className="gal-chips" role="toolbar" aria-label={tr('gallery.filtersAria')}>
+        <span className="gal-chip-grp">{tr('common.type')}</span>
+        {tabs.map(([k, t]) => <button type="button" key={k} className={'gal-chip' + (activeType === k ? ' on' : '')} onClick={() => setType(k)}>{tr(t as MessageKey)}</button>)}
+        <span className="gal-chip-grp">{tr('common.color')}</span>
+        {(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'gal-chip c-' + k + (color === k ? ' on' : '')} onClick={() => setColor(k)}>{k === 'all' ? tr('common.all') : k === 'red' ? tr('common.red') : k === 'blue' ? tr('common.blue') : tr('common.green')}</button>)}
+        <span className="gal-chip-grp">{tr('gallery.sort')}</span>
+        {([['default', tr('common.default')], ['name', tr('common.name')], ['color', tr('common.color')], ['power', tr('common.power')], ['damage', tr('common.damage')]] as const).map(([k, t]) => (
           <button type="button" key={k} className={'gal-chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{t}</button>
         ))}
-        {filtersOn && <button type="button" className="gal-chip clear" onClick={() => { setType('all'); setColor('all'); setSort('default'); setQuery(''); }}>Clear</button>}
+        {filtersOn && <button type="button" className="gal-chip clear" onClick={() => { setType('all'); setColor('all'); setSort('default'); setQuery(''); }}>{tr('common.clear')}</button>}
       </div></div>
       <div className="gal-scroll" key={galleryRuleset}>
         {sections.map((sec) => (
@@ -1166,7 +1172,7 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
             <div className="hm-gallery">{sec.items.map(renderCard)}</div>
           </section>
         ))}
-        {grouped.length === 0 && <p className="hm-note">No cards match these filters.</p>}
+        {grouped.length === 0 && <p className="hm-note">{tr('gallery.noMatch')}</p>}
       </div>
       {inspect && (
         <CardInspector card={inspect.card} shown={inspect.art} arts={inspect.arts} isAdmin={isAdmin}
@@ -1188,7 +1194,7 @@ function InviteRewardsReminder({ authUser, manual, onSignIn, onClose }: { authUs
   const mini = (id: string, name: string, kind: string) => {
     const base = LEADER_ALT_BASE[id.replace(/-GOLD$/, '')] ?? id;
     return (
-      <button type="button" className="inv-remind-card" onClick={() => setPreview(id)} aria-label={'Preview ' + kind + ' ' + name}>
+      <button type="button" className="inv-remind-card" onClick={() => setPreview(id)} aria-label={tr('invite.previewAria', { kind, name })}>
         <span className={'card' + chaseFoil(id) + ' el-' + skinColor(base)}><NarutoHoloCard card={requireCard(base)} artId={id}><img src={summonArt(id)} alt="" loading="lazy" decoding="async" /></NarutoHoloCard></span>
         <small>{name}</small>
       </button>
@@ -1199,45 +1205,45 @@ function InviteRewardsReminder({ authUser, manual, onSignIn, onClose }: { authUs
   const link = authUser ? inviteLink(authUser.username) : '';
   const canShare = Boolean(authUser) && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const copy = async () => { if (await copyText(link)) { setCopied(true); setTimeout(() => setCopied(false), 1800); } };
-  const share = () => { navigator.share({ title: 'Naruto TCG Online', text: 'Come play Naruto TCG Online with me! Sign up with my invite link:', url: link }).catch(() => { /* cancelled */ }); };
+  const share = () => { navigator.share({ title: 'Naruto TCG Online', text: tr('invite.shareText'), url: link }).catch(() => { /* cancelled */ }); };
   return (
     <>
     <div className="scrim ref-prev-scrim" onClick={() => onClose(false)}>
-      <div className="inspector ref-prev inv-remind" role="dialog" aria-modal="true" aria-label="Invite Rewards" onClick={(e) => e.stopPropagation()}>
-        <h3 className="ref-prev-title">Invite Friends, Unlock Exclusive Leaders</h3>
-        <p className="inv-remind-sub">{authUser ? 'Share your invite link. Every friend who signs up counts toward your referral rewards.' : 'Sign in or create a free account to get your invite link and start earning referral rewards.'}</p>
+      <div className="inspector ref-prev inv-remind" role="dialog" aria-modal="true" aria-label={tr('invite.title')} onClick={(e) => e.stopPropagation()}>
+        <h3 className="ref-prev-title">{tr('invite.heading')}</h3>
+        <p className="inv-remind-sub">{authUser ? tr('invite.body') : tr('invite.bodyGuest')}</p>
         <div className="inv-remind-rows">
           <div className={'inv-remind-row' + (altOk ? ' ok' : '')}>
-            <span className="inv-remind-badge">1 Referral</span>
-            <div className="inv-remind-txt"><b>Alt Art Leaders</b><small>Naruto &amp; Sasuke</small></div>
-            <span className="inv-remind-prog">{altOk ? <><CheckIcon /> Unlocked</> : Math.min(refs, 1) + ' / 1'}</span>
+            <span className="inv-remind-badge">{tr('invite.oneReferral')}</span>
+            <div className="inv-remind-txt"><b>{tr('invite.altLeaders')}</b><small>Naruto &amp; Sasuke</small></div>
+            <span className="inv-remind-prog">{altOk ? <><CheckIcon />  {tr('common.unlocked')}</> : Math.min(refs, 1) + ' / 1'}</span>
             <div className="inv-remind-cards">
-              {mini('ST01-001', 'Naruto', 'Alt Art')}
-              {mini('ST02-001', 'Sasuke', 'Alt Art')}
-              <small className="inv-remind-tap">Tap a card<br />to preview</small>
+              {mini('ST01-001', 'Naruto', tr('common.altArt'))}
+              {mini('ST02-001', 'Sasuke', tr('common.altArt'))}
+              <small className="inv-remind-tap">{tr('invite.tapPreview1')}<br />{tr('invite.tapPreview2')}</small>
             </div>
           </div>
           <div className={'inv-remind-row' + (goldOk ? ' ok' : '')}>
-            <span className="inv-remind-badge gold">5 Referrals</span>
-            <div className="inv-remind-txt"><b>Gold Holo Leaders</b><small>24k Gold Naruto &amp; Sasuke</small>
+            <span className="inv-remind-badge gold">{tr('invite.fiveReferrals')}</span>
+            <div className="inv-remind-txt"><b>{tr('invite.goldLeaders')}</b><small>24k Gold Naruto &amp; Sasuke</small>
               <span className="win-reward-bar inv-remind-bar"><i style={{ width: Math.min(refs, 5) * 20 + '%' }} /></span>
             </div>
-            <span className="inv-remind-prog">{goldOk ? <><CheckIcon /> Unlocked</> : Math.min(refs, 5) + ' / 5'}</span>
+            <span className="inv-remind-prog">{goldOk ? <><CheckIcon />  {tr('common.unlocked')}</> : Math.min(refs, 5) + ' / 5'}</span>
             <div className="inv-remind-cards">
-              {mini('ST01-001-GOLD', 'Naruto', 'Gold Holo')}
-              {mini('ST02-001-GOLD', 'Sasuke', 'Gold Holo')}
-              <small className="inv-remind-tap">Tap a card<br />to preview</small>
+              {mini('ST01-001-GOLD', 'Naruto', tr('common.goldHolo'))}
+              {mini('ST02-001-GOLD', 'Sasuke', tr('common.goldHolo'))}
+              <small className="inv-remind-tap">{tr('invite.tapPreview1')}<br />{tr('invite.tapPreview2')}</small>
             </div>
           </div>
         </div>
         {authUser ? (
-          <button type="button" className="btn primary inv-remind-copy" onClick={copy}>{copied ? 'Copied!' : 'Copy Invite Link'}</button>
+          <button type="button" className="btn primary inv-remind-copy" onClick={copy}>{copied ? tr('common.copied') : tr('common.copyInvite')}</button>
         ) : (
-          <button type="button" className="btn primary inv-remind-copy" onClick={onSignIn}>Sign In / Create Account</button>
+          <button type="button" className="btn primary inv-remind-copy" onClick={onSignIn}>{tr('invite.signInCreate')}</button>
         )}
-        {authUser && canShare && <button type="button" className="btn ghost" onClick={share}><ShareIcon /> Share Invite</button>}
-        <button type="button" className="btn ghost" onClick={() => onClose(false)}>{manual ? 'Close' : 'Maybe Later'}</button>
-        {!manual && <button type="button" className="inv-remind-optout" onClick={() => onClose(true)}>Don’t remind me again</button>}
+        {authUser && canShare && <button type="button" className="btn ghost" onClick={share}><ShareIcon />  {tr('invite.share')}</button>}
+        <button type="button" className="btn ghost" onClick={() => onClose(false)}>{manual ? tr('common.close') : tr('invite.maybeLater')}</button>
+        {!manual && <button type="button" className="inv-remind-optout" onClick={() => onClose(true)}>{tr('invite.dontRemind')}</button>}
       </div>
     </div>
     {preview && <ReferralPreviewModal authUser={authUser} cardId={preview} onClose={() => setPreview(null)} />}
@@ -1259,10 +1265,10 @@ function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authU
   const copy = async (what: 'code' | 'link', text: string) => { if (await copyText(text)) { setCopied(what); setTimeout(() => setCopied(null), 1800); } };
   return (
     <div className="scrim ref-prev-scrim" onClick={onClose}>
-      <div className="inspector ref-prev" role="dialog" aria-modal="true" aria-label="Referral Leader preview" onClick={(e) => e.stopPropagation()}>
-        <h3 className="ref-prev-title">{firstLogin ? 'Referral Leader Rewards' : gold ? 'Gold Holo Leader' : 'Alt Art Leader'}</h3>
+      <div className="inspector ref-prev" role="dialog" aria-modal="true" aria-label={tr('ref.previewAria')} onClick={(e) => e.stopPropagation()}>
+        <h3 className="ref-prev-title">{firstLogin ? tr('ref.rewards') : gold ? tr('ref.goldLeader') : tr('ref.altLeader')}</h3>
         {firstLogin && (
-          <div className="hm-chips ref-prev-toggle" role="tablist" aria-label="Gold Holo Leader">
+          <div className="hm-chips ref-prev-toggle" role="tablist" aria-label={tr('ref.goldLeader')}>
             {[['ST01-001-GOLD', 'Naruto'], ['ST02-001-GOLD', 'Sasuke']].map(([gid, n]) => <button type="button" role="tab" aria-selected={pick === gid} key={gid} className={'hm-chip ' + (pick === gid ? 'on' : '')} onClick={() => setPick(gid)}>{n}</button>)}
           </div>
         )}
@@ -1270,18 +1276,18 @@ function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authU
           <NarutoHoloCard card={card} artId={id} active><img src={summonArt(id)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
         </div>
         <div className="ref-prev-info">
-          <b>{getCardDisplayName(card)} · {gold ? 'Gold Holo' : 'Alt Art'}</b>
-          <span className={'ref-prev-status' + (unlocked ? ' ok' : '')}>{unlocked ? (firstLogin && gold && refs < 5 ? '5-Referral Reward' : 'Unlocked · ' + refs + '/' + need + ' Referrals') : 'Locked · ' + refs + '/' + need + ' Referral' + (need > 1 ? 's' : '')}</span>
-          <small>Drag to tilt and see the foil · Preview only{firstLogin ? '' : ' · ' + need + ' referral' + (need > 1 ? 's' : '') + ' to unlock'}</small>
-          {firstLogin && <small>Refer 1 friend for Alt Art Leaders · 5 friends for Gold Holo Leaders</small>}
+          <b>{getCardDisplayName(card)} · {gold ? tr('common.goldHolo') : tr('common.altArt')}</b>
+          <span className={'ref-prev-status' + (unlocked ? ' ok' : '')}>{unlocked ? (firstLogin && gold && refs < 5 ? tr('ref.fiveReward') : tr('ref.unlockedN', { n: refs })) : tr('ref.lockedN', { n: refs })}</span>
+          <small>{tr('ref.dragFoil')}{firstLogin ? '' : ' · ' + (need > 1 ? tr('ref.toUnlockPlural', { n: need }) : tr('ref.toUnlock', { n: need }))}</small>
+          {firstLogin && <small>{tr('ref.summary')}</small>}
         </div>
         {authUser ? (
           <div className="ref-prev-box">
-            <button type="button" className="ref-prev-code" onClick={() => copy('code', authUser.username)} aria-label="Copy referral code"><small>Your referral code</small><b>{copied === 'code' ? 'Copied!' : authUser.username}</b></button>
-            <button type="button" className="btn ghost" onClick={() => copy('link', inviteLink(authUser.username))}>{copied === 'link' ? 'Copied!' : 'Copy Invite Link'}</button>
+            <button type="button" className="ref-prev-code" onClick={() => copy('code', authUser.username)} aria-label={tr('ref.copyCode')}><small>{tr('ref.yourCode')}</small><b>{copied === 'code' ? tr('common.copied') : authUser.username}</b></button>
+            <button type="button" className="btn ghost" onClick={() => copy('link', inviteLink(authUser.username))}>{copied === 'link' ? tr('common.copied') : tr('common.copyInvite')}</button>
           </div>
-        ) : <p className="hm-note">Sign in to get your referral code &amp; invite link</p>}
-        <button type="button" className="btn primary" onClick={onClose}>{firstLogin ? 'Got It' : 'Close'}</button>
+        ) : <p className="hm-note">{tr('ref.signInCode')}</p>}
+        <button type="button" className="btn primary" onClick={onClose}>{firstLogin ? tr('common.gotIt') : tr('common.close')}</button>
       </div>
     </div>
   );
@@ -1324,7 +1330,7 @@ function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt
   };
 
   const saveEdit = async () => {
-    if (!name.trim()) { setErr('Name is required'); return; }
+    if (!name.trim()) { setErr(tr('insp.nameRequired')); return; }
     setSaving(true); setErr(null);
     try {
       const num = (v: string) => (v.trim() === '' ? null : Number(v));
@@ -1348,7 +1354,7 @@ function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt
       await refreshSiteData(true);
       setEditing(false);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Save failed');
+      setErr(e instanceof Error ? e.message : tr('insp.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -1358,7 +1364,7 @@ function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt
     <div className="scrim hm-full" onClick={onClose}>
       <div className="inspector" role="dialog" aria-label={getCardDisplayName(card) ?? ''} onClick={(e) => e.stopPropagation()}>
         {canToggleRuleset && (
-          <div className="rs-seg insp-ver-seg" role="radiogroup" aria-label="Card version">
+          <div className="rs-seg insp-ver-seg" role="radiogroup" aria-label={tr('insp.cardVersion')}>
             <button type="button" role="radio" aria-checked={ver === 'gencon26'} className={'rs-btn' + (ver === 'gencon26' ? ' on' : '')} onClick={() => setVer('gencon26')}>GenCon '26</button>
             <button type="button" role="radio" aria-checked={ver === 'jumpfesta27'} className={'rs-btn' + (ver === 'jumpfesta27' ? ' on' : '')} onClick={() => setVer('jumpfesta27')}>Jump Festa '27</button>
           </div>
@@ -1367,7 +1373,7 @@ function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt
           <NarutoHoloCard card={card} artId={displayArt} active><img src={summonArt(displayArt)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
         </div>
         {arts && arts.length > 1 && (
-          <div className="gal-art-switch" role="listbox" aria-label="Artwork options">
+          <div className="gal-art-switch" role="listbox" aria-label={tr('insp.artOptions')}>
             {arts.map((opt) => (
               <button type="button" role="option" aria-selected={shown === opt.id || displayArt === opt.id} key={opt.id} className={'gal-art-opt' + ((shown === opt.id || displayArt === opt.id) ? ' on' : '') + (opt.locked ? ' locked' : '')} onClick={() => { if (opt.locked) onLockedArt?.(opt.id); else onArt?.(opt.id); }}>
                 <ArtImg artId={opt.id} src={summonArt(opt.id)} alt="" />
@@ -1379,26 +1385,26 @@ function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt
         {editing ? (
           <div className="insp-body insp-edit">
             <div className="insp-head">
-              <h2>Edit Unreleased</h2>
-              <button type="button" className="sheet-x" aria-label="Cancel edit" onClick={() => setEditing(false)}><CloseIcon /></button>
+              <h2>{tr('insp.editUnreleased')}</h2>
+              <button type="button" className="sheet-x" aria-label={tr('insp.cancelEdit')} onClick={() => setEditing(false)}><CloseIcon /></button>
             </div>
-            <label className="insp-fld"><span>Name</span><input className="pvp-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
+            <label className="insp-fld"><span>{tr('common.name')}</span><input className="pvp-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
             <div className="insp-row3">
-              <label className="insp-fld"><span>Type</span>
+              <label className="insp-fld"><span>{tr('common.type')}</span>
                 <select className="pvp-input" value={type} onChange={(e) => setType(e.target.value as CardData['type'])}>
-                  <option value="character">Character</option>
-                  <option value="ex_character">EX</option>
-                  <option value="leader">Leader</option>
+                  <option value="character">{tr('common.character')}</option>
+                  <option value="ex_character">{tr('common.ex')}</option>
+                  <option value="leader">{tr('common.leader')}</option>
                 </select>
               </label>
-              <label className="insp-fld"><span>Color</span>
+              <label className="insp-fld"><span>{tr('common.color')}</span>
                 <select className="pvp-input" value={color} onChange={(e) => setColor(e.target.value as 'red' | 'blue' | 'green')}>
-                  <option value="red">Red</option>
-                  <option value="blue">Blue</option>
-                  <option value="green">Green</option>
+                  <option value="red">{tr('common.red')}</option>
+                  <option value="blue">{tr('common.blue')}</option>
+                  <option value="green">{tr('common.green')}</option>
                 </select>
               </label>
-              <label className="insp-fld"><span>Rarity</span>
+              <label className="insp-fld"><span>{tr('insp.rarity')}</span>
                 <select className="pvp-input" value={rarity} onChange={(e) => setRarity(e.target.value)}>
                   <option value="L">L</option>
                   <option value="SR">SR</option>
@@ -1413,12 +1419,12 @@ function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt
               <label className="insp-fld"><span>POW</span><input className="pvp-input" type="number" inputMode="numeric" value={pow} onChange={(e) => setPow(e.target.value)} /></label>
               <label className="insp-fld"><span>{type === 'leader' ? 'LIFE' : 'HP'}</span><input className="pvp-input" type="number" inputMode="numeric" value={hp} onChange={(e) => setHp(e.target.value)} /></label>
             </div>
-            <label className="insp-fld"><span>Traits</span><input className="pvp-input" value={traits} onChange={(e) => setTraits(e.target.value)} placeholder="Lightning · Uchiha Clan" maxLength={120} /></label>
-            <label className="insp-fld"><span>Effect</span><textarea className="pvp-input insp-ta" rows={2} value={fx} onChange={(e) => setFx(e.target.value)} maxLength={180} placeholder="Card effect text…" /></label>
+            <label className="insp-fld"><span>{tr('insp.traits')}</span><input className="pvp-input" value={traits} onChange={(e) => setTraits(e.target.value)} placeholder="Lightning · Uchiha Clan" maxLength={120} /></label>
+            <label className="insp-fld"><span>{tr('insp.effect')}</span><textarea className="pvp-input insp-ta" rows={2} value={fx} onChange={(e) => setFx(e.target.value)} maxLength={180} placeholder="Card effect text…" /></label>
             {err && <p className="pvp-err">{err}</p>}
             <div className="insp-edit-acts">
-              <button type="button" className="hm-chip" onClick={() => setEditing(false)}>Cancel</button>
-              <button type="button" className="btn primary" disabled={saving} onClick={() => void saveEdit()}>{saving ? 'Saving…' : 'Save'}</button>
+              <button type="button" className="hm-chip" onClick={() => setEditing(false)}>{tr('common.cancel')}</button>
+              <button type="button" className="btn primary" disabled={saving} onClick={() => void saveEdit()}>{saving ? tr('common.saving') : tr('common.save')}</button>
             </div>
           </div>
         ) : (
@@ -1430,17 +1436,17 @@ function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt
 }
 
 
-const RULES: [string, string[]][] = [
-  ['Formats', ['30-card decks play in Classic Format only; 50-card decks play in Vanilla Format only. Both players must use the same format.']],
-  ['Setup & Mulligan', ['Play Rock-Paper-Scissors before setup; the winner chooses whether to go First or Second.', 'Each player: 1 Leader (20 base Life; second player starts with +2 Life, i.e., 22 Life), 5 Chakra face-up, 1 Summon card, shuffled deck, draw 5.', 'Both players may mulligan once during setup: shuffle the hand back and redraw 5.']],
-  ['Turn Phases', ['Refresh: ready your rested Characters, Leader and Summon card (Chakra does not refresh).', 'Draw: 1 card on global turn 1, otherwise 2.', 'Main: summon, set or play Supports, use effects, attack.', 'End: all Characters lose damage and temporary bonuses; turn passes.']],
-  ['Chakra & Recovery', ['Playing Supports flips face-up Chakra face-down to pay their cost.', 'Recovery (Leader skill, from turn 2): rest your standing Leader to flip all your Chakra face-up.']],
-  ['Normal vs EX Summoning', ['Normal Summon: 1 per turn, no Chakra cost, rests your Summon card.', 'EX Summon: EX Characters can’t be normal summoned; trash the required own Characters to pay their Summon Requirements.', 'Summoning sickness: Characters can’t attack the turn they are summoned unless they have Rush.']],
-  ['Support Timing & Chains', ['Set a Support face-down in 1 of 5 slots, or play it from hand on your turn.', 'Activating pays Chakra and adds a chain link. Timings: Main, Counter (during an attack), Quick, Response (chain not empty).', 'Links resolve last-in, first-out after both players pass. Negate effects remove the link below them.']],
-  ['Combat, Zones & Winning', ['Characters and Leaders attack once per turn; no attacks on turns 1–2. Attacking rests the attacker.', 'Target the enemy Leader, or an enemy Character only if it is rested. No blocking.', 'Leader hit deals the attacker’s Damage; Character hit deals its Power. A Character is K.O.’d at damage ≥ Health.', 'Exclusion Area: cards excluded by effects go to the public Exclusion Area (separate from Trash).', 'Win: enemy Leader at 0 Life, or the opponent must draw from an empty deck.']],
-];
+const RULES = [
+  ['rules.formats', ['rules.formats1']],
+  ['rules.setup', ['rules.setup1', 'rules.setup2', 'rules.setup3']],
+  ['rules.phases', ['rules.phases1', 'rules.phases2', 'rules.phases3', 'rules.phases4']],
+  ['rules.chakra', ['rules.chakra1', 'rules.chakra2']],
+  ['rules.summon', ['rules.summon1', 'rules.summon2', 'rules.summon3']],
+  ['rules.support', ['rules.support1', 'rules.support2', 'rules.support3']],
+  ['rules.combat', ['rules.combat1', 'rules.combat2', 'rules.combat3', 'rules.combat4', 'rules.combat5']],
+] as const;
 function Rules({ onTutorial }: { onTutorial: () => void }) {
-  return <><button type="button" className="btn tut-replay" onClick={onTutorial}>Play Interactive Tutorial</button>{RULES.map(([t, lines]) => <section key={t} className="hm-rule"><h3>{t}</h3><ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul></section>)}</>;
+  return <><button type="button" className="btn tut-replay" onClick={onTutorial}>{tr('rules.playTutorial')}</button>{RULES.map(([t, lines]) => <section key={t} className="hm-rule"><h3>{tr(t)}</h3><ul>{lines.map((l) => <li key={l}>{tr(l)}</li>)}</ul></section>)}</>;
 }
 
 async function refreshBuild() {
@@ -1459,11 +1465,11 @@ export function InspectorInfo({ card: rawCard, onClose, onEdit, showStats, child
         <div>
           <h2>{getCardDisplayName(card)}</h2>
           {!isUnreleased && getCardOverride(card.id)?.subtitle && <p className="insp-sub">{getCardOverride(card.id)!.subtitle}</p>}
-          {(() => { const pa = getProtectedArt(card.id); return pa?.artistHandle ? <p className="insp-sub insp-artist">Art by {pa.artistHandle}</p> : null; })()}
+          {(() => { const pa = getProtectedArt(card.id); return pa?.artistHandle ? <p className="insp-sub insp-artist">{tr('insp.artBy')} {pa.artistHandle}</p> : null; })()}
         </div>
         <div className="insp-head-acts">
-          {onEdit && <button type="button" className="sheet-x insp-edit-btn" aria-label="Edit card details" onClick={onEdit}><PencilIcon /></button>}
-          <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
+          {onEdit && <button type="button" className="sheet-x insp-edit-btn" aria-label={tr('insp.editCard')} onClick={onEdit}><PencilIcon /></button>}
+          <button type="button" className="sheet-x" aria-label={tr('common.close')} onClick={onClose}><CloseIcon /></button>
         </div>
       </div>
       {showStats && (
@@ -1477,7 +1483,7 @@ export function InspectorInfo({ card: rawCard, onClose, onEdit, showStats, child
       {card.traits.length > 0 && <div className="traits">{card.traits.join(' · ')}</div>}
       {(card.skills.length > 0 || card.support) && <div className="insp-fx">
         {card.skills.map((sk, i) => <p key={i}>{sk.labels.map((l) => <span key={l} className="insp-kw">{l}</span>)}{sk.text.en}</p>)}
-        {card.support && <p><span className="insp-kw">Support</span><span className="insp-kw">{card.support.timing}</span>{card.support.text.en}</p>}
+        {card.support && <p><span className="insp-kw">{tr('common.support')}</span><span className="insp-kw">{card.support.timing}</span>{card.support.text.en}</p>}
       </div>}
       {children}
     </div>
@@ -1524,7 +1530,7 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
       const roomCode = await createPrivateRoom();
       onJoinRoom(roomCode, name, ruleset);
     } catch (e) {
-      setLocalErr(e instanceof Error ? e.message : 'Could not create room');
+      setLocalErr(e instanceof Error ? e.message : tr('pvp.couldNotCreate'));
     } finally {
       setCreating(false);
     }
@@ -1533,70 +1539,70 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
     if (!deckOk) return;
     setLocalErr(null);
     const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (clean.length !== 4) { setLocalErr('Enter a 4-character room code'); return; }
+    if (clean.length !== 4) { setLocalErr(tr('pvp.enterCode')); return; }
     onJoinRoom(clean, name, ruleset);
   };
 
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
-      <div className="hm-sheet pvp-sheet" role="dialog" aria-label="Online PvP" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title={<span className="pvp-head-title">Online PvP{configured && live.queued !== null && (
-          <span className="pvp-live" role="status"><i aria-hidden="true" />{live.online !== null ? live.online + ' online · ' : ''}{live.queued} in queue</span>
+      <div className="hm-sheet pvp-sheet" role="dialog" aria-label={tr('home.onlinePvp')} onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="pvp-head-title">{tr('home.onlinePvp')}{configured && live.queued !== null && (
+          <span className="pvp-live" role="status"><i aria-hidden="true" />{live.online !== null ? tr('pvp.online', { n: live.online }) : ''}{live.queued}  {tr('pvp.inQueue')}</span>
         )}</span>} onClose={onClose} />
         <FormatSummary format={format} ruleset={ruleset} onClick={onChangeFormat} />
-        <button type="button" className="hm-kv fr-deck" onClick={() => setPickDeck(true)} aria-label="Your deck. Tap to change">
-          <span>Your Deck</span>
-          <b>{deckOk ? deck.name + ' · ' + fmt(deck.format) : noDeckMsg(format)}<em>Change</em></b>
+        <button type="button" className="hm-kv fr-deck" onClick={() => setPickDeck(true)} aria-label={tr('pvp.yourDeckAria')}>
+          <span>{tr('pvp.yourDeck')}</span>
+          <b>{deckOk ? deck.name + ' · ' + fmt(deck.format) : noDeckMsg(format)}<em>{tr('common.change')}</em></b>
         </button>
-        {!deckOk && <p className="fr-empty" role="status">{noDeckMsg(format)}. Build one in Deck Builder or change Format.</p>}
-        <button type="button" className="hm-kv fr-deck pvp-acct" onClick={onOpenLeaderboard} aria-label="Leaderboard and Match History">
-          <span>Account</span>
-          <b><span className={authUser?.role === 'admin' ? 'dev-gold-name' : undefined}>@{name}</span>{authUser ? ` · ELO ${authUser.elo}` : ''}<em>Rankings</em></b>
+        {!deckOk && <p className="fr-empty" role="status">{noDeckMsg(format)}{tr('format.buildOrChange')}</p>}
+        <button type="button" className="hm-kv fr-deck pvp-acct" onClick={onOpenLeaderboard} aria-label={tr('pvp.rankingsAria')}>
+          <span>{tr('common.account')}</span>
+          <b><span className={authUser?.role === 'admin' ? 'dev-gold-name' : undefined}>@{name}</span>{authUser ? ` · ELO ${authUser.elo}` : ''}<em>{tr('pvp.rankings')}</em></b>
         </button>
 
         {!configured && (
-          <p className="pvp-notice" role="status">Online PvP server is not connected yet. Deploy the Cloudflare Worker and set <code>VITE_PVP_SERVER_URL</code> to enable live battles.</p>
+          <p className="pvp-notice" role="status">{tr('pvp.notConnected')} <code>VITE_PVP_SERVER_URL</code>  {tr('pvp.notConnected2')}</p>
         )}
         {err && <p className="pvp-err" role="alert">{err}</p>}
 
         {pvp.status === 'queuing' ? (
           <div className="pvp-card pvp-active">
-            <b>Searching for opponent…</b>
-            <small>{fmt(deck.format)} · {ruleset === 'jumpfesta27' ? "Jump Festa '27" : "GenCon '26"} · {pvp.waiting} in queue</small>
-            <button type="button" className="btn ghost" onClick={onCancel}>Cancel Search</button>
+            <b>{tr('pvp.searching')}</b>
+            <small>{fmt(deck.format)} · {ruleset === 'jumpfesta27' ? "Jump Festa '27" : "GenCon '26"} · {pvp.waiting}  {tr('pvp.inQueue')}</small>
+            <button type="button" className="btn ghost" onClick={onCancel}>{tr('pvp.cancelSearch')}</button>
           </div>
         ) : pvp.status === 'waiting_room' && pvp.roomCode ? (
           <div className="pvp-card pvp-active">
-            <small>Private Room Code (tap to copy)</small>
-            <button type="button" className="pvp-code-big" onClick={() => copyText(pvp.roomCode!, 'code')} aria-label={'Copy room code ' + pvp.roomCode}>
+            <small>{tr('pvp.roomCodeTap')}</small>
+            <button type="button" className="pvp-code-big" onClick={() => copyText(pvp.roomCode!, 'code')} aria-label={tr('pvp.copyRoomAria', { code: pvp.roomCode ?? '' })}>
               {pvp.roomCode}
-              <span>{copied === 'code' ? <><CheckIcon /> Copied</> : <><CopyIcon /> Copy</>}</span>
+              <span>{copied === 'code' ? <><CheckIcon /> {tr('common.copied')}</> : <><CopyIcon />  {tr('common.copy')}</>}</span>
             </button>
             <button type="button" className="btn" onClick={() => copyText(inviteUrl(pvp.roomCode!), 'link')}>
-              {copied === 'link' ? <><CheckIcon /> Invite Link Copied</> : <><CopyIcon /> Copy Invite Link</>}
+              {copied === 'link' ? <><CheckIcon />  {tr('pvp.inviteCopied')}</> : <><CopyIcon />  {tr('common.copyInvite')}</>}
             </button>
-            <small>Waiting for opponent to join…</small>
-            <button type="button" className="btn ghost" onClick={onCancel}>Cancel Room</button>
+            <small>{tr('pvp.waitingJoin')}</small>
+            <button type="button" className="btn ghost" onClick={onCancel}>{tr('pvp.cancelRoom')}</button>
           </div>
         ) : (
           <>
             <div className="pvp-card">
-              <div className="pvp-card-head"><b>Random Battle</b><small>Quick Match · {fmtName(format)} · {rsShort(ruleset)}</small></div>
+              <div className="pvp-card-head"><b>{tr('pvp.randomBattle')}</b><small>{tr('pvp.quickMatch')} {fmtName(format)} · {rsShort(ruleset)}</small></div>
               <button type="button" className="btn" disabled={!configured || busy || !deckOk} onClick={() => { if (!deckOk) return; setLocalErr(null); onQuickMatch(name, ruleset); }}>
-                <GlobeIcon /> {pvp.status === 'connecting' ? 'Connecting…' : 'Find Match'}
+                <GlobeIcon /> {pvp.status === 'connecting' ? tr('pvp.connecting') : tr('pvp.findMatch')}
               </button>
             </div>
 
             <div className="pvp-card pvp-queues">
               <div className="pvp-card-head">
-                <b>Open Queues</b>
+                <b>{tr('pvp.openQueues')}</b>
                 <span className="pvp-q-tools">
-                  <small>{queues.length} waiting</small>
-                  <button type="button" className="pvp-q-refresh" onClick={refreshQueues} disabled={!configured} aria-label="Refresh open queues"><RefreshIcon /></button>
+                  <small>{queues.length}  {tr('pvp.waiting')}</small>
+                  <button type="button" className="pvp-q-refresh" onClick={refreshQueues} disabled={!configured} aria-label={tr('pvp.refreshQueues')}><RefreshIcon /></button>
                 </span>
               </div>
               {queues.length === 0 ? (
-                <p className="pvp-q-empty">No open queues right now — tap Find Match to open one.</p>
+                <p className="pvp-q-empty">{tr('pvp.noQueues')}</p>
               ) : queues.map((q) => {
                 const match = deckOk && (q.format === 'classic' ? 'classic' : 'standard') === format && q.rulings === ruleset;
                 return (
@@ -1605,11 +1611,11 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
                       <b className={q.isDev || q.role === 'admin' ? 'dev-gold-name' : undefined}>@{q.username}</b>
                       <small>ELO {q.elo}</small>
                     </div>
-                    <span className="pvp-q-badge">{q.format === 'classic' ? 'Classic' : 'Vanilla'} · {rsShort(q.rulings)}</span>
+                    <span className="pvp-q-badge">{q.format === 'classic' ? tr('format.classic') : tr('format.vanilla')} · {rsShort(q.rulings)}</span>
                     {match ? (
-                      <button type="button" className="btn pvp-q-join" disabled={busy} onClick={() => { setLocalErr(null); onQuickMatch(name, ruleset, q.id); }}>Join</button>
+                      <button type="button" className="btn pvp-q-join" disabled={busy} onClick={() => { setLocalErr(null); onQuickMatch(name, ruleset, q.id); }}>{tr('pvp.join')}</button>
                     ) : (
-                      <span className="pvp-q-mismatch" title="Needs matching Format, Rulings and deck">No match</span>
+                      <span className="pvp-q-mismatch" title={tr('pvp.needsMatch')}>{tr('pvp.noMatch')}</span>
                     )}
                   </div>
                 );
@@ -1617,14 +1623,14 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
             </div>
 
             <div className="pvp-card">
-              <div className="pvp-card-head"><b>Private Room</b><small>Play a friend with a 4-letter code</small></div>
+              <div className="pvp-card-head"><b>{tr('pvp.privateRoom')}</b><small>{tr('pvp.privateHint')}</small></div>
               <button type="button" className="btn ghost" disabled={!configured || busy || !deckOk} onClick={handleCreate}>
-                {creating ? 'Creating Room…' : 'Create Private Room'}
+                {creating ? tr('pvp.creatingRoom') : tr('pvp.createRoom')}
               </button>
               <div className="pvp-join-row">
                 <input className="pvp-input pvp-code-in" type="text" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
-                  placeholder="CODE" aria-label="4-letter room code" disabled={!configured || busy || !deckOk} onKeyDown={(e) => { if (e.key === 'Enter') handleJoin(); }} />
-                <button type="button" className="btn" disabled={!configured || busy || !deckOk || code.length !== 4} onClick={handleJoin}>Join</button>
+                  placeholder={tr('pvp.codePlaceholder')} aria-label={tr('pvp.codeAria')} disabled={!configured || busy || !deckOk} onKeyDown={(e) => { if (e.key === 'Enter') handleJoin(); }} />
+                <button type="button" className="btn" disabled={!configured || busy || !deckOk || code.length !== 4} onClick={handleJoin}>{tr('pvp.join')}</button>
               </div>
             </div>
           </>
@@ -1632,10 +1638,10 @@ function PvpSheet({ deck, decks, format, ruleset, onSelectDeck, cosmetics, onCha
       </div>
       {pickDeck && (
         <div className="scrim hm-scrim solo-sub" onClick={() => setPickDeck(false)}>
-          <div className="hm-sheet" role="dialog" aria-label="Choose Your Deck" onClick={(e) => e.stopPropagation()}>
-            <SheetHead title="Choose Your Deck" onClose={() => setPickDeck(false)} />
+          <div className="hm-sheet" role="dialog" aria-label={tr('setup.chooseDeck')} onClick={(e) => e.stopPropagation()}>
+            <SheetHead title={tr('setup.chooseDeck')} onClose={() => setPickDeck(false)} />
             <div className="hm-scroll solo-pick">
-              <DeckPicker decks={pool} only={format} label="Your deck" value={deck.key} cosmetics={cosmetics} onPick={(k) => { onSelectDeck(k); setPickDeck(false); }} />
+              <DeckPicker decks={pool} only={format} label={tr('setup.yourDeckLabel')} value={deck.key} cosmetics={cosmetics} onPick={(k) => { onSelectDeck(k); setPickDeck(false); }} />
             </div>
           </div>
         </div>
@@ -1662,11 +1668,11 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
   const empty = tab === 'news' && !showNews;
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
-      <div className="hm-sheet news-hub" role="dialog" aria-modal="true" aria-label="News & Announcements" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title="News & Announcements" onClose={onClose} />
-        <div className="nh-tabs" role="tablist" aria-label="News categories" style={{ '--nh-i': tab === 'all' ? 0 : tab === 'events' ? 1 : 2 } as React.CSSProperties}>
+      <div className="hm-sheet news-hub" role="dialog" aria-modal="true" aria-label={tr('home.news')} onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={tr('home.news')} onClose={onClose} />
+        <div className="nh-tabs" role="tablist" aria-label={tr('news.categories')} style={{ '--nh-i': tab === 'all' ? 0 : tab === 'events' ? 1 : 2 } as React.CSSProperties}>
           <span className="nh-glide" aria-hidden="true" />
-          {([['all', 'All'], ['events', 'Events'], ['news', 'News']] as const).map(([k, label]) => (
+          {([['all', tr('common.all')], ['events', tr('news.events')], ['news', tr('news.news')]] as const).map(([k, label]) => (
             <button type="button" role="tab" key={k} aria-selected={tab === k} className={'nh-tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
               {label}
               {k === 'events' && eventCount > 0 && <i className="nh-dot" aria-label={eventCount + ' live'} />}
@@ -1677,23 +1683,23 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
         <div className="nh-list" key={tab}>
           {showEvents && winLive && (
             <button type="button" className="nh-card live" onClick={onOpenWin}>
-              <span className="nh-top"><span className="nh-badge ev">EVENT</span><b>5-Win Custom Leader Event</b></span>
-              <span className="nh-body">Win 5 Online PvP matches with a Red or Blue deck to unlock the Custom Naruto or Custom Sasuke Leader.</span>
-              <span className="nh-foot"><small>LIVE NOW</small><em>Check Progress ›</em></span>
+              <span className="nh-top"><span className="nh-badge ev">{tr('news.event')}</span><b>{tr('news.winEventTitle')}</b></span>
+              <span className="nh-body">{tr('news.winEventBody')}</span>
+              <span className="nh-foot"><small>{tr('news.liveNow')}</small><em>{tr('news.checkProgress')}</em></span>
             </button>
           )}
           {showEvents && events.map((ev) => (
             <button type="button" key={ev.id} className="nh-card live" onClick={() => onOpenEvent(ev)}>
-              <span className="nh-top"><span className="nh-badge ev">EVENT</span><b>{ev.title}</b></span>
-              <span className="nh-body">{ev.description?.trim() || conditionSummary(ev) + ' to earn ' + (ev.rewardLabel || 'the event reward') + '.'}</span>
-              <span className="nh-foot"><small>{ev.endsAt ? 'LIVE · Ends ' + newsDate(ev.endsAt) : 'LIVE NOW'}</small><em>View Event ›</em></span>
+              <span className="nh-top"><span className="nh-badge ev">{tr('news.event')}</span><b>{ev.title}</b></span>
+              <span className="nh-body">{ev.description?.trim() || tr('news.earn', { cond: conditionSummary(ev), reward: ev.rewardLabel || tr('news.eventReward') }) + '.'}</span>
+              <span className="nh-foot"><small>{ev.endsAt ? tr('news.liveEnds', { date: newsDate(ev.endsAt) }) : tr('news.liveNow')}</small><em>{tr('news.viewEvent')}</em></span>
             </button>
           ))}
           {showEvents && (
             <button type="button" className="nh-card live" onClick={onOpenInvite}>
-              <span className="nh-top"><span className="nh-badge ev">EVENT</span><b>Invite Friends — Unlock Alt Art &amp; Gold Leaders</b></span>
-              <span className="nh-body">Refer 1 friend for Alt Art Leaders and 5 friends for 24k Gold Holo Leaders.</span>
-              <span className="nh-foot"><small>ONGOING</small><em>View Rewards ›</em></span>
+              <span className="nh-top"><span className="nh-badge ev">{tr('news.event')}</span><b>{tr('news.inviteTitle')}</b></span>
+              <span className="nh-body">{tr('news.inviteBody')}</span>
+              <span className="nh-foot"><small>{tr('news.ongoing')}</small><em>{tr('news.viewRewards')}</em></span>
             </button>
           )}
           {showNews && sortedPosts.map((p) => {
@@ -1702,11 +1708,11 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
             return (
               <button type="button" key={p.id} className={'nh-card' + (p.pinned ? ' live' : '')} aria-expanded={isOpen} onClick={() => setOpenPostIds((prev) => ({ ...prev, [p.id]: !prev[p.id] }))}>
                 <span className="nh-top">
-                  <span className={'nh-badge' + (p.category === 'event' ? ' ev' : '')}>{p.pinned ? 'PINNED · ' : ''}{catLabel}</span>
+                  <span className={'nh-badge' + (p.category === 'event' ? ' ev' : '')}>{p.pinned ? tr('news.pinned') : ''}{catLabel}</span>
                   <b>{p.title}</b>
                 </span>
                 <span className={'nh-body' + (isOpen ? '' : ' clamp')}>{p.body}</span>
-                <span className="nh-foot"><small>{newsDate(p.createdAt)}</small>{p.body.length > 140 && <em className="muted">{isOpen ? 'Show Less ‹' : 'Read More ›'}</em>}</span>
+                <span className="nh-foot"><small>{newsDate(p.createdAt)}</small>{p.body.length > 140 && <em className="muted">{isOpen ? tr('news.showLess') : tr('news.readMore')}</em>}</span>
               </button>
             );
           })}
@@ -1714,13 +1720,13 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
             <button type="button" className="nh-card" aria-expanded={openNews} onClick={() => setOpenNews((o) => !o)}>
               <span className="nh-top"><span className="nh-badge">{news.tag || 'NEWS'}</span><b>{news.title}</b></span>
               <span className={'nh-body' + (openNews ? '' : ' clamp')}>{news.body}</span>
-              <span className="nh-foot"><small>{newsDate(news.updatedAt)}</small>{news.body.length > 140 && <em className="muted">{openNews ? 'Show Less ‹' : 'Read More ›'}</em>}</span>
+              <span className="nh-foot"><small>{newsDate(news.updatedAt)}</small>{news.body.length > 140 && <em className="muted">{openNews ? tr('news.showLess') : tr('news.readMore')}</em>}</span>
             </button>
           )}
-          {empty && <p className="nh-empty">No news posts right now.</p>}
+          {empty && <p className="nh-empty">{tr('news.empty')}</p>}
         </div>
         </div>
-        <button type="button" className="nh-close" onClick={onClose}>Close</button>
+        <button type="button" className="nh-close" onClick={onClose}>{tr('common.close')}</button>
       </div>
     </div>
   );
@@ -1735,35 +1741,35 @@ function PwaInstallModal({ installEvt, onSnooze, onDismissForever }: { installEv
   };
   return (
     <div className="scrim hm-scrim" onClick={onSnooze}>
-      <div className="hm-sheet pwa-sheet" role="dialog" aria-modal="true" aria-label="Install as Web App" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title={<span className="solo-head-title"><PhoneAppIcon />Play as a Web App</span>} onClose={onSnooze} />
-        <p className="pwa-lead">Naruto TCG Online runs best installed on your Home Screen — fullscreen duel arena, smoother holo tilt, and instant launch.</p>
+      <div className="hm-sheet pwa-sheet" role="dialog" aria-modal="true" aria-label={tr('pwa.aria')} onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title"><PhoneAppIcon />{tr('pwa.title')}</span>} onClose={onSnooze} />
+        <p className="pwa-lead">{tr('pwa.body')}</p>
         {installEvt ? (
-          <button type="button" className="btn" onClick={() => void handleInstall()}><PhoneAppIcon />Install Web App</button>
+          <button type="button" className="btn" onClick={() => void handleInstall()}><PhoneAppIcon />{tr('settings.installApp')}</button>
         ) : isIos ? (
           <ol className="pwa-steps">
-            <li><span className="pwa-num">1</span><span>Tap the <b>Share</b> button <span className="pwa-ico-pill"><ShareIcon /></span> in Safari&apos;s toolbar</span></li>
-            <li><span className="pwa-num">2</span><span>Scroll down and tap <b>Add to Home Screen</b></span></li>
+            <li><span className="pwa-num">1</span><span>{tr('pwa.tapThe')} <b>{tr('pwa.share')}</b>  {tr('pwa.button')} <span className="pwa-ico-pill"><ShareIcon /></span>  {tr('pwa.inSafari')}</span></li>
+            <li><span className="pwa-num">2</span><span>{tr('pwa.scrollTap')} <b>{tr('pwa.addHome')}</b></span></li>
           </ol>
         ) : (
           <ol className="pwa-steps">
-            <li><span className="pwa-num">1</span><span>Open your browser menu (<b>⋮</b> or <b>Share</b>)</span></li>
-            <li><span className="pwa-num">2</span><span>Tap <b>Install App</b> or <b>Add to Home Screen</b></span></li>
+            <li><span className="pwa-num">1</span><span>{tr('pwa.openMenu')}<b>⋮</b>  {tr('pwa.or')} <b>{tr('pwa.share')}</b>)</span></li>
+            <li><span className="pwa-num">2</span><span>{tr('pwa.tap')} <b>{tr('pwa.installApp')}</b>  {tr('pwa.or')} <b>{tr('pwa.addHome')}</b></span></li>
           </ol>
         )}
         <div className="pwa-acts">
-          <button type="button" className="btn" onClick={onSnooze}>Got It</button>
-          <button type="button" className="btn ghost" onClick={onDismissForever}>Don&apos;t Show Again</button>
+          <button type="button" className="btn" onClick={onSnooze}>{tr('common.gotIt')}</button>
+          <button type="button" className="btn ghost" onClick={onDismissForever}>{tr('pwa.dontShow')}</button>
         </div>
       </div>
     </div>
   );
 }
 
-const BUG_CATS = ['Gameplay / Rules', 'Visual / Holo', 'Online PvP', 'Account / Deck', 'Other'] as const;
+const BUG_CATS = [['Gameplay / Rules', 'bug.gameplay'], ['Visual / Holo', 'bug.visual'], ['Online PvP', 'home.onlinePvp'], ['Account / Deck', 'bug.accountDeck'], ['Other', 'bug.other']] as const;
 
 function BugReportModal({ authUser, screen, onClose }: { authUser: AuthUser | null; screen: string; onClose: () => void }) {
-  const [category, setCategory] = useState<string>(BUG_CATS[0]);
+  const [category, setCategory] = useState<string>(BUG_CATS[0][0]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -1774,7 +1780,7 @@ function BugReportModal({ authUser, screen, onClose }: { authUser: AuthUser | nu
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (message.trim().length < 3) { setErr('Please describe what happened.'); return; }
+    if (message.trim().length < 3) { setErr(tr('bug.describe')); return; }
     setBusy(true); setErr(null);
     try {
       await apiFetch('/api/bugs', {
@@ -1783,34 +1789,34 @@ function BugReportModal({ authUser, screen, onClose }: { authUser: AuthUser | nu
       });
       setSent(true);
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Could not send report');
+      setErr(ex instanceof Error ? ex.message : tr('bug.sendFailed'));
     } finally { setBusy(false); }
   };
 
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
-      <div className="hm-sheet bug-sheet" role="dialog" aria-modal="true" aria-label="Report a Bug" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title={<span className="solo-head-title"><BugIcon />Report a Bug</span>} onClose={onClose} />
+      <div className="hm-sheet bug-sheet" role="dialog" aria-modal="true" aria-label={tr('home.reportBug')} onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title"><BugIcon />{tr('home.reportBug')}</span>} onClose={onClose} />
         {sent ? (
           <div className="bug-done">
             <span className="bug-check"><CheckIcon /></span>
-            <b>Report Sent!</b>
-            <p className="hm-note">Thanks for helping polish Naruto TCG Online. Your report has been routed directly to the admin dashboard.</p>
-            <button type="button" className="btn" onClick={onClose}>Done</button>
+            <b>{tr('bug.sent')}</b>
+            <p className="hm-note">{tr('bug.thanks')}</p>
+            <button type="button" className="btn" onClick={onClose}>{tr('common.done')}</button>
           </div>
         ) : (
           <form className="bug-form" onSubmit={submit}>
-            <label>Category</label>
+            <label>{tr('bug.category')}</label>
             <div className="hm-chips">
-              {BUG_CATS.map((c) => (
-                <button key={c} type="button" className={'hm-chip ' + (category === c ? 'on' : '')} onClick={() => setCategory(c)}>{c}</button>
+              {BUG_CATS.map(([c, key]) => (
+                <button key={c} type="button" className={'hm-chip ' + (category === c ? 'on' : '')} onClick={() => setCategory(c)}>{tr(key)}</button>
               ))}
             </div>
-            <label htmlFor="bug-msg">What happened?</label>
-            <textarea id="bug-msg" className="pvp-input adm-textarea" rows={4} maxLength={1500} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Describe the bug, which card or screen you were on, and how to reproduce it…" />
-            <p className="hm-note bug-ctx">Auto-attached: {authUser ? '@' + authUser.username : 'Guest'} · {window.innerWidth}×{window.innerHeight} · {isStandalone ? 'Web App' : 'Browser'}</p>
+            <label htmlFor="bug-msg">{tr('bug.whatHappened')}</label>
+            <textarea id="bug-msg" className="pvp-input adm-textarea" rows={4} maxLength={1500} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={tr('bug.placeholder')} />
+            <p className="hm-note bug-ctx">{tr('bug.autoAttached')} {authUser ? '@' + authUser.username : tr('bug.guest')} · {window.innerWidth}×{window.innerHeight} · {isStandalone ? tr('bug.webApp') : tr('bug.browser')}</p>
             {err && <p className="pvp-err" role="alert">{err}</p>}
-            <button type="submit" className="btn" disabled={busy || message.trim().length < 3}>{busy ? 'Sending…' : 'Submit Bug Report'}</button>
+            <button type="submit" className="btn" disabled={busy || message.trim().length < 3}>{busy ? tr('bug.sending') : tr('bug.submit')}</button>
           </form>
         )}
       </div>
@@ -1821,15 +1827,15 @@ function BugReportModal({ authUser, screen, onClose }: { authUser: AuthUser | nu
 function SupportModal({ isAdmin, onOpenAdmin, onClose }: { isAdmin: boolean; onOpenAdmin: () => void; onClose: () => void }) {
   return (
     <div className="scrim hm-scrim" onClick={onClose}>
-      <div className="hm-sheet support-sheet" role="dialog" aria-modal="true" aria-label="Support the Project" onClick={(e) => e.stopPropagation()}>
-        <SheetHead title={<span className="solo-head-title"><HeartIcon />Support the Project</span>} onClose={onClose} />
-        <p className="pwa-lead">Naruto TCG Online is a free, fan-made simulator with no paywalls. Support links are coming soon to help cover server hosting and ongoing updates.</p>
+      <div className="hm-sheet support-sheet" role="dialog" aria-modal="true" aria-label={tr('settings.supportProject')} onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={<span className="solo-head-title"><HeartIcon />{tr('settings.supportProject')}</span>} onClose={onClose} />
+        <p className="pwa-lead">{tr('support.body')}</p>
         {isAdmin && (
           <p className="auth-prompt">Admin tip: paste your Ko-fi, Buy Me a Coffee, or PayPal URL in <b>Admin Portal → Site</b> to activate direct donations globally.</p>
         )}
         <div className="pwa-acts">
           {isAdmin && <button type="button" className="btn" onClick={onOpenAdmin}>Open Admin → Site</button>}
-          <button type="button" className={isAdmin ? 'btn ghost' : 'btn'} onClick={onClose}>Close</button>
+          <button type="button" className={isAdmin ? 'btn ghost' : 'btn'} onClick={onClose}>{tr('common.close')}</button>
         </div>
       </div>
     </div>

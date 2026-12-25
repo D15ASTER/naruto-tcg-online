@@ -1,3 +1,4 @@
+import { t as tr, useI18n } from '../i18n';
 import type { ReactNode } from 'react';
 
 // Uniform HUD icon set: 24-grid stroke icons, sized by CSS (1em-ish via width/height classes).
@@ -54,7 +55,7 @@ export function SheetHead({ title, onClose }: { title: ReactNode; onClose: () =>
       <i className="sheet-handle" aria-hidden="true" />
       <div className="sheet-head">
         <h3>{title}</h3>
-        <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
+        <button type="button" className="sheet-x" aria-label={tr('common.close')} onClick={onClose}><CloseIcon /></button>
       </div>
     </>
   );

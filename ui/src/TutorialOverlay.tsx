@@ -1,3 +1,4 @@
+import { t as tr, useI18n } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { Action, GameState, PlayerId } from '../../engine';
 
@@ -17,40 +18,41 @@ type Glow =
 export interface TutUi { peek: boolean; pop: boolean; targeting: boolean; fxOn?: boolean; exOn?: boolean }
 
 const q = (sel: string) => [...document.querySelectorAll<HTMLElement>('.app.duel ' + sel)];
-const byText = (sel: string, t: string) => q(sel).filter((el) => el.textContent?.trim().startsWith(t));
-const summonBtns = () => byText('.peek-acts .btn, .inspector .actions .btn', 'Summon').filter((el) => !el.textContent?.includes('EX'));
-const setSupBtns = () => byText('.peek-acts .btn, .inspector .actions .btn', 'Set Support');
-const actSupBtns = () => byText('.pop-btn, .inspector .actions .btn', 'Activate Effect').concat(byText('.pop-btn, .inspector .actions .btn', 'Play Support'));
-const exBtns = () => byText('.peek-acts .btn, .inspector .actions .btn', 'EX Summon');
-const recBtns = () => byText('.pop-btn, .inspector .actions .btn', 'Recover Chakra').concat(byText('.pop-btn, .inspector .actions .btn', 'Recovery'));
+/** Match controls by stable data-tut tags so the guided tutorial keeps working after UI labels are translated. */
+const byTut = (sel: string, ...tags: string[]) => q(sel).filter((el) => tags.includes(el.getAttribute('data-tut') ?? ''));
+const summonBtns = () => byTut('.peek-acts .btn, .inspector .actions .btn', 'summon');
+const setSupBtns = () => byTut('.peek-acts .btn, .inspector .actions .btn', 'set-support');
+const actSupBtns = () => byTut('.pop-btn, .inspector .actions .btn', 'activate', 'play-support');
+const exBtns = () => byTut('.peek-acts .btn, .inspector .actions .btn', 'ex-summon');
+const recBtns = () => byTut('.pop-btn, .inspector .actions .btn', 'recover');
 
 /** Strict guided lock: which tapped elements are allowed on steps 1–9 (everything else is swallowed). */
 function allowed(step: number, ui: TutUi, el: Element): boolean {
   const hit = (sel: string) => !!el.closest(sel);
-  const btn = (t: string) => byText('.cta-bar .btn', t).some((b) => b.contains(el));
+  const btn = (tag: string) => byTut('.cta-bar .btn', tag).some((b) => b.contains(el));
   if (hit('.tut-card, .scrim .sheet, .scrim .inspector:not(:has(.actions)), .pause-menu')) return true;
   switch (step) {
-    case 1: return btn('Keep');
+    case 1: return btn('keep');
     case 2: return summonBtns().some((b) => b.contains(el)) || (!ui.peek && hit('.hand .card.tut-summonable')) || hit('.peek-dismiss');
     case 3: return setSupBtns().some((b) => b.contains(el)) || (!ui.peek && hit('.hand .card.tut-support-hand')) || hit('.peek-dismiss');
-    case 4: return btn('End Turn');
-    case 5: return btn('Pass') || hit('.side.you .supports .card.tut-counter') || actSupBtns().some((b) => b.contains(el)) || hit('.pop-dismiss, .fx-targeting .tgt');
+    case 4: return btn('end');
+    case 5: return btn('pass') || hit('.side.you .supports .card.tut-counter') || actSupBtns().some((b) => b.contains(el)) || hit('.pop-dismiss, .fx-targeting .tgt');
     case 6:
-      if (ui.fxOn) return hit('.tgt') || btn('Confirm') || btn('Cancel');
+      if (ui.fxOn) return hit('.tgt') || btn('confirm') || btn('cancel');
       if (ui.pop || ui.peek) return actSupBtns().some((b) => b.contains(el)) || hit('.pop-dismiss, .scrim');
-      return hit('.side.you .supports .card.tut-counter') || btn('Pass');
+      return hit('.side.you .supports .card.tut-counter') || btn('pass');
     case 7:
-      if (ui.targeting) return hit('[data-atk-target]') || btn('Cancel');
-      if (ui.pop) return byText('.pop-btn', 'Attack').some((b) => b.contains(el)) || hit('.pop-dismiss');
-      if (ui.peek) return byText('.inspector .actions .btn', 'Attack').some((b) => b.contains(el)) || hit('.scrim');
-      return hit('.side.you .tut-attacker') || btn('Pass');
+      if (ui.targeting) return hit('[data-atk-target]') || btn('cancel');
+      if (ui.pop) return byTut('.pop-btn', 'attack').some((b) => b.contains(el)) || hit('.pop-dismiss');
+      if (ui.peek) return byTut('.inspector .actions .btn', 'attack').some((b) => b.contains(el)) || hit('.scrim');
+      return hit('.side.you .tut-attacker') || btn('pass');
     case 8:
-      if (ui.exOn) return hit('.tgt') || btn('Cancel');
+      if (ui.exOn) return hit('.tgt') || btn('cancel');
       if (ui.peek) return exBtns().some((b) => b.contains(el)) || hit('.peek-dismiss, .scrim');
-      return hit('.hand .card.tut-ex-hand') || btn('Pass');
+      return hit('.hand .card.tut-ex-hand') || btn('pass');
     case 9:
       if (ui.pop || ui.peek) return recBtns().some((b) => b.contains(el)) || hit('.pop-dismiss, .scrim');
-      return hit('.center-leader.you .tut-leader-rec') || btn('Pass');
+      return hit('.center-leader.you .tut-leader-rec') || btn('pass');
     default: return true;
   }
 }
@@ -102,48 +104,48 @@ export function TutorialOverlay({ s, you, legal, ui, onSkip, onHome }: {
   if (s.winner) {
     step = TOTAL_STEPS + 1;
   } else if (s.awaitingMulligan === you) {
-    step = 1; title = 'Your Opening Hand'; glow = 'keep';
-    tip = 'Goal: drop the enemy Leader from ' + (s.players[opp].maxLife ?? 20) + ' Life to 0. Tap Keep This Hand to start with these cards.';
+    step = 1; title = tr('tut.openingTitle'); glow = 'keep';
+    tip = tr('tut.openingTip', { life: s.players[opp].maxLife ?? 20 });
   } else if (!m.current.ended && s.turn <= 1) {
     if (!m.current.summoned && s.activePlayer === you && s.priority !== opp) {
-      step = 2; title = 'Summon a Character';
-      if (ui.peek) { glow = 'summon'; tip = 'Tap Summon to place this Character on your battlefield. Normal Summons cost no Chakra (1 per turn).'; }
-      else { glow = 'hand'; tip = 'Normal Summons cost no Chakra: you get 1 per turn. Tap a glowing Character in your hand to summon it.'; }
+      step = 2; title = tr('tut.summonTitle');
+      if (ui.peek) { glow = 'summon'; tip = tr('tut.summonPeek'); }
+      else { glow = 'hand'; tip = tr('tut.summonHand'); }
     } else if (!m.current.setSupport && s.activePlayer === you && s.priority !== opp && legal.some((a) => a.type === 'SET_SUPPORT')) {
-      step = 3; title = 'Set a Support';
-      if (ui.peek) { glow = 'setSup'; tip = 'Tap Set Support to place Choji face-down in your Support zone. You can trigger it later for 1 Chakra.'; }
-      else { glow = 'handSup'; tip = 'Cards with Support skills can be set face-down for free. Tap glowing Choji in your hand to set it.'; }
+      step = 3; title = tr('tut.setTitle');
+      if (ui.peek) { glow = 'setSup'; tip = tr('tut.setPeek'); }
+      else { glow = 'handSup'; tip = tr('tut.setHand'); }
     } else {
-      step = 4; title = 'Turn 1: No Attacks Yet'; glow = 'end';
-      tip = 'Neither player can attack on turns 1–2, and a Character usually can’t attack the turn it was summoned. Tap End Turn.';
+      step = 4; title = tr('tut.noAttackTitle'); glow = 'end';
+      tip = tr('tut.noAttackTip');
     }
   } else if (!m.current.responded) {
-    step = 5; title = 'Defending';
-    tip = 'There is no blocking in this game. On your opponent’s turn, respond with a set Support or Pass to move on.';
+    step = 5; title = tr('tut.defendTitle');
+    tip = tr('tut.defendTip');
     if (responding) glow = 'pass';
   } else if (!m.current.activatedSupport) {
-    step = 6; title = 'Activate Your Support';
-    if (s.activePlayer !== you) { tip = 'Wait for your turn to trigger your Support.'; if (responding) glow = 'pass'; }
-    else if (ui.fxOn) { glow = 'fxTarget'; tip = 'Tap your glowing Character to double its Power to 10+ and summon Choji!'; }
-    else if (ui.pop || ui.peek) { glow = 'actSup'; tip = 'Tap Activate Effect to pay 1 Chakra and trigger Expansion Jutsu.'; }
-    else { glow = 'boardSup'; tip = 'Tap your glowing set Support on the field to pay 1 Chakra, summon Choji, and double your Character’s Power.'; }
+    step = 6; title = tr('tut.actTitle');
+    if (s.activePlayer !== you) { tip = tr('tut.actWait'); if (responding) glow = 'pass'; }
+    else if (ui.fxOn) { glow = 'fxTarget'; tip = tr('tut.actTarget'); }
+    else if (ui.pop || ui.peek) { glow = 'actSup'; tip = tr('tut.actButton'); }
+    else { glow = 'boardSup'; tip = tr('tut.actBoard'); }
   } else if (!m.current.attacked) {
-    step = 7; title = 'Attack!';
-    if (s.activePlayer !== you) { tip = 'Wait for your turn to attack.'; if (responding) glow = 'pass'; }
-    else if (ui.targeting) { glow = 'target'; tip = 'Tap a glowing target: the enemy Leader, or a rested enemy Character.'; }
-    else if (ui.pop || ui.peek) { glow = 'attack'; tip = 'Tap Attack, then choose a target.'; }
-    else { glow = 'attacker'; tip = 'Your boosted Character is ready! Tap your glowing Character on the field and attack the enemy Leader.'; }
+    step = 7; title = tr('tut.attackTitle');
+    if (s.activePlayer !== you) { tip = tr('tut.attackWait'); if (responding) glow = 'pass'; }
+    else if (ui.targeting) { glow = 'target'; tip = tr('tut.attackTarget'); }
+    else if (ui.pop || ui.peek) { glow = 'attack'; tip = tr('tut.attackButton'); }
+    else { glow = 'attacker'; tip = tr('tut.attackBoard'); }
   } else if (!m.current.exSummoned) {
-    step = 8; title = 'EX Summon!';
-    if (s.activePlayer !== you) { tip = 'Wait for your turn to EX Summon.'; if (responding) glow = 'pass'; }
-    else if (ui.exOn) { glow = 'exTarget'; tip = 'Tap your glowing 10+ Power Character to trash it as Gamabunta’s Summon Requirement.'; }
-    else if (ui.peek) { glow = 'summonEx'; tip = 'Tap EX Summon, then pick your 10+ Power Character on the field to sacrifice.'; }
-    else { glow = 'handEx'; tip = 'EX Ninjas enter by trashing required Characters. Tap glowing Gamabunta in your hand to EX Summon!'; }
+    step = 8; title = tr('tut.exTitle');
+    if (s.activePlayer !== you) { tip = tr('tut.exWait'); if (responding) glow = 'pass'; }
+    else if (ui.exOn) { glow = 'exTarget'; tip = tr('tut.exTarget'); }
+    else if (ui.peek) { glow = 'summonEx'; tip = tr('tut.exButton'); }
+    else { glow = 'handEx'; tip = tr('tut.exHand'); }
   } else if (!m.current.recovered) {
-    step = 9; title = 'Recover Chakra';
-    if (s.activePlayer !== you) { tip = 'Wait for your turn to Recover Chakra.'; if (responding) glow = 'pass'; }
-    else if (ui.pop || ui.peek) { glow = 'recover'; tip = 'Tap Recover Chakra to flip your spent Chakra face-up again.'; }
-    else { glow = 'leader'; tip = 'Chakra never refills on its own! From turn 2, tap your standing Leader and use Recover Chakra.'; }
+    step = 9; title = tr('duel.recoverChakra');
+    if (s.activePlayer !== you) { tip = tr('tut.recWait'); if (responding) glow = 'pass'; }
+    else if (ui.pop || ui.peek) { glow = 'recover'; tip = tr('tut.recButton'); }
+    else { glow = 'leader'; tip = tr('tut.recBoard'); }
   } else {
     step = TOTAL_STEPS + 1;
   }
@@ -170,9 +172,9 @@ export function TutorialOverlay({ s, you, legal, ui, onSkip, onHome }: {
     if (!root) return;
     root.querySelectorAll('.tut-glow, .tut-lock').forEach((el) => el.classList.remove('tut-glow', 'tut-lock'));
     if (!locked) return;
-    const hits = glow === 'keep' ? byText('.cta-bar .btn', 'Keep')
-      : glow === 'end' ? byText('.cta-bar .btn', 'End Turn')
-      : glow === 'pass' ? byText('.cta-bar .btn', 'Pass')
+    const hits = glow === 'keep' ? byTut('.cta-bar .btn', 'keep')
+      : glow === 'end' ? byTut('.cta-bar .btn', 'end')
+      : glow === 'pass' ? byTut('.cta-bar .btn', 'pass')
       : glow === 'hand' ? q('.hand .card.tut-summonable')
       : glow === 'summon' ? summonBtns()
       : glow === 'handSup' ? q('.hand .card.tut-support-hand')
@@ -180,7 +182,7 @@ export function TutorialOverlay({ s, you, legal, ui, onSkip, onHome }: {
       : glow === 'boardSup' ? q('.side.you .supports .card.tut-counter')
       : glow === 'actSup' ? actSupBtns()
       : glow === 'fxTarget' ? q('.tgt')
-      : glow === 'attack' ? byText('.pop-btn, .inspector .actions .btn', 'Attack')
+      : glow === 'attack' ? byTut('.pop-btn, .inspector .actions .btn', 'attack')
       : glow === 'attacker' ? q('.side.you .tut-attacker')
       : glow === 'target' ? q('[data-atk-target]')
       : glow === 'handEx' ? q('.hand .card.tut-ex-hand')
@@ -191,7 +193,7 @@ export function TutorialOverlay({ s, you, legal, ui, onSkip, onHome }: {
       : [];
     hits.forEach((el) => el.classList.add('tut-glow'));
     const lockSel = (step === 2 || step === 3 || step === 6 || step === 7 || step === 8 || step === 9) ? '.cta-bar .btn' : step === 1 ? '.cta-bar .btn.ghost' : '';
-    if (lockSel) q(lockSel).filter((el) => !el.classList.contains('tut-glow') && !['Pass', 'Cancel', 'Confirm'].some((k) => el.textContent?.trim().startsWith(k))).forEach((el) => el.classList.add('tut-lock'));
+    if (lockSel) q(lockSel).filter((el) => !el.classList.contains('tut-glow') && !['pass', 'cancel', 'confirm'].includes(el.getAttribute('data-tut') ?? '')).forEach((el) => el.classList.add('tut-lock'));
     if (step === 2) {
       q('.peek-acts .btn, .inspector .actions .btn').filter((el) => !summonBtns().includes(el)).forEach((el) => el.classList.add('tut-lock'));
       q('.hand .card:not(.tut-summonable)').forEach((el) => el.classList.add('tut-lock'));
@@ -201,7 +203,7 @@ export function TutorialOverlay({ s, you, legal, ui, onSkip, onHome }: {
       q('.hand .card:not(.tut-support-hand)').forEach((el) => el.classList.add('tut-lock'));
     }
     if (step === 6) q('.pop-btn, .inspector .actions .btn').filter((el) => !actSupBtns().includes(el)).forEach((el) => el.classList.add('tut-lock'));
-    if (step === 7) q('.pop-btn, .inspector .actions .btn').filter((el) => !el.textContent?.trim().startsWith('Attack')).forEach((el) => el.classList.add('tut-lock'));
+    if (step === 7) q('.pop-btn, .inspector .actions .btn').filter((el) => el.getAttribute('data-tut') !== 'attack').forEach((el) => el.classList.add('tut-lock'));
     if (step === 8) {
       q('.peek-acts .btn, .inspector .actions .btn').filter((el) => !exBtns().includes(el)).forEach((el) => el.classList.add('tut-lock'));
       q('.hand .card:not(.tut-ex-hand)').forEach((el) => el.classList.add('tut-lock'));
@@ -214,13 +216,13 @@ export function TutorialOverlay({ s, you, legal, ui, onSkip, onHome }: {
   const skip = () => { markTutorialDone(); onSkip(); };
   if (step > TOTAL_STEPS) return (
     <div className="tut-layer">
-      <div className="tut-card tut-done" role="dialog" aria-label="Tutorial Complete">
-        <span className="tut-pill">Complete</span>
-        <b>Tutorial Complete!</b>
-        <p>You’ve mastered Normal Summons, Support triggers, Attacks, EX Summons, and Chakra Recovery. Finish this duel or head back to Home!</p>
+      <div className="tut-card tut-done" role="dialog" aria-label={tr('tut.completeAria')}>
+        <span className="tut-pill">{tr('tut.completePill')}</span>
+        <b>{tr('tut.completeTitle')}</b>
+        <p>{tr('tut.completeBody')}</p>
         <div className="tut-btns">
-          <button type="button" className="btn" onClick={() => { markTutorialDone(); setHidden(true); }}>Keep Playing</button>
-          <button type="button" className="btn ghost" onClick={() => { markTutorialDone(); onHome(); }}>Back to Home</button>
+          <button type="button" className="btn" onClick={() => { markTutorialDone(); setHidden(true); }}>{tr('tut.keepPlaying')}</button>
+          <button type="button" className="btn ghost" onClick={() => { markTutorialDone(); onHome(); }}>{tr('tut.backHome')}</button>
         </div>
       </div>
     </div>
@@ -229,7 +231,7 @@ export function TutorialOverlay({ s, you, legal, ui, onSkip, onHome }: {
     <div className="tut-layer">
       <div className="tut-card" role="status" aria-live="polite">
         <div className="tut-top"><span className="tut-pill">{step} / {TOTAL_STEPS}</span>
-          <button type="button" className="tut-skip" aria-label="Skip tutorial" onClick={skip}>Skip ×</button></div>
+          <button type="button" className="tut-skip" aria-label={tr('tut.skipAria')} onClick={skip}>{tr('tut.skip')}</button></div>
         <b>{title}</b>
         <p>{tip}</p>
       </div>

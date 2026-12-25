@@ -1,3 +1,4 @@
+import { t as tr, useI18n, type MessageKey } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DECK_CARDS, LEADERS, requireCard, type CardData } from '../../../data/cards';
 import { FORMATS } from '../../../engine';
@@ -18,7 +19,7 @@ import {
   PencilIcon, PlusIcon, SearchIcon, TrashIcon,
 } from './Icons';
 
-const fmt = (f: StarterDeck['format']) => (f === 'standard' ? 'Vanilla · 50' : 'Classic · 30');
+const fmt = (f: StarterDeck['format']) => (f === 'standard' ? tr('format.vanilla50') : tr('format.classic30'));
 const shownId = (id: string) => (id.startsWith('SAMPLE-') || id.startsWith('UNRELEASED-') ? '' : id);
 const cloneDeck = (d: StarterDeck): CustomDeck => ({ ...d, counts: { ...d.counts }, chakraIds: [...d.chakraIds] });
 const sameDeck = (a: CustomDeck, b: CustomDeck) =>
@@ -35,12 +36,12 @@ type SetFilter = 'all' | 'DD01' | 'DD02' | 'SAMPLE';
 type MobilePane = 'pool' | 'deck';
 type LeaderArt = { id: string; label: string };
 
-const TYPE_CHIPS: readonly (readonly [TypeFilter, string])[] = [['all', 'All'], ['character', 'Characters'], ['ex_character', 'EX'], ['support', 'Supports']];
-const SORT_CHIPS: readonly (readonly [SortOption, string])[] = [['default', 'Default'], ['cost', 'Cost'], ['power', 'Power'], ['name', 'Name']];
+const TYPE_CHIPS: readonly (readonly [TypeFilter, string])[] = [['all', 'common.all'], ['character', 'common.characters'], ['ex_character', 'common.ex'], ['support', 'common.supports']];
+const SORT_CHIPS: readonly (readonly [SortOption, string])[] = [['default', 'common.default'], ['cost', 'db.cost'], ['power', 'common.power'], ['name', 'common.name']];
 const COLOR_CHIPS: readonly ColorFilter[] = ['all', 'red', 'blue', 'green'];
-const COST_CHIPS: readonly (readonly [CostFilter, string])[] = [['all', 'Any cost'], ['1', 'Cost 1'], ['2', 'Cost 2'], ['none', 'No Support']];
+const COST_CHIPS: readonly (readonly [CostFilter, string])[] = [['all', 'db.anyCost'], ['1', 'cost1'], ['2', 'cost2'], ['none', 'db.noSupport']];
 const RARITY_CHIPS: readonly RarityFilter[] = ['all', 'C', 'R', 'SR', 'SB'];
-const SET_CHIPS: readonly (readonly [SetFilter, string])[] = [['all', 'All sets'], ['DD01', 'DD01'], ['DD02', 'DD02'], ['SAMPLE', 'Sample']];
+const SET_CHIPS: readonly (readonly [SetFilter, string])[] = [['all', 'db.allSets'], ['DD01', 'DD01'], ['DD02', 'DD02'], ['SAMPLE', 'db.sample']];
 
 function costOf(c: CardData) { return c.support?.cost ?? null; }
 
@@ -48,16 +49,16 @@ function costOf(c: CardData) { return c.support?.cost ?? null; }
 function disambigBadge(c: CardData): string {
   const id = shownId(c.id);
   if (id) return c.type === 'ex_character' ? id + ' · EX' : id;
-  if (c.type === 'ex_character') return 'EX';
-  if (c.support) return 'Sup ' + c.support.cost;
-  return 'Pwr ' + (c.stats?.power ?? 0);
+  if (c.type === 'ex_character') return tr('common.ex');
+  if (c.support) return tr('common.sup', { n: c.support.cost });
+  return tr('common.pwr', { n: c.stats?.power ?? 0 });
 }
 
 function artLabel(id: string, base: string) {
-  if (id === base) return 'Default';
-  if (WIN_REWARD_LEADER_SKINS.has(id) || CUSTOM_ALT_LEADER_SKINS.has(id)) return 'Custom';
-  if (isGoldHoloId(id)) return 'Gold Holo';
-  return 'Alt Art';
+  if (id === base) return tr('common.default');
+  if (WIN_REWARD_LEADER_SKINS.has(id) || CUSTOM_ALT_LEADER_SKINS.has(id)) return tr('common.custom');
+  if (isGoldHoloId(id)) return tr('common.goldHolo');
+  return tr('common.altArt');
 }
 
 function unlockedLeaderArts(leaderId: string, authUser: AuthUser | null, liveEvents: GameEvent[]): LeaderArt[] {
@@ -147,7 +148,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
     if (selectedKey && !decks.some((d) => d.key === selectedKey) && !draft) setSelectedKey(decks[0]?.key ?? '');
   }, [decks, selectedKey, draft]);
 
-  const confirmLeave = () => !dirty || confirm('Discard unsaved changes to this deck?');
+  const confirmLeave = () => !dirty || confirm(tr('db.discardConfirm'));
 
   const loadDeck = (key: string) => {
     if (!confirmLeave()) return;
@@ -180,12 +181,12 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
   };
 
   const onNew = () => startDraft({
-    key: newDeckKey(), name: 'New Deck', format: 'standard', leaderId: 'N-001',
+    key: newDeckKey(), name: tr('db.newDeck'), format: 'standard', leaderId: 'N-001',
     summonCardId: 'S-001', chakraIds: Array(5).fill('C-001'), counts: {},
   });
 
   const onDuplicate = (d: StarterDeck) => startDraft({
-    ...cloneDeck(d), key: newDeckKey(), name: d.name + ' Copy',
+    ...cloneDeck(d), key: newDeckKey(), name: d.name + tr('db.copySuffix'),
   });
 
   const ensureDraft = (): CustomDeck | null => {
@@ -197,7 +198,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
       setBaseline(cloneDeck(working));
       return copy;
     }
-    const copy = { ...cloneDeck(working), key: newDeckKey(), name: working.name + ' Copy' };
+    const copy = { ...cloneDeck(working), key: newDeckKey(), name: working.name + tr('db.copySuffix') };
     setDraft(copy);
     setBaseline(cloneDeck(copy));
     setSelectedKey(copy.key);
@@ -206,7 +207,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
 
   const save = () => {
     if (!draft) return;
-    const next = { ...draft, name: draft.name.trim() || 'Custom Deck' };
+    const next = { ...draft, name: draft.name.trim() || tr('db.customDeck') };
     onSave(next);
     setDraft(next);
     setBaseline(cloneDeck(next));
@@ -215,7 +216,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
 
   const saveAndExit = () => {
     if (draft) {
-      const next = { ...draft, name: draft.name.trim() || 'Custom Deck' };
+      const next = { ...draft, name: draft.name.trim() || tr('db.customDeck') };
       onSave(next);
     } else if (!confirmLeave()) return;
     onHome();
@@ -227,11 +228,11 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
     return (
       <div className="db-shell">
         <header className="db-head">
-          <button type="button" className="db-back" onClick={onHome}><ChevronLeftIcon />Home</button>
-          <h1>Deck Builder</h1>
+          <button type="button" className="db-back" onClick={onHome}><ChevronLeftIcon />{tr('common.home')}</button>
+          <h1>{tr('home.deckBuilder')}</h1>
         </header>
-        <p className="db-empty">No decks yet. Create one to start building.</p>
-        <button type="button" className="db-save" onClick={onNew}><PlusIcon />New Deck</button>
+        <p className="db-empty">{tr('db.noDecks')}</p>
+        <button type="button" className="db-save" onClick={onNew}><PlusIcon />{tr('db.newDeck')}</button>
       </div>
     );
   }
@@ -338,87 +339,87 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
   return (
     <div className={'db-shell' + (pane === 'deck' ? ' show-deck' : '') + (deckOpen ? ' deck-open' : '')}>
       <header className="db-head">
-        <button type="button" className="db-back" onClick={goHome} aria-label="Back"><ChevronLeftIcon /></button>
+        <button type="button" className="db-back" onClick={goHome} aria-label={tr('common.back')}><ChevronLeftIcon /></button>
         <button type="button" className="db-deck-pick" aria-haspopup="dialog" aria-expanded={picker === 'decks'} onClick={() => setPicker('decks')}>
           <ArtImg src={deckCoverArt(working.key, working.leaderId, cosmetics)} alt="" />
           <span>
             <b>{working.name}</b>
-            <small>{fmt(working.format)} · {getCardDisplayName(leader)}{custom ? (v.ok ? ' · Custom' : ' · Draft') : ' · Starter'}</small>
+            <small>{fmt(working.format)} · {getCardDisplayName(leader)}{custom ? (v.ok ? tr('db.custom') : tr('db.draft')) : tr('db.starter')}</small>
           </span>
           <ChevronDownIcon />
         </button>
         <div className="db-head-acts" ref={menuRef}>
-          <button type="button" className="db-icon-btn" aria-label="Deck actions" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}><MoreIcon /></button>
+          <button type="button" className="db-icon-btn" aria-label={tr('db.actions')} aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}><MoreIcon /></button>
           {menuOpen && (
             <div className="db-menu" role="menu">
-              <button type="button" role="menuitem" onClick={onNew}><PlusIcon />New Deck</button>
-              {editing && <button type="button" role="menuitem" onClick={() => { setRename(working.name); setPicker('rename'); setMenuOpen(false); }}><PencilIcon />Rename</button>}
-              <button type="button" role="menuitem" onClick={() => onDuplicate(working)}><CopyIcon />Duplicate</button>
-              <button type="button" role="menuitem" onClick={() => { setImportText(''); setImportErr(null); setCopiedMode(null); setPicker('io'); setMenuOpen(false); }}><CopyIcon />Import / Export</button>
-              {persisted && <button type="button" role="menuitem" onClick={() => { onEditCover(working.key); setMenuOpen(false); }}><PencilIcon />Customize</button>}
-              {custom && persisted && <button type="button" role="menuitem" className="danger" onClick={() => { if (confirm('Delete ' + working.name + '?')) { onDelete(working.key); setDraft(null); setBaseline(null); setSelectedKey(decks.find((d) => d.key !== working.key)?.key ?? ''); } setMenuOpen(false); }}><TrashIcon />Delete</button>}
+              <button type="button" role="menuitem" onClick={onNew}><PlusIcon />{tr('db.newDeck')}</button>
+              {editing && <button type="button" role="menuitem" onClick={() => { setRename(working.name); setPicker('rename'); setMenuOpen(false); }}><PencilIcon />{tr('db.rename')}</button>}
+              <button type="button" role="menuitem" onClick={() => onDuplicate(working)}><CopyIcon />{tr('db.duplicate')}</button>
+              <button type="button" role="menuitem" onClick={() => { setImportText(''); setImportErr(null); setCopiedMode(null); setPicker('io'); setMenuOpen(false); }}><CopyIcon />{tr('db.importExport')}</button>
+              {persisted && <button type="button" role="menuitem" onClick={() => { onEditCover(working.key); setMenuOpen(false); }}><PencilIcon />{tr('home.customize')}</button>}
+              {custom && persisted && <button type="button" role="menuitem" className="danger" onClick={() => { if (confirm(tr('db.deleteConfirm', { name: working.name }))) { onDelete(working.key); setDraft(null); setBaseline(null); setSelectedKey(decks.find((d) => d.key !== working.key)?.key ?? ''); } setMenuOpen(false); }}><TrashIcon />{tr('settings.delete')}</button>}
             </div>
           )}
         </div>
       </header>
 
       <div className="db-split">
-        <button type="button" className="db-leader-preview" onClick={openLeaders} aria-label={'Change Leader, currently ' + (getCardDisplayName(leader) ?? leader.id)}>
+        <button type="button" className="db-leader-preview" onClick={openLeaders} aria-label={tr('db.changeLeaderAria', { name: getCardDisplayName(leader) ?? leader.id })}>
           <LeaderFace card={leader} artId={leaderArt} />
           <small>{getCardDisplayName(leader)}</small>
         </button>
         <div className="db-acts">
-          <div className={'db-count' + (v.ok ? ' ok' : ' bad')} role="status">{total}/{size}<small>{v.ok ? 'Legal' : 'Incomplete'}</small></div>
-          <button type="button" className="db-act" onClick={openLeaders}>Change Leader</button>
+          <div className={'db-count' + (v.ok ? ' ok' : ' bad')} role="status">{total}/{size}<small>{v.ok ? tr('db.legal') : tr('db.incomplete')}</small></div>
+          <button type="button" className="db-act" onClick={openLeaders}>{tr('db.changeLeader')}</button>
           {editing ? (
-            <button type="button" className="db-save" onClick={save}><CheckIcon />Save</button>
+            <button type="button" className="db-save" onClick={save}><CheckIcon />{tr('common.save')}</button>
           ) : (
-            <button type="button" className="db-save" onClick={() => onDuplicate(working)}><CopyIcon />Duplicate</button>
+            <button type="button" className="db-save" onClick={() => onDuplicate(working)}><CopyIcon />{tr('db.duplicate')}</button>
           )}
-          <button type="button" className="db-act" onClick={saveAndExit}>Save &amp; Exit</button>
+          <button type="button" className="db-act" onClick={saveAndExit}>{tr('db.saveExit')}</button>
         </div>
       </div>
 
       <div className="db-tools">
         <div className="db-chips-wrap">
-          <div className="db-chips" role="toolbar" aria-label="Card filters">
-            <button type="button" className={'db-chip db-search-btn' + (searchOpen || q ? ' on' : '')} aria-label="Search cards" aria-expanded={searchOpen} onClick={() => setSearchOpen((o) => !o)}><SearchIcon /></button>
-            {TYPE_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (type === k ? ' on' : '')} onClick={() => setType(k)}>{t}</button>)}
-            {COLOR_CHIPS.map((k) => <button type="button" key={k} className={'db-chip c-' + k + (color === k ? ' on' : '')} onClick={() => setColor(k)}>{k}</button>)}
-            {SORT_CHIPS.map(([k, t]) => <button type="button" key={'s-' + k} className={'db-chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>Sort: {t}</button>)}
-            {COST_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (cost === k ? ' on' : '')} onClick={() => setCost(k)}>{t}</button>)}
-            {RARITY_CHIPS.map((k) => <button type="button" key={k} className={'db-chip' + (rarity === k ? ' on' : '')} onClick={() => setRarity(k)}>{k === 'all' ? 'Any rarity' : k}</button>)}
-            {SET_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (setCode === k ? ' on' : '')} onClick={() => setSetCode(k)}>{t}</button>)}
-            {filtersOn && <button type="button" className="db-chip clear" onClick={clearFilters}>Clear</button>}
+          <div className="db-chips" role="toolbar" aria-label={tr('db.filters')}>
+            <button type="button" className={'db-chip db-search-btn' + (searchOpen || q ? ' on' : '')} aria-label={tr('common.searchCards')} aria-expanded={searchOpen} onClick={() => setSearchOpen((o) => !o)}><SearchIcon /></button>
+            {TYPE_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (type === k ? ' on' : '')} onClick={() => setType(k)}>{tr(t as MessageKey)}</button>)}
+            {COLOR_CHIPS.map((k) => <button type="button" key={k} className={'db-chip c-' + k + (color === k ? ' on' : '')} onClick={() => setColor(k)}>{k === 'all' ? tr('common.all') : k === 'red' ? tr('common.red') : k === 'blue' ? tr('common.blue') : tr('common.green')}</button>)}
+            {SORT_CHIPS.map(([k, t]) => <button type="button" key={'s-' + k} className={'db-chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{tr('db.sort')} {tr(t as MessageKey)}</button>)}
+            {COST_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (cost === k ? ' on' : '')} onClick={() => setCost(k)}>{t === 'cost1' ? tr('db.costN', { n: 1 }) : t === 'cost2' ? tr('db.costN', { n: 2 }) : tr(t as MessageKey)}</button>)}
+            {RARITY_CHIPS.map((k) => <button type="button" key={k} className={'db-chip' + (rarity === k ? ' on' : '')} onClick={() => setRarity(k)}>{k === 'all' ? tr('db.anyRarity') : k}</button>)}
+            {SET_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (setCode === k ? ' on' : '')} onClick={() => setSetCode(k)}>{t === 'DD01' || t === 'DD02' ? t : tr(t as MessageKey)}</button>)}
+            {filtersOn && <button type="button" className="db-chip clear" onClick={clearFilters}>{tr('common.clear')}</button>}
           </div>
         </div>
         <div className={'db-search-wrap' + (searchOpen ? ' open' : '')} aria-hidden={!searchOpen}>
           <div className="db-search-inner">
             <label className="db-search">
               <SearchIcon />
-              <input ref={searchRef} type="search" tabIndex={searchOpen ? 0 : -1} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cards" aria-label="Search cards" />
-              <button type="button" className="db-search-x" tabIndex={searchOpen ? 0 : -1} aria-label="Close search" onClick={() => { setQuery(''); setSearchOpen(false); }}><CloseIcon /></button>
+              <input ref={searchRef} type="search" tabIndex={searchOpen ? 0 : -1} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('common.searchCards')} aria-label={tr('common.searchCards')} />
+              <button type="button" className="db-search-x" tabIndex={searchOpen ? 0 : -1} aria-label={tr('db.closeSearch')} onClick={() => { setQuery(''); setSearchOpen(false); }}><CloseIcon /></button>
             </label>
           </div>
         </div>
       </div>
 
-      <div className="db-seg" role="tablist" aria-label="Deck Builder views">
-        <button type="button" role="tab" aria-selected={pane === 'pool'} className={pane === 'pool' ? 'on' : ''} onClick={() => setPane('pool')}>Card Pool</button>
-        <button type="button" role="tab" aria-selected={pane === 'deck'} className={pane === 'deck' ? 'on' : ''} onClick={() => setPane('deck')}>Your Deck · {total}/{size}</button>
+      <div className="db-seg" role="tablist" aria-label={tr('db.views')}>
+        <button type="button" role="tab" aria-selected={pane === 'pool'} className={pane === 'pool' ? 'on' : ''} onClick={() => setPane('pool')}>{tr('db.cardPool')}</button>
+        <button type="button" role="tab" aria-selected={pane === 'deck'} className={pane === 'deck' ? 'on' : ''} onClick={() => setPane('deck')}>{tr('db.yourDeckCount')} {total}/{size}</button>
       </div>
 
       <div className="db-body">
-        <section className="db-pool" aria-label="Card pool">
+        <section className="db-pool" aria-label={tr('db.cardPool')}>
           {!editing && (
             <div className="db-readonly-banner" role="status">
-              <span><b>Starter deck (read-only)</b><small>Duplicate to add or remove cards.</small></span>
-              <button type="button" className="db-save" onClick={() => onDuplicate(working)}><CopyIcon />Duplicate to Edit</button>
+              <span><b>{tr('db.starterReadonly')}</b><small>{tr('db.dupToEdit')}</small></span>
+              <button type="button" className="db-save" onClick={() => onDuplicate(working)}><CopyIcon />{tr('db.duplicateToEdit')}</button>
             </div>
           )}
-          {offColor.length > 0 && <p className="db-note">Off-color cards in deck: {offColor.map((id) => getCardDisplayName(requireCard(id)) + ' ×' + working.counts[id]).join(', ')}. Remove them or switch Leader.</p>}
+          {offColor.length > 0 && <p className="db-note">{tr('db.offColor')} {offColor.map((id) => getCardDisplayName(requireCard(id)) + ' ×' + working.counts[id]).join(', ')}{tr('db.offColorFix')}</p>}
           {!v.ok && editing && <p className="db-note">{v.errors.join(' · ')}</p>}
-          {custom && !editing && !v.ok && <p className="db-note">Not legal for Solo Duel: {v.errors.join('; ')}</p>}
+          {custom && !editing && !v.ok && <p className="db-note">{tr('db.notLegal')} {v.errors.join('; ')}</p>}
           <div className="db-grid">
             {pool.map((c) => {
               const n = working.counts[c.id] ?? 0;
@@ -426,7 +427,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
               const off = offColor.includes(c.id);
               return (
                 <article key={c.id} className={'db-tile' + (n ? ' has' : '') + (atMax ? ' maxed' : '') + (off ? ' off' : '')}>
-                  <button type="button" className="db-tile-art" aria-label={(editing ? 'Add ' : 'Inspect ') + (getCardDisplayName(c) ?? c.id)} disabled={editing && atMax && n === 0} onClick={() => (editing && !atMax ? setCount(c.id, 1) : inspect(c))}>
+                  <button type="button" className="db-tile-art" aria-label={tr(editing ? 'db.addCard' : 'db.inspectCard', { name: getCardDisplayName(c) ?? c.id })} disabled={editing && atMax && n === 0} onClick={() => (editing && !atMax ? setCount(c.id, 1) : inspect(c))}>
                     <ArtImg src={artOf(c.id)} alt="" />
                     {n > 0 && <b className="db-qty">×{n}</b>}
                     {costOf(c) != null && <i className="db-cost">{costOf(c)}</i>}
@@ -436,23 +437,23 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
                       <em>{getCardDisplayName(c)}</em>
                       {dupNames.has((getCardDisplayName(c) ?? '').toLowerCase()) && <small className="db-dup-id">{disambigBadge(c)}</small>}
                     </span>
-                    <button type="button" className="db-inspect" aria-label={'Inspect ' + (getCardDisplayName(c) ?? c.id)} onClick={() => inspect(c)}><InfoIcon /></button>
+                    <button type="button" className="db-inspect" aria-label={tr('db.inspectCard', { name: getCardDisplayName(c) ?? c.id })} onClick={() => inspect(c)}><InfoIcon /></button>
                   </div>
                   {editing && (
                     <div className="db-step">
-                      <button type="button" aria-label={'Remove ' + getCardDisplayName(c)} disabled={!n} onClick={() => setCount(c.id, -1)}>−</button>
+                      <button type="button" aria-label={tr('db.removeCard', { name: getCardDisplayName(c) ?? c.id })} disabled={!n} onClick={() => setCount(c.id, -1)}>−</button>
                       <b>{n}</b>
-                      <button type="button" aria-label={'Add ' + getCardDisplayName(c)} disabled={atMax} onClick={() => setCount(c.id, 1)}>+</button>
+                      <button type="button" aria-label={tr('db.addCard', { name: getCardDisplayName(c) ?? c.id })} disabled={atMax} onClick={() => setCount(c.id, 1)}>+</button>
                     </div>
                   )}
                 </article>
               );
             })}
           </div>
-          {pool.length === 0 && <p className="db-empty">No cards match these filters.</p>}
+          {pool.length === 0 && <p className="db-empty">{tr('gallery.noMatch')}</p>}
         </section>
 
-        <aside className="db-panel" aria-label="Your deck">
+        <aside className="db-panel" aria-label={tr('setup.yourDeckLabel')}>
           <DeckPanel
             deck={working} editing={editing} total={total} size={size} max={max}
             typeCounts={typeCounts} costCounts={costCounts} costCurve={costCurve} validation={v} leader={leader} leaderArt={leaderArt}
@@ -467,8 +468,8 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
       <div className="db-dock">
         <button type="button" className="db-dock-bar" aria-expanded={deckOpen || pane === 'deck'} onClick={() => { setDeckOpen((o) => !o); setPane((p) => (p === 'deck' ? 'pool' : 'deck')); }}>
           <span>
-            <b>Your Deck</b>
-            <small>{typeCounts.ch} Characters · {typeCounts.ex} EX · Cost {costCounts.c1}/{costCounts.c2}</small>
+            <b>{tr('pvp.yourDeck')}</b>
+            <small>{typeCounts.ch}  {tr('db.charactersCount')} {typeCounts.ex}  {tr('db.exCost')} {costCounts.c1}/{costCounts.c2}</small>
           </span>
           <i className={'db-count' + (v.ok ? ' ok' : ' bad')}>{total}/{size}</i>
           <ChevronDownIcon />
@@ -477,16 +478,16 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
 
       {picker === 'decks' && (
         <div className="db-scrim" onClick={() => setPicker(null)}>
-          <div className="db-sheet" role="dialog" aria-label="Choose deck" onClick={(e) => e.stopPropagation()}>
-            <div className="db-sheet-head"><h2>Your Decks</h2><button type="button" className="db-icon-btn" aria-label="Close" onClick={() => setPicker(null)}><CloseIcon /></button></div>
-            <button type="button" className="db-save wide" onClick={onNew}><PlusIcon />New Deck</button>
+          <div className="db-sheet" role="dialog" aria-label={tr('db.chooseDeck')} onClick={(e) => e.stopPropagation()}>
+            <div className="db-sheet-head"><h2>{tr('db.yourDecks')}</h2><button type="button" className="db-icon-btn" aria-label={tr('common.close')} onClick={() => setPicker(null)}><CloseIcon /></button></div>
+            <button type="button" className="db-save wide" onClick={onNew}><PlusIcon />{tr('db.newDeck')}</button>
             <div className="db-deck-list">
               {decks.map((d) => {
                 const dv = isCustomKey(d.key) ? validateDeck(d) : { ok: true, errors: [] };
                 return (
                   <button type="button" key={d.key} className={'db-deck-row' + (d.key === working.key && !unsavedNew ? ' on' : '')} onClick={() => loadDeck(d.key)}>
                     <ArtImg src={deckCoverArt(d.key, d.leaderId, cosmetics)} alt="" />
-                    <span><b>{d.name}</b><small>{fmt(d.format)} · {getCardDisplayName(requireCard(d.leaderId))}{isCustomKey(d.key) ? (dv.ok ? ' · Custom' : ' · Draft') : ' · Starter'}</small></span>
+                    <span><b>{d.name}</b><small>{fmt(d.format)} · {getCardDisplayName(requireCard(d.leaderId))}{isCustomKey(d.key) ? (dv.ok ? tr('db.custom') : tr('db.draft')) : tr('db.starter')}</small></span>
                     <em>{deckCount(d)}</em>
                   </button>
                 );
@@ -494,7 +495,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
               {unsavedNew && draft && (
                 <div className="db-deck-row on">
                   <ArtImg src={deckCoverArt(draft.key, draft.leaderId, cosmetics)} alt="" />
-                  <span><b>{draft.name}</b><small>Unsaved draft</small></span>
+                  <span><b>{draft.name}</b><small>{tr('db.unsavedDraft')}</small></span>
                   <em>{deckCount(draft)}</em>
                 </div>
               )}
@@ -505,13 +506,13 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
 
       {picker === 'leaders' && (
         <div className="db-scrim" onClick={() => { setPicker(null); setPendingLeader(null); }}>
-          <div className="db-sheet" role="dialog" aria-label="Choose Leader" onClick={(e) => e.stopPropagation()}>
-            <div className="db-sheet-head"><h2>Leader</h2><button type="button" className="db-icon-btn" aria-label="Close" onClick={() => { setPicker(null); setPendingLeader(null); }}><CloseIcon /></button></div>
-            <div className="db-leaders" role="radiogroup" aria-label="Leader">
+          <div className="db-sheet" role="dialog" aria-label={tr('db.chooseLeader')} onClick={(e) => e.stopPropagation()}>
+            <div className="db-sheet-head"><h2>{tr('common.leader')}</h2><button type="button" className="db-icon-btn" aria-label={tr('common.close')} onClick={() => { setPicker(null); setPendingLeader(null); }}><CloseIcon /></button></div>
+            <div className="db-leaders" role="radiogroup" aria-label={tr('common.leader')}>
               {LEADERS.map((l) => (
                 <button type="button" role="radio" aria-checked={working.leaderId === l.id} key={l.id} className={'db-leader' + (working.leaderId === l.id ? ' on' : '')} onClick={() => pickLeader(l.id)}>
                   <span className="db-leader-art"><ArtImg artId={l.id} src={artOf(l.id)} alt="" /></span>
-                  <span>{getCardDisplayName(l)}<small>{l.color} Leader</small></span>
+                  <span>{getCardDisplayName(l)}<small>{l.color}  {tr('common.leader')}</small></span>
                 </button>
               ))}
             </div>
@@ -521,14 +522,14 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
 
       {picker === 'arts' && pendingLeader && (
         <div className="db-scrim" onClick={() => setPicker('leaders')}>
-          <div className="db-sheet" role="dialog" aria-label="Choose Leader artwork" onClick={(e) => e.stopPropagation()}>
+          <div className="db-sheet" role="dialog" aria-label={tr('db.chooseLeaderArt')} onClick={(e) => e.stopPropagation()}>
             <div className="db-sheet-head">
-              <button type="button" className="db-icon-btn" aria-label="Back to Leaders" onClick={() => setPicker('leaders')}><ChevronLeftIcon /></button>
+              <button type="button" className="db-icon-btn" aria-label={tr('db.backToLeaders')} onClick={() => setPicker('leaders')}><ChevronLeftIcon /></button>
               <h2>{getCardDisplayName(requireCard(pendingLeader))}</h2>
-              <button type="button" className="db-icon-btn" aria-label="Close" onClick={() => { setPicker(null); setPendingLeader(null); }}><CloseIcon /></button>
+              <button type="button" className="db-icon-btn" aria-label={tr('common.close')} onClick={() => { setPicker(null); setPendingLeader(null); }}><CloseIcon /></button>
             </div>
-            <p className="db-note">Choose an unlocked artwork for this Leader.</p>
-            <div className="db-arts" role="listbox" aria-label="Unlocked artwork">
+            <p className="db-note">{tr('db.chooseArtNote')}</p>
+            <div className="db-arts" role="listbox" aria-label={tr('db.unlockedArt')}>
               {artChoices.map((opt) => {
                 const on = working.leaderId === pendingLeader && leaderArt === opt.id;
                 return (
@@ -545,38 +546,38 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
 
       {picker === 'rename' && draft && (
         <div className="db-scrim centered" onClick={() => setPicker(null)}>
-          <form className="db-sheet centered" role="dialog" aria-label="Rename deck" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); setDraft({ ...draft, name: rename.trim() || 'Custom Deck' }); setPicker(null); }}>
-            <div className="db-sheet-head"><h2>Rename Deck</h2><button type="button" className="db-icon-btn" aria-label="Close" onClick={() => setPicker(null)}><CloseIcon /></button></div>
-            <label className="db-label" htmlFor="db-rename">Deck name</label>
+          <form className="db-sheet centered" role="dialog" aria-label={tr('db.renameAria')} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); setDraft({ ...draft, name: rename.trim() || tr('db.customDeck') }); setPicker(null); }}>
+            <div className="db-sheet-head"><h2>{tr('db.renameDeck')}</h2><button type="button" className="db-icon-btn" aria-label={tr('common.close')} onClick={() => setPicker(null)}><CloseIcon /></button></div>
+            <label className="db-label" htmlFor="db-rename">{tr('db.deckName')}</label>
             <input id="db-rename" className="db-name" value={rename} maxLength={32} onChange={(e) => setRename(e.target.value)} autoFocus />
-            <button type="submit" className="db-save wide">Save Name</button>
+            <button type="submit" className="db-save wide">{tr('db.saveName')}</button>
           </form>
         </div>
       )}
 
       {picker === 'io' && (
         <div className="db-scrim centered" onClick={() => setPicker(null)}>
-          <div className="db-sheet centered db-io" role="dialog" aria-modal="true" aria-label="Import or Export deck" onClick={(e) => e.stopPropagation()}>
+          <div className="db-sheet centered db-io" role="dialog" aria-modal="true" aria-label={tr('db.ioAria')} onClick={(e) => e.stopPropagation()}>
             <div className="db-sheet-head">
-              <h2>Import / Export</h2>
-              <button type="button" className="db-icon-btn" aria-label="Close" onClick={() => setPicker(null)}><CloseIcon /></button>
+              <h2>{tr('db.importExport')}</h2>
+              <button type="button" className="db-icon-btn" aria-label={tr('common.close')} onClick={() => setPicker(null)}><CloseIcon /></button>
             </div>
             <label className="db-label">Export "{working.name}"</label>
             <div className="db-io-copy">
               <button type="button" className="db-act" onClick={() => { navigator.clipboard?.writeText(exportDeckCode(working)).catch(() => {}); setCopiedMode('code'); }}>
-                <CopyIcon />{copiedMode === 'code' ? 'Copied Code!' : 'Copy Deck Code'}
+                <CopyIcon />{copiedMode === 'code' ? tr('db.copiedCode') : tr('db.copyCode')}
               </button>
               <button type="button" className="db-act" onClick={() => { navigator.clipboard?.writeText(exportDeckText(working)).catch(() => {}); setCopiedMode('text'); }}>
-                <CopyIcon />{copiedMode === 'text' ? 'Copied List!' : 'Copy Decklist'}
+                <CopyIcon />{copiedMode === 'text' ? tr('db.copiedList') : tr('db.copyList')}
               </button>
             </div>
-            <textarea className="db-io-box" readOnly rows={2} value={exportDeckCode(working)} aria-label="Deck export code" onFocus={(e) => e.currentTarget.select()} />
-            <label className="db-label" htmlFor="db-import-in">Import Deck Code or Text List</label>
+            <textarea className="db-io-box" readOnly rows={2} value={exportDeckCode(working)} aria-label={tr('db.exportCodeAria')} onFocus={(e) => e.currentTarget.select()} />
+            <label className="db-label" htmlFor="db-import-in">{tr('db.importLabel')}</label>
             <textarea
               id="db-import-in"
               className="db-io-box"
               rows={4}
-              placeholder="Paste an NTCG1:... code or lines like:&#10;Leader: N-001&#10;4x N-002&#10;4x N-007"
+              placeholder={tr('db.importPlaceholder')}
               value={importText}
               onChange={(e) => { setImportText(e.target.value); setImportErr(null); }}
             />
@@ -594,7 +595,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
                 setPicker(null);
               }}
             >
-              <CheckIcon />Import as Custom Deck
+              <CheckIcon />{tr('db.importAs')}
             </button>
           </div>
         </div>
@@ -616,7 +617,7 @@ function DeckPanel({ deck, editing, total, size, max, typeCounts, costCounts, co
   return (
     <div className="db-panel-inner">
       {editing && (
-        <div className="db-format" role="radiogroup" aria-label="Format">
+        <div className="db-format" role="radiogroup" aria-label={tr('format.label')}>
           {(['standard', 'classic'] as const).map((f) => (
             <button type="button" role="radio" aria-checked={deck.format === f} key={f} className={deck.format === f ? 'on' : ''} onClick={() => onFormat(f)}>{fmt(f)}</button>
           ))}
@@ -624,18 +625,18 @@ function DeckPanel({ deck, editing, total, size, max, typeCounts, costCounts, co
       )}
       {!editing && (
         <div className="db-readonly-banner compact" role="status">
-          <span><b>Starter deck (read-only)</b><small>Duplicate to edit cards.</small></span>
-          <button type="button" className="db-save" onClick={onDuplicate}><CopyIcon />Duplicate to Edit</button>
+          <span><b>{tr('db.starterReadonly')}</b><small>{tr('db.dupToEditShort')}</small></span>
+          <button type="button" className="db-save" onClick={onDuplicate}><CopyIcon />{tr('db.duplicateToEdit')}</button>
         </div>
       )}
       <div className="db-panel-io">
-        <button type="button" className="db-act" onClick={onOpenIo}><CopyIcon />Import / Export</button>
+        <button type="button" className="db-act" onClick={onOpenIo}><CopyIcon />{tr('db.importExport')}</button>
       </div>
-      <div className="db-break" aria-label="Deck breakdown">
-        <span style={{ flexGrow: Math.max(typeCounts.ch, 1) }}>Characters {typeCounts.ch}</span>
-        <span className="ex" style={{ flexGrow: Math.max(typeCounts.ex, 1) }}>EX {typeCounts.ex}</span>
+      <div className="db-break" aria-label={tr('db.breakdown')}>
+        <span style={{ flexGrow: Math.max(typeCounts.ch, 1) }}>{tr('common.characters')} {typeCounts.ch}</span>
+        <span className="ex" style={{ flexGrow: Math.max(typeCounts.ex, 1) }}>{tr('common.ex')} {typeCounts.ex}</span>
       </div>
-      <div className="db-curve" aria-label="Chakra cost curve">
+      <div className="db-curve" aria-label={tr('db.costCurve')}>
         {costCurve.map((count, i) => (
           <div key={curveLabels[i]} className="db-curve-col">
             <small>{count}</small>
@@ -646,29 +647,29 @@ function DeckPanel({ deck, editing, total, size, max, typeCounts, costCounts, co
           </div>
         ))}
       </div>
-      <p className="db-break-meta">Cost 1 · {costCounts.c1} &nbsp; Cost 2 · {costCounts.c2} &nbsp; No Support · {costCounts.none} &nbsp; Max {max} copies</p>
+      <p className="db-break-meta">{tr('db.cost1')} {costCounts.c1} &nbsp; {tr('db.cost2')} {costCounts.c2} &nbsp; {tr('db.noSupportDot')} {costCounts.none} &nbsp; {tr('db.max')} {max}  {tr('db.copies')}</p>
       {!validation.ok && <p className="db-note">{validation.errors.join(' · ')}</p>}
       <ul className="db-rows">
         <li className="lead">
           <button type="button" className="db-row-art" onClick={() => onInspect(leader)}><ArtImg artId={leaderArt} src={artOf(leaderArt)} alt="" /></button>
-          <span>{getCardDisplayName(leader)}<small>Leader</small></span>
+          <span>{getCardDisplayName(leader)}<small>{tr('common.leader')}</small></span>
           <b>×1</b>
         </li>
         {rows.map(({ card, n }) => (
           <li key={card.id}>
             <button type="button" className="db-row-art" onClick={() => onInspect(card)}><ArtImg src={artOf(card.id)} alt="" /></button>
-            <span>{getCardDisplayName(card)}<small>{shownId(card.id) ? card.id + ' · ' : ''}{card.type === 'ex_character' ? 'EX' : 'Character'}{costOf(card) != null ? ' · Cost ' + costOf(card) : ''}</small></span>
+            <span>{getCardDisplayName(card)}<small>{shownId(card.id) ? card.id + ' · ' : ''}{card.type === 'ex_character' ? tr('common.ex') : tr('common.character')}{costOf(card) != null ? tr('db.costSuffix', { n: costOf(card)! }) : ''}</small></span>
             {editing ? (
               <span className="db-step compact">
-                <button type="button" aria-label={'Remove ' + getCardDisplayName(card)} disabled={!n} onClick={() => onCount(card.id, -1)}>−</button>
+                <button type="button" aria-label={tr('db.removeCard', { name: getCardDisplayName(card) ?? card.id })} disabled={!n} onClick={() => onCount(card.id, -1)}>−</button>
                 <b>{n}</b>
-                <button type="button" aria-label={'Add ' + getCardDisplayName(card)} disabled={n >= max} onClick={() => onCount(card.id, 1)}>+</button>
+                <button type="button" aria-label={tr('db.addCard', { name: getCardDisplayName(card) ?? card.id })} disabled={n >= max} onClick={() => onCount(card.id, 1)}>+</button>
               </span>
             ) : <b>×{n}</b>}
           </li>
         ))}
-        {rows.length === 0 && <li className="empty">No cards in this deck yet.</li>}
-        <li className="tot"><span>Main deck</span><b>{total}/{size}</b></li>
+        {rows.length === 0 && <li className="empty">{tr('db.emptyDeck')}</li>}
+        <li className="tot"><span>{tr('db.mainDeck')}</span><b>{total}/{size}</b></li>
       </ul>
     </div>
   );
