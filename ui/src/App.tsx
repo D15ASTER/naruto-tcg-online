@@ -15,7 +15,7 @@ import { getActiveDevSkin, subscribeDevSkin, type DevSkinId } from './lib/devSki
 import * as sfx from './lib/sfx';
 import type { AiDifficulty } from '../../engine';
 
-import { HomeMenu, InspectorInfo, SettingsSheet } from './HomeMenu';
+import { HomeMenu, InspectorInfo, SettingsSheet, SetupSheet, PreBattleSheet } from './HomeMenu';
 import { TutorialOverlay, TUTORIAL_SEED } from './TutorialOverlay';
 import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon, CloseIcon, SettingsIcon, ChevronRightIcon } from './components/Icons';
 import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutLockedCustomLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, PLAYMATS, type Cosmetics } from './lib/art';
@@ -1267,8 +1267,7 @@ export function App() {
           <div className="scrim" onClick={() => { setPaused(false); setPauseSetup(false); }}>
             <PauseMenu
               setup={setup}
-              reduced={reduced}
-              onReduced={setReduced}
+              cosmetics={cosmeticsAll}
               isPvp={isPvp}
               hasWinner={Boolean(s.winner)}
               onLeavePvp={leavePvp}
@@ -1312,38 +1311,32 @@ export function App() {
   </>);
 }
 
-function PauseMenu({ setup, reduced, onReduced, isPvp, hasWinner, onLeavePvp, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onSettings, onHome }:
-  { setup: Setup; reduced: boolean; onReduced: (v: boolean) => void; isPvp: boolean; hasWinner: boolean; onLeavePvp: () => void; onStart: (o: Setup) => void; onClose: () => void; startInSetup: boolean;
+function PauseMenu({ setup, cosmetics, isPvp, hasWinner, onLeavePvp, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onSettings, onHome }:
+  { setup: Setup; cosmetics: Cosmetics; isPvp: boolean; hasWinner: boolean; onLeavePvp: () => void; onStart: (o: Setup) => void; onClose: () => void; startInSetup: boolean;
     sound: boolean; onSound: () => void; autoPass: boolean; onAuto: () => void; onJournal: () => void; onSettings: () => void; onHome: () => void }) {
   const [setupOpen, setSetupOpen] = useState(!isPvp && startInSetup);
   const [confirmConcede, setConfirmConcede] = useState(false);
-  const [o, setO] = useState(setup);
-  const pickYou = (you: string) => setO((x) => ({ ...x, you, ai: sameFormat(you).some((d) => d.key === x.ai) ? x.ai : sameFormat(you).find((d) => d.key !== you)!.key }));
+  const [fmt, setFmt] = useState<'standard' | 'classic'>(() => (findDeck(setup.you)?.format === 'classic' ? 'classic' : 'standard'));
+  const [rs, setRs] = useState<Ruleset>(setup.ruleset ?? 'gencon26');
+  const [fmtOpen, setFmtOpen] = useState(false);
+  if (setupOpen && !isPvp) return (
+        <>
+          <SetupSheet decks={DECKS} setup={setup} cosmetics={cosmetics} format={fmt} ruleset={rs} title="New Match" startLabel="Start Match"
+            onChangeFormat={() => setFmtOpen(true)} onClose={onClose} onBack={() => setSetupOpen(false)}
+            onStart={(n) => onStart({ ...setup, ...n, tutorial: false, seed: randomSeed() })} />
+          {fmtOpen && <PreBattleSheet mode="setup" format={fmt} ruleset={rs} onClose={() => setFmtOpen(false)}
+            onContinue={(f, r) => {
+              try { localStorage.setItem('naruto_tcg_format_v1', f); localStorage.setItem('naruto_tcg_ruleset_v1', r); } catch { /* private mode */ }
+              setFmt(f); setRs(r); setFmtOpen(false);
+            }} />}
+        </>
+  );
   return (
     <div className="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" onClick={(e) => e.stopPropagation()}>
       <div className="sheet-head">
-        <h3 id="pause-title">{setupOpen && !isPvp ? 'New Match' : isPvp ? 'Match Menu' : 'Paused'}</h3>
+        <h3 id="pause-title">{isPvp ? 'Match Menu' : 'Paused'}</h3>
         <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}><CloseIcon /></button>
       </div>
-      {setupOpen && !isPvp ? (
-        <div className="pause-setup">
-          <label>Your deck</label>
-          <div className="decks">
-            {DECKS.map((d) => (
-              <button type="button" key={d.key} className={'deck ' + (o.you === d.key ? 'on' : '')} onClick={() => pickYou(d.key)}>
-                <ArtImg src={artOf(d.leaderId)} alt="" /><span>{d.name}<small>{d.format === 'standard' ? 'Vanilla · 50' : 'Classic · 30'}</small></span>
-              </button>
-            ))}
-          </div>
-          <label htmlFor="ai-deck">AI deck</label>
-          <select id="ai-deck" value={o.ai} onChange={(e) => setO({ ...o, ai: e.target.value })}>
-            {sameFormat(o.you).map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
-          </select>
-          <div className="seed"><span>Seed <b>{o.seed}</b></span><button type="button" className="btn ghost" onClick={() => setO({ ...o, seed: randomSeed() })}>New seed</button></div>
-          <button type="button" className="btn" onClick={() => onStart(o)}>Start match</button>
-          <button type="button" className="btn ghost" onClick={() => setSetupOpen(false)}>Back</button>
-        </div>
-      ) : (
         <>
           <button type="button" className="btn pause-resume" onClick={onClose}>Resume</button>
           <div className="pause-toggles" role="group" aria-label="Match toggles">
@@ -1382,7 +1375,6 @@ function PauseMenu({ setup, reduced, onReduced, isPvp, hasWinner, onLeavePvp, on
             <button type="button" className="pause-row pause-home" onClick={onHome}><HomeIcon /><span>Return to Home</span><ChevronRightIcon /></button>
           )}
         </>
-      )}
     </div>
   );
 }

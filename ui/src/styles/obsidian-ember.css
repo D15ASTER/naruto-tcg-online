@@ -1217,29 +1217,6 @@ canvas.protected-art {
   min-height: 36px;
   color: #ffffff !important;
 }
-.pause-setup {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.pause-setup label {
-  font: 700 12px 'Barlow Semi Condensed', sans-serif;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-.pause-setup select {
-  min-height: 44px;
-  padding: 0 10px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(12, 16, 24, 0.55);
-  color: #ffffff;
-  font: 600 15px 'Barlow Semi Condensed', sans-serif;
-}
 
 .app.duel .ai-callout {
   background: #181c26;

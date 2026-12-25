@@ -704,7 +704,7 @@ function FormatSummary({ format, ruleset, onClick }: { format: DeckFormat; rules
   );
 }
 
-function PreBattleSheet({ mode, format, ruleset, onContinue, onClose }:
+export function PreBattleSheet({ mode, format, ruleset, onContinue, onClose }:
   { mode: 'setup' | 'pvp'; format: DeckFormat; ruleset: Ruleset; onContinue: (f: DeckFormat, r: Ruleset) => void; onClose: () => void }) {
   const [f, setF] = useState<DeckFormat>(format);
   const [r, setR] = useState<Ruleset>(ruleset);
@@ -730,8 +730,8 @@ function PreBattleSheet({ mode, format, ruleset, onContinue, onClose }:
   );
 }
 
-function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, onChangeFormat, onStart, onClose }:
-  { decks: StarterDeck[]; setup: DuelSetup; cosmetics: Cosmetics; format: DeckFormat; ruleset: Ruleset; onChangeFormat: () => void; onStart: (o: DuelSetup) => void; onClose: () => void }) {
+export function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, onChangeFormat, onStart, onClose, title = 'Solo Duel Setup', startLabel = 'Start Duel', onBack }:
+  { decks: StarterDeck[]; setup: DuelSetup; cosmetics: Cosmetics; format: DeckFormat; ruleset: Ruleset; onChangeFormat: () => void; onStart: (o: DuelSetup) => void; onClose: () => void; title?: string; startLabel?: string; onBack?: () => void }) {
   const pool = STARTER_DECKS.filter((d) => inFormat(d, format));
   const [o, setO] = useState(() => ({ ...setup, aiDifficulty: loadAiDiff(), turnOrder: 'rps' as TurnOrderPref }));
   const [sub, setSub] = useState<'you' | 'ai' | null>(null);
@@ -749,7 +749,7 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, o
     <>
       <div className="scrim hm-scrim" onClick={onClose}>
         <div className="hm-sheet solo-sheet" role="dialog" aria-label="Solo Duel setup" onClick={(e) => e.stopPropagation()}>
-          <SheetHead title={<span className="solo-head-title"><SwordsIcon />Solo Duel Setup</span>} onClose={onClose} />
+          <SheetHead title={<span className="solo-head-title"><SwordsIcon />{title}</span>} onClose={onClose} />
           <FormatSummary format={format} ruleset={ruleset} onClick={onChangeFormat} />
           <div className="solo-match" aria-label="Selected matchup">
             <button type="button" className="solo-card" onClick={() => setSub('you')} aria-label={'Your deck: ' + (youDeck?.name ?? 'none') + '. Tap to change'}>
@@ -770,7 +770,8 @@ function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, ruleset, o
           </div>
           {pool.length === 0 && <p className="fr-empty" role="status">{noDeckMsg(format)}. Build one in Deck Builder or change Format.</p>}
           <div className="solo-acts">
-            <button type="button" className="btn hm-start" disabled={!ready} onClick={start}><SwordsIcon />Start Duel</button>
+            <button type="button" className="btn hm-start" disabled={!ready} onClick={start}><SwordsIcon />{startLabel}</button>
+            {onBack && <button type="button" className="btn ghost" onClick={onBack}>Back</button>}
           </div>
         </div>
       </div>
