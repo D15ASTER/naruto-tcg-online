@@ -2067,7 +2067,7 @@ html.mnt-admin .app { top: calc(env(safe-area-inset-top) + 32px); height: auto; 
 .rs-hero { position: relative; display: grid; place-items: center; width: 100%; height: clamp(210px, 34dvh, 290px); flex: none; }
 .rs-aura { position: absolute; width: 150%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255,200,110,.55) 0%, rgba(232,106,12,.38) 28%, rgba(232,106,12,.08) 52%, transparent 68%); animation: rs-aura 3.2s ease-in-out infinite; }
 .result.lose .rs-aura { background: radial-gradient(circle, rgba(120,30,34,.55) 0%, rgba(70,24,26,.32) 34%, rgba(40,36,34,.12) 55%, transparent 70%); animation: none; }
-.sheet.result .rs-leader { position: relative; z-index: 1; width: auto; height: 92%; cursor: default; box-shadow: 0 0 0 1px rgba(255,200,120,.45), 0 10px 30px rgba(0,0,0,.7), 0 0 34px rgba(232,106,12,.45); animation: rs-float 4.5s ease-in-out infinite; }
+.sheet.result .rs-leader { position: relative; z-index: 1; width: auto; height: 92%; cursor: default; background: transparent; box-shadow: 0 0 0 1px rgba(255,200,120,.45), 0 10px 30px rgba(0,0,0,.7), 0 0 34px rgba(232,106,12,.45); animation: rs-float 4.5s ease-in-out infinite; }
 .result.lose .rs-leader { filter: saturate(.55) brightness(.82); box-shadow: 0 0 0 1px rgba(150,70,70,.4), 0 10px 30px rgba(0,0,0,.8); animation: none; }
 .rs-embers { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .rs-embers i { position: absolute; bottom: 6%; width: 5px; height: 5px; border-radius: 50%; background: #ffd27a; box-shadow: 0 0 8px 2px rgba(232,106,12,.7); opacity: 0; animation: rs-ember 3.6s linear infinite; }
