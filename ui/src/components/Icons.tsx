@@ -83,3 +83,11 @@ export const MoreIcon = (p: P) => <I {...p}><circle cx="6" cy="12" r="1.35" fill
 export const InfoIcon = (p: P) => <I {...p}><circle cx="12" cy="12" r="8.25" /><path d="M12 11v5.25" /><path d="M12 8h.01" /></I>;
 // Ko-fi coffee cup with heart, same 24-grid 1.75 stroke as the rest of the set
 export const KofiIcon = (p: P) => <I {...p}><path d="M3.75 8.25h12.5v6.25a4.5 4.5 0 0 1-4.5 4.5h-3.5a4.5 4.5 0 0 1-4.5-4.5Z" /><path d="M16.25 10h1.5a2.5 2.5 0 0 1 0 5h-1.5" /><path d="M10 15.6c-2.3-1.45-3.1-2.35-3.1-3.45a1.6 1.6 0 0 1 3.1-.6 1.6 1.6 0 0 1 3.1.6c0 1.1-.8 2-3.1 3.45Z" /><path d="M7.5 3.25v2.25M12.5 3.25v2.25" /></I>;
+
+export const AnimStudioIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="6" y="3" width="13" height="18" rx="2.5" />
+    <polygon points="11,9 15.5,12 11,15" fill="currentColor" stroke="none" />
+    <path d="M2.5 8h1.5M2 12h2M2.5 16h1.5" />
+  </svg>
+);

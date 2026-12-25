@@ -14,11 +14,11 @@ import { HoloMaskEditor, type HoloEditorMode } from './HoloMaskEditor';
 import { CustomCardCreator } from './CustomCardCreator';
 import { DevSkinsPanel } from './DevSkinsPanel';
 import { CutInEditor } from './CutInEditor';
-import { CutInVfxLab } from './CutInVfxLab';
+import { AnimationStudio } from './AnimationStudio';
 import { AltArtRegistrar } from './AltArtRegistrar';
-import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, StackIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
+import { AnimStudioIcon, BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, StackIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'cutinvfx' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics' | 'protected';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'animstudio' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics' | 'protected';
 
 interface AdminBugReport {
   id: string;
@@ -87,7 +87,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 
 export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; onClose: () => void }) {
   const [tab, setTab] = useState<Tab | null>(null); // null = menu
-  const [hub, setHub] = useState<'mod' | 'studio' | null>(null); // null = hub choice
+  const [hub, setHub] = useState<'mod' | 'studio' | 'anim' | null>(null); // null = hub choice
   const [rewardPreview, setRewardPreview] = useState(false);
 
   const [maskArtId, setMaskArtId] = useState<string | undefined>();
@@ -209,7 +209,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     else if (tab === 'users') void loadUsers(userQuery);
     else if (tab === 'matches') void loadMatches();
     else if (tab === 'bugs') void loadBugs(bugFilter);
-    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'cutinvfx' || tab === 'news' || tab === 'events' || tab === 'promo' || tab === 'protected' || hub === 'studio') void loadSite();
+    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'animstudio' || tab === 'news' || tab === 'events' || tab === 'promo' || tab === 'protected' || hub === 'studio') void loadSite();
   }, [tab, hub, loadOverview, loadUsers, loadMatches, loadSite, loadBugs, bugFilter]);
 
   // Sync card override editor when selected card changes
@@ -415,7 +415,8 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
   const GROUPS = [
     ['mod', 'Moderation', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['bugs', 'Bugs', BugIcon], ['news', 'News & Links', NewsIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['site', 'Site', GlobeIcon]]],
-    ['studio', 'Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['border', 'Border Foil', FrameIcon], ['emboss', 'Embossing', StackIcon], ['cutin', 'Cut-In', FrameIcon], ['cutinvfx', 'Cut-In VFX (Dev)', SparklesIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['altart', 'Register Alt Art', StackIcon], ['protected', 'Protected Art', ShieldIcon], ['cards', 'Custom Cards', ScrollIcon], ['devskins', 'Dev Skins', SparklesIcon], ['assets', 'Assets & Cards', StackIcon]]],
+    ['studio', 'Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['border', 'Border Foil', FrameIcon], ['emboss', 'Embossing', StackIcon], ['cutin', 'Cut-In', FrameIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['altart', 'Register Alt Art', StackIcon], ['protected', 'Protected Art', ShieldIcon], ['cards', 'Custom Cards', ScrollIcon], ['devskins', 'Dev Skins', SparklesIcon], ['assets', 'Assets & Cards', StackIcon]]],
+    ['anim', 'Animation Studio', [['animstudio', 'Animation Studio', AnimStudioIcon]]],
   ] as const;
   const hubItems = GROUPS.find(([id]) => id === hub)?.[2] ?? [];
 
@@ -433,13 +434,13 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
             </div>
           ) : (
             <>
-              <button type="button" className="adm-back" onClick={() => { setMaskArtId(undefined); if (tab === null) setHub(null); else setTab(null); setErr(null); setNotice(null); }}><ChevronLeftIcon /> Menu</button>
+              <button type="button" className="adm-back" onClick={() => { setMaskArtId(undefined); if (tab === null || hub === 'anim') { setHub(null); setTab(null); } else setTab(null); setErr(null); setNotice(null); }}><ChevronLeftIcon /> Menu</button>
             </>
           )}
           {hub !== null && (
             <div className="adm-hub-seg" role="group" aria-label="Admin section">
               {GROUPS.map(([id, name]) => <button key={id} type="button" className={hub === id ? 'on' : ''} aria-pressed={hub === id}
-                onClick={() => { if (hub !== id) { setMaskArtId(undefined); setHub(id); setTab(null); setErr(null); setNotice(null); } }}>{name}</button>)}
+                onClick={() => { if (hub !== id) { setMaskArtId(undefined); setHub(id); setTab(id === 'anim' ? 'animstudio' : null); setErr(null); setNotice(null); } }}>{id === 'anim' ? <><span className="adm-seg-full">{name}</span><span className="adm-seg-short">Anim Studio</span></> : name}</button>)}
             </div>
           )}
           <button type="button" className="sheet-x" aria-label="Close Admin Portal" onClick={onClose}><CloseIcon /></button>
@@ -448,11 +449,12 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
         {tab === null && hub === null && (
           <div className="adm-body adm-hub">
             {GROUPS.map(([id, name, items]) => (
-              <button key={id} type="button" className="adm-hub-card" onClick={() => setHub(id)}>
-                {id === 'mod' ? <ShieldIcon /> : <SparklesIcon />}
+              <button key={id} type="button" className="adm-hub-card" onClick={() => { setHub(id); setTab(id === 'anim' ? 'animstudio' : null); }}>
+                {id === 'mod' ? <ShieldIcon /> : id === 'anim' ? <AnimStudioIcon /> : <SparklesIcon />}
                 <b>{name}</b>
-                <small>{items.map(([, label]) => label).join(' · ')}</small>
+                <small>{id === 'anim' ? 'Mini-Board Stage · Combat · Jutsu Arrows · Climax VFX' : items.map(([, label]) => label).join(' · ')}</small>
                 {id === 'mod' && openBugCount > 0 && <em className="adm-menu-badge">{openBugCount} open</em>}
+                {id === 'anim' && <em className="adm-menu-badge">DEV</em>}
               </button>
             ))}
           </div>
@@ -478,7 +480,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
         {err && <p className="pvp-err adm-msg" role="alert">{err}</p>}
         {notice && <p className="adm-ok adm-msg" role="status">{notice}</p>}
 
-        {tab !== null && <div key={tab} className={'adm-body' + (tab === 'promo' || tab === 'cutinvfx' ? ' adm-body--fixed' : '')}>
+        {tab !== null && <div key={tab} className={'adm-body' + (tab === 'promo' || tab === 'animstudio' ? ' adm-body--fixed' : '')}>
           {tab === 'events' && (
             <section className="adm-sec win-reward-launch">
               <h3>Custom Leader Win Rewards {rewardsLive && <b className="win-reward-live">Live</b>}</h3>
@@ -693,7 +695,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
           )}
 
           {tab === 'cutin' && <CutInEditor />}
-          {tab === 'cutinvfx' && <CutInVfxLab />}
+          {tab === 'animstudio' && <AnimationStudio />}
           {tab === 'altart' && <AltArtRegistrar />}
           {tab === 'cardeditor' && <CardEditorPanel siteData={siteData} flash={flash} fail={failMsg} />}
           {tab === 'protected' && <ProtectedArtPanel flash={flash} fail={failMsg} />}
