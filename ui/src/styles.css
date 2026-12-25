@@ -2282,4 +2282,10 @@ canvas.protected-art { display: block; width: 100%; height: 100%; object-fit: co
 .result.win .rs-actions .btn:not(.ghost) { background: color-mix(in srgb, var(--rs) 88%, #000); border-color: color-mix(in srgb, var(--rs) 88%, #000); color: #fff; }
 .result.win .btn.rm-accept { box-shadow: 0 0 0 2px color-mix(in srgb, var(--rs) 60%, transparent), 0 0 18px color-mix(in srgb, var(--rs) 50%, transparent); }
 /* Card token --red is #e33b7a (pink-magenta); use a deep crimson for red Leaders. */
-.sheet.result.win[data-leader-color="red"] { --rs: #c81e1e !important; }
+.sheet.result[data-leader-color="red"] { --rs: #c81e1e !important; }
+/* Defeat tinted to the player's Leader color, kept darker and moodier than Victory. */
+.sheet.result.lose { --rs: #8a3032; border-color: color-mix(in srgb, var(--rs) 35%, transparent); background: radial-gradient(120% 60% at 50% 18%, color-mix(in srgb, var(--rs) 14%, #080607) 0%, color-mix(in srgb, var(--rs) 5%, #080607) 55%, #080607 100%); }
+.result.lose .rs-aura { background: radial-gradient(circle, color-mix(in srgb, var(--rs) 45%, #000) 0%, color-mix(in srgb, var(--rs) 26%, transparent) 34%, color-mix(in srgb, var(--rs) 8%, transparent) 55%, transparent 70%); }
+.result.lose .rs-leader { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rs) 45%, transparent), 0 10px 30px rgba(0,0,0,.8); }
+.result.lose .rs-banner { background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--rs) 28%, #000) 18%, color-mix(in srgb, var(--rs) 48%, #000) 50%, color-mix(in srgb, var(--rs) 28%, #000) 82%, transparent 100%); border-color: color-mix(in srgb, var(--rs) 40%, transparent); }
+.result.lose .rs-reason { border-color: color-mix(in srgb, var(--rs) 40%, transparent); background: color-mix(in srgb, var(--rs) 12%, transparent); color: color-mix(in srgb, var(--rs) 30%, #d9d2d0); }
