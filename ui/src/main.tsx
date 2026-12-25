@@ -9,6 +9,7 @@ import './styles/motion.css';
 import './styles/deck-builder.css';
 import './styles/gallery-news.css';
 import './styles/pause-menu.css';
+import './styles/desktop.css';
 import { loadFx } from './lib/sfx';
 import { captureRefCode } from './lib/auth';
 

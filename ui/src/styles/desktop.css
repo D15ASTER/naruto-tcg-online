@@ -1,0 +1,348 @@
+/* Desktop responsive layout pass.
+   Scoped strictly inside @media (min-width: 960px) so the 393x852 iPhone 16 mobile baseline is 100% untouched. */
+
+@media (min-width: 960px) {
+  /* ---------- 1. Outer App Shell ---------- */
+  .frame {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* ---------- 2. Home Lobby ---------- */
+  .frame.home.lobby {
+    --hh: clamp(320px, 44dvh, 420px);
+  }
+  .frame.home.lobby > .hm-head {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+    height: 68px;
+    min-height: 68px;
+    padding: 12px 28px 0;
+  }
+  .frame.home.lobby .hm-logo {
+    height: 44px;
+    max-width: 240px;
+  }
+  .frame.home.lobby .hm-banner {
+    width: min(calc(100% - 56px), 1064px);
+    margin: 10px auto 0;
+  }
+  .frame.home.lobby .hm-hero {
+    clip-path: inset(0 0 -24px 0);
+  }
+  .frame.home.lobby .hm-hero-art.cover {
+    object-position: center 22%;
+  }
+  .frame.home.lobby > .hm-front:not(.hm-seal) {
+    top: 72px;
+    align-items: center;
+  }
+  .frame.home.lobby .hm-front > .hm-plate,
+  .frame.home.lobby .hm-front > .hm-cta,
+  .frame.home.lobby .hm-front > .hm-grid,
+  .frame.home.lobby .hm-front > .hm-foot {
+    width: min(100%, 1120px);
+    padding-inline: 28px;
+  }
+  .frame.home.lobby .hm-front > .hm-plate {
+    height: calc(var(--hh) - 72px);
+    padding-bottom: 18px;
+  }
+  .frame.home.lobby .hm-plate h2 {
+    font-size: 40px;
+    line-height: 1.02;
+  }
+  .frame.home.lobby .hm-plate p {
+    font-size: 13px;
+  }
+  .frame.home.lobby .hm-cta {
+    padding-top: 10px;
+  }
+  .frame.home.lobby .hm-cta-row {
+    max-width: 680px;
+    gap: 14px;
+  }
+  .frame.home.lobby .hm-cta-row .hm-solo,
+  .frame.home.lobby .hm-pvp {
+    min-height: 66px;
+    font-size: 17px;
+  }
+  .frame.home.lobby .hm-resume {
+    max-width: 680px;
+  }
+  .frame.home.lobby .hm-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    padding-top: 14px;
+  }
+  .frame.home.lobby .hm-grid .t-news {
+    grid-column: 1 / -1;
+    min-height: 56px;
+  }
+  .frame.home.lobby .hm-tile.t-decks,
+  .frame.home.lobby .hm-tile.t-gallery {
+    grid-column: span 3;
+    min-height: 112px;
+  }
+  .frame.home.lobby .hm-tab {
+    grid-column: span 1;
+    min-height: 92px;
+    padding: 12px 8px;
+  }
+  .frame.home.lobby .hm-tab b {
+    font-size: 12.5px;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .frame.home.lobby .hm-foot {
+    padding-top: 14px;
+    padding-bottom: 18px;
+  }
+  .frame.home.lobby .hm-legal {
+    max-width: 720px;
+    font-size: 11px;
+  }
+
+  /* ---------- 3. Deck Builder, Gallery & News ---------- */
+  .frame.home.db-stage {
+    width: 100%;
+    height: 100dvh;
+    padding: 16px 28px;
+    border-radius: 0;
+  }
+  .db-shell {
+    width: 100%;
+    max-width: 1380px;
+    margin-inline: auto;
+  }
+  .db-body {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 18px;
+  }
+  .db-panel {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .db-grid {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 14px;
+  }
+
+  .frame.home.gal-stage {
+    width: 100%;
+    height: 100dvh;
+    padding: 16px 28px;
+    border-radius: 0;
+  }
+  .gal-shell {
+    width: 100%;
+    max-width: 1360px;
+    margin-inline: auto;
+  }
+  .gal-shell .hm-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+    gap: 16px;
+  }
+
+  .hm-sheet.news-hub {
+    width: min(760px, calc(100vw - 64px));
+    max-height: min(84dvh, 760px);
+  }
+
+  /* ---------- 4. Duel Board & Centered Pop-ups ---------- */
+  .app.duel {
+    --hand-card-w: 94px;
+  }
+  .app.duel .frame {
+    --hand-h: clamp(130px, 16dvh, 152px);
+    padding: 8px 24px 10px;
+    gap: 6px;
+    align-items: center;
+  }
+  .app.duel .side,
+  .app.duel .center,
+  .app.duel .hand,
+  .app.duel .cta-bar,
+  .app.duel .duel-foot {
+    width: min(100%, 1080px);
+    margin-inline: auto;
+  }
+  .app.duel .side {
+    padding: 5px 12px;
+    border-radius: 14px;
+    gap: 6px;
+  }
+  .app.duel .resbar {
+    height: 50px;
+    padding: 0 12px;
+    gap: 10px;
+    border-radius: 12px;
+  }
+  .app.duel .resbar .chakra-card {
+    width: 26px;
+  }
+  .app.duel .resbar .chakra-card + .chakra-card {
+    margin-left: -7px;
+  }
+  .app.duel .resbar .summon-card {
+    width: 28px;
+  }
+  .app.duel .resbar .piles {
+    gap: 14px;
+  }
+  .app.duel .arena {
+    padding: 6px 14px;
+    border-radius: 14px;
+  }
+  .app.duel .arena .chars {
+    gap: 14px;
+  }
+  .app.duel .arena .chars > * {
+    width: clamp(72px, 8.2dvh, 96px);
+  }
+  .app.duel .supports {
+    height: clamp(56px, 7dvh, 72px);
+    gap: 12px;
+  }
+  .app.duel .supports > * {
+    width: clamp(40px, 5dvh, 52px);
+    height: 100%;
+  }
+  .app.duel .center {
+    margin: 0 auto;
+    padding: 5px 18px;
+    border-radius: 14px;
+  }
+  .app.duel .center-leader .leader-wrap {
+    width: clamp(40px, 5.2dvh, 50px);
+  }
+  .app.duel .center-leader .life {
+    font-size: 22px;
+  }
+  .app.duel .cta-bar {
+    max-width: 520px;
+  }
+  .app.duel .hand-peek {
+    max-width: 460px;
+    margin-inline: auto;
+  }
+
+  /* Centered pop-ups across Home & Duel */
+  .scrim,
+  .hm-scrim {
+    padding: 24px;
+  }
+  .hm-sheet {
+    width: min(520px, calc(100vw - 48px));
+    max-height: min(84dvh, 760px);
+    padding: 18px 20px 20px;
+  }
+  .hm-sheet.tall {
+    width: min(580px, calc(100vw - 48px));
+  }
+  .sheet {
+    width: min(560px, calc(100vw - 48px));
+    max-height: min(84dvh, 760px);
+  }
+  .trash-grid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+  }
+  .pause-menu {
+    width: min(440px, calc(100vw - 48px));
+  }
+  .inspector.ref-prev {
+    width: min(460px, calc(100vw - 48px));
+  }
+  .inspector:not(.ref-prev) {
+    width: min(760px, calc(100vw - 64px));
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px 24px;
+  }
+  .inspector:not(.ref-prev) > .insp-ver-seg {
+    grid-column: 1 / -1;
+    justify-self: center;
+    order: 1;
+  }
+  .inspector:not(.ref-prev) > .insp-art {
+    grid-column: 1;
+    width: 280px;
+    justify-self: center;
+    order: 2;
+  }
+  .inspector:not(.ref-prev) > .insp-body {
+    grid-column: 2;
+    max-height: min(78dvh, 560px);
+    order: 3;
+  }
+  .inspector:not(.ref-prev) > .gal-art-switch {
+    grid-column: 1 / -1;
+    justify-self: center;
+    order: 4;
+  }
+  .tut-card {
+    max-width: 480px;
+  }
+
+  /* ---------- 5. Admin Portal & Card Studio ---------- */
+  .adm-shell {
+    align-items: center;
+  }
+  .adm-head,
+  .adm-body {
+    width: 100%;
+    max-width: 1180px;
+    margin-inline: auto;
+    padding-inline: 28px;
+  }
+  .adm-menu-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .adm-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .adm-asset-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .ps-wrap.ps-studio {
+    display: grid;
+    grid-template-columns: minmax(340px, 460px) minmax(0, 1fr);
+    gap: 20px 24px;
+    align-items: start;
+  }
+  .ps-wrap.ps-studio > .ps-topbar {
+    grid-column: 1 / -1;
+  }
+  .ps-wrap.ps-studio > .ps-stage-shell {
+    margin: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .db-body {
+    grid-template-columns: minmax(0, 1fr) 410px;
+  }
+  .app.duel {
+    --hand-card-w: 104px;
+  }
+  .app.duel .side,
+  .app.duel .center,
+  .app.duel .hand,
+  .app.duel .duel-foot {
+    width: min(100%, 1160px);
+  }
+  .app.duel .arena .chars {
+    gap: 18px;
+  }
+}
