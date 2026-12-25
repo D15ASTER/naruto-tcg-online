@@ -17,7 +17,7 @@ import type { AiDifficulty } from '../../engine';
 
 import { HomeMenu, InspectorInfo, SettingsSheet, SetupSheet, PreBattleSheet } from './HomeMenu';
 import { TutorialOverlay, TUTORIAL_SEED } from './TutorialOverlay';
-import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon, CloseIcon, SettingsIcon, ChevronRightIcon } from './components/Icons';
+import { SheetHead, VolumeOnIcon, VolumeOffIcon, BoltIcon, ScrollIcon, HomeIcon, CloseIcon, SettingsIcon, ChevronRightIcon, LogOutIcon } from './components/Icons';
 import { artOf, summonArt, hasSleeve, cardBackArt, cardArtFor, cardDisplayId, rulesetArtId, deckCosmetics, loadCosmetics, withoutAltLeaders, withoutGoldLeaders, withoutLockedCustomLeaders, withoutDevSkins, saveCosmetics, DEFAULT_COSMETICS, PLAYMATS, type Cosmetics } from './lib/art';
 import { getLiveEvents, getLockedEventRewards, loadLiveEvents, subscribeEvents, withoutLockedEventRewards } from './lib/events';
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, EMOTE_IDS, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, loadActivePvpSession, clearActivePvpSession, type EmoteId, type PvpSession, type PvpStateMsg } from './lib/pvp';
@@ -502,6 +502,17 @@ export function App() {
     setPauseSetup(false);
     setMode('solo');
     setScreen('home');
+  };
+  const forfeit = () => {
+    if (s.winner) return;
+    if (isPvp) pvpRef.current?.sendResign(); // server ends the match; both players stay for the result screen
+    else {
+      clearSoloResume();
+      setSoloS((cur) => cur.winner ? cur : { ...cur, winner: SOLO_AI, winReason: 'life', eventSeq: cur.eventSeq + 1,
+        events: [{ seq: cur.eventSeq + 1, turn: cur.turn, type: 'win', player: SOLO_AI, detail: 'forfeit' }] });
+    }
+    setPaused(false);
+    setPauseSetup(false);
   };
   const hasActs = (q: Sel) => actionsFor(s, legal, q, YOU).length > 0;
   const EFFECT: Partial<Record<Zone, string>> = { hand: 'ACTIVATE_SUPPORT_FROM_HAND', support: 'ACTIVATE_SUPPORT', char: 'ACTIVATE_CHARACTER', leader: 'LEADER_EFFECT' };
@@ -1220,7 +1231,7 @@ export function App() {
 
         {s.winner && !resultHeld && (() => {
           const winEv = s.events.find((e) => e.type === 'win');
-          const reason = winEv?.detail === 'resign' ? (s.winner === YOU ? oppName + ' resigned' : 'You resigned')
+          const reason = winEv?.detail === 'resign' || winEv?.detail === 'forfeit' ? (s.winner === YOU ? oppName + ' forfeited' : 'You forfeited')
             : winEv?.detail === 'disconnect' ? oppName + ' disconnected'
             : winEv?.detail === 'timeout' ? (s.winner === YOU ? oppName + ' ran out of time twice' : 'You ran out of time twice')
             : s.winReason === 'deck_out' ? 'Deck out' : s.winReason === 'self_damage' ? 'Self damage' : 'Leader Life reached 0';
@@ -1271,6 +1282,8 @@ export function App() {
               isPvp={isPvp}
               hasWinner={Boolean(s.winner)}
               onLeavePvp={leavePvp}
+              canForfeit={!s.winner && (isPvp || !tutOn)}
+              onForfeit={forfeit}
               onStart={start}
               onClose={() => { setPaused(false); setPauseSetup(false); }}
               startInSetup={pauseSetup}
@@ -1311,8 +1324,8 @@ export function App() {
   </>);
 }
 
-function PauseMenu({ setup, cosmetics, isPvp, hasWinner, onLeavePvp, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onSettings, onHome }:
-  { setup: Setup; cosmetics: Cosmetics; isPvp: boolean; hasWinner: boolean; onLeavePvp: () => void; onStart: (o: Setup) => void; onClose: () => void; startInSetup: boolean;
+function PauseMenu({ setup, cosmetics, isPvp, hasWinner, onLeavePvp, canForfeit, onForfeit, onStart, onClose, startInSetup, sound, onSound, autoPass, onAuto, onJournal, onSettings, onHome }:
+  { setup: Setup; cosmetics: Cosmetics; isPvp: boolean; hasWinner: boolean; onLeavePvp: () => void; canForfeit: boolean; onForfeit: () => void; onStart: (o: Setup) => void; onClose: () => void; startInSetup: boolean;
     sound: boolean; onSound: () => void; autoPass: boolean; onAuto: () => void; onJournal: () => void; onSettings: () => void; onHome: () => void }) {
   const [setupOpen, setSetupOpen] = useState(!isPvp && startInSetup);
   const [confirmConcede, setConfirmConcede] = useState(false);
@@ -1357,23 +1370,22 @@ function PauseMenu({ setup, cosmetics, isPvp, hasWinner, onLeavePvp, onStart, on
             {!isPvp && <button type="button" className="pause-row" onClick={() => setSetupOpen(true)}><BoltIcon /><span>New Match</span><ChevronRightIcon /></button>}
           </div>
           <i className="pause-div" aria-hidden="true" />
-          {isPvp ? (
-            confirmConcede && !hasWinner ? (
-              <div className="pause-confirm">
-                <p>Concede this match and leave the room?</p>
-                <div className="pause-confirm-acts">
-                  <button type="button" className="btn ghost" onClick={() => setConfirmConcede(false)}>Cancel</button>
-                  <button type="button" className="btn danger" onClick={onLeavePvp}>Concede &amp; Leave</button>
-                </div>
+          {confirmConcede && canForfeit ? (
+            <div className="pause-confirm">
+              <p>{isPvp ? 'Forfeit this match? Your opponent wins.' : 'Forfeit this match? It will count as a Defeat.'}</p>
+              <div className="pause-confirm-acts">
+                <button type="button" className="btn ghost" onClick={() => setConfirmConcede(false)}>Cancel</button>
+                <button type="button" className="btn danger" onClick={onForfeit}>Confirm Forfeit</button>
               </div>
+            </div>
+          ) : (<>
+            {canForfeit && <button type="button" className="pause-row pause-home" onClick={() => setConfirmConcede(true)}><LogOutIcon /><span>Forfeit</span><ChevronRightIcon /></button>}
+            {isPvp ? (
+              hasWinner && <button type="button" className="pause-row pause-home" onClick={onLeavePvp}><HomeIcon /><span>Leave Room</span><ChevronRightIcon /></button>
             ) : (
-              <button type="button" className="pause-row pause-home" onClick={() => (hasWinner ? onLeavePvp() : setConfirmConcede(true))}>
-                <HomeIcon /><span>{hasWinner ? 'Leave Room' : 'Concede & Leave'}</span><ChevronRightIcon />
-              </button>
-            )
-          ) : (
-            <button type="button" className="pause-row pause-home" onClick={onHome}><HomeIcon /><span>Return to Home</span><ChevronRightIcon /></button>
-          )}
+              <button type="button" className="pause-row pause-home" onClick={onHome}><HomeIcon /><span>Return to Home</span><ChevronRightIcon /></button>
+            )}
+          </>)}
         </>
     </div>
   );
