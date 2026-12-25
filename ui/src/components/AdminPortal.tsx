@@ -14,10 +14,11 @@ import { HoloMaskEditor, type HoloEditorMode } from './HoloMaskEditor';
 import { CustomCardCreator } from './CustomCardCreator';
 import { DevSkinsPanel } from './DevSkinsPanel';
 import { CutInEditor } from './CutInEditor';
+import { CutInVfxLab } from './CutInVfxLab';
 import { AltArtRegistrar } from './AltArtRegistrar';
 import { BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, StackIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics' | 'protected';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'cutinvfx' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics' | 'protected';
 
 interface AdminBugReport {
   id: string;
@@ -208,7 +209,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     else if (tab === 'users') void loadUsers(userQuery);
     else if (tab === 'matches') void loadMatches();
     else if (tab === 'bugs') void loadBugs(bugFilter);
-    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'news' || tab === 'events' || tab === 'promo' || tab === 'protected' || hub === 'studio') void loadSite();
+    else if (tab === 'assets' || tab === 'site' || tab === 'masks' || tab === 'holo' || tab === 'emboss' || tab === 'border' || tab === 'cutin' || tab === 'cutinvfx' || tab === 'news' || tab === 'events' || tab === 'promo' || tab === 'protected' || hub === 'studio') void loadSite();
   }, [tab, hub, loadOverview, loadUsers, loadMatches, loadSite, loadBugs, bugFilter]);
 
   // Sync card override editor when selected card changes
@@ -414,7 +415,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
   const GROUPS = [
     ['mod', 'Moderation', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['bugs', 'Bugs', BugIcon], ['news', 'News & Links', NewsIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['site', 'Site', GlobeIcon]]],
-    ['studio', 'Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['border', 'Border Foil', FrameIcon], ['emboss', 'Embossing', StackIcon], ['cutin', 'Cut-In', FrameIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['altart', 'Register Alt Art', StackIcon], ['protected', 'Protected Art', ShieldIcon], ['cards', 'Custom Cards', ScrollIcon], ['devskins', 'Dev Skins', SparklesIcon], ['assets', 'Assets & Cards', StackIcon]]],
+    ['studio', 'Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['border', 'Border Foil', FrameIcon], ['emboss', 'Embossing', StackIcon], ['cutin', 'Cut-In', FrameIcon], ['cutinvfx', 'Cut-In VFX (Dev)', SparklesIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['altart', 'Register Alt Art', StackIcon], ['protected', 'Protected Art', ShieldIcon], ['cards', 'Custom Cards', ScrollIcon], ['devskins', 'Dev Skins', SparklesIcon], ['assets', 'Assets & Cards', StackIcon]]],
   ] as const;
   const hubItems = GROUPS.find(([id]) => id === hub)?.[2] ?? [];
 
@@ -477,7 +478,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
         {err && <p className="pvp-err adm-msg" role="alert">{err}</p>}
         {notice && <p className="adm-ok adm-msg" role="status">{notice}</p>}
 
-        {tab !== null && <div key={tab} className={'adm-body' + (tab === 'promo' ? ' adm-body--fixed' : '')}>
+        {tab !== null && <div key={tab} className={'adm-body' + (tab === 'promo' || tab === 'cutinvfx' ? ' adm-body--fixed' : '')}>
           {tab === 'events' && (
             <section className="adm-sec win-reward-launch">
               <h3>Custom Leader Win Rewards {rewardsLive && <b className="win-reward-live">Live</b>}</h3>
@@ -692,6 +693,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
           )}
 
           {tab === 'cutin' && <CutInEditor />}
+          {tab === 'cutinvfx' && <CutInVfxLab />}
           {tab === 'altart' && <AltArtRegistrar />}
           {tab === 'cardeditor' && <CardEditorPanel siteData={siteData} flash={flash} fail={failMsg} />}
           {tab === 'protected' && <ProtectedArtPanel flash={flash} fail={failMsg} />}
