@@ -353,13 +353,15 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
           {SET_CHIPS.map(([k, t]) => <button type="button" key={k} className={'db-chip' + (setCode === k ? ' on' : '')} onClick={() => setSetCode(k)}>{t}</button>)}
           {filtersOn && <button type="button" className="db-chip clear" onClick={clearFilters}>Clear</button>}
         </div>
-        {searchOpen && (
-          <label className="db-search">
-            <SearchIcon />
-            <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cards" aria-label="Search cards" />
-            <button type="button" className="db-search-x" aria-label="Close search" onClick={() => { setQuery(''); setSearchOpen(false); }}><CloseIcon /></button>
-          </label>
-        )}
+        <div className={'db-search-wrap' + (searchOpen ? ' open' : '')} aria-hidden={!searchOpen}>
+          <div className="db-search-inner">
+            <label className="db-search">
+              <SearchIcon />
+              <input ref={searchRef} type="search" tabIndex={searchOpen ? 0 : -1} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cards" aria-label="Search cards" />
+              <button type="button" className="db-search-x" tabIndex={searchOpen ? 0 : -1} aria-label="Close search" onClick={() => { setQuery(''); setSearchOpen(false); }}><CloseIcon /></button>
+            </label>
+          </div>
+        </div>
       </div>
 
       <div className="db-seg" role="tablist" aria-label="Deck Builder views">

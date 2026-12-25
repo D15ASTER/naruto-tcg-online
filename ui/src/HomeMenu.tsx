@@ -1609,7 +1609,8 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
     <div className="scrim hm-scrim" onClick={onClose}>
       <div className="hm-sheet news-hub" role="dialog" aria-modal="true" aria-label="News & Announcements" onClick={(e) => e.stopPropagation()}>
         <SheetHead title="News & Announcements" onClose={onClose} />
-        <div className="nh-tabs" role="tablist" aria-label="News categories">
+        <div className="nh-tabs" role="tablist" aria-label="News categories" style={{ '--nh-i': tab === 'all' ? 0 : tab === 'events' ? 1 : 2 } as React.CSSProperties}>
+          <span className="nh-glide" aria-hidden="true" />
           {([['all', 'All'], ['events', 'Events'], ['news', 'News']] as const).map(([k, label]) => (
             <button type="button" role="tab" key={k} aria-selected={tab === k} className={'nh-tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
               {label}
