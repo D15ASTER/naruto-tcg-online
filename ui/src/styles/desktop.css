@@ -8,7 +8,7 @@
   display: none;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 960px), (orientation: landscape) and (min-width: 640px) {
   /* ---------- 1. Outer App Shell ---------- */
   .frame {
     width: 100%;
@@ -316,6 +316,9 @@
   }
 
   /* ---------- 3. Deck Builder — True 3-Pane Desktop Workbench ---------- */
+  /* deck-builder.css only hides the mobile dock/segment at >=960px */
+  .db-seg, .db-dock { display: none; }
+  .db-panel, .db-shell.show-deck .db-pool { display: block; }
   .frame.home.db-stage {
     width: 100%;
     height: 100dvh;
@@ -826,4 +829,198 @@
   .app.duel .center-leader .life {
     font-size: 30px;
   }
+}
+
+/* ---------- Mobile landscape (short phones): compact PC Game Client ---------- */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 540px) {
+  /* Home lobby */
+  /* Rotated seal SVG inflates scrollHeight; clip stops modal-close from scrolling the header away */
+  .frame.home.lobby { overflow: clip; }
+  .frame.home.lobby > .hm-head {
+    height: 40px;
+    min-height: 40px;
+    padding: 6px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+  .frame.home.lobby .hm-logo { height: 26px; max-width: 140px; }
+  .frame.home.lobby .hm-head .hm-pill,
+  .frame.home.lobby .hm-head button { min-height: 28px; }
+  .frame.home.lobby .hm-banner {
+    width: min(420px, calc(100% - 48px));
+    margin: 4px 0 0 max(14px, env(safe-area-inset-left));
+    font-size: 11px;
+  }
+  .frame.home.lobby > .hm-front:not(.hm-seal) {
+    top: 40px;
+    grid-template-columns: clamp(240px, 34vw, 300px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
+    padding: 4px max(14px, env(safe-area-inset-right)) 4px max(14px, env(safe-area-inset-left));
+  }
+  .frame.home.lobby .hm-front > .hm-plate {
+    align-self: end;
+    padding: 0 0 6px;
+  }
+  .frame.home.lobby .hm-plate h2 { font-size: 22px; margin: 2px 0 2px; }
+  .frame.home.lobby .hm-plate p { font-size: 11px; }
+  .frame.home.lobby .hm-hero-acts { margin-top: 4px; }
+  .frame.home.lobby .hm-hero-acts button { min-height: 26px; padding-block: 0; font-size: 11px; }
+  .frame.home.lobby .hm-front > .hm-cta { padding: 0 0 6px; }
+  .frame.home.lobby .hm-cta-row { gap: 6px; }
+  .frame.home.lobby .hm-cta-row .hm-solo,
+  .frame.home.lobby .hm-cta-row .hm-pvp,
+  .frame.home.lobby .hm-pvp {
+    min-height: 34px;
+    font-size: 13px;
+    border-radius: 10px;
+    padding: 0 12px 0 14px;
+  }
+  .frame.home.lobby .hm-cta-row .hm-solo { min-height: 36px; font-size: 13.5px; }
+  .frame.home.lobby .hm-front > .hm-grid { gap: 5px; }
+  .frame.home.lobby .hm-tile.t-decks,
+  .frame.home.lobby .hm-tile.t-gallery {
+    min-height: 32px;
+    padding: 4px 18px 4px 8px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+  .frame.home.lobby .hm-tile.t-decks .hm-badge,
+  .frame.home.lobby .hm-tile.t-gallery .hm-badge,
+  .frame.home.lobby .hm-tile.t-decks .hm-badge svg,
+  .frame.home.lobby .hm-tile.t-gallery .hm-badge svg { width: 18px; height: 18px; }
+  .frame.home.lobby .hm-tile.t-decks:not(.hm-tab):not(.t-news) .hm-badge svg,
+  .frame.home.lobby .hm-tile.t-gallery:not(.hm-tab):not(.t-news) .hm-badge svg { width: 18px; height: 18px; }
+  .frame.home.lobby .hm-tile.t-decks b,
+  .frame.home.lobby .hm-tile.t-gallery b { font-size: 11px; }
+  .frame.home.lobby .hm-tab { min-height: 24px; padding: 0 4px; gap: 4px; border-radius: 8px; }
+  .frame.home.lobby .hm-tab b { font-size: 9px; }
+  .frame.home.lobby .hm-grid .t-news {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: 28px;
+    width: clamp(220px, 28vw, 270px);
+    gap: 4px;
+    padding: 8px 12px;
+    border-radius: 12px;
+  }
+  .frame.home.lobby .hm-grid .t-news .hm-news-preview strong { font-size: 12px; }
+  .frame.home.lobby .hm-grid .t-news .hm-news-preview span { font-size: 11px; -webkit-line-clamp: 2; }
+  .frame.home.lobby .hm-front > .hm-foot {
+    padding: 4px 0 0;
+    margin-top: 4px;
+    gap: 8px;
+  }
+  .frame.home.lobby .hm-foot,
+  .frame.home.lobby .hm-legal { font-size: 9px; }
+
+  /* Duel */
+  .app.duel {
+    --hand-card-w: 48px;
+    grid-template-columns: clamp(168px, 23vw, 210px) minmax(0, 1fr);
+  }
+  .duel-rail {
+    gap: 6px;
+    padding: 8px max(8px, env(safe-area-inset-left)) 6px max(8px, env(safe-area-inset-left));
+  }
+  .duel-rail-art { width: min(108px, 28dvh); }
+  .duel-rail-info { padding: 6px 8px; gap: 4px; }
+  .duel-rail-info h3 { font-size: 13px; }
+  .app.duel .frame {
+    --hand-h: 72px;
+    --cta-h: 30px;
+    gap: 3px;
+    padding: 4px max(10px, env(safe-area-inset-right)) 4px 8px;
+  }
+  .app.duel .side { padding: 2px 8px; gap: 2px; border-radius: 10px; }
+  .app.duel .resbar { height: 28px; padding: 0 8px; gap: 6px; border-radius: 8px; }
+  .app.duel .resbar .chakra-card { width: 16px; }
+  .app.duel .resbar .summon-card { width: 18px; }
+  .app.duel .arena { padding: 2px 8px; }
+  .app.duel .arena .chars { gap: 8px; }
+  .app.duel .arena .chars > * { height: auto; width: clamp(40px, 11dvh, 52px); max-width: none; }
+  .app.duel .supports { height: clamp(26px, 7dvh, 34px); gap: 6px; }
+  .app.duel .supports > * { width: clamp(18px, 5dvh, 24px); }
+  .app.duel .center { padding: 2px clamp(28px, 8vw, 72px); }
+  .app.duel .center-leader { gap: 8px; }
+  .app.duel .center-leader .leader-wrap { width: min(64px, 16dvh); }
+  .app.duel .center-leader .life { font-size: 18px; }
+  .app.duel .hand { margin-bottom: 2px; }
+  .app.duel .in-hand { width: var(--hand-card-w); }
+  /* Flatten the fan arc so outer cards stay above End Turn on short landscape */
+  .app.duel .in-hand { translate: 0 0 !important; }
+  .app.duel .cta-bar { max-width: 360px; }
+  .app.duel .cta-bar .btn { min-height: 30px; font-size: 12px; }
+
+  /* Deck builder */
+  .frame.home.db-stage {
+    padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+  }
+  .db-shell {
+    grid-template-columns: 165px minmax(0, 1fr) 215px;
+    column-gap: 8px;
+    row-gap: 6px;
+  }
+  .db-split { padding: 8px; gap: 6px; border-radius: 12px; }
+  .db-leader-preview { max-width: 92px; }
+  .db-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+
+  /* Gallery */
+  .frame.home.gal-stage {
+    padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+  }
+  .gal-shell {
+    grid-template-columns: 195px minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 6px;
+  }
+  .gal-ver-seg .rs-btn { min-height: 28px; }
+  .gal-chips { padding: 8px; gap: 5px; }
+  .gal-shell .hm-gallery { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+
+  /* Centered pop-ups */
+  .scrim,
+  .hm-scrim { padding: 8px; align-items: center; justify-items: center; }
+  .hm-sheet,
+  .hm-sheet.tall,
+  .hm-sheet.news-hub,
+  .sheet,
+  .pause-menu,
+  .inspector.ref-prev,
+  .inspector:not(.ref-prev) {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  .inspector:not(.ref-prev) { grid-template-columns: 150px minmax(0, 1fr); gap: 8px 12px; }
+  .inspector:not(.ref-prev) > .insp-art { width: 150px; }
+  .inspector:not(.ref-prev) > .insp-body { max-height: calc(100dvh - 72px); overflow-y: auto; }
+}
+
+/* Very short landscape (e.g. 780x360): keep the announcement banner off the leader title */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 400px) {
+  .frame.home.lobby > .hm-front:not(.hm-seal) {
+    top: 78px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .frame.home.lobby .hm-banner {
+    margin-top: 2px;
+    padding-block: 4px;
+  }
+  .frame.home.lobby .hm-plate h2 { font-size: 20px; }
+  .frame.home.lobby .hm-front > .hm-plate { padding-bottom: 4px; }
+  .frame.home.lobby .hm-cta-row .hm-solo,
+  .frame.home.lobby .hm-cta-row .hm-pvp,
+  .frame.home.lobby .hm-pvp { min-height: 30px; }
+  .frame.home.lobby .hm-cta-row .hm-solo { min-height: 32px; }
+  .frame.home.lobby .hm-tile.t-decks,
+  .frame.home.lobby .hm-tile.t-gallery { min-height: 28px; }
+  .frame.home.lobby .hm-tab { min-height: 22px; }
+  .frame.home.lobby .hm-front > .hm-foot {
+    padding-top: 2px;
+    margin-top: 2px;
+    flex-wrap: nowrap;
+  }
+  .frame.home.lobby .hm-legal,
+  .frame.home.lobby .hm-privacy { white-space: nowrap; }
+  .frame.home.lobby .hm-legal { overflow: hidden; text-overflow: ellipsis; }
+  .frame.home.lobby .hm-grid .t-news { bottom: 22px; }
+  .db-leader-preview { max-width: 78px; }
 }
