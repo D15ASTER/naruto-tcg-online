@@ -252,6 +252,8 @@ const messages: Messages = {
   "ref.signInCode": "Connectez-vous pour obtenir votre code de parrainage et votre lien d’invitation",
   "insp.cardVersion": "Version de la carte",
   "insp.artOptions": "Options d’illustration",
+  "insp.seeBack": "Voir le dos",
+  "insp.seeFront": "Voir le recto",
   "insp.editUnreleased": "Modifier la carte non publiée",
   "insp.cancelEdit": "Annuler la modification",
   "insp.rarity": "Rareté",

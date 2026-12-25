@@ -252,6 +252,8 @@ const messages: Messages = {
   "ref.signInCode": "Entre para pegar seu código de indicação e link de convite",
   "insp.cardVersion": "Versão da carta",
   "insp.artOptions": "Opções de arte",
+  "insp.seeBack": "Ver verso",
+  "insp.seeFront": "Ver frente",
   "insp.editUnreleased": "Editar não lançada",
   "insp.cancelEdit": "Cancelar edição",
   "insp.rarity": "Raridade",

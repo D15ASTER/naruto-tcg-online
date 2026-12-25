@@ -22,6 +22,7 @@ import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck, fetchRemoteCu
 import { onCardActionVfx, battleCues, type VfxKind, type BattleCue } from './vfx/hooks';
 import { chaseFoil, chaseTier } from './RarityDemo';
 import { NarutoHoloCard, type ChromeColorway } from './components/NarutoHoloCard';
+import { FlipCardArt } from './components/FlipCardArt';
 import { getActiveDevSkin, subscribeDevSkin, type DevSkinId } from './lib/devSkins';
 import * as sfx from './lib/sfx';
 import type { AiDifficulty } from '../../engine';
@@ -1127,9 +1128,10 @@ export function App() {
                   : oppCosmetics ? cardDisplayId(selCard.id, oppCosmetics, s.ruleset) : rulesetArtId(selCard.id, s.ruleset);
                 const shownSrc = sel.zone === 'summon' ? summonArt(shownId) : (artOf(shownId) ?? artOf(selCard.id));
                 return (
-                  <div className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(shownId) + ' el-' + (selCard.color ?? 'red')} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
+                  <FlipCardArt cardKey={sel.owner + ':' + sel.zone + ':' + (sel.uid ?? sel.cardId)} type={sel.zone === 'summon' ? 'summon' : selCard.type} sleeve={sel.owner === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve}
+                    className={'insp-art ' + (isFoil(selCard) ? 'foil' : '') + chaseFoil(shownId) + ' el-' + (selCard.color ?? 'red')} style={{ '--cc': selCard.color ? 'var(--' + selCard.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
                     <NarutoHoloCard active card={selCard} chromeOverride={sel.owner === YOU ? activeDevSkin : null} artId={shownId}><img src={shownSrc} alt={getCardDisplayName(selCard)} /></NarutoHoloCard>
-                  </div>
+                  </FlipCardArt>
                 );
               })()}
               <InspectorInfo card={selCard} onClose={() => setSel(null)}>

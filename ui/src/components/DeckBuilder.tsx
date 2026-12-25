@@ -102,7 +102,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
   decks: StarterDeck[]; cosmetics: Cosmetics; authUser: AuthUser | null; liveEvents: GameEvent[];
   onCosmetics: (c: Cosmetics) => void; onEditCover: (k: string) => void;
   onSave: (d: CustomDeck) => void; onDelete: (k: string) => void;
-  onInspect: (card: CardData, art: string) => void; onHome: () => void;
+  onInspect: (card: CardData, art: string, sleeve?: string) => void; onHome: () => void;
 }) {
   const [selectedKey, setSelectedKey] = useState(decks[0]?.key ?? '');
   const [draft, setDraft] = useState<CustomDeck | null>(null);
@@ -335,7 +335,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
     return acc;
   }, [0, 0, 0, 0, 0, 0]);
 
-  const inspect = (c: CardData) => onInspect(c, c.id === working.leaderId ? leaderArt : c.id);
+  const inspect = (c: CardData) => onInspect(c, c.id === working.leaderId ? leaderArt : c.id, deckCosmetics(working.key, cosmetics).sleeve);
 
   return (
     <div className={'db-shell' + (pane === 'deck' ? ' show-deck' : '') + (deckOpen ? ' deck-open' : '')}>

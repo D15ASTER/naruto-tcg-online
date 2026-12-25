@@ -4,6 +4,7 @@ import { artOf, summonArt, SUMMON_ALTS, UNRELEASED_CARDS, CARD_SKIN_OPTIONS, isG
 import { getCardDisplayName } from '../lib/siteConfig';
 import { DEV_SKIN_OPTIONS, getActiveDevSkin, setActiveDevSkin, subscribeDevSkin, type DevSkinId } from '../lib/devSkins';
 import { NarutoHoloCard } from './NarutoHoloCard';
+import { FlipCardArt } from './FlipCardArt';
 import { CloseIcon } from './Icons';
 
 type FilterTab = 'ALL' | 'LEADERS' | 'UNRELEASED' | 'CUSTOM' | 'CHARACTERS' | 'EX' | 'CHAKRA' | 'SUMMON';
@@ -183,14 +184,16 @@ export function DevSkinsPanel() {
       {sel && (
         <div className="scrim" style={{ zIndex: 10050 }} onClick={() => setSel(null)}>
           <div className="inspector" role="dialog" aria-label={sel.name} onClick={(e) => e.stopPropagation()}>
-            <div
+            <FlipCardArt
+              cardKey={sel.id}
+              type={sel.card?.type ?? sel.cat.toLowerCase()}
               className={'insp-art el-' + (sel.color ?? 'red')}
               style={{ '--cc': sel.color ? 'var(--' + sel.color + ')' : 'var(--brand-gold)' } as CSSProperties}
             >
               <NarutoHoloCard active card={sel.card} artId={sel.id} chromeOverride={skin}>
                 <img src={sel.src} alt={sel.name} draggable={false} />
               </NarutoHoloCard>
-            </div>
+            </FlipCardArt>
             <div className="insp-info">
               <div className="insp-head">
                 <div>

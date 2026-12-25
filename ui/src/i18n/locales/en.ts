@@ -270,6 +270,8 @@ export const en = {
   // Inspector
   'insp.cardVersion': 'Card version',
   'insp.artOptions': 'Artwork options',
+  'insp.seeBack': 'See Back',
+  'insp.seeFront': 'See Front',
   'insp.editUnreleased': 'Edit Unreleased',
   'insp.cancelEdit': 'Cancel edit',
   'insp.rarity': 'Rarity',

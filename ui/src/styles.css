@@ -2304,3 +2304,16 @@ button.set-link { width: 100%; border: 0; background: none; text-align: left; fo
   font: 600 13px 'Poppins', sans-serif; color: #ff9a4d; text-decoration: underline; text-underline-offset: 3px; }
 .cc-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 0; font-size: 11.5px; }
 .cc-links a { color: rgba(255,255,255,.55); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Inspector See Back / See Front flip (wrapper rotates; the holo card keeps its own tilt transform) */
+.insp-flip { position: relative; flex: none; width: min(250px, 62vw); aspect-ratio: 63 / 88; perspective: 1100px; }
+.hm-full .insp-flip { width: min(290px, 74vw); }
+.insp-flip-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .55s cubic-bezier(.2,.8,.2,1); }
+.insp-flip.flipped .insp-flip-inner { transform: rotateY(180deg); }
+.insp-flip .insp-flip-face { position: absolute; inset: 0; width: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.insp-flip .insp-flip-back { transform: rotateY(180deg); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 2px rgba(255,255,255,.14), 0 20px 50px rgba(0,0,0,.8); }
+.insp-flip-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: rgba(255,255,255,.92); font: 700 12px/1 'Poppins', sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: border-color .2s, background .2s, color .2s; }
+.insp-flip-btn:hover { border-color: rgba(232,106,12,.6); }
+.insp-flip-btn.on { border-color: #e86a0c; background: rgba(232,106,12,.18); color: #ffb27a; }
+.insp-flip-btn:focus-visible { outline: 2px solid #e86a0c; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .insp-flip-inner { transition: none; } }

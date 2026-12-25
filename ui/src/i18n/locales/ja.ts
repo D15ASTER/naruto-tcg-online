@@ -252,6 +252,8 @@ const messages: Messages = {
   "ref.signInCode": "ログインして紹介コードと招待リンクを取得",
   "insp.cardVersion": "カードのバージョン",
   "insp.artOptions": "イラストの選択肢",
+  "insp.seeBack": "裏面を見る",
+  "insp.seeFront": "表面を見る",
   "insp.editUnreleased": "未公開カードを編集",
   "insp.cancelEdit": "編集をキャンセル",
   "insp.rarity": "レアリティ",

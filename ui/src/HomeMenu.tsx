@@ -20,6 +20,7 @@ import { type StarterDeck } from '../../data/starter-decks';
 import { allDecks, validateDeck, deckCount, type CustomDeck } from './lib/decks';
 import { chaseTier, chaseFoil } from './RarityDemo';
 import { NarutoHoloCard } from './components/NarutoHoloCard';
+import { FlipCardArt } from './components/FlipCardArt';
 import { SheetHead, EmblemIcon, SettingsIcon, SwordsIcon, PvpClashIcon, LayersIcon, GridIcon, ScrollIcon, PencilIcon, ChevronLeftIcon, ChevronRightIcon, RefreshIcon, XLogoIcon, GitHubIcon, CloseIcon, GlobeIcon, CopyIcon, CheckIcon, UserIcon, ShieldIcon, AlertIcon, BugIcon, NewsIcon, HeartIcon, KofiIcon, ShareIcon, PhoneAppIcon, SearchIcon } from './components/Icons';
 import { DeckBuilder } from './components/DeckBuilder';
 import { AuthSheet } from './components/AuthSheet';
@@ -264,7 +265,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
     setBattleMode('pvp'); setPreFromBattle(false);
     setModal('prebattle');
   };
-  const [inspect, setInspect] = useState<{ card: CardData; art: string } | null>(null);
+  const [inspect, setInspect] = useState<{ card: CardData; art: string; sleeve?: string } | null>(null);
   const [coverFor, setCoverFor] = useState<string | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -402,7 +403,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
         <DeckBuilder decks={DECKS} cosmetics={cosmetics} authUser={authUser} liveEvents={liveEvents} onCosmetics={onCosmetics} onEditCover={setCoverFor}
           onSave={(d) => onCustomDecks(customDecks.some((x) => x.key === d.key) ? customDecks.map((x) => (x.key === d.key ? d : x)) : [...customDecks, d])}
           onDelete={(k) => { onCustomDecks(customDecks.filter((d) => d.key !== k)); if (setup.you === k) onSelectDeck(PLAYABLE[0].key); }}
-          onInspect={(card, art) => setInspect({ card, art })}
+          onInspect={(card, art, sleeve) => setInspect({ card, art, sleeve })}
           onHome={() => setView('main')} />
       ) : (
         <Gallery authUser={authUser} liveEvents={liveEvents} isAdmin={authUser?.role === 'admin'} cosmetics={cosmetics} onHome={() => setView('main')} />
@@ -556,7 +557,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
         />
       )}
       {coverFor && <CoverSheet decks={DECKS} deckKey={coverFor} cosmetics={cosmetics} onCosmetics={onCosmetics} authUser={authUser} onClose={() => setCoverFor(null)} />}
-      {inspect && <CardInspector card={inspect.card} shown={inspect.art} isAdmin={authUser?.role === 'admin'} onClose={() => setInspect(null)} />}
+      {inspect && <CardInspector card={inspect.card} shown={inspect.art} sleeve={inspect.sleeve} isAdmin={authUser?.role === 'admin'} onClose={() => setInspect(null)} />}
       {cookieOpen && <CookieConsentModal required={cookieOpen === 'required'} onClose={() => setCookieOpen(null)} />}
     </main></div>
   );
@@ -1214,7 +1215,7 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
         {grouped.length === 0 && <p className="hm-note">{tr('gallery.noMatch')}</p>}
       </div>
       {inspect && (
-        <CardInspector card={inspect.card} shown={inspect.art} arts={inspect.arts} isAdmin={isAdmin}
+        <CardInspector card={inspect.card} shown={inspect.art} arts={inspect.arts} isAdmin={isAdmin} sleeve={cosmetics.sleeve}
           onArt={(art) => setInspect({ ...inspect, art })}
           onLockedArt={openLock}
           onClose={() => setInspect(null)} />
@@ -1332,7 +1333,7 @@ function ReferralPreviewModal({ authUser, cardId, firstLogin, onClose }: { authU
   );
 }
 
-function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt, onClose }: { card: CardData; shown: string; isAdmin?: boolean; arts?: GalleryArt[]; onArt?: (art: string) => void; onLockedArt?: (art: string) => void; onClose: () => void }) {
+function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt, onClose, sleeve }: { card: CardData; shown: string; isAdmin?: boolean; sleeve?: string; arts?: GalleryArt[]; onArt?: (art: string) => void; onLockedArt?: (art: string) => void; onClose: () => void }) {
   const [, bump] = useState(0);
   useEffect(() => subscribeSiteData(() => bump((n) => n + 1)), []);
   const canToggleRuleset = JUMP_FESTA_27_CHANGED_SET.has(rawCard.id) && (shown === rawCard.id || shown === rawCard.id + '-JF27');
@@ -1408,9 +1409,9 @@ function CardInspector({ card: rawCard, shown, isAdmin, arts, onArt, onLockedArt
             <button type="button" role="radio" aria-checked={ver === 'jumpfesta27'} className={'rs-btn' + (ver === 'jumpfesta27' ? ' on' : '')} onClick={() => setVer('jumpfesta27')}>Jump Festa '27</button>
           </div>
         )}
-        <div className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(displayArt)) ? 'foil' : '') + chaseFoil(displayArt) + ' el-' + (card.color ?? 'red')}>
+        <FlipCardArt cardKey={rawCard.id} type={card.type} sleeve={sleeve} className={'insp-art ' + (isFoil(card) || (card.type === 'leader' && chaseTier(displayArt)) ? 'foil' : '') + chaseFoil(displayArt) + ' el-' + (card.color ?? 'red')}>
           <NarutoHoloCard card={card} artId={displayArt} active><img src={summonArt(displayArt)} alt={getCardDisplayName(card) ?? ''} /></NarutoHoloCard>
-        </div>
+        </FlipCardArt>
         {arts && arts.length > 1 && (
           <div className="gal-art-switch" role="listbox" aria-label={tr('insp.artOptions')}>
             {arts.map((opt) => (
