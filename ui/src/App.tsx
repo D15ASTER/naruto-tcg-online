@@ -1237,7 +1237,7 @@ export function App() {
             : s.winReason === 'deck_out' ? 'Deck out' : s.winReason === 'self_damage' ? 'Self damage' : 'Leader Life reached 0';
           return (
             <div className="scrim">
-              <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')} role="dialog" data-leader-color={getCard(s.players[YOU].leaderId)?.color ?? undefined} style={getCard(s.players[YOU].leaderId)?.color ? ({ '--rs': 'var(--' + getCard(s.players[YOU].leaderId)!.color + ', #e86a0c)' } as CSSProperties) : undefined} aria-label={s.winner === YOU ? 'Victory' : 'Defeat'}>
+              <div className={'sheet result ' + (s.winner === YOU ? 'win' : 'lose')} role="dialog" data-leader-color={getCard(s.players[s.winner!].leaderId)?.color ?? undefined} style={getCard(s.players[s.winner!].leaderId)?.color ? ({ '--rs': 'var(--' + getCard(s.players[s.winner!].leaderId)!.color + ', #e86a0c)' } as CSSProperties) : undefined} aria-label={s.winner === YOU ? 'Victory' : 'Defeat'}>
                 <div className="rs-hero">
                   <span className="rs-aura" aria-hidden="true" />
                   {s.winner === YOU && <span className="rs-embers" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>}
