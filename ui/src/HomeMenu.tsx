@@ -295,6 +295,10 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, cosmeti
           <button type="button" className={'hm-tile t-news' + (hasUnreadNews ? ' unread' : '')} onClick={() => setModal('news')}>
             <span className="hm-badge"><NewsIcon /></span>
             <b>News &amp; Announcements</b>
+            <span className="hm-news-preview">
+              <strong>{siteData.newsPosts?.[0]?.title ?? liveEvents[0]?.title ?? siteData.news?.title ?? 'Latest Patch Notes & Events'}</strong>
+              <span>{siteData.newsPosts?.[0]?.body ?? liveEvents[0]?.description ?? siteData.news?.body ?? 'Check active online events, balance updates, and patch notes.'}</span>
+            </span>
             <ChevronRightIcon className="hm-chev" />
           </button>
           {([['decks', 'Deck Builder'], ['gallery', 'Card Gallery']] as const).map(([v, t]) => (
@@ -1097,8 +1101,11 @@ function Gallery({ authUser, liveEvents, isAdmin, cosmetics, onHome }: { authUse
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cards" aria-label="Search cards" />
       </label>
       <div className="gal-chips" role="toolbar" aria-label="Gallery filters">
+        <span className="gal-chip-grp">Type</span>
         {tabs.map(([k, t]) => <button type="button" key={k} className={'gal-chip' + (activeType === k ? ' on' : '')} onClick={() => setType(k)}>{t}</button>)}
+        <span className="gal-chip-grp">Color</span>
         {(['all', 'red', 'blue', 'green'] as const).map((k) => <button type="button" key={k} className={'gal-chip c-' + k + (color === k ? ' on' : '')} onClick={() => setColor(k)}>{k}</button>)}
+        <span className="gal-chip-grp">Sort</span>
         {([['default', 'Default'], ['name', 'Name'], ['color', 'Color'], ['power', 'Power'], ['damage', 'Damage']] as const).map(([k, t]) => (
           <button type="button" key={k} className={'gal-chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{t}</button>
         ))}

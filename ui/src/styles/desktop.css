@@ -1,5 +1,12 @@
-/* Desktop responsive layout pass.
-   Scoped strictly inside @media (min-width: 960px) so the 393x852 iPhone 16 mobile baseline is 100% untouched. */
+/* Desktop PC Game Client layout pass.
+   Mobile (393x852 iPhone 16) is locked: desktop-only DOM helpers stay display:none below 960px,
+   and all layout overrides are strictly scoped inside @media (min-width: 960px) / (min-width: 1280px). */
+
+.hm-news-preview,
+.gal-chip-grp,
+.duel-rail {
+  display: none;
+}
 
 @media (min-width: 960px) {
   /* ---------- 1. Outer App Shell ---------- */
@@ -13,165 +20,572 @@
     box-shadow: none;
   }
 
-  /* ---------- 2. Home Lobby ---------- */
+  /* ---------- 2. Home Lobby — Split-Stage PC Game Client ---------- */
   .frame.home.lobby {
-    --hh: clamp(320px, 44dvh, 420px);
+    --hh: 100dvh;
+    overflow: hidden;
   }
-  .frame.home.lobby > .hm-head {
-    width: 100%;
-    max-width: 1120px;
-    margin-inline: auto;
-    height: 68px;
-    min-height: 68px;
-    padding: 12px 28px 0;
-  }
-  .frame.home.lobby .hm-logo {
-    height: 44px;
-    max-width: 240px;
-  }
-  .frame.home.lobby .hm-banner {
-    width: min(calc(100% - 56px), 1064px);
-    margin: 10px auto 0;
+  .frame.home.lobby .hm-seal {
+    top: 50%;
+    left: 62%;
+    transform: translate(-50%, -50%);
+    width: 680px;
+    height: 680px;
+    opacity: 0.045;
   }
   .frame.home.lobby .hm-hero {
-    clip-path: inset(0 0 -24px 0);
+    inset: 0;
+    height: 100%;
+    clip-path: none;
+  }
+  .frame.home.lobby .hm-hero-art,
+  .frame.home.lobby .hm-hero-holo {
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   .frame.home.lobby .hm-hero-art.cover {
-    object-position: center 22%;
+    object-position: 64% 18%;
   }
-  .frame.home.lobby > .hm-front:not(.hm-seal) {
-    top: 72px;
+  .frame.home.lobby .hm-hero::after {
+    inset: 0;
+    bottom: 0;
+    background:
+      linear-gradient(90deg, rgba(8, 10, 15, 0.96) 0%, rgba(8, 10, 15, 0.84) 27%, rgba(8, 10, 15, 0.24) 54%, rgba(8, 10, 15, 0.42) 100%),
+      linear-gradient(180deg, rgba(8, 10, 15, 0.72) 0%, rgba(8, 10, 15, 0) 18%, rgba(8, 10, 15, 0) 70%, rgba(8, 10, 15, 0.94) 100%);
+  }
+
+  /* Slim desktop top bar: Logo left, HUD controls right */
+  .frame.home.lobby > .hm-head {
+    width: 100%;
+    height: 68px;
+    min-height: 68px;
+    padding: 14px 36px 0;
+    display: flex;
     align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
   }
-  .frame.home.lobby .hm-front > .hm-plate,
-  .frame.home.lobby .hm-front > .hm-cta,
-  .frame.home.lobby .hm-front > .hm-grid,
-  .frame.home.lobby .hm-front > .hm-foot {
-    width: min(100%, 1120px);
-    padding-inline: 28px;
+  .frame.home.lobby .hm-logo {
+    order: -1;
+    margin-right: auto;
+    height: 40px;
+    max-width: 220px;
+  }
+  .frame.home.lobby .hm-hud-left { order: 1; }
+  .frame.home.lobby .hm-hud-right { order: 2; }
+  .frame.home.lobby .hm-banner {
+    position: relative;
+    z-index: 4;
+    width: min(560px, calc(100% - 72px));
+    margin: 8px 0 0 36px;
+  }
+
+  /* Split-stage front canvas */
+  .frame.home.lobby > .hm-front:not(.hm-seal) {
+    top: 68px;
+    display: grid;
+    grid-template-columns: 380px minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto auto;
+    align-content: end;
+    padding: 16px 36px 14px;
+    overflow: hidden;
   }
   .frame.home.lobby .hm-front > .hm-plate {
-    height: calc(var(--hh) - 72px);
-    padding-bottom: 18px;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    height: auto;
+    padding: 0 0 18px;
+    background: none;
   }
   .frame.home.lobby .hm-plate h2 {
-    font-size: 40px;
+    font-size: 42px;
     line-height: 1.02;
+    margin: 8px 0 6px;
   }
   .frame.home.lobby .hm-plate p {
     font-size: 13px;
   }
-  .frame.home.lobby .hm-cta {
-    padding-top: 10px;
+  .frame.home.lobby .hm-hero-acts {
+    margin-top: 12px;
+  }
+
+  /* Stacked PC primary launch buttons in left command rail */
+  .frame.home.lobby .hm-front > .hm-cta {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0 0 12px;
   }
   .frame.home.lobby .hm-cta-row {
-    max-width: 680px;
-    gap: 14px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
   .frame.home.lobby .hm-cta-row .hm-solo,
   .frame.home.lobby .hm-pvp {
-    min-height: 66px;
+    width: 100%;
+    min-height: 58px;
+    padding: 0 18px 0 22px;
+    font-size: 16px;
+    border-radius: 14px;
+    clip-path: none;
+  }
+  .frame.home.lobby .hm-cta-row .hm-solo {
+    min-height: 62px;
     font-size: 17px;
   }
-  .frame.home.lobby .hm-resume {
-    max-width: 680px;
+  .frame.home.lobby .hm-cta-row span {
+    text-align: left;
   }
-  .frame.home.lobby .hm-grid {
+
+  /* Left rail secondary cards (Deck Builder / Gallery) + 3x2 compact utility pills */
+  .frame.home.lobby .hm-front > .hm-grid {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 0;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 12px;
-    padding-top: 14px;
-  }
-  .frame.home.lobby .hm-grid .t-news {
-    grid-column: 1 / -1;
-    min-height: 56px;
+    gap: 8px;
   }
   .frame.home.lobby .hm-tile.t-decks,
   .frame.home.lobby .hm-tile.t-gallery {
     grid-column: span 3;
-    min-height: 112px;
+    min-height: 68px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 12px 26px 12px 14px;
+    border-radius: 14px;
   }
-  .frame.home.lobby .hm-tab {
-    grid-column: span 1;
-    min-height: 92px;
-    padding: 12px 8px;
+  .frame.home.lobby .hm-tile.t-decks .hm-badge,
+  .frame.home.lobby .hm-tile.t-gallery .hm-badge {
+    position: static;
+    margin: 0;
+    width: 26px;
+    height: 26px;
+    flex: none;
   }
-  .frame.home.lobby .hm-tab b {
-    font-size: 12.5px;
+  .frame.home.lobby .hm-tile.t-decks .hm-badge svg,
+  .frame.home.lobby .hm-tile.t-gallery .hm-badge svg {
+    width: 24px;
+    height: 24px;
+  }
+  .frame.home.lobby .hm-tile.t-decks b,
+  .frame.home.lobby .hm-tile.t-gallery b {
+    font-size: 13.5px;
     white-space: normal;
-    line-height: 1.2;
+    line-height: 1.15;
   }
-  .frame.home.lobby .hm-foot {
-    padding-top: 14px;
-    padding-bottom: 18px;
-  }
-  .frame.home.lobby .hm-legal {
-    max-width: 720px;
-    font-size: 11px;
+  .frame.home.lobby .hm-tile.t-decks > .hm-chev,
+  .frame.home.lobby .hm-tile.t-gallery > .hm-chev {
+    right: 10px;
+    bottom: 50%;
+    transform: translateY(50%);
   }
 
-  /* ---------- 3. Deck Builder, Gallery & News ---------- */
+  .frame.home.lobby .hm-tab {
+    grid-column: span 2;
+    min-height: 40px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 8px;
+    border-radius: 10px;
+  }
+  .frame.home.lobby .hm-tab .hm-badge {
+    position: static;
+    margin: 0;
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  .frame.home.lobby .hm-tab .hm-badge svg {
+    width: 15px;
+    height: 15px;
+  }
+  .frame.home.lobby .hm-tab b {
+    font-size: 10px;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Bottom-right docked News & Announcements glass showcase card */
+  .frame.home.lobby .hm-grid .t-news {
+    position: absolute;
+    right: 36px;
+    bottom: 56px;
+    width: 340px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    text-align: left;
+  }
+  .frame.home.lobby .hm-grid .t-news .hm-badge {
+    position: static;
+    margin: 0;
+    width: 24px;
+    height: 24px;
+  }
+  .frame.home.lobby .hm-grid .t-news .hm-badge svg {
+    width: 22px;
+    height: 22px;
+  }
+  .frame.home.lobby .hm-grid .t-news b {
+    align-self: flex-start;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    color: var(--ember-hi);
+  }
+  .frame.home.lobby .hm-grid .t-news .hm-news-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+  }
+  .frame.home.lobby .hm-grid .t-news .hm-news-preview strong {
+    font: 700 15px/1.25 var(--font-ui);
+    color: var(--ink);
+  }
+  .frame.home.lobby .hm-grid .t-news .hm-news-preview span {
+    font: 400 12px/1.4 var(--font-ui);
+    color: var(--ink-2);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .frame.home.lobby .hm-grid .t-news > .hm-chev {
+    top: 16px;
+    right: 16px;
+    bottom: auto;
+  }
+  .frame.home.lobby .hm-tile.t-news.unread::after {
+    top: 18px;
+    right: 40px;
+  }
+
+  /* Sleek 1-line bottom footer */
+  .frame.home.lobby .hm-front > .hm-foot {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0 0;
+    margin-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .frame.home.lobby .hm-legal {
+    max-width: none;
+    text-align: right;
+    font-size: 10.5px;
+  }
+
+  /* ---------- 3. Deck Builder — True 3-Pane Desktop Workbench ---------- */
   .frame.home.db-stage {
     width: 100%;
     height: 100dvh;
-    padding: 16px 28px;
+    padding: 14px 22px;
     border-radius: 0;
   }
   .db-shell {
     width: 100%;
-    max-width: 1380px;
+    max-width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr) 340px;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 12px;
+  }
+  .db-head {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .db-split {
+    grid-column: 1;
+    grid-row: 2 / 4;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: var(--lg-regular-fill);
+    box-shadow: var(--lg-regular-rim), var(--lg-regular-depth);
+    backdrop-filter: var(--lg-regular-filter);
+    -webkit-backdrop-filter: var(--lg-regular-filter);
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .db-leader-preview {
+    width: 100%;
+    max-width: 210px;
     margin-inline: auto;
   }
+  .db-acts {
+    gap: 8px;
+  }
+  .db-tools {
+    grid-column: 2;
+    grid-row: 2;
+  }
   .db-body {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: 18px;
+    display: contents;
+  }
+  .db-pool {
+    grid-column: 2;
+    grid-row: 3;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .db-grid {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 12px;
   }
   .db-panel {
+    grid-column: 3;
+    grid-row: 2 / 4;
+    position: static;
+    min-height: 0;
     max-height: 100%;
     overflow-y: auto;
   }
-  .db-grid {
-    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-    gap: 14px;
-  }
 
+  /* ---------- 4. Card Gallery — Sticky Left Filter Sidebar + Grid ---------- */
   .frame.home.gal-stage {
     width: 100%;
     height: 100dvh;
-    padding: 16px 28px;
+    padding: 14px 22px;
     border-radius: 0;
   }
   .gal-shell {
     width: 100%;
-    max-width: 1360px;
-    margin-inline: auto;
+    max-width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    column-gap: 20px;
+    row-gap: 12px;
+  }
+  .gal-head {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .gal-search {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .gal-ver-seg {
+    grid-column: 1;
+    grid-row: 3;
+    flex-direction: column;
+    border-radius: 14px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .gal-ver-seg .rs-btn {
+    width: 100%;
+    min-height: 36px;
+    border-radius: 10px;
+  }
+  .gal-chips {
+    grid-column: 1;
+    grid-row: 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    overflow-x: visible;
+    overflow-y: auto;
+    min-height: 0;
+    gap: 7px;
+    padding: 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: var(--lg-regular-fill);
+    box-shadow: var(--lg-regular-rim), var(--lg-regular-depth);
+  }
+  .gal-chip-grp {
+    display: block;
+    flex: 0 0 100%;
+    margin-top: 6px;
+    font: 700 10px/1 var(--font-ui);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .gal-chip-grp:first-child {
+    margin-top: 0;
+  }
+  .gal-scroll {
+    grid-column: 2;
+    grid-row: 2 / 5;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 6px;
   }
   .gal-shell .hm-gallery {
-    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
     gap: 16px;
   }
 
+  /* News modal */
   .hm-sheet.news-hub {
     width: min(760px, calc(100vw - 64px));
     max-height: min(84dvh, 760px);
   }
 
-  /* ---------- 4. Duel Board & Centered Pop-ups ---------- */
+  /* ---------- 5. Duel Board — Widescreen TCG Table + Docked Live Preview Rail ---------- */
   .app.duel {
     --hand-card-w: 94px;
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    grid-template-rows: 100dvh;
+    place-items: stretch;
   }
+  .duel-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100dvh;
+    padding: 14px 16px 12px;
+    background:
+      radial-gradient(120% 45% at 50% 0%, rgba(232, 106, 12, 0.10), transparent 65%),
+      linear-gradient(180deg, #0f131d, #090b12);
+    border-right: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    z-index: 5;
+  }
+  .duel-rail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: none;
+  }
+  .duel-rail-kicker {
+    font: 700 10.5px/1 var(--font-ui);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ember-hi);
+  }
+  .duel-rail-turn {
+    font: 600 11px/1 var(--font-ui);
+    color: var(--ink-2);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .duel-rail-art {
+    position: relative;
+    flex: none;
+    width: 204px;
+    aspect-ratio: 63 / 88;
+    margin-inline: auto;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--cc) 65%, #000),
+      0 14px 32px rgba(0, 0, 0, 0.65);
+  }
+  .duel-rail-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .duel-rail-info {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .duel-rail-info h3 {
+    margin: 0;
+    font: 800 16px/1.15 var(--font-ui);
+    color: var(--ink);
+  }
+  .duel-rail-traits {
+    font: 600 11px/1.3 var(--font-ui);
+    color: var(--ink-2);
+  }
+  .duel-rail-stats {
+    display: flex;
+    gap: 6px;
+  }
+  .duel-rail-stats span {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 5px 4px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .duel-rail-stats small {
+    font: 700 9px/1 var(--font-ui);
+    letter-spacing: 0.1em;
+    color: var(--ink-3);
+  }
+  .duel-rail-stats b {
+    margin-top: 2px;
+    font: 800 15px/1 var(--font-ui);
+    color: var(--ink);
+  }
+  .duel-rail-fx {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font: 400 12px/1.45 var(--font-ui);
+    color: var(--ink-2);
+  }
+  .duel-rail-fx p {
+    margin: 0;
+  }
+  .duel-rail-foot {
+    flex: none;
+    text-align: center;
+    font: 600 10.5px/1 var(--font-ui);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding-top: 2px;
+  }
+
+  /* Full-bleed widescreen playmat battlefield (zero gray side gutters) */
   .app.duel .frame {
     --hand-h: clamp(130px, 16dvh, 152px);
-    padding: 8px 24px 10px;
+    width: 100%;
+    height: 100dvh;
+    padding: 8px 18px 10px;
     gap: 6px;
-    align-items: center;
   }
   .app.duel .side,
   .app.duel .center,
   .app.duel .hand,
-  .app.duel .cta-bar,
   .app.duel .duel-foot {
-    width: min(100%, 1080px);
-    margin-inline: auto;
+    width: 100%;
+    margin-inline: 0;
   }
   .app.duel .side {
     padding: 5px 12px;
@@ -179,7 +593,7 @@
     gap: 6px;
   }
   .app.duel .resbar {
-    height: 50px;
+    height: 48px;
     padding: 0 12px;
     gap: 10px;
     border-radius: 12px;
@@ -201,39 +615,44 @@
     border-radius: 14px;
   }
   .app.duel .arena .chars {
-    gap: 14px;
+    gap: 18px;
   }
   .app.duel .arena .chars > * {
-    width: clamp(72px, 8.2dvh, 96px);
+    width: clamp(80px, 9.2dvh, 108px);
   }
   .app.duel .supports {
-    height: clamp(56px, 7dvh, 72px);
-    gap: 12px;
+    height: clamp(54px, 6.8dvh, 70px);
+    gap: 14px;
   }
   .app.duel .supports > * {
     width: clamp(40px, 5dvh, 52px);
     height: 100%;
   }
   .app.duel .center {
-    margin: 0 auto;
+    margin: 0;
     padding: 5px 18px;
     border-radius: 14px;
   }
   .app.duel .center-leader .leader-wrap {
-    width: clamp(40px, 5.2dvh, 50px);
+    width: clamp(42px, 5.2dvh, 52px);
   }
   .app.duel .center-leader .life {
     font-size: 22px;
   }
+  .app.duel .hand {
+    margin-bottom: 8px;
+  }
   .app.duel .cta-bar {
-    max-width: 520px;
+    width: 100%;
+    max-width: 460px;
+    margin-inline: auto;
   }
   .app.duel .hand-peek {
     max-width: 460px;
     margin-inline: auto;
   }
 
-  /* Centered pop-ups across Home & Duel */
+  /* ---------- 6. Centered Pop-ups & Card Inspector ---------- */
   .scrim,
   .hm-scrim {
     padding: 24px;
@@ -292,7 +711,7 @@
     max-width: 480px;
   }
 
-  /* ---------- 5. Admin Portal & Card Studio ---------- */
+  /* ---------- 7. Admin Portal & Card Studio ---------- */
   .adm-shell {
     align-items: center;
   }
@@ -330,19 +749,31 @@
 }
 
 @media (min-width: 1280px) {
-  .db-body {
-    grid-template-columns: minmax(0, 1fr) 410px;
+  .frame.home.lobby > .hm-front:not(.hm-seal) {
+    grid-template-columns: 400px minmax(0, 1fr);
+  }
+  .frame.home.lobby .hm-grid .t-news {
+    width: 370px;
+  }
+  .db-shell {
+    grid-template-columns: 280px minmax(0, 1fr) 370px;
+    column-gap: 20px;
+  }
+  .gal-shell {
+    grid-template-columns: 280px minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  .gal-shell .hm-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
   }
   .app.duel {
     --hand-card-w: 104px;
+    grid-template-columns: 320px minmax(0, 1fr);
   }
-  .app.duel .side,
-  .app.duel .center,
-  .app.duel .hand,
-  .app.duel .duel-foot {
-    width: min(100%, 1160px);
+  .duel-rail-art {
+    width: 232px;
   }
   .app.duel .arena .chars {
-    gap: 18px;
+    gap: 22px;
   }
 }

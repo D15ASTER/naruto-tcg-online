@@ -185,7 +185,7 @@ function Card({ id, className = '', onClick, style, back, backSrc, src, skin, ch
   const isHidden = back || id === REDACTED_CARD_ID;
   const c = isHidden ? undefined : getCard(id);
   return (
-    <button type="button" className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') + ' ' : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
+    <button type="button" data-card-id={isHidden ? undefined : id} data-card-art={isHidden ? undefined : (skin ?? id)} className={'card ' + (c && !isHidden && isFoil(c) ? 'foil ' : '') + (skin && !isHidden ? chaseFoil(skin) + ' el-' + (c?.color ?? 'red') + ' ' : '') + className} style={{ ...style, '--cc': c?.color ? 'var(--' + c.color + ')' : 'var(--brand-gold)' } as CSSProperties}
       onClick={onClick} aria-label={isHidden ? 'Face-down card' : c?.name.en ?? id}>
       {isHidden ? <span className="back" style={{ backgroundImage: 'url(' + (backSrc ?? cardBackArt('character')) + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} /> : <NarutoHoloCard card={c} artId={skin ?? id} chromeOverride={chromeOverride}><img src={src ?? artOf(id)} alt="" draggable={false} /></NarutoHoloCard>}
       {children}
@@ -211,6 +211,7 @@ export function App() {
   useEffect(() => { if (!setup.tutorial) saveEquippedDeck(setup.you); }, [setup.you, setup.tutorial]);
   const [soloS, setSoloS] = useState(() => newGame(setup));
   const [mode, setMode] = useState<'solo' | 'pvp'>('solo');
+  const [hoveredCard, setHoveredCard] = useState<{ id: string; artId: string } | null>(null);
   const [pvp, setPvp] = useState<PvpSession>(INITIAL_PVP_SESSION);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [devSkin, setDevSkin] = useState<DevSkinId | null>(getActiveDevSkin);
@@ -724,7 +725,48 @@ export function App() {
 
   return (<>{adminBar}
     <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'slash' || c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
-      <main className="frame" ref={frameRef} onClick={(e) => { if ((fxOn || exOn) && !(e.target as Element).closest('.card, .char, button, .hand-peek, .popover, .sheet')) fxOn ? setFxSel(null) : setExSel(null); }} data-playmat={cosmetics.playmat ?? 'leaf'}>
+      {(() => {
+        const previewId = hoveredCard?.id ?? s.players[YOU].leaderId;
+        const previewArt = hoveredCard?.artId ?? cardDisplayId(s.players[YOU].leaderId, cosmetics, s.ruleset);
+        const pc = getCard(previewId);
+        return (
+          <aside className="duel-rail" aria-label="Live card preview">
+            <div className="duel-rail-head">
+              <span className="duel-rail-kicker">{hoveredCard ? 'Live Preview' : 'Your Leader'}</span>
+              <span className="duel-rail-turn">Turn {s.turn} · {s.phase}</span>
+            </div>
+            {pc && (
+              <>
+                <div className={'duel-rail-art ' + (isFoil(pc) ? 'foil' : '') + ' el-' + (pc.color ?? 'red')} style={{ '--cc': pc.color ? 'var(--' + pc.color + ')' : 'var(--brand-gold)' } as CSSProperties}>
+                  <img src={artOf(previewArt) ?? artOf(pc.id)} alt={getCardDisplayName(pc) ?? pc.id} draggable={false} />
+                </div>
+                <div className="duel-rail-info">
+                  <h3>{getCardDisplayName(pc)}</h3>
+                  {pc.traits.length > 0 && <div className="duel-rail-traits">{pc.traits.join(' · ')}</div>}
+                  <div className="duel-rail-stats">
+                    {pc.stats.damage != null && <span><small>DMG</small><b>{pc.stats.damage}</b></span>}
+                    {pc.stats.power != null && <span><small>POW</small><b>{pc.stats.power}</b></span>}
+                    {pc.type === 'leader' ? (pc.stats.life != null && <span><small>LIFE</small><b>{pc.stats.life}</b></span>) : (pc.stats.health != null && <span><small>HP</small><b>{pc.stats.health}</b></span>)}
+                    {pc.support?.cost != null && <span><small>COST</small><b>{pc.support.cost}</b></span>}
+                  </div>
+                  {(pc.skills.length > 0 || pc.support) && (
+                    <div className="duel-rail-fx">
+                      {pc.skills.map((sk, i) => <p key={i}>{sk.labels.map((l) => <span key={l} className="insp-kw">{l}</span>)}{sk.text.en}</p>)}
+                      {pc.support && <p><span className="insp-kw">Support</span><span className="insp-kw">{pc.support.timing}</span>{pc.support.text.en}</p>}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+            <div className="duel-rail-foot">{hoveredCard ? 'Click any card for actions' : 'Hover any card to inspect'}</div>
+          </aside>
+        );
+      })()}
+      <main className="frame" ref={frameRef}
+        onMouseOver={(e) => { const el = (e.target as Element).closest('[data-card-id]'); if (el) { const id = el.getAttribute('data-card-id')!; const artId = el.getAttribute('data-card-art') || id; setHoveredCard((cur) => (cur?.id === id && cur.artId === artId ? cur : { id, artId })); } }}
+        onMouseLeave={() => setHoveredCard(null)}
+        onClick={(e) => { if ((fxOn || exOn) && !(e.target as Element).closest('.card, .char, button, .hand-peek, .popover, .sheet')) fxOn ? setFxSel(null) : setExSel(null); }}
+        data-playmat={cosmetics.playmat ?? 'leaf'}>
         <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')} data-playmat={oppPlaymat}>
           <div className="ai-tag"><span>AI</span><button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label="Match menu" aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button></div>
           {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>
