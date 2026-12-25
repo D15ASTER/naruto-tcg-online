@@ -1,0 +1,19 @@
+# Naruto TCG Online
+
+> Free, unofficial fan-made browser Naruto trading card game (also known as Naruto TCG Simulator), built by solo developer Collin, playable on mobile and desktop with no download. Not affiliated with Bandai or the 2002–2013 Bandai Naruto CCG.
+
+Naruto TCG Online currently includes 35 released cards: 3 Leaders, 16 Characters, 4 EX Characters, 9 Chakra, and 3 Summon. Decks use the Classic format (30 cards, max 3 copies) or the Vanilla format (50 cards, max 4 copies). Leaders start with 20 Life. Players can duel the Solo AI or play Online PvP through quick match or a 4-character private room code, with ELO ratings and a public leaderboard. The game supports the GenCon '26 and Jump Festa '27 rulesets.
+
+## Pages
+
+- [Play Naruto TCG Online](https://narutotcgonline.com/): Play the free browser Naruto card game on mobile or desktop.
+- [How to Play](https://narutotcgonline.com/how-to-play/): Rules for 20-Life Leaders, turn order, Chakra, summoning, combat, and formats.
+- [Card List](https://narutotcgonline.com/cards/): The 35 released cards with colors, stats, traits, and effect text.
+- [FAQ](https://narutotcgonline.com/faq/): Answers about where to play, mobile support, accounts, formats, and cosmetics.
+- [Privacy Policy](https://narutotcgonline.com/privacy/): How guest data, accounts, and account deletion are handled.
+
+## Official Links
+
+- [X](https://x.com/NarutoTCGOnline): Official Naruto TCG Online account on X.
+- [Ko-fi](https://ko-fi.com/NarutoTCGOnline): Support the solo developer on Ko-fi.
+- [GitHub](https://github.com/D15ASTER/naruto-tcg-online): Source repository for Naruto TCG Online.
