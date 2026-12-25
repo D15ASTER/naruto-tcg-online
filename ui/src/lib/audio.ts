@@ -1,7 +1,8 @@
 // Sample-backed Web Audio engine for Naruto TCG Online.
 // 4-bus mix architecture (UI / SFX -> Limiter, Music -> Duck -> MusicGain -> Master),
 // squared perceptual volume curves, iOS Safari unlock & lifecycle handling,
-// real CC0 Kenney foley/impact samples, and PeriTune Amenoshita3 duel BGM loop.
+// real CC0 Kenney foley/impact samples (bell-free, natural card/wood cues),
+// Collin's Main Menu BGM and Battle BGM with guarded crossfades.
 
 const SFX_KEY = 'naruto-tcg:sfx:v1';
 const VOL_KEY = 'naruto-tcg:sfx-vol:v1';
@@ -43,14 +44,19 @@ const POOLS = {
   attack: ['sfx/atk-1.mp3', 'sfx/atk-2.mp3', 'sfx/atk-3.mp3'],
   hitLight: ['sfx/hit-light-1.mp3', 'sfx/hit-light-2.mp3'],
   hitHeavy: ['sfx/hit-heavy-1.mp3', 'sfx/hit-heavy-2.mp3', 'sfx/hit-heavy-3.mp3'],
+  cardFan: ['sfx/card-select.mp3', 'sfx/card-fan-2.mp3'],
   summonThud: ['sfx/summon-thud-1.mp3', 'sfx/summon-thud-2.mp3'],
-  bell: ['sfx/bell-accent-1.mp3', 'sfx/bell-accent-2.mp3'],
-  chakraChime: ['sfx/chakra-chime.mp3'],
+  woodTap: ['sfx/wood-tap-1.mp3', 'sfx/wood-tap-2.mp3'],
+  woodDrum: ['sfx/wood-drum-1.mp3', 'sfx/wood-drum-2.mp3'],
   koImpact: ['sfx/ko-impact.mp3'],
-  koShatter: ['sfx/ko-shatter.mp3'],
+  koTear: ['sfx/ko-tear.mp3'],
 } as const;
 
-const BGM_PATH = 'bgm-duel.mp3';
+export type BgmTrack = 'menu' | 'duel' | 'none';
+const BGM_FILES: Record<Exclude<BgmTrack, 'none'>, string> = {
+  menu: 'bgm-menu.mp3',
+  duel: 'bgm-duel.mp3',
+};
 
 const CORE_PRELOAD: readonly string[] = [
   ...POOLS.uiTap, ...POOLS.uiConfirm, ...POOLS.uiBack,
@@ -58,8 +64,9 @@ const CORE_PRELOAD: readonly string[] = [
   ...POOLS.cardDraw, ...POOLS.cardPlace, ...POOLS.cardShove,
   ...POOLS.cardSelect, ...POOLS.cardShuffle,
   ...POOLS.attack, ...POOLS.hitLight, ...POOLS.hitHeavy,
-  ...POOLS.summonThud, ...POOLS.bell, ...POOLS.chakraChime,
-  ...POOLS.koImpact, ...POOLS.koShatter,
+  ...POOLS.cardFan,
+  ...POOLS.summonThud, ...POOLS.woodTap, ...POOLS.woodDrum,
+  ...POOLS.koImpact, ...POOLS.koTear,
 ];
 
 function resolveAudioUrl(relPath: string): string {
@@ -152,7 +159,7 @@ function ensureGraph(c: AudioContext) {
   musicDuckGain.connect(musicGain);
 
   musicBus = c.createGain();
-  musicBus.gain.value = 0;
+  musicBus.gain.value = 1; // Per-track voice gains handle fades/crossfades.
   musicBus.connect(musicDuckGain);
 
   noiseBuf = makeAirNoise(c);
@@ -170,8 +177,8 @@ function ac(): AudioContext | null {
     }
     ensureGraph(ctx);
     ctx.onstatechange = () => {
-      if (ctx && ctx.state === 'running' && bgmWanted && !bgmSource) {
-        void startBgmPlayback();
+      if (ctx && ctx.state === 'running' && bgmTrack !== 'none' && !voiceFor(bgmTrack)) {
+        void syncBgm();
       }
     };
   }
@@ -208,8 +215,8 @@ function unlockNow() {
     preloaded = true;
     preloadCoreSamples();
   }
-  if (bgmWanted && bgmEnabled && !bgmSource) {
-    void startBgmPlayback();
+  if (bgmTrack !== 'none' && bgmEnabled && !voiceFor(bgmTrack)) {
+    void syncBgm();
   }
 }
 
@@ -400,6 +407,75 @@ function airWhoosh(fromHz: number, toHz: number, durSec: number, gain: number, q
   src.stop(now + durSec + 0.02);
 }
 
+// Soft symmetric swell (fade in, fade out) for breathy cloth/wind movement.
+function airSwell(fromHz: number, toHz: number, durSec: number, gain: number, delaySec = 0) {
+  const c = ac();
+  if (!c || !sfxBus || !noiseBuf) return;
+  const now = c.currentTime + delaySec;
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 0.8;
+  bp.frequency.setValueAtTime(fromHz, now);
+  bp.frequency.exponentialRampToValueAtTime(toHz, now + durSec);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(gain, now + durSec * 0.45);
+  g.gain.linearRampToValueAtTime(0.0001, now + durSec);
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(sfxBus);
+  src.start(now);
+  src.stop(now + durSec + 0.02);
+}
+
+// Wind sweep that rises then falls (e.g. 500 -> 1600 -> 400 Hz), smooth envelope.
+function airSweep(fromHz: number, peakHz: number, toHz: number, durSec: number, gain: number, delaySec = 0) {
+  const c = ac();
+  if (!c || !sfxBus || !noiseBuf) return;
+  const now = c.currentTime + delaySec;
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 0.9;
+  bp.frequency.setValueAtTime(fromHz, now);
+  bp.frequency.exponentialRampToValueAtTime(peakHz, now + durSec * 0.42);
+  bp.frequency.exponentialRampToValueAtTime(toHz, now + durSec);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(gain, now + durSec * 0.35);
+  g.gain.linearRampToValueAtTime(0.0001, now + durSec);
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(sfxBus);
+  src.start(now);
+  src.stop(now + durSec + 0.02);
+}
+
+// Soft broadband air rush for EX summons, low-passed so it stays warm.
+function airRush(durSec: number, gain: number, delaySec = 0) {
+  const c = ac();
+  if (!c || !sfxBus || !noiseBuf) return;
+  const now = c.currentTime + delaySec;
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(1800, now);
+  lp.frequency.exponentialRampToValueAtTime(500, now + durSec);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(gain, now + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + durSec);
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(sfxBus);
+  src.start(now);
+  src.stop(now + durSec + 0.02);
+}
+
 // ---------- Public SFX Cues ----------
 
 // UI Foley (100% pure Kenney Interface recorded clicks)
@@ -451,14 +527,18 @@ export function playShuffle() {
   playPool('cardShuffle', { bus: 'sfx', gain: 0.9, pitchVar: 0.02, gainVarDb: 0.5 });
 }
 
-// Turn & Combat Cues
+// Turn & Combat Cues (natural cardstock + wood only; no bells, chimes, or metallic rings)
 export function playTurn(isPlayer = true) {
   if (!allowCue('turn', 120)) return;
   if (isPlayer) {
-    playPool('bell', { bus: 'sfx', gain: 0.42, rate: 1.38, pitchVar: 0.015, gainVarDb: 0.4, maxDurSec: 0.42 });
-    playPool('cardSelect', { bus: 'sfx', gain: 0.45, rate: 1.1, pitchVar: 0.02, maxDurSec: 0.2 });
+    // Crisp double cardstock flick + bright wooden tap.
+    playPool('cardShove', { bus: 'sfx', gain: 0.78, rate: 1.08, pitchVar: 0.025, gainVarDb: 0.5, maxDurSec: 0.32 });
+    playPool('cardPlace', { bus: 'sfx', gain: 0.5, rate: 1.12, pitchVar: 0.02, delaySec: 0.07, maxDurSec: 0.26 });
+    playPool('woodTap', { bus: 'sfx', gain: 0.42, rate: 1.1, pitchVar: 0.02, delaySec: 0.075 });
   } else {
-    playPool('cardShove', { bus: 'sfx', gain: 0.55, rate: 0.94, pitchVar: 0.02, maxDurSec: 0.35 });
+    // Softer, lower card placement + muted wood tap for the opponent.
+    playPool('cardPlace', { bus: 'sfx', gain: 0.62, rate: 0.92, pitchVar: 0.02, maxDurSec: 0.34 });
+    playPool('woodTap', { bus: 'sfx', gain: 0.32, rate: 0.88, pitchVar: 0.02, delaySec: 0.06 });
   }
 }
 
@@ -480,53 +560,60 @@ export function playHit(heavy = false) {
 
 export function playSummon(isEx = false) {
   if (!allowCue('summon', 60)) return;
-  playPool('summonThud', { bus: 'sfx', gain: isEx ? 1.0 : 0.9, pitchVar: 0.03, gainVarDb: 0.6 });
-  subPunch(isEx ? 96 : 86, 40, isEx ? 0.15 : 0.11, isEx ? 0.28 : 0.2, 0);
-  airWhoosh(520, isEx ? 2200 : 1500, isEx ? 0.22 : 0.16, isEx ? 0.1 : 0.07, 1.3, 0);
+  // Firm card slam + dry wood/taiko thud + very subtle low air breath.
+  playPool('cardPlace', { bus: 'sfx', gain: isEx ? 0.95 : 0.85, rate: isEx ? 0.94 : 1.0, pitchVar: 0.025, gainVarDb: 0.5 });
+  playPool('summonThud', { bus: 'sfx', gain: isEx ? 0.95 : 0.82, rate: isEx ? 0.9 : 1.0, pitchVar: 0.025, gainVarDb: 0.5, delaySec: 0.012 });
+  airWhoosh(350, 180, isEx ? 0.26 : 0.2, isEx ? 0.07 : 0.05, 0.9, 0.01);
   if (isEx) {
-    playPool('bell', { bus: 'sfx', gain: 0.65, rate: 1.08, pitchVar: 0.02, delaySec: 0.03, maxDurSec: 0.85 });
-    duckBgm(-6, 240, 550);
+    playPool('woodDrum', { bus: 'sfx', gain: 0.8, rate: 0.82, pitchVar: 0.015, delaySec: 0.05 });
+    airRush(0.32, 0.08, 0.04);
+    duckBgm(-5, 240, 550);
   }
 }
 
 export function playRestoreChakra() {
   if (!allowCue('chakra', 70)) return;
-  playPool('chakraChime', { bus: 'sfx', gain: 0.72, rate: 1.0, pitchVar: 0.02, gainVarDb: 0.4 });
-  playPool('chakraChime', { bus: 'sfx', gain: 0.56, rate: 1.22, pitchVar: 0.02, gainVarDb: 0.4, delaySec: 0.065 });
-  airWhoosh(900, 2600, 0.2, 0.05, 2.2, 0.01);
+  // Warm breathy wind/cloth swell + soft low-mid wooden tap.
+  airSwell(400, 1100, 0.24, 0.11);
+  playPool('woodTap', { bus: 'sfx', gain: 0.4, rate: 0.84, pitchVar: 0.02, delaySec: 0.09 });
 }
 
 export function playCardDestroyed() {
   if (!allowCue('ko', 70)) return;
+  // Dry heavy punch + card tear/crumple. No glass or bell ring.
   playPool('koImpact', { bus: 'sfx', gain: 0.95, pitchVar: 0.03, gainVarDb: 0.6 });
-  playPool('koShatter', { bus: 'sfx', gain: 0.72, pitchVar: 0.04, gainVarDb: 0.6, delaySec: 0.025 });
-  subPunch(78, 34, 0.14, 0.22, 0);
-  duckBgm(-6, 220, 500);
+  playPool('koTear', { bus: 'sfx', gain: 0.62, rate: 0.96, pitchVar: 0.03, gainVarDb: 0.5, delaySec: 0.02, maxDurSec: 0.5 });
+  playPool('woodDrum', { bus: 'sfx', gain: 0.55, rate: 0.86, pitchVar: 0.02, delaySec: 0.015 });
+  subPunch(78, 34, 0.14, 0.18, 0);
+  duckBgm(-5, 220, 500);
 }
 
 export function playLeaderEffect(_leaderIdOrName?: string) {
   if (!allowCue('leader', 120)) return;
-  playPool('summonThud', { bus: 'sfx', gain: 0.82, rate: 0.92, pitchVar: 0.02 });
-  playPool('bell', { bus: 'sfx', gain: 0.72, rate: 1.0, pitchVar: 0.015, delaySec: 0.02, maxDurSec: 0.95 });
-  airWhoosh(420, 1900, 0.28, 0.11, 1.5, 0);
-  subPunch(92, 42, 0.15, 0.24, 0);
-  duckBgm(-6, 280, 600);
+  // Card fan + warm dry wood drum + natural wind sweep.
+  playPool('cardFan', { bus: 'sfx', gain: 0.8, rate: 1.02, pitchVar: 0.02, maxDurSec: 0.55 });
+  playPool('woodDrum', { bus: 'sfx', gain: 0.78, rate: 0.9, pitchVar: 0.02, delaySec: 0.04 });
+  airSweep(500, 1600, 400, 0.34, 0.1, 0.02);
+  duckBgm(-5, 280, 600);
 }
 
 export function playVictory() {
   if (!allowCue('victory', 300)) return;
   stopBgm();
-  playPool('summonThud', { bus: 'sfx', gain: 0.85, rate: 0.95, pitchVar: 0.01 });
-  playPool('bell', { bus: 'sfx', gain: 0.72, rate: 1.0, pitchVar: 0.01, delaySec: 0.02 });
-  playPool('bell', { bus: 'sfx', gain: 0.62, rate: 1.25, pitchVar: 0.01, delaySec: 0.18 });
-  playPool('chakraChime', { bus: 'sfx', gain: 0.55, rate: 1.5, pitchVar: 0.01, delaySec: 0.32 });
+  // Grounded wood/taiko cadence, rising slightly.
+  playPool('woodDrum', { bus: 'sfx', gain: 0.78, rate: 0.9, pitchVar: 0 });
+  playPool('woodDrum', { bus: 'sfx', gain: 0.72, rate: 0.98, pitchVar: 0, delaySec: 0.17 });
+  playPool('woodTap', { bus: 'sfx', gain: 0.6, rate: 0.96, pitchVar: 0, delaySec: 0.34 });
+  playPool('woodDrum', { bus: 'sfx', gain: 0.85, rate: 1.04, pitchVar: 0, delaySec: 0.46 });
 }
 
 export function playDefeat() {
   if (!allowCue('defeat', 300)) return;
   stopBgm();
-  playPool('koImpact', { bus: 'sfx', gain: 0.78, rate: 0.78, pitchVar: 0.01 });
-  playPool('bell', { bus: 'sfx', gain: 0.62, rate: 0.72, pitchVar: 0.01, delaySec: 0.06 });
+  // Two low, slow wood-drum hits.
+  playPool('woodDrum', { bus: 'sfx', gain: 0.8, rate: 0.78, pitchVar: 0 });
+  playPool('koImpact', { bus: 'sfx', gain: 0.45, rate: 0.74, pitchVar: 0, delaySec: 0.02 });
+  playPool('woodDrum', { bus: 'sfx', gain: 0.62, rate: 0.68, pitchVar: 0, delaySec: 0.3 });
 }
 
 export function previewSfxVolume() {
@@ -556,62 +643,102 @@ export function duckBgm(amountDb = -6, holdMs = 200, releaseMs = 480) {
   }, holdMs);
 }
 
-// ---------- Duel BGM (PeriTune "Amenoshita3" 120s seamless loop) ----------
-let bgmWanted = false;
-let bgmSource: AudioBufferSourceNode | null = null;
-let bgmGen = 0;
+// ---------- BGM: Main Menu + Battle, singleton voices + generation token ----------
+interface BgmVoice {
+  track: Exclude<BgmTrack, 'none'>;
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  stopping: boolean;
+}
 
-async function startBgmPlayback() {
-  if (!bgmWanted || !bgmEnabled || bgmVol <= 0) return;
+let bgmTrack: BgmTrack = 'none';
+let bgmGen = 0;
+const bgmVoices: BgmVoice[] = [];
+
+function voiceFor(track: BgmTrack): BgmVoice | undefined {
+  return bgmVoices.find((v) => v.track === track && !v.stopping);
+}
+
+function fadeOutVoice(v: BgmVoice, fadeSec: number) {
+  if (v.stopping) return;
+  v.stopping = true;
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const g = v.gain.gain;
+  g.cancelScheduledValues(now);
+  g.setValueAtTime(Math.max(0.0001, g.value), now);
+  g.linearRampToValueAtTime(0.0001, now + fadeSec);
+  try { v.src.stop(now + fadeSec + 0.03); } catch { /* already stopped */ }
+}
+
+function fadeOutAll(fadeSec: number) {
+  for (const v of bgmVoices) fadeOutVoice(v, fadeSec);
+}
+
+async function syncBgm() {
+  const want = bgmTrack;
+  if (want === 'none' || !bgmEnabled || bgmVol <= 0) {
+    bgmGen++;
+    fadeOutAll(0.3);
+    return;
+  }
+  if (!unlocked) return; // Wait for the first user gesture (iOS Safari autoplay policy).
+  const existing = voiceFor(want);
+  if (existing) {
+    for (const v of bgmVoices) if (v !== existing) fadeOutVoice(v, 0.3);
+    return;
+  }
   const c = ac();
   if (!c || !musicBus) return;
   if (c.state === 'suspended' || (c.state as string) === 'interrupted') {
     c.resume().catch(() => {});
   }
   const gen = ++bgmGen;
-  const buf = await loadBuffer(BGM_PATH);
-  if (!buf || gen !== bgmGen || !bgmWanted || !bgmEnabled || !ctx || !musicBus) return;
+  const buf = await loadBuffer(BGM_FILES[want]);
+  if (!buf || gen !== bgmGen || bgmTrack !== want || !bgmEnabled || bgmVol <= 0 || !ctx || !musicBus) return;
+  if (voiceFor(want)) return;
 
-  // Stop any stray previous instance to prevent double playback.
-  if (bgmSource) {
-    try { bgmSource.stop(); bgmSource.disconnect(); } catch { /* ignore */ }
-    bgmSource = null;
-  }
+  const hadOthers = bgmVoices.some((v) => !v.stopping);
+  fadeOutAll(0.3);
 
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.loop = true;
-  src.connect(musicBus);
-
+  const g = ctx.createGain();
   const now = ctx.currentTime;
-  musicBus.gain.cancelScheduledValues(now);
-  musicBus.gain.setValueAtTime(0.0001, now);
-  musicBus.gain.linearRampToValueAtTime(1, now + 0.45);
-
+  const fadeIn = hadOthers ? 0.4 : 0.5;
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(1, now + fadeIn);
+  src.connect(g);
+  g.connect(musicBus);
+  const voice: BgmVoice = { track: want, src, gain: g, stopping: false };
+  bgmVoices.push(voice);
+  src.onended = () => {
+    const i = bgmVoices.indexOf(voice);
+    if (i >= 0) bgmVoices.splice(i, 1);
+    try { src.disconnect(); g.disconnect(); } catch { /* ignore */ }
+  };
   src.start(now);
-  bgmSource = src;
 }
 
-export function startBgm() {
-  bgmWanted = true;
-  if (!bgmEnabled || bgmVol <= 0) return;
-  if (bgmSource) return;
-  void startBgmPlayback();
+export function setBgmTrack(track: BgmTrack) {
+  if (track === bgmTrack) {
+    if (track !== 'none' && unlocked && bgmEnabled && bgmVol > 0 && !voiceFor(track)) void syncBgm();
+    return;
+  }
+  bgmTrack = track;
+  void syncBgm();
 }
+
+export function startMenuBgm() { setBgmTrack('menu'); }
+export function startDuelBgm() { setBgmTrack('duel'); }
+/** Back-compat: duel music. */
+export function startBgm() { setBgmTrack('duel'); }
 
 export function stopBgm() {
-  bgmWanted = false;
+  bgmTrack = 'none';
   bgmGen++;
-  const src = bgmSource;
-  bgmSource = null;
-  if (!src || !ctx || !musicBus) return;
-  const now = ctx.currentTime;
-  musicBus.gain.cancelScheduledValues(now);
-  musicBus.gain.setValueAtTime(musicBus.gain.value, now);
-  musicBus.gain.linearRampToValueAtTime(0.0001, now + 0.35);
-  window.setTimeout(() => {
-    try { src.stop(); src.disconnect(); } catch { /* ignore */ }
-  }, 380);
+  fadeOutAll(0.35);
 }
 
 // ---------- Settings Mutators ----------
@@ -619,15 +746,11 @@ export function setBgmEnabled(on: boolean) {
   bgmEnabled = on;
   wr(BGM_KEY, on ? 'on' : 'off');
   if (musicGain) ramp(musicGain.gain, on ? sliderGain(bgmVol / 100) * BGM_MAX_GAIN : 0, 0.04);
-  if (on && bgmWanted && !bgmSource) {
-    void startBgmPlayback();
-  } else if (!on && bgmSource) {
-    const src = bgmSource;
-    bgmSource = null;
+  if (on && bgmTrack !== 'none') {
+    void syncBgm();
+  } else if (!on) {
     bgmGen++;
-    window.setTimeout(() => {
-      try { src.stop(); src.disconnect(); } catch { /* ignore */ }
-    }, 140);
+    fadeOutAll(0.15);
   }
 }
 
@@ -637,8 +760,8 @@ export function setBgmVolume(v: number) {
   if (musicGain && bgmEnabled) {
     ramp(musicGain.gain, sliderGain(bgmVol / 100) * BGM_MAX_GAIN, 0.03);
   }
-  if (bgmVol > 0 && bgmEnabled && bgmWanted && !bgmSource) {
-    void startBgmPlayback();
+  if (bgmVol > 0 && bgmEnabled && bgmTrack !== 'none' && !voiceFor(bgmTrack)) {
+    void syncBgm();
   }
 }
 

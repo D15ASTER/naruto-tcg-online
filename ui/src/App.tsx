@@ -396,9 +396,11 @@ export function App() {
   const [bgm, setBgm] = useState(sfx.isBgmEnabled);
   const [autoPass, setAutoPass] = useState(sfx.loadAutoPass);
   useEffect(() => {
-    if (screen === 'duel' && !s.winner) sfx.startBgm();
-    else sfx.stopBgm();
-    return () => { sfx.stopBgm(); };
+    // Menu music on Home, battle music during an active duel, silence on the result screen.
+    // No cleanup stop: setBgmTrack is idempotent, so re-runs never restart or overlap a track.
+    if (screen === 'duel' && !s.winner) sfx.setBgmTrack('duel');
+    else if (screen === 'home') sfx.setBgmTrack('menu');
+    else sfx.setBgmTrack('none');
   }, [screen, s.winner]);
   const prevSelKey = useRef<string | null>(null);
   useEffect(() => {

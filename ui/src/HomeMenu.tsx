@@ -570,7 +570,7 @@ export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOp
                 onChange={(e) => { setBgmVolume(Number(e.target.value)); refresh(); }} />
               <output htmlFor="set-bgm-vol">{bgmVol}%</output>
             </div>
-            <p className="set-credit" style={{ margin: '6px 2px 2px', fontSize: 11, opacity: 0.62, lineHeight: 1.35 }}>Audio: CC0 SFX (Kenney) · Duel BGM: Amenoshita3 by PeriTune (CC BY 4.0)</p>
+            <p className="set-credit" style={{ margin: '6px 2px 2px', fontSize: 11, opacity: 0.62, lineHeight: 1.35 }}>SFX: Kenney (CC0)</p>
           </div></section>
 
           <section className="set-sec"><h4>Gameplay</h4><div className="set-group">
