@@ -1102,3 +1102,20 @@
 .as-sync-mark-btn { grid-column: 1 / -1; border-color: #e86a0c !important; }
 .as-sync-save { background: #e86a0c !important; color: #fff !important; }
 .as-sync-note { margin: 0; font-size: 10.5px; color: var(--ink-3, #8b8f9c); }
+
+/* Center divider band with both Leaders, matching the live duel board (Enemy Leader left, Player Leader right). */
+.as-stage { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); }
+.as-center {
+  position: relative;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+}
+.as-leader-col--center { flex-direction: row; gap: 6px; }
+.as-center .as-leader-slot { width: 44px; overflow: visible; }
+.as-center .as-leader-slot .as-card { overflow: hidden; }
+.as-leader-col--opp .as-leader-slot .as-card { rotate: 180deg; }
+.as-center .as-leader-slot .as-card--lunging { z-index: 30; }

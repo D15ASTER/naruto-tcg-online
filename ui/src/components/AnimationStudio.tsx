@@ -140,7 +140,7 @@ const DEFAULT_OPP_BATTLE: [string | null, string | null, string | null] = ['N-01
 const DEFAULT_MINE_BATTLE: [string | null, string | null, string | null] = ['N-004', 'N-009', null];
 const HAND_CARDS = ['N-006', 'N-007', 'N-008'] as const;
 const RESULT_LEADERS = ['N-001', 'N-012', 'ST03-001'] as const;
-type StudioId = BoardVfxId | 'result_screen' | 'ex_summon' | 'final_blow';
+type StudioId = BoardVfxId | 'result_screen' | 'ex_summon' | 'final_blow' | 'leader_attack';
 
 /** Effect Stage audio, routed exactly like App.tsx routes the matching engine event for the selected card. */
 function playEffectStageSfx(card: CardData | undefined, artId: string) {
@@ -351,10 +351,10 @@ export function AnimationStudio() {
     return () => anim.cancel();
   }, [koFly]);
 
-  const trigger = useCallback((id: BoardVfxId | 'ex_summon') => {
+  const trigger = useCallback((id: BoardVfxId | 'ex_summon' | 'leader_attack') => {
     stopAll();
     setSyncOpen(false);
-    const spec = BOARD_VFX_BY_ID[id === 'ex_summon' ? 'summon' : id];
+    const spec = BOARD_VFX_BY_ID[id === 'ex_summon' ? 'summon' : id === 'leader_attack' ? 'attack_lunge' : id];
     const dur = reduced ? spec.reducedMs : spec.durationMs;
     const side: 'mine' | 'opp' = mine ? 'mine' : 'opp';
     const foe: 'mine' | 'opp' = mine ? 'opp' : 'mine';
@@ -463,9 +463,12 @@ export function AnimationStudio() {
       return;
     }
 
-    if (id === 'attack_lunge') {
-      cue(() => playAttack(sel.card?.id ?? sel.artId));
-      const atkKey = side === 'mine' ? 'mine-battle-0' : 'opp-battle-0';
+    if (id === 'attack_lunge' || id === 'leader_attack') {
+      const leaderAtk = id === 'leader_attack';
+      const attackerId = leaderAtk ? resultLeader : ((side === 'mine' ? mineBattle[0] : oppBattle[0]) ?? 'N-009');
+      // Character attacks use the standard pools; Leader attacks pass the Leader so Naruto/Sasuke skip the pool for their own sound.
+      cue(() => playAttack(leaderAtk ? attackerId : undefined));
+      const atkKey = leaderAtk ? side + '-leader' : side === 'mine' ? 'mine-battle-0' : 'opp-battle-0';
       const leaderKey = foe === 'opp' ? 'opp-leader' : 'mine-leader';
       const atkRect = measureInStage(slotRefs.current[atkKey]);
       const tgtRect = measureInStage(slotRefs.current[leaderKey]);
@@ -477,12 +480,12 @@ export function AnimationStudio() {
         const lx = (tx - ax) * 0.72;
         const ly = (ty - ay) * 0.72;
 
-        setLunge({ side, idx: 0, lx, ly });
+        setLunge({ side, idx: leaderAtk ? -1 : 0, lx, ly });
 
         const impactAt = reduced ? 100 : 380;
         schedule(() => {
-          // Leader target: App plays the heavy hit with the attacking card (Leader color = the attacking Leader here).
-          cue(() => playHit(true, sel.card?.id ?? sel.artId, false));
+          // Leader target: App plays the heavy hit with the attacking card.
+          cue(() => playHit(true, leaderAtk ? attackerId : undefined, false));
           setLifeHitSide(foe);
           if (foe === 'opp') setOppLife(17);
           else setMineLife(17);
@@ -585,7 +588,7 @@ export function AnimationStudio() {
     stopAll();
     const side: 'mine' | 'opp' = mine ? 'mine' : 'opp';
     const foe: 'mine' | 'opp' = mine ? 'opp' : 'mine';
-    const attackerId = sel.card?.id ?? sel.artId;
+    const attackerId = resultLeader;
     const { audioStart, buildup, burnAt } = finalBlowTiming(reduced, attackerId, syncAll[finalBlowLeader(attackerId)]);
     const burnSpec = BOARD_VFX_BY_ID.defeat_burn;
     const burnMs = reduced ? burnSpec.reducedMs : burnSpec.durationMs;
@@ -597,7 +600,7 @@ export function AnimationStudio() {
     setActiveId('final_blow');
     setRunSeq((n) => n + 1);
 
-    const atkEl = slotRefs.current[`${side}-battle-0`]?.querySelector<HTMLElement>('.as-card') ?? null;
+    const atkEl = slotRefs.current[`${side}-leader`]?.querySelector<HTMLElement>('.as-card') ?? null;
     const atkRect = measureInStage(atkEl);
     const tgtRect = measureInStage(slotRefs.current[foe === 'opp' ? 'opp-leader' : 'mine-leader']);
     if (atkRect && tgtRect) {
@@ -696,11 +699,15 @@ export function AnimationStudio() {
   }, [entries, query]);
 
   const effectCopy = useMemo(() => getEffectCopy(sel), [sel]);
-  const specId = activeId === 'ex_summon' ? 'summon' : activeId === 'final_blow' ? 'defeat_burn' : activeId;
+  const specId = activeId === 'ex_summon' ? 'summon' : activeId === 'leader_attack' ? 'attack_lunge' : activeId === 'final_blow' ? 'defeat_burn' : activeId;
   const activeSpec = specId && specId !== 'result_screen' ? BOARD_VFX_BY_ID[specId] : null;
   const resultColor = getCard(resultLeader)?.color;
   const boardGroup = BOARD_VFX_SPECS.filter((s) => s.group === 'board');
   const combatGroup = BOARD_VFX_SPECS.filter((s) => s.group === 'combat');
+  // The acting side's Leader is the picked Leader color; the other side gets the opposite default Leader.
+  const otherLeader = resultLeader === 'N-012' ? 'N-001' : 'N-012';
+  const mineLeaderArt = mine ? resultLeader : otherLeader;
+  const oppLeaderArt = mine ? otherLeader : resultLeader;
   const climaxGroup = BOARD_VFX_SPECS.filter((s) => s.group === 'climax');
 
   const renderBattleCard = (side: 'mine' | 'opp', idx: number, artId: string | null) => {
@@ -749,22 +756,6 @@ export function AnimationStudio() {
         <div ref={stageRef} className={'as-stage' + (stageDim ? ' as-stage--dim' : '') + (reduced ? ' dvfx-root--reduced' : '')}>
           {/* Opponent Row (Top) */}
           <div className="as-row">
-            <div className="as-leader-col">
-              <div
-                ref={(el) => { slotRefs.current['opp-leader'] = el; }}
-                className="as-leader-slot"
-              >
-                <div className="as-card">
-                  <ArtImg artId="N-012" src={cardSrc('N-012')} alt="Opponent Leader" draggable={false} />
-                </div>
-              </div>
-              <div className={'as-life-pill' + (lifeHitSide === 'opp' ? ' as-life-pill--hit' : '')}>
-                <span>{oppLife}</span>
-                <span className="as-life-heart" aria-hidden="true">❤</span>
-                {lifeHitSide === 'opp' && <span className="as-dmg-pop">-3</span>}
-              </div>
-            </div>
-
             <div className="as-battle">
               {oppBattle.map((artId, idx) => renderBattleCard('opp', idx, artId))}
             </div>
@@ -799,7 +790,24 @@ export function AnimationStudio() {
             </div>
           </div>
 
-          {/* Center Telemetry Line (22px) */}
+
+          {/* Center divider band: Enemy Leader left (180°), Player Leader right, like the live duel board. */}
+          <div className="as-center">
+            <div className="as-leader-col as-leader-col--center as-leader-col--opp">
+              <div ref={(el) => { slotRefs.current['opp-leader'] = el; }} className="as-leader-slot">
+                <div
+                  className={'as-card as-card--opp-leader' + (lunge?.side === 'opp' && lunge.idx === -1 ? ' as-card--lunging as-card--lunging-opp' : '')}
+                  style={lunge?.side === 'opp' && lunge.idx === -1 ? ({ '--lx': `${lunge.lx.toFixed(1)}px`, '--ly': `${lunge.ly.toFixed(1)}px`, '--lunge-ms': `${reduced ? 380 : 950}ms` } as CSSProperties) : undefined}
+                >
+                  <ArtImg artId={oppLeaderArt} src={cardSrc(oppLeaderArt)} alt="Opponent Leader" draggable={false} />
+                </div>
+              </div>
+              <div className={'as-life-pill' + (lifeHitSide === 'opp' ? ' as-life-pill--hit' : '')}>
+                <span>{oppLife}</span>
+                <span className="as-life-heart" aria-hidden="true">❤</span>
+                {lifeHitSide === 'opp' && <span className="as-dmg-pop">-3</span>}
+              </div>
+            </div>
           <div className={'as-telemetry' + (activeId === 'turn_banner' ? ' as-telemetry--dim' : '')}>
             <span className={'as-telemetry-chip' + (activeSpec ? ' as-telemetry-chip--active' : '')}>
               {activeSpec
@@ -807,25 +815,25 @@ export function AnimationStudio() {
                 : activeId === 'result_screen' ? (mine ? 'VICTORY SCREEN' : 'DEFEAT SCREEN') : 'STAGE READY'}
             </span>
           </div>
-
-          {/* Player Row (Bottom) */}
-          <div className="as-row">
-            <div className="as-leader-col">
-              <div
-                ref={(el) => { slotRefs.current['mine-leader'] = el; }}
-                className="as-leader-slot as-leader-slot--mine"
-              >
-                <div className="as-card">
-                  <ArtImg artId="N-001" src={cardSrc('N-001')} alt="Player Leader" draggable={false} />
-                </div>
-              </div>
+            <div className="as-leader-col as-leader-col--center">
               <div className={'as-life-pill as-life-pill--mine' + (lifeHitSide === 'mine' ? ' as-life-pill--hit' : '')}>
                 <span>{mineLife}</span>
                 <span className="as-life-heart" aria-hidden="true">❤</span>
                 {lifeHitSide === 'mine' && <span className="as-dmg-pop">-3</span>}
               </div>
+              <div ref={(el) => { slotRefs.current['mine-leader'] = el; }} className="as-leader-slot as-leader-slot--mine">
+                <div
+                  className={'as-card' + (lunge?.side === 'mine' && lunge.idx === -1 ? ' as-card--lunging' : '')}
+                  style={lunge?.side === 'mine' && lunge.idx === -1 ? ({ '--lx': `${lunge.lx.toFixed(1)}px`, '--ly': `${lunge.ly.toFixed(1)}px`, '--lunge-ms': `${reduced ? 380 : 950}ms` } as CSSProperties) : undefined}
+                >
+                  <ArtImg artId={mineLeaderArt} src={cardSrc(mineLeaderArt)} alt="Player Leader" draggable={false} />
+                </div>
+              </div>
             </div>
+          </div>
 
+          {/* Player Row (Bottom) */}
+          <div className="as-row">
             <div className="as-battle">
               {mineBattle.map((artId, idx) => renderBattleCard('mine', idx, artId))}
             </div>
@@ -1227,6 +1235,13 @@ export function AnimationStudio() {
             >
               EX Summon
             </button>
+            <button
+              type="button"
+              className={'as-btn as-btn--combat' + (activeId === 'leader_attack' ? ' as-btn--active' : '')}
+              onClick={() => trigger('leader_attack')}
+            >
+              Leader Attack
+            </button>
           </div>
         </div>
 
@@ -1248,7 +1263,7 @@ export function AnimationStudio() {
               className={'as-btn as-btn--climax' + (activeId === 'final_blow' ? ' as-btn--active' : '')}
               onClick={triggerFinalBlow}
             >
-              Final Blow
+              Leader Final Blow
             </button>
             <button
               type="button"
