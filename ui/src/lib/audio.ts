@@ -603,27 +603,27 @@ export const playUiTap = playTap;
 
 export function playUiConfirm() {
   if (!allowCue('uiConfirm', 35)) return;
-  playPool('uiConfirm', { bus: 'ui', gain: 0.92, pitchVar: 0.02, gainVarDb: 0.5 });
+  playPool('uiConfirm', { bus: 'ui', gain: 0.14, pitchVar: 0.02, gainVarDb: 0.5 });
 }
 
 export function playDeckSave() {
   if (!allowCue('deck-save', 120)) return;
-  playSample(DECK_SAVE_SFX, { bus: 'ui', gain: 1, pitchVar: 0, gainVarDb: 0 });
+  playSample(DECK_SAVE_SFX, { bus: 'ui', gain: 0.11, pitchVar: 0, gainVarDb: 0 });
 }
 
 export function playDeckDelete() {
   if (!allowCue('deck-delete', 120)) return;
-  playSample(DECK_DELETE_SFX, { bus: 'ui', gain: 1, pitchVar: 0, gainVarDb: 0 });
+  playSample(DECK_DELETE_SFX, { bus: 'ui', gain: 0.11, pitchVar: 0, gainVarDb: 0 });
 }
 
 export function playUiBack() {
   if (!allowCue('uiBack', 35)) return;
-  playPool('uiBack', { bus: 'ui', gain: 0.85, pitchVar: 0.02, gainVarDb: 0.5 });
+  playPool('uiBack', { bus: 'ui', gain: 0.2, pitchVar: 0.02, gainVarDb: 0.5 });
 }
 
 export function playUiToggle(on: boolean) {
   if (!allowCue('uiToggle', 30)) return;
-  playPool(on ? 'uiToggleOn' : 'uiToggleOff', { bus: 'ui', gain: 0.82, pitchVar: 0.02, gainVarDb: 0.4 });
+  playPool(on ? 'uiToggleOn' : 'uiToggleOff', { bus: 'ui', gain: on ? 0.14 : 0.13, pitchVar: 0.02, gainVarDb: 0.4 });
 }
 
 // Card Foley (100% pure Kenney Casino recorded playing cards)
