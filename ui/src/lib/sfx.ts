@@ -10,8 +10,9 @@ export {
   startBgm, stopBgm, setBgmTrack, startMenuBgm, startDuelBgm, isBgmEnabled, setBgmEnabled, getBgmVolume, setBgmVolume,
   resetAudioSettings,
   resetStudioCooldowns, setStudioBypassCooldown, getBgmTrack, stopAllStudioAudio,
+  HIT_CANDIDATES, playHitCandidate,
 } from './audio';
-export type { BgmTrack } from './audio';
+export type { BgmTrack, HitCandidate } from './audio';
 
 import { resetAudioSettings } from './audio';
 

@@ -1044,3 +1044,51 @@ export function stopAllStudioAudio(): void {
   }
   activeOneShots.clear();
 }
+
+// ---------- Audio Studio: potential hit SFX candidates (audition only; NOT wired into live duel hits) ----------
+export interface HitCandidate {
+  id: number;
+  label: string;
+  path: string;
+  durationMs: number;
+}
+
+/** Collin's 13 "potential hit" uploads, mastered to about -15 LUFS. Studio audition only. */
+export const HIT_CANDIDATES: readonly HitCandidate[] = [
+  { id: 1, label: 'Hit Candidate #1', path: 'audio/sfx/hit-candidate-01.mp3', durationMs: 1045 },
+  { id: 2, label: 'Hit Candidate #2', path: 'audio/sfx/hit-candidate-02.mp3', durationMs: 1045 },
+  { id: 3, label: 'Hit Candidate #3', path: 'audio/sfx/hit-candidate-03.mp3', durationMs: 287 },
+  { id: 4, label: 'Hit Candidate #4', path: 'audio/sfx/hit-candidate-04.mp3', durationMs: 183 },
+  { id: 5, label: 'Hit Candidate #5', path: 'audio/sfx/hit-candidate-05.mp3', durationMs: 679 },
+  { id: 6, label: 'Hit Candidate #6', path: 'audio/sfx/hit-candidate-06.mp3', durationMs: 1123 },
+  { id: 7, label: 'Hit Candidate #7', path: 'audio/sfx/hit-candidate-07.mp3', durationMs: 1176 },
+  { id: 8, label: 'Hit Candidate #8', path: 'audio/sfx/hit-candidate-08.mp3', durationMs: 1907 },
+  { id: 9, label: 'Hit Candidate #9', path: 'audio/sfx/hit-candidate-09.mp3', durationMs: 522 },
+  { id: 10, label: 'Hit Candidate #10', path: 'audio/sfx/hit-candidate-10.mp3', durationMs: 287 },
+  { id: 11, label: 'Hit Candidate #11', path: 'audio/sfx/hit-candidate-11.mp3', durationMs: 209 },
+  { id: 12, label: 'Hit Candidate #12', path: 'audio/sfx/hit-candidate-12.mp3', durationMs: 235 },
+  { id: 13, label: 'Hit Candidate #13', path: 'audio/sfx/hit-candidate-13.mp3', durationMs: 705 },
+];
+
+/**
+ * Plays one hit candidate (id 1..13) on the SFX bus for Audio Studio audition.
+ * Respects the SFX mute/volume settings and stopAllStudioAudio(). No cooldown, so rapid re-taps always play.
+ * Unlike gameplay cues, a first tap still plays if decoding takes longer than 260 ms.
+ */
+export function playHitCandidate(id: number): void {
+  const cand = HIT_CANDIDATES.find((c) => c.id === id);
+  if (!cand) return;
+  if (!sfxEnabled || sfxVol <= 0.001) return;
+  // Manifest paths are stored as 'audio/sfx/...'; the loader resolves relative to 'audio/'.
+  const rel = cand.path.replace(/^audio\//, '');
+  const opts: PlayOpts = { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 };
+  const stopGen = oneShotStopGen;
+  const cached = buffers.get(rel);
+  if (cached) {
+    triggerBuffer(cached, opts);
+    return;
+  }
+  void loadBuffer(rel).then((buf) => {
+    if (buf && sfxEnabled && sfxVol > 0.001 && stopGen === oneShotStopGen) triggerBuffer(buf, opts);
+  });
+}
