@@ -632,6 +632,7 @@
 }
 .dvfx-ko-fly--morph {
   z-index: 27;
+  transform-origin: 50% 100%;
   animation: dvfx-ko-morph 420ms ease-in var(--ko-hold, 0ms) both;
 }
 .dvfx-ko-fly--morph .dvfx-ko-flash {

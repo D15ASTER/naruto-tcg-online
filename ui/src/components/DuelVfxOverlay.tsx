@@ -1038,7 +1038,7 @@ export function DuelVfxOverlay({
               width: sw + 'px',
               height: sh + 'px',
               left: (cx - sw * 0.5) + 'px',
-              top: (cy - sh * 0.42) + 'px',
+              top: (kf.y0 + kf.h - sh * (202 / 207)) + 'px',
               animationDelay: kf.holdMs + 'ms',
               backgroundImage: 'url(' + import.meta.env.BASE_URL + 'vfx/card-remove-smoke.webp)',
             }}

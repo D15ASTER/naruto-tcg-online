@@ -970,7 +970,7 @@ export function AnimationStudio() {
                   width: sw,
                   height: sh,
                   left: koFly.x0 + koFly.w * 0.5 - sw * 0.5,
-                  top: koFly.y0 + koFly.h * 0.5 - sh * 0.42,
+                  top: koFly.y0 + koFly.h - sh * (202 / 207),
                   backgroundImage: 'url(' + import.meta.env.BASE_URL + 'vfx/card-remove-smoke.webp)',
                 }}
               />
