@@ -361,7 +361,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
               <button type="button" role="menuitem" onClick={() => onDuplicate(working)}><CopyIcon />{tr('db.duplicate')}</button>
               <button type="button" role="menuitem" onClick={() => { setImportText(''); setImportErr(null); setCopiedMode(null); setPicker('io'); setMenuOpen(false); }}><CopyIcon />{tr('db.importExport')}</button>
               {persisted && <button type="button" role="menuitem" onClick={() => { onEditCover(working.key); setMenuOpen(false); }}><PencilIcon />{tr('home.customize')}</button>}
-              {custom && persisted && <button type="button" role="menuitem" className="danger" onClick={() => { if (confirm(tr('db.deleteConfirm', { name: working.name }))) { onDelete(working.key); playDeckDelete(); setDraft(null); setBaseline(null); setSelectedKey(decks.find((d) => d.key !== working.key)?.key ?? ''); } setMenuOpen(false); }}><TrashIcon />{tr('settings.delete')}</button>}
+              {custom && persisted && <button type="button" role="menuitem" className="danger" data-sfx="none" onClick={() => { if (confirm(tr('db.deleteConfirm', { name: working.name }))) { onDelete(working.key); playDeckDelete(); setDraft(null); setBaseline(null); setSelectedKey(decks.find((d) => d.key !== working.key)?.key ?? ''); } setMenuOpen(false); }}><TrashIcon />{tr('settings.delete')}</button>}
             </div>
           )}
         </div>
@@ -376,11 +376,11 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
           <div className={'db-count' + (v.ok ? ' ok' : ' bad')} role="status">{total}/{size}<small>{v.ok ? tr('db.legal') : tr('db.incomplete')}</small></div>
           <button type="button" className="db-act" onClick={openLeaders}>{tr('db.changeLeader')}</button>
           {editing ? (
-            <button type="button" className="db-save" onClick={save}><CheckIcon />{tr('common.save')}</button>
+            <button type="button" className="db-save" data-sfx="none" onClick={save}><CheckIcon />{tr('common.save')}</button>
           ) : (
             <button type="button" className="db-save" onClick={() => onDuplicate(working)}><CopyIcon />{tr('db.duplicate')}</button>
           )}
-          <button type="button" className="db-act" onClick={saveAndExit}>{tr('db.saveExit')}</button>
+          <button type="button" className="db-act" data-sfx="none" onClick={saveAndExit}>{tr('db.saveExit')}</button>
         </div>
       </div>
 
@@ -589,6 +589,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
             <button
               type="button"
               className="db-save wide"
+              data-sfx="none"
               onClick={() => {
                 const res = importDeckText(importText);
                 if (!res.ok) { setImportErr(res.error); return; }

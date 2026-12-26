@@ -135,12 +135,15 @@ const CORE_PRELOAD: readonly string[] = [
   DECK_DELETE_SFX,
 ];
 
+// Bump when replacing an existing audio file so browsers skip the cached copy (Pages serves max-age=600).
+const AUDIO_ASSET_VERSION = '2';
+
 function resolveAudioUrl(relPath: string): string {
   try {
     const base = (typeof document !== 'undefined' && document.baseURI) || window.location.href;
-    return new URL('./audio/' + relPath, base).href;
+    return new URL('./audio/' + relPath, base).href + '?v=' + AUDIO_ASSET_VERSION;
   } catch {
-    return './audio/' + relPath;
+    return './audio/' + relPath + '?v=' + AUDIO_ASSET_VERSION;
   }
 }
 
