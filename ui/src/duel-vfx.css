@@ -582,3 +582,12 @@
 .deal-running .hand[data-deal-hide] [data-vfx-hand-card]:not([data-deal-shown]) .in-hand {
   animation: none;
 }
+
+/* Deck pull: quick micro-lift and brightness pop as a card slides off the deck. */
+.deck-stack.dvfx-deck-pull { animation: dvfx-deck-pull 140ms ease-out; }
+@keyframes dvfx-deck-pull {
+  0% { transform: translateY(0); filter: brightness(1); }
+  40% { transform: translateY(-2px); filter: brightness(1.4); }
+  100% { transform: translateY(0); filter: brightness(1); }
+}
+.dvfx-fly-flip--reveal { animation-fill-mode: both; }

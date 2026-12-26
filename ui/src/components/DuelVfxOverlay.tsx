@@ -112,6 +112,8 @@ interface HandFly {
   delayMs: number;
   durationMs: number;
   revealUid: string | null;
+  /** Scale at the deck / trash end of the flight, relative to the hand-card-sized element. */
+  pileScale: number;
 }
 
 export function DuelVfxOverlay({
@@ -395,6 +397,7 @@ export function DuelVfxOverlay({
     let redeal = false;
     for (const p of ['p1', 'p2'] as const) {
       const deck = measureInRoot(q('[data-vfx-deck="' + p + '"] .deck-stack') ?? q('[data-vfx-deck="' + p + '"]'));
+      const deckEl = q('[data-vfx-deck="' + p + '"] .deck-stack');
       const hand = s.players[p].hand;
       const back = backOf(p);
       const opening = !dealtOpeningRef.current && !s.rps && !s.winner && (s.awaitingMulligan !== null || (s.turn <= 1 && !prev));
@@ -433,23 +436,24 @@ export function DuelVfxOverlay({
         returns = [];
         discards = [];
       }
-      const flyMs = 320;
+      const flyMs = 440;
       returns.forEach((c, i) => {
         const from = portrait(handRectsRef.current.get(c.uid) ?? measureInRoot(handSlot(p, null)));
         if (!deck || !from) return;
         const art = p === you ? artForRef.current(c.cardId, p) : null;
         flights.push({ id: handSeq.current++, kind: 'return', owner: p, artId: art?.artId ?? null, src: art?.src ?? null, back, w: from.w, h: from.h,
-          x0: from.x, y0: from.y, x1: deck.x + (deck.w - from.w) / 2, y1: deck.y + (deck.h - from.h) / 2, delayMs: i * 40, durationMs: 260, revealUid: null });
+          x0: from.x, y0: from.y, x1: deck.x + (deck.w - from.w) / 2, y1: deck.y + (deck.h - from.h) / 2, delayMs: i * 40, durationMs: 320, revealUid: null,
+          pileScale: Math.min(1, deck.w / from.w) });
       });
       discards.forEach((c, i) => {
         const from = portrait(handRectsRef.current.get(c.uid) ?? measureInRoot(handSlot(p, null)));
-        const pile = measureInRoot(q('[data-vfx-trash="' + p + '"]'));
+        const pile = measureInRoot(q('[data-vfx-trash="' + p + '"] .trash-slot') ?? q('[data-vfx-trash="' + p + '"]'));
         if (!from || !pile) return;
         const art = artForRef.current(c.cardId, p);
         const known = p === you || c.cardId !== 'HIDDEN';
         flights.push({ id: handSeq.current++, kind: 'discard', owner: p, artId: known ? art.artId : null, src: known ? art.src : null, back,
-          w: from.w, h: from.h, x0: from.x, y0: from.y, x1: pile.x + (pile.w - from.w * 0.8) / 2, y1: pile.y + (pile.h - from.h * 0.8) / 2,
-          delayMs: i * 80, durationMs: 340, revealUid: null });
+          w: from.w, h: from.h, x0: from.x, y0: from.y, x1: pile.x + (pile.w - from.w) / 2, y1: pile.y + (pile.h - from.h) / 2,
+          delayMs: i * 80, durationMs: 380, revealUid: null, pileScale: Math.min(1, pile.w / from.w) });
       });
       draws.forEach((c, i) => {
         const slotEl = handSlot(p, c.uid);
@@ -462,7 +466,14 @@ export function DuelVfxOverlay({
         if (wrap) conceal(wrap);
         flights.push({ id: handSeq.current++, kind: 'draw', owner: p, artId: art?.artId ?? null, src: art?.src ?? null, back,
           w: to.w, h: to.h, x0: deck.x + (deck.w - to.w) / 2, y0: deck.y + (deck.h - to.h) / 2, x1: to.x, y1: to.y,
-          delayMs: delay, durationMs: flyMs, revealUid: wrap ? c.uid : null });
+          delayMs: delay, durationMs: flyMs, revealUid: wrap ? c.uid : null,
+          pileScale: Math.min(1, deck.w / to.w) });
+        if (deckEl) schedule(() => {
+          deckEl.classList.remove('dvfx-deck-pull');
+          void deckEl.offsetWidth;
+          deckEl.classList.add('dvfx-deck-pull');
+          schedule(() => deckEl.classList.remove('dvfx-deck-pull'), 160);
+        }, delay);
         schedule(() => playCardDraw(), delay);
         if (opening || base > 0) schedule(() => onDealStepRef.current?.(p, i + 1), delay);
         if (wrap) schedule(() => {
@@ -481,7 +492,7 @@ export function DuelVfxOverlay({
       onOpeningDealRef.current?.(true);
       for (const p of ['p1', 'p2'] as const) if (mulliganed(p)) onDealStepRef.current?.(p, 0);
       const n = Math.max(s.players.p1.hand.length, s.players.p2.hand.length, 1);
-      schedule(() => onOpeningDealRef.current?.(false), 280 + (n - 1) * 110 + 320 + 150);
+      schedule(() => onOpeningDealRef.current?.(false), 280 + (n - 1) * 110 + 440 + 150);
     }
     if (gate && !reduced) {
       const handEl = q('[data-vfx-hand]');
@@ -492,7 +503,7 @@ export function DuelVfxOverlay({
       for (const p of ['p1', 'p2'] as const) onDealStepRef.current?.(p, 0);
       dealtOpeningRef.current = true;
       const n = Math.max(s.players.p1.hand.length, s.players.p2.hand.length, 1);
-      const total = reduced ? 0 : (n - 1) * 110 + 320 + 150;
+      const total = reduced ? 0 : (n - 1) * 110 + 440 + 150;
       onOpeningDealRef.current?.(true);
       schedule(() => onOpeningDealRef.current?.(false), total);
     }
@@ -852,14 +863,14 @@ export function DuelVfxOverlay({
       const node = handEls.current.get(hf.id);
       if (!node || startedAnims.current.has(node)) continue;
       startedAnims.current.add(node);
-      const scale = hf.kind === 'discard' ? 0.8 : 1;
+      const pile = hf.pileScale;
       arcFlight(
         node,
-        { x: hf.x0, y: hf.y0, scale: hf.kind === 'draw' ? 0.9 : 1, rot: hf.kind === 'draw' ? -8 : 0 },
-        { x: hf.x1, y: hf.y1, scale, rot: hf.kind === 'discard' ? (hf.owner === you ? -8 : 8) : 0 },
+        { x: hf.x0, y: hf.y0, scale: hf.kind === 'draw' ? pile : 1, rot: hf.kind === 'draw' ? -8 : 0 },
+        { x: hf.x1, y: hf.y1, scale: hf.kind === 'draw' ? 1 : pile, rot: hf.kind === 'discard' ? (hf.owner === you ? -8 : 8) : 0 },
         hf.durationMs,
-        hf.kind === 'draw' ? 26 : 14,
-        { holdMs: hf.delayMs, fadeOut: hf.kind !== 'draw' },
+        hf.kind === 'draw' ? 34 : 14,
+        { holdMs: hf.delayMs, fadeOut: hf.kind !== 'draw', hideDuringHold: true },
       );
     }
   }, [flyCards, koFlies, handFlies, you]);

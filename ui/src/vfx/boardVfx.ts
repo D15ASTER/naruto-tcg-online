@@ -102,7 +102,7 @@ export function arcFlight(
   to: { x: number; y: number; scale: number; rot: number },
   durationMs: number,
   arcPx: number,
-  opts?: { holdMs?: number; fadeOut?: boolean },
+  opts?: { holdMs?: number; fadeOut?: boolean; hideDuringHold?: boolean },
 ): Animation {
   const holdMs = opts?.holdMs ?? 0;
   const total = holdMs + durationMs;
@@ -111,8 +111,9 @@ export function arcFlight(
   const cy = (from.y + to.y) * 0.5 - arcPx;
   const pose = (x: number, y: number, sc: number, rot: number) =>
     `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
-  const frames: Keyframe[] = [{ transform: pose(from.x, from.y, from.scale, from.rot), opacity: 1, offset: 0 }];
-  if (holdFrac > 0) frames.push({ transform: pose(from.x, from.y, from.scale, from.rot), opacity: 1, offset: holdFrac });
+  const holdOpacity = opts?.hideDuringHold && holdMs > 0 ? 0 : 1;
+  const frames: Keyframe[] = [{ transform: pose(from.x, from.y, from.scale, from.rot), opacity: holdOpacity, offset: 0 }];
+  if (holdFrac > 0) frames.push({ transform: pose(from.x, from.y, from.scale, from.rot), opacity: holdOpacity, offset: holdFrac });
   const n = 16;
   for (let i = 1; i <= n; i++) {
     const u = i / n;
@@ -126,7 +127,8 @@ export function arcFlight(
     frames.push({ transform: pose(x, y, sc, rot), opacity, offset: holdFrac + (1 - holdFrac) * u });
   }
   el.style.transform = pose(from.x, from.y, from.scale, from.rot);
-  return el.animate(frames, { duration: Math.max(1, total), easing: 'linear', fill: 'forwards' });
+  if (holdOpacity === 0) el.style.opacity = '0';
+  return el.animate(frames, { duration: Math.max(1, total), easing: 'linear', fill: 'both' });
 }
 
 const puffSprites = new Map<string, HTMLCanvasElement>();
