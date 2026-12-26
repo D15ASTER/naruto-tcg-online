@@ -27,6 +27,7 @@ import {
   leaderAttackSync, loadLeaderAttackSync, saveLeaderAttackSync, LEADER_ATTACK_SYNC_DEFAULTS, LEADER_ATTACK_CLIP_MS,
   type LeaderAttackSync,
 } from '../vfx/hooks';
+import { playRasengan, preloadRasengan, stopRasengan } from '../vfx/rasenganAttack';
 import '../duel-vfx.css';
 import '../styles/animation-studio.css';
 
@@ -270,6 +271,8 @@ export function AnimationStudio() {
     };
   }, []);
 
+  useEffect(() => { preloadRasengan(); }, []);
+
   const stopAll = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id);
     timersRef.current.clear();
@@ -286,6 +289,7 @@ export function AnimationStudio() {
     setFlyCard(null);
     setSummonStamp(null);
     setLunge(null);
+    stopRasengan();
     setShowEffectStage(false);
     setKoHidden(null);
     setKoFly(null);
@@ -491,6 +495,17 @@ export function AnimationStudio() {
         const lx = (tx - ax) * 0.72;
         const ly = (ty - ay) * 0.72;
 
+        if (leaderAtk && finalBlowLeader(attackerId) === 'naruto' && stageRef.current) {
+          const sync = laSyncAll.naruto;
+          playRasengan({
+            host: stageRef.current,
+            from: atkRect,
+            to: tgtRect,
+            audioStartMs: sync.audioStartMs,
+            impactMs: sync.impactMs,
+            reduced,
+          });
+        }
         const lead = la ? la.lead : 0;
         if (lead > 0) schedule(() => setLunge({ side, idx: leaderAtk ? -1 : 0, lx, ly }), lead);
         else setLunge({ side, idx: leaderAtk ? -1 : 0, lx, ly });

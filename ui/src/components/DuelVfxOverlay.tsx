@@ -14,7 +14,8 @@ import {
   type StageRect,
 } from '../vfx/boardVfx';
 import { DefeatBurnController } from '../vfx/defeatBurnGl';
-import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, leaderAttackSync, type DuelVfxItem } from '../vfx/hooks';
+import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, finalBlowLeader, leaderAttackSync, loadLeaderAttackSync, type DuelVfxItem } from '../vfx/hooks';
+import { playRasengan, preloadRasengan, stopRasengan } from '../vfx/rasenganAttack';
 import '../duel-vfx.css';
 
 type OverlayVfxItem = Extract<
@@ -241,6 +242,7 @@ export function DuelVfxOverlay({
     burnCtrlRef.current?.stop();
     for (const anim of lungeAnimsRef.current) anim.cancel();
     lungeAnimsRef.current.clear();
+    stopRasengan();
     revealAll();
     setActiveOverlay(null);
     setFlyCards([]);
@@ -250,6 +252,7 @@ export function DuelVfxOverlay({
     setFinale(null);
   }, [revealAll]);
 
+  useEffect(() => { preloadRasengan(); }, []);
   useEffect(() => () => clearAllFx(), [clearAllFx]);
 
   const measureInRoot = useCallback((el: Element | null): StageRect | null => {
@@ -705,6 +708,20 @@ export function DuelVfxOverlay({
           // card already has (rested rotation, hover, selection) and survives React
           // re-rendering the element's className mid-lunge.
           const la = item.attackerKind === 'leader' ? leaderAttackSync('leader', item.attackerCardId) : null;
+          if (item.attackerKind === 'leader' && finalBlowLeader(item.attackerCardId) === 'naruto') {
+            const host = rootRef.current?.parentElement;
+            if (host) {
+              const sync = loadLeaderAttackSync().naruto;
+              playRasengan({
+                host,
+                from: atkRect,
+                to: tgtRect,
+                audioStartMs: sync.audioStartMs,
+                impactMs: sync.impactMs,
+                reduced,
+              });
+            }
+          }
           const contactMs = reduced ? 100 : impactDelayMs;
           const lead = la ? Math.max(0, la.impact - contactMs) : 0;
           const runLunge = () => {

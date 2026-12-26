@@ -591,3 +591,23 @@
   100% { transform: translateY(0); filter: brightness(1); }
 }
 .dvfx-fly-flip--reveal { animation-fill-mode: both; }
+
+/* Leader Naruto Rasengan: screen blend drops the clip's black. Keep ancestors free of opacity/transform isolation. */
+.rasengan-vfx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 62;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  object-fit: contain;
+  transform-origin: 50% 50%;
+  -webkit-mask-image: radial-gradient(circle, #000 56%, transparent 74%);
+  mask-image: radial-gradient(circle, #000 56%, transparent 74%);
+}
+.rasengan-vfx--preload {
+  width: 2px;
+  height: 2px;
+  opacity: 0;
+  z-index: -1;
+}
