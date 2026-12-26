@@ -16,6 +16,7 @@ import {
   type StageRect,
 } from '../vfx/boardVfx';
 import { DefeatBurnController } from '../vfx/defeatBurnGl';
+import { stopDefeatBurn } from '../lib/sfx';
 import '../styles/animation-studio.css';
 
 interface CardEntry {
@@ -958,6 +959,7 @@ export function AnimationStudio() {
               className={'as-btn as-btn--climax' + (activeId === 'result_screen' ? ' as-btn--active' : '')}
               onClick={() => {
                 stopAll();
+                stopDefeatBurn();
                 setActiveId('result_screen');
                 setRunSeq((n) => n + 1);
               }}
