@@ -123,6 +123,53 @@ export function finalBlowTiming(reduced: boolean, attackerIdOrName?: string, syn
   return { audioStart: Math.max(0, Math.min(t.audioStartMs, buildup)), buildup, burnAt: buildup + Math.max(0, t.burnOffsetMs) };
 }
 
+/**
+ * Leader Attack timing (regular, non-lethal Leader attacks), per attacking Leader.
+ * audioStartMs: Leader attack clip starts, from the attack declaration (0 = as the wind-up begins).
+ * impactMs: the lunge contact, impact smoke and Life hit land here, on the clip's strike peak.
+ */
+export interface LeaderAttackSync { audioStartMs: number; impactMs: number }
+export const LEADER_ATTACK_SYNC_KEY = 'naruto_tcg_leader_attack_timing_v1';
+export const LEADER_ATTACK_CONTACT_MS = 380;
+// Measured strike transients: naruto-minato-attack.mp3 jumps at ~650ms; sasuke-attack-hit.mp3 hits at ~490ms (peak ~560ms).
+export const LEADER_ATTACK_SYNC_DEFAULTS: Record<FinalBlowLeader, LeaderAttackSync> = {
+  naruto: { audioStartMs: 0, impactMs: 650 },
+  sasuke: { audioStartMs: 0, impactMs: 490 },
+  default: { audioStartMs: 0, impactMs: 380 },
+};
+export const LEADER_ATTACK_CLIP_MS: Record<FinalBlowLeader, number> = { naruto: 4750, sasuke: 1830, default: 1200 };
+
+export function loadLeaderAttackSync(): Record<FinalBlowLeader, LeaderAttackSync> {
+  const out = structuredClone(LEADER_ATTACK_SYNC_DEFAULTS);
+  try {
+    const saved = JSON.parse(localStorage.getItem(LEADER_ATTACK_SYNC_KEY) || '{}') as Partial<Record<FinalBlowLeader, Partial<LeaderAttackSync>>>;
+    for (const k of ['naruto', 'sasuke', 'default'] as const) {
+      for (const f of ['audioStartMs', 'impactMs'] as const) {
+        const v = saved[k]?.[f];
+        if (typeof v === 'number' && Number.isFinite(v)) out[k][f] = v;
+      }
+    }
+  } catch { /* private mode or bad JSON: defaults */ }
+  return out;
+}
+
+export function saveLeaderAttackSync(all: Record<FinalBlowLeader, LeaderAttackSync>): void {
+  try { localStorage.setItem(LEADER_ATTACK_SYNC_KEY, JSON.stringify(all)); } catch { /* private mode */ }
+}
+
+/**
+ * Synced Leader attack: Naruto / Sasuke Leader whose impact is later than the regular 380ms contact.
+ * Returns null for characters, Gaara / default Leaders, or timing at or before the regular contact.
+ */
+export function leaderAttackSync(attackerKind: 'leader' | 'character' | undefined, attackerIdOrName?: string, sync?: LeaderAttackSync) {
+  if (attackerKind !== 'leader') return null;
+  const who = finalBlowLeader(attackerIdOrName);
+  if (who === 'default') return null;
+  const t = sync ?? loadLeaderAttackSync()[who];
+  if (!(t.impactMs > LEADER_ATTACK_CONTACT_MS)) return null;
+  return { who, audioStart: Math.max(0, t.audioStartMs), impact: t.impactMs, lead: t.impactMs - LEADER_ATTACK_CONTACT_MS };
+}
+
 export interface ExtractDuelVfxResult {
   items: DuelVfxItem[];
   nextSeq: number;

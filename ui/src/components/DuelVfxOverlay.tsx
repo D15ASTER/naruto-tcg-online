@@ -14,7 +14,7 @@ import {
   type StageRect,
 } from '../vfx/boardVfx';
 import { DefeatBurnController } from '../vfx/defeatBurnGl';
-import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, type DuelVfxItem } from '../vfx/hooks';
+import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, leaderAttackSync, type DuelVfxItem } from '../vfx/hooks';
 import '../duel-vfx.css';
 
 type OverlayVfxItem = Extract<
@@ -704,6 +704,10 @@ export function DuelVfxOverlay({
           // WAAPI with composite 'add' layers the lunge on top of whatever transform the
           // card already has (rested rotation, hover, selection) and survives React
           // re-rendering the element's className mid-lunge.
+          const la = item.attackerKind === 'leader' ? leaderAttackSync('leader', item.attackerCardId) : null;
+          const contactMs = reduced ? 100 : impactDelayMs;
+          const lead = la ? Math.max(0, la.impact - contactMs) : 0;
+          const runLunge = () => {
           for (const old of el.getAnimations()) {
             if ((old as Animation & { id?: string }).id === 'dvfx-lunge') old.cancel();
           }
@@ -722,9 +726,28 @@ export function DuelVfxOverlay({
           anim.onfinish = () => lungeAnimsRef.current.delete(anim);
           anim.oncancel = () => lungeAnimsRef.current.delete(anim);
 
+          };
+          if (lead > 0) {
+            // Wind back / charge until the Leader clip's strike, then lunge so contact lands at impactMs.
+            if (!reduced) {
+              const bx = ((ax - tx) * 0.06).toFixed(1);
+              const by = ((ay - ty) * 0.06).toFixed(1);
+              const wind = el.animate(
+                [
+                  { transform: 'translate3d(0, 0, 0) scale(1)' },
+                  { transform: 'translate3d(' + bx + 'px, ' + by + 'px, 0) scale(1.08)' },
+                ],
+                { duration: la!.impact, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', composite: 'add', fill: 'forwards' },
+              );
+              wind.id = 'dvfx-lunge';
+              lungeAnimsRef.current.add(wind);
+              wind.onfinish = wind.oncancel = () => lungeAnimsRef.current.delete(wind);
+              schedule(() => { wind.cancel(); runLunge(); }, lead);
+            } else schedule(runLunge, lead);
+          } else runLunge();
           schedule(() => {
             triggerSmoke(tx, ty, Math.max(tgtRect.w, tgtRect.h) * 0.72, 'impact', 320);
-          }, impactDelayMs);
+          }, lead + impactDelayMs);
         }
         continue;
       }

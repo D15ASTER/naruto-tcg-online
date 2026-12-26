@@ -19,7 +19,7 @@ import {
 import { getCard, getCardForRuleset, requireCard, requireCardForRuleset, type CardData, type Ruleset } from '../../data/cards';
 import { expandCounts, type StarterDeck } from '../../data/starter-decks';
 import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck, fetchRemoteCustomDecks, pushRemoteCustomDecks, mergeCustomDecks } from './lib/decks';
-import { onCardActionVfx, battleCues, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, type VfxKind, type BattleCue } from './vfx/hooks';
+import { onCardActionVfx, battleCues, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, leaderAttackSync, type VfxKind, type BattleCue } from './vfx/hooks';
 import { chaseFoil, chaseTier } from './RarityDemo';
 import { NarutoHoloCard, type ChromeColorway } from './components/NarutoHoloCard';
 import { FlipCardArt } from './components/FlipCardArt';
@@ -341,6 +341,8 @@ export function App() {
   const prevWinnerRef = useRef<string | null | undefined>(undefined);
   const prevScreenRef = useRef<string | undefined>(undefined);
   // Final-blow cinematic: delayed hit SFX / impact cues / Defeat Burn / result sheet timers, cleared on Rematch, Home, or unmount.
+  // Synced Naruto / Sasuke Leader attack: clip started at declaration; its damage sound is skipped and Life hit waits for impactMs.
+  const leaderAttackRef = useRef<{ at: number; impact: number; audioStart: number } | null>(null);
   const finalTimersRef = useRef<number[]>([]);
   const clearFinalTimers = () => { for (const id of finalTimersRef.current) window.clearTimeout(id); finalTimersRef.current = []; };
   const finalLater = (fn: () => void, ms: number) => { finalTimersRef.current.push(window.setTimeout(fn, ms)); };
@@ -552,6 +554,7 @@ export function App() {
     lastEventSeqRef.current = s.eventSeq;
     if (prevSeq === null || s.eventSeq <= prevSeq) return;
     const fresh = s.events.filter((e) => e.seq > prevSeq);
+    const leaderCue = leaderAttackRef.current;
     // Final blow: the finishing impact (flash, shake, Final Blow SFX) waits for the buildup beat.
     const finale = isLethalFinalBlow(s);
     const finaleTiming = finale ? finalBlowTiming(reduced || matchMedia('(prefers-reduced-motion: reduce)').matches, finalBlowAttacker(s)) : null;
@@ -560,7 +563,10 @@ export function App() {
     for (const e of fresh) {
       const kind = onCardActionVfx(e);
       if (kind && kind !== 'summon' && kind !== 'ex_summon') {
+        const laFxWait = leaderCue && kind === 'damage' && e.player !== 'system' && (e.cardId ?? e.characterName) === s.players[e.player].leaderId
+          ? Math.max(0, leaderCue.impact - (performance.now() - leaderCue.at)) : 0;
         if (finale && (kind === 'damage' || kind === 'win')) atImpact(() => setFx({ kind, key: e.seq }));
+        else if (laFxWait > 30) finalLater(() => setFx({ kind, key: e.seq }), laFxWait);
         else setFx({ kind, key: e.seq });
       }
       if (e.type === 'turn_start') sfx.playTurn(e.player === YOU);
@@ -569,14 +575,30 @@ export function App() {
       else if (e.type === 'summon') sfx.playSummon(false);
       else if (e.type === 'ex_summon') sfx.playSummon(true);
       else if (e.type === 'set_support') sfx.playSetSupport();
-      else if (e.type === 'attack_declared') sfx.playAttack(e.cardId ?? e.characterName);
+      else if (e.type === 'attack_declared') {
+        sfx.playAttack(e.cardId ?? e.characterName);
+        // Synced Leader attack: start the Leader clip as the wind-up begins; the strike lands at impactMs.
+        const atkId = e.cardId ?? e.characterName;
+        const la = e.player !== 'system' && atkId === s.players[e.player].leaderId ? leaderAttackSync('leader', atkId) : null;
+        if (la) {
+          leaderAttackRef.current = { at: performance.now(), impact: la.impact, audioStart: la.audioStart };
+          if (la.audioStart) finalLater(() => sfx.playLeaderAttackClip(atkId), la.audioStart);
+          else sfx.playLeaderAttackClip(atkId);
+        }
+      }
       else if (e.type === 'damage' && e.amount) {
         // Final blow: a leader hit that drops the defending leader to 0 Life emits 'win' (winReason 'life') right after it, in the same batch.
         const finalBlow = e.detail === 'leader' && s.winReason === 'life'
           && fresh.some((w) => w.type === 'win' && w.seq > e.seq && w.player === e.player);
         // Final Blow SFX starts as the charge-up begins (audioStart), so the strike can land on the attack name.
-        if (finalBlow) { const hit = () => sfx.playHit(e.amount! >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, true); if (finaleTiming?.audioStart) finalLater(hit, finaleTiming.audioStart); else hit(); }
-        else sfx.playHit(e.amount >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, false);
+        const started = leaderAttackRef.current;
+        const syncedHit = !!started && e.player !== 'system' && (e.cardId ?? e.characterName) === s.players[e.player].leaderId;
+        if (syncedHit) leaderAttackRef.current = null;
+        if (finalBlow) {
+          if (syncedHit) sfx.stopLeaderAttackClip();
+          const hit = () => sfx.playHit(e.amount! >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, true); if (finaleTiming?.audioStart) finalLater(hit, finaleTiming.audioStart); else hit();
+        }
+        else if (!syncedHit) sfx.playHit(e.amount >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, false);
       }
       else if (e.type === 'recovery') sfx.playRestoreChakra();
       else if (e.type === 'ko') sfx.playCardDestroyed();
@@ -617,10 +639,14 @@ export function App() {
       if (text) { setTicker(text); setLog((l) => [...l, text].slice(-80)); }
     }
     // Skip effect life_change that duplicates a combat leader hit already reported as 'damage'.
+    const leaderDamage = fresh.some((e) => e.type === 'damage' && e.amount && e.player !== 'system' && (e.cardId ?? e.characterName) === s.players[e.player].leaderId);
     const combatLeader = fresh.some((e) => e.type === 'damage' && e.detail === 'leader');
     const next = fresh.filter((e) => !(combatLeader && e.type === 'life_change')).flatMap((e) => battleCues(e));
     if (next.length) {
+      const laStart = leaderDamage ? leaderCue : null;
+      const laWait = laStart && !finale ? Math.max(0, laStart.impact - (performance.now() - laStart.at)) : 0;
       if (finale) finalLater(() => setCues((cur) => [...cur, ...next].slice(-8)), impactAt);
+      else if (laWait > 30) finalLater(() => setCues((cur) => [...cur, ...next].slice(-8)), laWait);
       else setCues((cur) => [...cur, ...next].slice(-8));
     }
   }, [s]);

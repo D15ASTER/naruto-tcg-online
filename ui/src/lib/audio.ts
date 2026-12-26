@@ -401,6 +401,7 @@ interface PlayOpts {
   gainVarDb?: number; // e.g. 0.8 => ±0.8 dB
   delaySec?: number;
   maxDurSec?: number;
+  leaderAttack?: boolean;
 }
 
 // One-shot SFX sources (sample voices + procedural accent layers), so the Audio Studio can stop long clips on demand.
@@ -449,6 +450,7 @@ function triggerBuffer(buf: AudioBuffer, opts: PlayOpts = {}) {
   src.connect(g);
   g.connect(dest);
   trackOneShot(src);
+  if (opts.leaderAttack) leaderAttackVoice = { src, g };
   src.start(now);
   if (opts.maxDurSec && opts.maxDurSec < buf.duration) {
     src.stop(now + opts.maxDurSec + 0.015);
@@ -688,6 +690,12 @@ function isNarutoLeader(idOrName?: string): boolean {
 }
 
 /** attackerIdOrName: the damage event's cardId (attacker's card) so Sasuke's hits use Collin's clip. */
+/** Naruto / Sasuke Leader regular attack clip, started at attack declaration (wind-up). */
+export function playLeaderAttackClip(attackerIdOrName?: string) {
+  if (isNarutoLeader(attackerIdOrName)) playSample(NARUTO_MINATO_ATTACK_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0, leaderAttack: true });
+  else if (isSasukeLeader(attackerIdOrName)) playSample(SASUKE_ATTACK_HIT_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0, leaderAttack: true });
+}
+
 export function playHit(heavy = false, attackerIdOrName?: string, finalBlow = false) {
   if (!allowCue('hit', 42)) return;
   if (finalBlow && isNarutoLeader(attackerIdOrName)) {
@@ -753,6 +761,22 @@ export function playCardDestroyed() {
 function isSasukeLeader(idOrName?: string): boolean {
   if (!idOrName) return false;
   return idOrName === 'N-012' || /^N-012-/i.test(idOrName) || /^ST02-001(?:-|$)/i.test(idOrName);
+}
+
+let leaderAttackVoice: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+
+/** Fade out a Leader attack clip that started at declaration when that attack turns out to be the lethal Final Blow. */
+export function stopLeaderAttackClip() {
+  const v = leaderAttackVoice;
+  leaderAttackVoice = null;
+  if (!v) return;
+  const c = ac();
+  if (!c) return;
+  try {
+    v.g.gain.cancelScheduledValues(c.currentTime);
+    v.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.03);
+    v.src.stop(c.currentTime + 0.15);
+  } catch { /* already ended */ }
 }
 
 function playSample(path: string, opts: PlayOpts = {}) {

@@ -3,7 +3,7 @@ export {
   loadSfx, saveSfx, setSfx, sfxOn, sfxVolume, setSfxVolume,
   playTap, playUiTap, playUiConfirm, playUiBack, playUiToggle, playDeckSave, playDeckDelete,
   playCardDraw, playCardSelect, playSnap, playCardPlay, playShuffle,
-  playTurn, playSummon, playSetSupport, playAttack, playHit,
+  playTurn, playSummon, playSetSupport, playAttack, playHit, playLeaderAttackClip, stopLeaderAttackClip,
   playRestoreChakra, playCardDestroyed, playLeaderEffect,
   playVictory, playDefeat, playForfeit, playItachiAbility, isItachiCard, previewSfxVolume, duckBgm,
   playDuelStart, playDefeatBurn, stopDefeatBurn, playPvpConnect, playShisuiEffect, isShisuiCard, playCardEffect,
