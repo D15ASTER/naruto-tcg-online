@@ -52,6 +52,9 @@ const POOLS = {
   koTear: ['sfx/ko-tear.mp3'],
 } as const;
 
+// Collin's uploaded Sasuke leader-ability clip (played alone, no generic card/wood/wind layer on top).
+const SASUKE_LEADER_SFX = 'sfx/sasuke-leader-effect.mp3';
+
 export type BgmTrack = 'menu' | 'duel' | 'defeat' | 'none';
 const BGM_FILES: Record<Exclude<BgmTrack, 'none'>, string> = {
   menu: 'bgm-menu.mp3',
@@ -68,6 +71,7 @@ const CORE_PRELOAD: readonly string[] = [
   ...POOLS.cardFan,
   ...POOLS.summonThud, ...POOLS.woodTap, ...POOLS.woodDrum,
   ...POOLS.koImpact, ...POOLS.koTear,
+  SASUKE_LEADER_SFX,
 ];
 
 function resolveAudioUrl(relPath: string): string {
@@ -589,8 +593,33 @@ export function playCardDestroyed() {
   duckBgm(-5, 220, 500);
 }
 
-export function playLeaderEffect(_leaderIdOrName?: string) {
+function isSasukeLeader(idOrName?: string): boolean {
+  if (!idOrName) return false;
+  // Original sfx.ts keyed Sasuke's leader clip on N-012; also accept a name fallback ('Sasuke Uchiha').
+  return idOrName === 'N-012' || /sasuke/i.test(idOrName);
+}
+
+function playSample(path: string, opts: PlayOpts = {}) {
+  if (!sfxEnabled || sfxVol <= 0.001) return;
+  const cached = buffers.get(path);
+  if (cached) {
+    triggerBuffer(cached, opts);
+    return;
+  }
+  const requestedAt = performance.now();
+  void loadBuffer(path).then((buf) => {
+    if (buf && sfxEnabled && performance.now() - requestedAt < 260) triggerBuffer(buf, opts);
+  });
+}
+
+export function playLeaderEffect(leaderIdOrName?: string) {
   if (!allowCue('leader', 120)) return;
+  if (isSasukeLeader(leaderIdOrName)) {
+    // Collin's Sasuke clip only, at natural pitch/level, on the SFX bus.
+    playSample(SASUKE_LEADER_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+    duckBgm(-5, 280, 600);
+    return;
+  }
   // Card fan + warm dry wood drum + natural wind sweep.
   playPool('cardFan', { bus: 'sfx', gain: 0.8, rate: 1.02, pitchVar: 0.02, maxDurSec: 0.55 });
   playPool('woodDrum', { bus: 'sfx', gain: 0.78, rate: 0.9, pitchVar: 0.02, delaySec: 0.04 });
