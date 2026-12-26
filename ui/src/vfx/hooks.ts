@@ -171,7 +171,7 @@ export function leaderAttackSync(attackerKind: 'leader' | 'character' | undefine
 }
 
 /** Flip to true to use the smoke poof + card morph in live Solo and Online duels. */
-export const LIVE_CARD_REMOVAL_SMOKE_VFX = false;
+export const LIVE_CARD_REMOVAL_SMOKE_VFX = true;
 
 export interface ExtractDuelVfxResult {
   items: DuelVfxItem[];
