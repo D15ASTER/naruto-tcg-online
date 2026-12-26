@@ -708,10 +708,11 @@ export function DuelVfxOverlay({
           // card already has (rested rotation, hover, selection) and survives React
           // re-rendering the element's className mid-lunge.
           const la = item.attackerKind === 'leader' ? leaderAttackSync('leader', item.attackerCardId) : null;
-          if (item.attackerKind === 'leader' && finalBlowLeader(item.attackerCardId) === 'naruto') {
+          const leaderVfx = item.attackerKind === 'leader' ? finalBlowLeader(item.attackerCardId) : 'default';
+          if (leaderVfx === 'naruto' || leaderVfx === 'sasuke') {
             const host = rootRef.current?.parentElement;
             if (host) {
-              const sync = loadLeaderAttackSync().naruto;
+              const sync = loadLeaderAttackSync()[leaderVfx];
               playRasengan({
                 host,
                 from: atkRect,
@@ -719,6 +720,7 @@ export function DuelVfxOverlay({
                 audioStartMs: sync.audioStartMs,
                 impactMs: sync.impactMs,
                 reduced,
+                who: leaderVfx,
               });
             }
           }

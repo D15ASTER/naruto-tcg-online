@@ -495,8 +495,9 @@ export function AnimationStudio() {
         const lx = (tx - ax) * 0.72;
         const ly = (ty - ay) * 0.72;
 
-        if (leaderAtk && finalBlowLeader(attackerId) === 'naruto' && stageRef.current) {
-          const sync = laSyncAll.naruto;
+        const leaderVfx = leaderAtk ? finalBlowLeader(attackerId) : 'default';
+        if ((leaderVfx === 'naruto' || leaderVfx === 'sasuke') && stageRef.current) {
+          const sync = laSyncAll[leaderVfx];
           playRasengan({
             host: stageRef.current,
             from: atkRect,
@@ -504,6 +505,7 @@ export function AnimationStudio() {
             audioStartMs: sync.audioStartMs,
             impactMs: sync.impactMs,
             reduced,
+            who: leaderVfx,
           });
         }
         const lead = la ? la.lead : 0;
