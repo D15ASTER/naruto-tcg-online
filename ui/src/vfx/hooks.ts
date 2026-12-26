@@ -170,6 +170,9 @@ export function leaderAttackSync(attackerKind: 'leader' | 'character' | undefine
   return { who, audioStart: Math.max(0, t.audioStartMs), impact: t.impactMs, lead: t.impactMs - LEADER_ATTACK_CONTACT_MS };
 }
 
+/** Flip to true to use the smoke poof + card morph in live Solo and Online duels. */
+export const LIVE_CARD_REMOVAL_SMOKE_VFX = false;
+
 export interface ExtractDuelVfxResult {
   items: DuelVfxItem[];
   nextSeq: number;
@@ -404,7 +407,8 @@ export function extractDuelVfx(
   }
 
   // Characters that left the field without a 'ko' event (bounce, EX Summon payment) still poof.
-  removedChars.forEach((r, i) => {
+  // Off in live duels until LIVE_CARD_REMOVAL_SMOKE_VFX is enabled.
+  if (LIVE_CARD_REMOVAL_SMOKE_VFX) removedChars.forEach((r, i) => {
     if (r.claimed) return;
     items.push({
       kind: 'ko_discard',

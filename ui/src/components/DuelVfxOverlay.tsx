@@ -14,7 +14,7 @@ import {
   type StageRect,
 } from '../vfx/boardVfx';
 import { DefeatBurnController } from '../vfx/defeatBurnGl';
-import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, finalBlowLeader, leaderAttackSync, loadLeaderAttackSync, type DuelVfxItem } from '../vfx/hooks';
+import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, finalBlowLeader, leaderAttackSync, loadLeaderAttackSync, LIVE_CARD_REMOVAL_SMOKE_VFX, type DuelVfxItem } from '../vfx/hooks';
 import { LIVE_LEADER_ATTACK_VFX, playRasengan, preloadRasengan, stopRasengan } from '../vfx/rasenganAttack';
 import '../duel-vfx.css';
 
@@ -796,17 +796,17 @@ export function DuelVfxOverlay({
           h: sRect.h,
           x0: sRect.x,
           y0: sRect.y,
-          dx: sRect.x,
-          dy: sRect.y,
-          scale: 1,
-          rot: 0,
+          dx: LIVE_CARD_REMOVAL_SMOKE_VFX ? sRect.x : pileRect.x + (pileRect.w - sRect.w) * 0.5,
+          dy: LIVE_CARD_REMOVAL_SMOKE_VFX ? sRect.y : pileRect.y + (pileRect.h - sRect.h) * 0.5,
+          scale: LIVE_CARD_REMOVAL_SMOKE_VFX ? 1 : Math.max(0.28, Math.min(0.85, pileRect.w / Math.max(1, sRect.w))),
+          rot: LIVE_CARD_REMOVAL_SMOKE_VFX ? 0 : item.owner === you ? -7 : 7,
           holdMs,
-          durationMs: 920,
+          durationMs: LIVE_CARD_REMOVAL_SMOKE_VFX ? 920 : dur,
         };
         setKoFlies((cur) => [...cur, fly]);
         schedule(() => {
           setKoFlies((cur) => cur.filter((k) => k.id !== fly.id));
-        }, holdMs + 960);
+        }, holdMs + (LIVE_CARD_REMOVAL_SMOKE_VFX ? 960 : dur + 30));
       }
     }
 
@@ -888,8 +888,21 @@ export function DuelVfxOverlay({
         18,
       );
     }
-    // KO cards morph in place into the smoke puff instead of gliding to the discard pile.
-    void koFlies;
+    if (!LIVE_CARD_REMOVAL_SMOKE_VFX) {
+      for (const kf of koFlies) {
+        const node = koEls.current.get(kf.id);
+        if (!node || startedAnims.current.has(node)) continue;
+        startedAnims.current.add(node);
+        arcFlight(
+          node,
+          { x: kf.x0, y: kf.y0, scale: 1, rot: 0 },
+          { x: kf.dx, y: kf.dy, scale: kf.scale, rot: kf.rot },
+          kf.durationMs,
+          14,
+          { holdMs: kf.holdMs, fadeOut: true },
+        );
+      }
+    }
     for (const hf of handFlies) {
       const node = handEls.current.get(hf.id);
       if (!node || startedAnims.current.has(node)) continue;
@@ -993,7 +1006,7 @@ export function DuelVfxOverlay({
             if (node) koEls.current.set(kf.id, node);
             else koEls.current.delete(kf.id);
           }}
-          className="dvfx-ko-fly dvfx-ko-fly--morph"
+          className={"dvfx-ko-fly" + (LIVE_CARD_REMOVAL_SMOKE_VFX ? " dvfx-ko-fly--morph" : "")}
           style={
             {
               width: kf.w + 'px',
@@ -1012,7 +1025,7 @@ export function DuelVfxOverlay({
         </div>
       ))}
 
-      {koFlies.map((kf) => {
+      {LIVE_CARD_REMOVAL_SMOKE_VFX && koFlies.map((kf) => {
         const sw = Math.max(kf.w, kf.h) * 1.55;
         const sh = sw * (207 / 220);
         const cx = kf.x0 + kf.w * 0.5;
