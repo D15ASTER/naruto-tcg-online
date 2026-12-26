@@ -154,3 +154,18 @@
 }
 
 .aud-sec-title { margin: 4px 2px 0; font: 700 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink); }
+
+.aud-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.aud-sec-head .aud-sec-title { margin: 0 auto 0 2px; }
+.aud-rand {
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(232, 106, 12, 0.34);
+  background: linear-gradient(160deg, rgba(232, 106, 12, 0.18), var(--lg-clear-fill));
+  color: var(--ink);
+  font: 600 12px/1 var(--font-ui);
+  cursor: pointer;
+}
+.aud-rand:active { transform: scale(0.97); }

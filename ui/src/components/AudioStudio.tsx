@@ -46,6 +46,29 @@ const PADS: Pad[] = [
   { id: 'toggle-off', cat: 'UI', name: 'Toggle Off', sub: 'ui-toggle-off.mp3', play: () => playUiToggle(false) },
 ];
 const CATS = ['All', 'Signatures', 'Combat', 'Match', 'Cards', 'UI', 'Hit Tests'] as const;
+const REGULAR_HITS = [1, 2, 3, 4, 9, 10, 11, 12, 13];
+const HEAVY_HITS = [5, 6, 7, 8];
+type HitBag = { order: number[]; i: number; last: number | null };
+
+// Same Fisher-Yates bag as live combat: each candidate once per cycle, no repeat across reshuffles.
+function nextHitBag(bag: HitBag | undefined, ids: readonly number[]): [number, HitBag] {
+  if (!bag || bag.i >= bag.order.length) {
+    const order = [...ids];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    if (bag?.last != null && order[0] === bag.last) {
+      const swap = 1 + Math.floor(Math.random() * (order.length - 1));
+      [order[0], order[swap]] = [order[swap], order[0]];
+    }
+    bag = { order, i: 0, last: null };
+  }
+  const id = bag.order[bag.i++];
+  bag.last = id;
+  return [id, bag];
+}
+
 const TRACKS: [BgmTrack, string][] = [['none', 'Off'], ['menu', 'Menu'], ['duel', 'Duel'], ['victory', 'Victory'], ['defeat', 'Defeat']];
 
 export function AudioStudio() {
@@ -58,6 +81,7 @@ export function AudioStudio() {
   const [bgmMuted, setBgmMuted] = useState(() => !isBgmEnabled());
   const [sfxVol, setSfxVol] = useState(() => Math.round(sfxVolume() * 100));
   const [bgmVol, setBgmVol] = useState(() => Math.round(getBgmVolume()));
+  const hitBags = useRef<{ regular?: HitBag; heavy?: HitBag }>({});
   const timers = useRef<number[]>([]);
   const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
 
@@ -92,6 +116,15 @@ export function AudioStudio() {
     setBurn(false);
     setNow(null);
     setFiring(null);
+  };
+
+  const auditionRandom = (key: 'regular' | 'heavy', ids: readonly number[]) => {
+    const [id, bag] = nextHitBag(hitBags.current[key], ids);
+    hitBags.current[key] = bag;
+    const c = HIT_CANDIDATES.find((h) => h.id === id);
+    if (!c) return;
+    playHitCandidate(c.id);
+    pulse(`hit-cand-${c.id}`, c.label, `${c.path.split('/').pop()} · ${c.durationMs}ms`);
   };
 
   const eqOn = firing !== null || burn || (track !== 'none' && !bgmMuted && bgmVol > 0);
@@ -156,7 +189,11 @@ export function AudioStudio() {
         </div>}
         {showHits && (
           <>
-            <h3 className="aud-sec-title">Potential Hit SFX (1–13)</h3>
+            <div className="aud-sec-head">
+              <h3 className="aud-sec-title">Potential Hit SFX (1–13)</h3>
+              <button type="button" className="aud-rand" onClick={() => auditionRandom('regular', REGULAR_HITS)}>Random Regular</button>
+              <button type="button" className="aud-rand" onClick={() => auditionRandom('heavy', HEAVY_HITS)}>Random Heavy</button>
+            </div>
             <div className="aud-grid">
               {HIT_CANDIDATES.map((c) => {
                 const id = `hit-cand-${c.id}`;
