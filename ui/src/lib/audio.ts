@@ -70,6 +70,10 @@ const PVP_CONNECT_SFX = 'sfx/pvp-connect.mp3';
 const SHISUI_EFFECT_SFX = 'sfx/shisui-effect.mp3';
 // Collin's uploaded Sasuke final-blow clip (lethal leader hit by any Sasuke card; replaces sasuke-attack-hit on that hit).
 const SASUKE_FINAL_BLOW_SFX = 'sfx/sasuke-final-blow.mp3';
+// Collin's uploaded Sasuke CHARACTER attack-connect clip (non-leader Sasuke cards; leader N-012 keeps sasuke-attack-hit).
+const SASUKE_CHARACTER_ATTACK_SFX = 'sfx/sasuke-character-attack.mp3';
+// Collin's uploaded Restore Chakra clip (replaces the old breath/wood cue).
+const RESTORE_CHAKRA_SFX = 'sfx/restore-chakra.mp3';
 // Collin's uploaded default card-effect clip (any effect activation without a unique character SFX).
 const CARD_EFFECT_SFX = 'sfx/card-effect.mp3';
 // Shisui Uchiha: N-016 (Support "Koto Amatsukami").
@@ -105,6 +109,8 @@ const CORE_PRELOAD: readonly string[] = [
   SHISUI_EFFECT_SFX,
   CARD_EFFECT_SFX,
   SASUKE_FINAL_BLOW_SFX,
+  SASUKE_CHARACTER_ATTACK_SFX,
+  RESTORE_CHAKRA_SFX,
 ];
 
 function resolveAudioUrl(relPath: string): string {
@@ -601,7 +607,9 @@ export function playHit(heavy = false, attackerIdOrName?: string, finalBlow = fa
   }
   if (isSasukeAttacker(attackerIdOrName)) {
     // Replaces the generic light/heavy hit so the two never stack; natural pitch, SFX bus.
-    playSample(SASUKE_ATTACK_HIT_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+    // Sasuke Leader (N-012) keeps sasuke-attack-hit; Sasuke characters / EX (N-014, N-015, SAMPLE-3/7/11) use the character clip.
+    const sasukeLeader = attackerIdOrName === 'N-012';
+    playSample(sasukeLeader ? SASUKE_ATTACK_HIT_SFX : SASUKE_CHARACTER_ATTACK_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
     duckBgm(-3, 120, 320);
     return;
   }
@@ -629,9 +637,8 @@ export function playSummon(isEx = false) {
 
 export function playRestoreChakra() {
   if (!allowCue('chakra', 70)) return;
-  // Warm breathy wind/cloth swell + soft low-mid wooden tap.
-  airSwell(400, 1100, 0.24, 0.11);
-  playPool('woodTap', { bus: 'sfx', gain: 0.4, rate: 0.84, pitchVar: 0.02, delaySec: 0.09 });
+  // Collin's Restore Chakra clip alone on the SFX bus (old breath/wood cue removed, no synth layer).
+  playSample(RESTORE_CHAKRA_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
 }
 
 export function playCardDestroyed() {
