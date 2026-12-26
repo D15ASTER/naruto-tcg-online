@@ -380,7 +380,11 @@ export function App() {
     sfx.playDefeatBurn();
     const spec = BOARD_VFX_BY_ID.defeat_burn;
     setResultHeld(true);
-    const id = window.setTimeout(() => setResultHeld(false), (reduced || matchMedia('(prefers-reduced-motion: reduce)').matches ? spec.reducedMs : spec.durationMs) + 150);
+    const id = window.setTimeout(() => {
+      // Result sheet appears now: cut the Defeat Burn SFX (the clip is ~17s, longer than the burn VFX).
+      sfx.stopDefeatBurn();
+      setResultHeld(false);
+    }, (reduced || matchMedia('(prefers-reduced-motion: reduce)').matches ? spec.reducedMs : spec.durationMs) + 150);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.winner, screen]);
