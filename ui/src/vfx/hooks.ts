@@ -403,6 +403,19 @@ export function extractDuelVfx(
     }
   }
 
+  // Characters that left the field without a 'ko' event (bounce, EX Summon payment) still poof.
+  removedChars.forEach((r, i) => {
+    if (r.claimed) return;
+    items.push({
+      kind: 'ko_discard',
+      key: nextSeq * 32 + i + 1,
+      owner: r.owner,
+      uid: r.uid,
+      cardId: r.cardId,
+      slotIndex: r.slotIndex,
+    });
+  });
+
   // Fallback if winner transitioned (e.g., PvP resign) without an engine 'win' event.
   if (!sawWinEvent && !prev.winner && next.winner) {
     const loser: PlayerId = next.winner === 'p1' ? 'p2' : 'p1';

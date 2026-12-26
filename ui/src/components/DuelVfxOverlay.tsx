@@ -796,17 +796,17 @@ export function DuelVfxOverlay({
           h: sRect.h,
           x0: sRect.x,
           y0: sRect.y,
-          dx: pileRect.x + (pileRect.w - sRect.w) * 0.5,
-          dy: pileRect.y + (pileRect.h - sRect.h) * 0.5,
-          scale: Math.max(0.28, Math.min(0.85, pileRect.w / Math.max(1, sRect.w))),
-          rot: item.owner === you ? -7 : 7,
+          dx: sRect.x,
+          dy: sRect.y,
+          scale: 1,
+          rot: 0,
           holdMs,
-          durationMs: dur,
+          durationMs: 920,
         };
         setKoFlies((cur) => [...cur, fly]);
         schedule(() => {
           setKoFlies((cur) => cur.filter((k) => k.id !== fly.id));
-        }, holdMs + dur + 30);
+        }, holdMs + 960);
       }
     }
 
@@ -888,19 +888,8 @@ export function DuelVfxOverlay({
         18,
       );
     }
-    for (const kf of koFlies) {
-      const node = koEls.current.get(kf.id);
-      if (!node || startedAnims.current.has(node)) continue;
-      startedAnims.current.add(node);
-      arcFlight(
-        node,
-        { x: kf.x0, y: kf.y0, scale: 1, rot: 0 },
-        { x: kf.dx, y: kf.dy, scale: kf.scale, rot: kf.rot },
-        kf.durationMs,
-        14,
-        { holdMs: kf.holdMs, fadeOut: true },
-      );
-    }
+    // KO cards morph in place into the smoke puff instead of gliding to the discard pile.
+    void koFlies;
     for (const hf of handFlies) {
       const node = handEls.current.get(hf.id);
       if (!node || startedAnims.current.has(node)) continue;
@@ -1004,13 +993,15 @@ export function DuelVfxOverlay({
             if (node) koEls.current.set(kf.id, node);
             else koEls.current.delete(kf.id);
           }}
-          className="dvfx-ko-fly"
+          className="dvfx-ko-fly dvfx-ko-fly--morph"
           style={
             {
               width: kf.w + 'px',
               height: kf.h + 'px',
               transform: 'translate3d(' + kf.x0.toFixed(1) + 'px, ' + kf.y0.toFixed(1) + 'px, 0)',
               '--ko-hold': kf.holdMs + 'ms',
+              '--mx': kf.x0.toFixed(1) + 'px',
+              '--my': kf.y0.toFixed(1) + 'px',
             } as CSSProperties
           }
         >
@@ -1020,6 +1011,27 @@ export function DuelVfxOverlay({
           <i className="dvfx-ko-flash" />
         </div>
       ))}
+
+      {koFlies.map((kf) => {
+        const sw = Math.max(kf.w, kf.h) * 1.55;
+        const sh = sw * (207 / 220);
+        const cx = kf.x0 + kf.w * 0.5;
+        const cy = kf.y0 + kf.h * 0.5;
+        return (
+          <i
+            key={'poof-' + kf.id}
+            className="dvfx-remove-smoke"
+            style={{
+              width: sw + 'px',
+              height: sh + 'px',
+              left: (cx - sw * 0.5) + 'px',
+              top: (cy - sh * 0.42) + 'px',
+              animationDelay: kf.holdMs + 'ms',
+              backgroundImage: 'url(' + import.meta.env.BASE_URL + 'vfx/card-remove-smoke.webp)',
+            }}
+          />
+        );
+      })}
 
       {statStamps.map((st) => (
         <span

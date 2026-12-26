@@ -615,3 +615,36 @@
   opacity: 0;
   z-index: -1;
 }
+
+/* Card removed from field: keyed smoke puff. 22-frame sprite, 220x207 cells. */
+.dvfx-remove-smoke {
+  position: absolute;
+  z-index: 28;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: 2200% 100%;
+  background-position: 0 0;
+  animation: dvfx-remove-smoke 917ms steps(21) forwards;
+}
+@keyframes dvfx-remove-smoke {
+  from { background-position: 0 0; }
+  to { background-position: 100% 0; }
+}
+.dvfx-ko-fly--morph {
+  z-index: 27;
+  animation: dvfx-ko-morph 420ms ease-in var(--ko-hold, 0ms) both;
+}
+.dvfx-ko-fly--morph .dvfx-ko-flash {
+  animation: dvfx-ko-morph-flash 420ms ease-out var(--ko-hold, 0ms) both;
+}
+@keyframes dvfx-ko-morph {
+  0% { transform: translate3d(var(--mx), var(--my), 0) scale(1); opacity: 1; filter: brightness(1); }
+  35% { transform: translate3d(var(--mx), var(--my), 0) scale(0.92); opacity: 1; filter: brightness(1.8); }
+  70% { transform: translate3d(var(--mx), var(--my), 0) scale(0.55); opacity: 0.55; filter: brightness(3); }
+  100% { transform: translate3d(var(--mx), var(--my), 0) scale(0.2); opacity: 0; filter: brightness(4); }
+}
+@keyframes dvfx-ko-morph-flash {
+  0% { opacity: 0; }
+  40% { opacity: 0.85; }
+  100% { opacity: 0; }
+}

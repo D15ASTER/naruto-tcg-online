@@ -143,7 +143,7 @@ const DEFAULT_OPP_BATTLE: [string | null, string | null, string | null] = ['N-01
 const DEFAULT_MINE_BATTLE: [string | null, string | null, string | null] = ['N-004', 'N-009', null];
 const HAND_CARDS = ['N-006', 'N-007', 'N-008'] as const;
 const RESULT_LEADERS = ['N-001', 'N-012', 'ST03-001'] as const;
-type StudioId = BoardVfxId | 'result_screen' | 'ex_summon' | 'final_blow' | 'leader_attack';
+type StudioId = BoardVfxId | 'result_screen' | 'ex_summon' | 'final_blow' | 'leader_attack' | 'card_removed';
 
 /** Effect Stage audio, routed exactly like App.tsx routes the matching engine event for the selected card. */
 function playEffectStageSfx(card: CardData | undefined, artId: string) {
@@ -348,21 +348,14 @@ export function AnimationStudio() {
   useLayoutEffect(() => {
     const node = koElRef.current;
     if (!node || !koFly) return;
-    const anim = arcFlight(
-      node,
-      { x: koFly.x0, y: koFly.y0, scale: 1, rot: 0 },
-      { x: koFly.dx, y: koFly.dy, scale: koFly.scale, rot: koFly.rot },
-      koFly.durationMs,
-      14,
-      { fadeOut: true },
-    );
-    return () => anim.cancel();
+    // Morph in place; CSS handles the dissolve into the smoke.
+    return undefined;
   }, [koFly]);
 
-  const trigger = useCallback((id: BoardVfxId | 'ex_summon' | 'leader_attack') => {
+  const trigger = useCallback((id: BoardVfxId | 'ex_summon' | 'leader_attack' | 'card_removed') => {
     stopAll();
     setSyncOpen(false);
-    const spec = BOARD_VFX_BY_ID[id === 'ex_summon' ? 'summon' : id === 'leader_attack' ? 'attack_lunge' : id];
+    const spec = BOARD_VFX_BY_ID[id === 'ex_summon' ? 'summon' : id === 'leader_attack' ? 'attack_lunge' : id === 'card_removed' ? 'ko_discard' : id];
     const dur = reduced ? spec.reducedMs : spec.durationMs;
     const side: 'mine' | 'opp' = mine ? 'mine' : 'opp';
     const foe: 'mine' | 'opp' = mine ? 'opp' : 'mine';
@@ -547,7 +540,7 @@ export function AnimationStudio() {
       return;
     }
 
-    if (id === 'ko_discard') {
+    if (id === 'ko_discard' || id === 'card_removed') {
       cue(playCardDestroyed);
       // The KO'd card belongs to the defending side and settles on that side's own Discard Pile.
       const tgtKey = foe === 'opp' ? 'opp-battle-1' : 'mine-battle-1';
@@ -568,16 +561,16 @@ export function AnimationStudio() {
             h: srcRect.h,
             x0: srcRect.x,
             y0: srcRect.y,
-            dx: pileRect.x + (pileRect.w - srcRect.w) * 0.5,
-            dy: pileRect.y + (pileRect.h - srcRect.h) * 0.5,
-            scale: pileRect.w / srcRect.w,
-            rot: foe === 'opp' ? 7 : -7,
-            durationMs: dur - flashMs,
+            dx: srcRect.x,
+            dy: srcRect.y,
+            scale: 1,
+            rot: 0,
+            durationMs: 920,
           });
           schedule(() => {
             setKoFly(null);
             setDiscardTop({ side: foe, artId });
-          }, dur - flashMs);
+          }, 940);
         } else {
           setKoHidden({ side: foe, idx: 1 });
           setDiscardTop({ side: foe, artId });
@@ -729,7 +722,7 @@ export function AnimationStudio() {
   }, [entries, query]);
 
   const effectCopy = useMemo(() => getEffectCopy(sel), [sel]);
-  const specId = activeId === 'ex_summon' ? 'summon' : activeId === 'leader_attack' ? 'attack_lunge' : activeId === 'final_blow' ? 'defeat_burn' : activeId;
+  const specId = activeId === 'ex_summon' ? 'summon' : activeId === 'leader_attack' ? 'attack_lunge' : activeId === 'card_removed' ? 'ko_discard' : activeId === 'final_blow' ? 'defeat_burn' : activeId;
   const activeSpec = specId && specId !== 'result_screen' ? BOARD_VFX_BY_ID[specId] : null;
   const resultColor = getCard(resultLeader)?.color;
   const boardGroup = BOARD_VFX_SPECS.filter((s) => s.group === 'board');
@@ -945,10 +938,12 @@ export function AnimationStudio() {
             <div
               key={'ko-' + runSeq}
               ref={koElRef}
-              className="as-ko-fly"
+              className="as-ko-fly dvfx-ko-fly--morph"
               style={{
                 width: `${koFly.w}px`,
                 transform: `translate3d(${koFly.x0}px, ${koFly.y0}px, 0)`,
+                ['--mx' as string]: `${koFly.x0}px`,
+                ['--my' as string]: `${koFly.y0}px`,
                 height: `${koFly.h}px`,
                 '--kx0': `${koFly.x0.toFixed(1)}px`,
                 '--ky0': `${koFly.y0.toFixed(1)}px`,
@@ -964,6 +959,23 @@ export function AnimationStudio() {
               </div>
             </div>
           )}
+          {koFly && (() => {
+            const sw = Math.max(koFly.w, koFly.h) * 1.55;
+            const sh = sw * (207 / 220);
+            return (
+              <i
+                key={'poof-' + runSeq}
+                className="dvfx-remove-smoke"
+                style={{
+                  width: sw,
+                  height: sh,
+                  left: koFly.x0 + koFly.w * 0.5 - sw * 0.5,
+                  top: koFly.y0 + koFly.h * 0.5 - sh * 0.42,
+                  backgroundImage: 'url(' + import.meta.env.BASE_URL + 'vfx/card-remove-smoke.webp)',
+                }}
+              />
+            );
+          })()}
 
           {/* z: 25 Canvas 2D Procedural Layer (Smoke) */}
           <canvas ref={fxCanvasRef} className="as-fx-canvas" aria-hidden="true" />
@@ -1340,6 +1352,13 @@ export function AnimationStudio() {
               onClick={() => trigger('leader_attack')}
             >
               Leader Attack
+            </button>
+            <button
+              type="button"
+              className={'as-btn as-btn--combat' + (activeId === 'card_removed' ? ' as-btn--active' : '')}
+              onClick={() => trigger('card_removed')}
+            >
+              Card Removed
             </button>
           </div>
         </div>
