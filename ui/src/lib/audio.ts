@@ -54,6 +54,10 @@ const POOLS = {
 
 // Collin's uploaded Sasuke leader-ability clip (played alone, no generic card/wood/wind layer on top).
 const SASUKE_LEADER_SFX = 'sfx/sasuke-leader-effect.mp3';
+// Collin's uploaded Sasuke attack-connect clip (plays on the damage/hit moment instead of the generic hit).
+const SASUKE_ATTACK_HIT_SFX = 'sfx/sasuke-attack-hit.mp3';
+// Every Sasuke card in data/cards.json: N-012 leader, N-014 EX, N-015 + SAMPLE-3/7/11 characters.
+const SASUKE_CARD_IDS = new Set(['N-012', 'N-014', 'N-015', 'SAMPLE-3', 'SAMPLE-7', 'SAMPLE-11']);
 
 export type BgmTrack = 'menu' | 'duel' | 'defeat' | 'none';
 const BGM_FILES: Record<Exclude<BgmTrack, 'none'>, string> = {
@@ -72,6 +76,7 @@ const CORE_PRELOAD: readonly string[] = [
   ...POOLS.summonThud, ...POOLS.woodTap, ...POOLS.woodDrum,
   ...POOLS.koImpact, ...POOLS.koTear,
   SASUKE_LEADER_SFX,
+  SASUKE_ATTACK_HIT_SFX,
 ];
 
 function resolveAudioUrl(relPath: string): string {
@@ -552,8 +557,20 @@ export function playAttack() {
   playPool('attack', { bus: 'sfx', gain: 0.96, pitchVar: 0.04, gainVarDb: 0.8 });
 }
 
-export function playHit(heavy = false) {
+function isSasukeAttacker(idOrName?: string): boolean {
+  if (!idOrName) return false;
+  return SASUKE_CARD_IDS.has(idOrName) || /sasuke/i.test(idOrName);
+}
+
+/** attackerIdOrName: the damage event's cardId (attacker's card) so Sasuke's hits use Collin's clip. */
+export function playHit(heavy = false, attackerIdOrName?: string) {
   if (!allowCue('hit', 42)) return;
+  if (isSasukeAttacker(attackerIdOrName)) {
+    // Replaces the generic light/heavy hit so the two never stack; natural pitch, SFX bus.
+    playSample(SASUKE_ATTACK_HIT_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+    duckBgm(-3, 120, 320);
+    return;
+  }
   if (heavy) {
     playPool('hitHeavy', { bus: 'sfx', gain: 1.0, pitchVar: 0.035, gainVarDb: 0.8 });
     subPunch(85, 38, 0.11, 0.2, 0);

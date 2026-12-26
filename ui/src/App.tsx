@@ -467,7 +467,7 @@ export function App() {
       else if (e.type === 'ex_summon') sfx.playSummon(true);
       else if (e.type === 'set_support') sfx.playSetSupport();
       else if (e.type === 'attack_declared') sfx.playAttack();
-      else if (e.type === 'damage' && e.amount) sfx.playHit(e.amount >= 2 || e.detail === 'leader');
+      else if (e.type === 'damage' && e.amount) sfx.playHit(e.amount >= 2 || e.detail === 'leader', e.cardId ?? e.characterName);
       else if (e.type === 'recovery') sfx.playRestoreChakra();
       else if (e.type === 'ko') sfx.playCardDestroyed();
       else if (e.type === 'leader_effect' && e.detail !== 'putBack') sfx.playLeaderEffect(e.cardId ?? e.characterName);
