@@ -13,7 +13,7 @@ import {
   type StageRect,
 } from '../vfx/boardVfx';
 import { DefeatBurnController } from '../vfx/defeatBurnGl';
-import { extractDuelVfx, type DuelVfxItem } from '../vfx/hooks';
+import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, type DuelVfxItem } from '../vfx/hooks';
 import '../duel-vfx.css';
 
 type OverlayVfxItem = Extract<
@@ -120,6 +120,8 @@ export function DuelVfxOverlay({
   const [flyCards, setFlyCards] = useState<FlyCardState[]>([]);
   const [statStamps, setStatStamps] = useState<StatStampState[]>([]);
   const [koFlies, setKoFlies] = useState<KoFlyState[]>([]);
+  // Final-blow buildup: vignette + energy gathering on the attacker, then a finishing strike flash on the defending leader.
+  const [finale, setFinale] = useState<{ key: number; ax: number; ay: number; tx: number; ty: number; color: CardColor | null; buildup: number; strike: boolean } | null>(null);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -208,6 +210,7 @@ export function DuelVfxOverlay({
     setFlyCards([]);
     setStatStamps([]);
     setKoFlies([]);
+    setFinale(null);
   }, [revealAll]);
 
   useEffect(() => () => clearAllFx(), [clearAllFx]);
@@ -341,6 +344,8 @@ export function DuelVfxOverlay({
     const hasAttackInBatch = items.some((it) => it.kind === 'attack_lunge');
     const impactDelayMs = reduced ? 100 : 380;
     let koStaggerIdx = 0;
+    const lethal = items.some((it) => it.kind === 'defeat_burn') && isLethalFinalBlow(s);
+    const finaleTiming = finalBlowTiming(reduced);
 
     // Pass 1: read every rect before any style/attribute write.
     type Plan = { item: DuelVfxItem; el: HTMLElement | null; rect: StageRect | null; extra?: StageRect | null; hand?: StageRect | null };
@@ -390,7 +395,8 @@ export function DuelVfxOverlay({
         item.kind === 'effect_stage' ||
         item.kind === 'defeat_burn'
       ) {
-        enqueueOverlay(item);
+        if (item.kind === 'defeat_burn' && lethal) schedule(() => enqueueOverlay(item), finaleTiming.burnAt);
+        else enqueueOverlay(item);
         continue;
       }
 
@@ -549,6 +555,67 @@ export function DuelVfxOverlay({
       }
     }
 
+    if (lethal) {
+      const dmg = [...s.events].reverse().find((e) => e.type === 'damage' && e.detail === 'leader' && e.player !== 'system');
+      const attacker = dmg && dmg.player !== 'system' ? dmg.player : null;
+      if (dmg && attacker) {
+        const defender: PlayerId = attacker === 'p1' ? 'p2' : 'p1';
+        const ch = dmg.cardId === s.players[attacker].leaderId ? null : s.players[attacker].characters.find((c) => c && c.cardId === dmg.cardId);
+        const atkEl = ch
+          ? board?.querySelector<HTMLElement>('[data-instance-id="' + CSS.escape(ch.uid) + '"]') ?? null
+          : board?.querySelector<HTMLElement>('[data-vfx-leader="' + attacker + '"]') ?? null;
+        const tgtEl = board?.querySelector<HTMLElement>('[data-vfx-leader="' + defender + '"]') ?? null;
+        const center = (r: StageRect | null, fy: number) =>
+          r ? { x: r.x + r.w * 0.5, y: r.y + r.h * 0.5 } : { x: rr.width * 0.5, y: rr.height * fy };
+        const a = center(measureInRoot(atkEl), attacker === you ? 0.8 : 0.2);
+        const t = center(measureInRoot(tgtEl), defender === you ? 0.8 : 0.2);
+        const { buildup } = finaleTiming;
+        setFinale({ key: dmg.seq, ax: a.x, ay: a.y, tx: t.x, ty: t.y, color: leaderColorsRef.current?.[attacker] ?? null, buildup, strike: false });
+
+        // Anticipation: the attacker winds back away from the target while energy gathers.
+        let windRef: Animation | null = null;
+        if (atkEl && !reduced) {
+          const bx = ((a.x - t.x) * 0.06).toFixed(1);
+          const by = ((a.y - t.y) * 0.06).toFixed(1);
+          const wind = atkEl.animate(
+            [
+              { transform: 'translate3d(0, 0, 0) scale(1)' },
+              { transform: 'translate3d(' + bx + 'px, ' + by + 'px, 0) scale(1.08)' },
+            ],
+            { duration: buildup, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', composite: 'add', fill: 'forwards' },
+          );
+          lungeAnimsRef.current.add(wind);
+          wind.onfinish = wind.oncancel = () => lungeAnimsRef.current.delete(wind);
+          windRef = wind;
+        }
+
+        // Finishing strike: starts early so its contact (30% of strikeMs) lands when the buildup ends (the Final Blow SFX fires then in App).
+        const strikeMs = reduced ? 160 : 300;
+        schedule(() => {
+          setFinale((cur) => (cur && cur.key === dmg.seq ? { ...cur, strike: true } : cur));
+          triggerSmoke(t.x, t.y, 90, 'impact', 320);
+        }, buildup);
+        schedule(() => {
+          if (atkEl && !reduced) {
+            const lx = (t.x - a.x) * 0.72;
+            const ly = (t.y - a.y) * 0.72;
+            const pose = (k: number, sc: number, offset: number): Keyframe => ({
+              transform: 'translate3d(' + (lx * k).toFixed(1) + 'px, ' + (ly * k).toFixed(1) + 'px, 0) scale(' + sc + ')',
+              offset,
+            });
+            const hit = atkEl.animate(
+              [pose(0, 1.08, 0), pose(1, 1.16, 0.3), pose(0.96, 1.12, 0.48), pose(0, 1, 1)],
+              { duration: strikeMs, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', composite: 'add', fill: 'none' },
+            );
+            lungeAnimsRef.current.add(hit);
+            // Release the held wind-back once the strike has returned home, so the card never snaps mid-strike.
+            hit.onfinish = hit.oncancel = () => { lungeAnimsRef.current.delete(hit); windRef?.cancel(); };
+          }
+        }, Math.max(0, buildup - strikeMs * 0.3));
+        schedule(() => setFinale((cur) => (cur && cur.key === dmg.seq ? null : cur)), buildup + strikeMs + 120);
+      }
+    }
+
     cacheCharRects();
   }, [s, you, reduced, clearAllFx, enqueueOverlay, measureInRoot, schedule, triggerSmoke, conceal, reveal]);
 
@@ -692,6 +759,31 @@ export function DuelVfxOverlay({
       })()}
 
       <canvas ref={burnCanvasRef} className="dvfx-burn-canvas" />
+
+      {finale && (() => {
+        const dx = finale.tx - finale.ax;
+        const dy = finale.ty - finale.ay;
+        const vars = {
+          '--fb-ms': finale.buildup + 'ms',
+          '--fb': finale.color ? 'var(--' + finale.color + ', #e86a0c)' : '#e86a0c',
+          '--ax': finale.ax + 'px',
+          '--ay': finale.ay + 'px',
+          '--tx': finale.tx + 'px',
+          '--ty': finale.ty + 'px',
+          '--bx': finale.ax + dx * 0.18 + 'px',
+          '--by': finale.ay + dy * 0.18 + 'px',
+          '--blen': Math.hypot(dx, dy) * 0.82 + 'px',
+          '--bang': (Math.atan2(dy, dx) * 180) / Math.PI + 'deg',
+        } as CSSProperties;
+        return (
+          <div key={'fb-' + finale.key} className={'dvfx-final' + (finale.strike ? ' dvfx-final--strike' : '')} style={vars}>
+            <span className="dvfx-final-vignette" />
+            <span className="dvfx-final-charge" />
+            <span className="dvfx-final-beam" />
+            <span className="dvfx-final-impact" />
+          </div>
+        );
+      })()}
 
       {activeOverlay?.kind === 'turn_banner' && (
         <div key={'tb-' + activeOverlay.key} className="dvfx-overlay-center">

@@ -19,7 +19,7 @@ import {
 import { getCard, getCardForRuleset, requireCard, requireCardForRuleset, type CardData, type Ruleset } from '../../data/cards';
 import { expandCounts, type StarterDeck } from '../../data/starter-decks';
 import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck, fetchRemoteCustomDecks, pushRemoteCustomDecks, mergeCustomDecks } from './lib/decks';
-import { onCardActionVfx, battleCues, type VfxKind, type BattleCue } from './vfx/hooks';
+import { onCardActionVfx, battleCues, isLethalFinalBlow, finalBlowTiming, type VfxKind, type BattleCue } from './vfx/hooks';
 import { chaseFoil, chaseTier } from './RarityDemo';
 import { NarutoHoloCard, type ChromeColorway } from './components/NarutoHoloCard';
 import { FlipCardArt } from './components/FlipCardArt';
@@ -331,6 +331,13 @@ export function App() {
   const [resultHeld, setResultHeld] = useState(false);
   const prevWinnerRef = useRef<string | null | undefined>(undefined);
   const prevScreenRef = useRef<string | undefined>(undefined);
+  // Final-blow cinematic: delayed hit SFX / impact cues / Defeat Burn / result sheet timers, cleared on Rematch, Home, or unmount.
+  const finalTimersRef = useRef<number[]>([]);
+  const clearFinalTimers = () => { for (const id of finalTimersRef.current) window.clearTimeout(id); finalTimersRef.current = []; };
+  const finalLater = (fn: () => void, ms: number) => { finalTimersRef.current.push(window.setTimeout(fn, ms)); };
+  useEffect(() => clearFinalTimers, []);
+  // Keeps duel BGM under the final-blow buildup + finishing strike; the result music starts with the result sheet.
+  const [finalBgmHold, setFinalBgmHold] = useState(false);
   const [fx, setFx] = useState<{ kind: VfxKind; key: number } | null>(null);
   const [ticker, setTicker] = useState('');
   const [pop, setPop] = useState<{ sel: Sel; x: number; y: number; below: boolean } | null>(null); // compact inline menu anchored to a field card
@@ -408,19 +415,33 @@ export function App() {
     if (screen !== 'duel' || !s.winner) {
       // Rematch clears s.winner and Home leaves the duel: fade out a Defeat Burn SFX that is still playing.
       if (prev) sfx.stopDefeatBurn();
+      clearFinalTimers();
+      setFinalBgmHold(false);
       setResultHeld(false);
       return;
     }
     if (prev !== null || prevScreen !== 'duel') return;
     // Live finish inside an open duel: the Defeat Burn starts now (win or loss, solo or PvP).
-    sfx.playDefeatBurn();
+    // Final blow: hold the burn until the buildup + finishing strike (Final Blow SFX) have landed and had a short breath.
+    const rm = reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finale = isLethalFinalBlow(s);
+    const burnAt = finale ? finalBlowTiming(rm).burnAt : 0;
+    if (finale) setFinalBgmHold(true);
+    if (burnAt) finalLater(() => sfx.playDefeatBurn(), burnAt);
+    else sfx.playDefeatBurn();
     const spec = BOARD_VFX_BY_ID.defeat_burn;
     setResultHeld(true);
     const id = window.setTimeout(() => {
       // Result sheet appears now: cut the Defeat Burn SFX (the clip is ~17s, longer than the burn VFX).
       sfx.stopDefeatBurn();
       setResultHeld(false);
-    }, (reduced || matchMedia('(prefers-reduced-motion: reduce)').matches ? spec.reducedMs : spec.durationMs) + 150);
+      if (finale) {
+        // Result music comes in now; duck it so the tail of a long Final Blow clip (Naruto Leader, 7s) still reads.
+        setFinalBgmHold(false);
+        sfx.duckBgm(-6, 3500, 800);
+      }
+    }, burnAt + (rm ? spec.reducedMs : spec.durationMs) + 150);
+    finalTimersRef.current.push(id);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.winner, screen]);
@@ -459,12 +480,13 @@ export function App() {
     // Menu music on Home, battle music during an active duel, defeat music on a loss, victory music on a win.
     // Rematch clears s.winner (-> duel) and Home sets screen 'home' (-> menu); setBgmTrack crossfades, so tracks never overlap.
     // No cleanup stop: setBgmTrack is idempotent, so re-runs never restart or overlap a track.
+    if (screen === 'duel' && s.winner && finalBgmHold) return; // final blow: duel BGM stays until the result sheet
     if (screen === 'duel' && !s.winner) sfx.setBgmTrack('duel');
     else if (screen === 'duel' && s.winner && s.winner !== YOU) sfx.setBgmTrack('defeat');
     else if (screen === 'duel' && s.winner === YOU) sfx.setBgmTrack('victory');
     else if (screen === 'home') sfx.setBgmTrack('menu');
     else sfx.setBgmTrack('none');
-  }, [screen, s.winner]);
+  }, [screen, s.winner, finalBgmHold]);
   const prevSelKey = useRef<string | null>(null);
   useEffect(() => {
     const key = sel ? (sel.uid ?? sel.cardId) : null;
@@ -518,9 +540,16 @@ export function App() {
     lastEventSeqRef.current = s.eventSeq;
     if (prevSeq === null || s.eventSeq <= prevSeq) return;
     const fresh = s.events.filter((e) => e.seq > prevSeq);
+    // Final blow: the finishing impact (flash, shake, Final Blow SFX) waits for the buildup beat.
+    const finale = isLethalFinalBlow(s);
+    const impactAt = finale ? finalBlowTiming(reduced || matchMedia('(prefers-reduced-motion: reduce)').matches).buildup : 0;
+    const atImpact = (fn: () => void) => { if (impactAt) finalLater(fn, impactAt); else fn(); };
     for (const e of fresh) {
       const kind = onCardActionVfx(e);
-      if (kind && kind !== 'summon' && kind !== 'ex_summon') setFx({ kind, key: e.seq });
+      if (kind && kind !== 'summon' && kind !== 'ex_summon') {
+        if (finale && (kind === 'damage' || kind === 'win')) atImpact(() => setFx({ kind, key: e.seq }));
+        else setFx({ kind, key: e.seq });
+      }
       if (e.type === 'turn_start') sfx.playTurn(e.player === YOU);
       else if (e.type === 'draw') sfx.playCardDraw();
       else if (e.type === 'mulligan') sfx.playShuffle();
@@ -532,7 +561,8 @@ export function App() {
         // Final blow: a leader hit that drops the defending leader to 0 Life emits 'win' (winReason 'life') right after it, in the same batch.
         const finalBlow = e.detail === 'leader' && s.winReason === 'life'
           && fresh.some((w) => w.type === 'win' && w.seq > e.seq && w.player === e.player);
-        sfx.playHit(e.amount >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, finalBlow);
+        if (finalBlow) atImpact(() => sfx.playHit(e.amount! >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, true));
+        else sfx.playHit(e.amount >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, false);
       }
       else if (e.type === 'recovery') sfx.playRestoreChakra();
       else if (e.type === 'ko') sfx.playCardDestroyed();
@@ -561,7 +591,9 @@ export function App() {
         else if (e.type === 'character_ability' || e.type === 'freeze' || e.detail === 'revealNoMatch') sfx.playCardEffect();
       }
       else if (e.type === 'win') {
-        if (e.player === YOU) sfx.playVictory();
+        // Final blow: result music is started by the BGM effect when the result sheet appears (finalBgmHold clears).
+        if (finale) { /* held */ }
+        else if (e.player === YOU) sfx.playVictory();
         else sfx.playDefeat();
         if ((e.detail === 'forfeit' || e.detail === 'resign') && e.player !== YOU) sfx.playForfeit();
       }
@@ -573,7 +605,10 @@ export function App() {
     // Skip effect life_change that duplicates a combat leader hit already reported as 'damage'.
     const combatLeader = fresh.some((e) => e.type === 'damage' && e.detail === 'leader');
     const next = fresh.filter((e) => !(combatLeader && e.type === 'life_change')).flatMap((e) => battleCues(e));
-    if (next.length) setCues((cur) => [...cur, ...next].slice(-8));
+    if (next.length) {
+      if (finale) finalLater(() => setCues((cur) => [...cur, ...next].slice(-8)), impactAt);
+      else setCues((cur) => [...cur, ...next].slice(-8));
+    }
   }, [s]);
   useEffect(() => { if (!cues.length) return; const t = setTimeout(() => setCues([]), 900); return () => clearTimeout(t); }, [cues]);
   useEffect(() => { if (!callout) return; const t = setTimeout(() => setCallout(null), 1100); return () => clearTimeout(t); }, [callout]);

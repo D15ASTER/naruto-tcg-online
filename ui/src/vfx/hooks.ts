@@ -57,6 +57,23 @@ export type DuelVfxItem =
   | { kind: 'ko_discard'; key: number; owner: PlayerId; uid: string | null; cardId: string; slotIndex: number | null }
   | { kind: 'defeat_burn'; key: number; loser: PlayerId; loserHalf: 'top' | 'bottom' };
 
+/**
+ * Final blow: a leader hit that drops the defending leader to 0 Life emits 'win' (winReason 'life') right after it.
+ * Forfeits / resigns / timeouts carry a win detail and never count.
+ */
+export function isLethalFinalBlow(s: Pick<GameState, 'winner' | 'winReason' | 'events'>): boolean {
+  if (!s.winner || s.winReason !== 'life') return false;
+  const win = s.events.find((e) => e.type === 'win' && e.player === s.winner);
+  if (!win || win.detail) return false;
+  return s.events.some((e) => e.type === 'damage' && !!e.amount && e.detail === 'leader' && e.player === win.player && e.seq < win.seq);
+}
+
+/** Final-blow cinematic timing: charge/buildup, then the finishing strike, then a short breath before the Defeat Burn. */
+export function finalBlowTiming(reduced: boolean) {
+  const buildup = reduced ? 180 : 600;
+  return { buildup, burnAt: buildup + (reduced ? 260 : 620) };
+}
+
 export interface ExtractDuelVfxResult {
   items: DuelVfxItem[];
   nextSeq: number;

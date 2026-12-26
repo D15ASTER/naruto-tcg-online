@@ -523,3 +523,45 @@
   text-shadow: 0 3px 0 color-mix(in srgb, var(--db) 40%, #000), 0 0 22px var(--db), 0 8px 24px rgba(0, 0, 0, 0.85);
 }
 .dvfx-defeat-stamp-wrap[data-leader-color="red"] { --db: #c81e1e !important; }
+
+/* Final-blow buildup: vignette dims the board, leader-color energy gathers on the attacker and runs down the strike path, then the finishing strike flashes on the defending leader. */
+.dvfx-final { position: absolute; inset: 0; z-index: 36; pointer-events: none; }
+.dvfx-final-vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at var(--ax) var(--ay), rgba(4, 5, 10, 0.12) 0%, rgba(4, 5, 10, 0.66) 78%);
+  animation: dvfx-final-dim var(--fb-ms) ease-in both;
+}
+.dvfx-final-charge {
+  position: absolute; left: var(--ax); top: var(--ay); width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.85) 0%, var(--fb) 28%, transparent 68%);
+  mix-blend-mode: screen;
+  animation: dvfx-final-gather var(--fb-ms) cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.dvfx-final-beam {
+  position: absolute; left: var(--bx); top: var(--by); width: var(--blen); height: 6px; margin-top: -3px;
+  transform-origin: 0 50%; transform: rotate(var(--bang)) scaleX(0);
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--fb), rgba(255, 255, 255, 0.95));
+  box-shadow: 0 0 14px var(--fb);
+  animation: dvfx-final-beam var(--fb-ms) cubic-bezier(0.6, 0, 0.9, 0.4) both;
+}
+.dvfx-final-impact {
+  position: absolute; left: var(--tx); top: var(--ty); width: 190px; height: 190px; margin: -95px 0 0 -95px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, var(--fb) 32%, transparent 70%);
+  mix-blend-mode: screen; opacity: 0;
+}
+.dvfx-final--strike .dvfx-final-impact { animation: dvfx-final-impact 320ms ease-out both; }
+.dvfx-final--strike .dvfx-final-charge, .dvfx-final--strike .dvfx-final-beam { opacity: 0; }
+.dvfx-final--strike .dvfx-final-vignette { animation: dvfx-final-undim 360ms ease-out both; }
+@keyframes dvfx-final-dim { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dvfx-final-undim { from { opacity: 1; } to { opacity: 0; } }
+@keyframes dvfx-final-gather {
+  0% { transform: scale(2.6); opacity: 0; }
+  30% { opacity: 0.75; }
+  80% { transform: scale(0.9); opacity: 1; }
+  100% { transform: scale(0.6); opacity: 1; }
+}
+@keyframes dvfx-final-beam { 0%, 45% { transform: rotate(var(--bang)) scaleX(0); opacity: 0; } 60% { opacity: 0.9; } 100% { transform: rotate(var(--bang)) scaleX(1); opacity: 1; } }
+@keyframes dvfx-final-impact { 0% { transform: scale(0.3); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+.dvfx-root--reduced .dvfx-final-charge, .dvfx-root--reduced .dvfx-final-beam { animation: none; opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .dvfx-final-charge, .dvfx-final-beam { animation: none; opacity: 0.6; } .dvfx-final--strike .dvfx-final-impact { animation: none; } }
