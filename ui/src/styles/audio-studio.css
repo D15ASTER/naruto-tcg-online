@@ -151,3 +151,5 @@
   .aud-vols { grid-template-columns: minmax(0, 1fr); }
   .aud-chip { grid-column: 1; grid-row: 3; justify-self: start; }
 }
+
+.aud-sec-title { margin: 4px 2px 0; font: 700 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink); }

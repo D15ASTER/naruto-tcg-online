@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  duckBgm, getBgmTrack, getBgmVolume, isBgmEnabled, playAttack, playCardDestroyed, playCardDraw, playCardEffect,
+  duckBgm, getBgmTrack, HIT_CANDIDATES, getBgmVolume, isBgmEnabled, playAttack, playCardDestroyed, playCardDraw, playCardEffect,
   playCardPlay, playCardSelect, playDefeat, playDefeatBurn, playDuelStart, playForfeit, playHit, playItachiAbility,
-  playLeaderEffect, playPvpConnect, playRestoreChakra, playSetSupport, playShuffle, playShisuiEffect, playSummon,
+  playHitCandidate, playLeaderEffect, playPvpConnect, playRestoreChakra, playSetSupport, playShuffle, playShisuiEffect, playSummon,
   playTap, playTurn, playUiBack, playUiConfirm, playUiToggle, playVictory, setBgmEnabled, setBgmTrack, setBgmVolume,
   setSfx, setSfxVolume, setStudioBypassCooldown, sfxOn, sfxVolume, stopAllStudioAudio, stopDefeatBurn, type BgmTrack,
 } from '../lib/audio';
@@ -45,7 +45,7 @@ const PADS: Pad[] = [
   { id: 'toggle-on', cat: 'UI', name: 'Toggle On', sub: 'ui-toggle-on.mp3', play: () => playUiToggle(true) },
   { id: 'toggle-off', cat: 'UI', name: 'Toggle Off', sub: 'ui-toggle-off.mp3', play: () => playUiToggle(false) },
 ];
-const CATS = ['All', 'Signatures', 'Combat', 'Match', 'Cards', 'UI'] as const;
+const CATS = ['All', 'Signatures', 'Combat', 'Match', 'Cards', 'UI', 'Hit Tests'] as const;
 const TRACKS: [BgmTrack, string][] = [['none', 'Off'], ['menu', 'Menu'], ['duel', 'Duel'], ['defeat', 'Defeat']];
 
 export function AudioStudio() {
@@ -96,6 +96,7 @@ export function AudioStudio() {
 
   const eqOn = firing !== null || burn || (track !== 'none' && !bgmMuted && bgmVol > 0);
   const shown = cat === 'All' ? PADS : PADS.filter((p) => p.cat === cat);
+  const showHits = cat === 'All' || cat === 'Hit Tests';
 
   return (
     <div className="aud-root">
@@ -140,7 +141,7 @@ export function AudioStudio() {
             <button key={c} type="button" className={cat === c ? 'on' : ''} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>
           ))}
         </div>
-        <div className="aud-grid">
+        {shown.length > 0 && <div className="aud-grid">
           {shown.map((p) => (
             <div key={p.id} className={`aud-pad${p.cat === 'Signatures' ? ' aud-pad--sig' : ''}${firing === p.id ? ' aud-pad--firing' : ''}`}>
               <button type="button" className="aud-pad-hit" onClick={() => fire(p)}>
@@ -152,7 +153,26 @@ export function AudioStudio() {
               )}
             </div>
           ))}
-        </div>
+        </div>}
+        {showHits && (
+          <>
+            <h3 className="aud-sec-title">Potential Hit SFX (1–13)</h3>
+            <div className="aud-grid">
+              {HIT_CANDIDATES.map((c) => {
+                const id = `hit-cand-${c.id}`;
+                const sub = `${c.path.split('/').pop()} · ${c.durationMs}ms`;
+                return (
+                  <div key={id} className={'aud-pad' + (firing === id ? ' aud-pad--firing' : '')}>
+                    <button type="button" className="aud-pad-hit" onClick={() => { playHitCandidate(c.id); pulse(id, c.label, sub); }}>
+                      <b>{c.label}</b>
+                      <small>{sub}</small>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
