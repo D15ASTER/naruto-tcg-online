@@ -329,6 +329,10 @@ export function App() {
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   // Hold the result sheet until the end-of-match Defeat Burn has played out.
   const [resultHeld, setResultHeld] = useState(false);
+  // Opening-hand deal: hold the Mulligan / Keep buttons until the dealt cards have landed in hand.
+  const [mulliganDealHold, setMulliganDealHold] = useState(false);
+  // Safety: never leave the Mulligan prompt hidden if the deal callback is missed.
+  useEffect(() => { if (!mulliganDealHold) return; const t = window.setTimeout(() => setMulliganDealHold(false), 2500); return () => window.clearTimeout(t); }, [mulliganDealHold]);
   const prevWinnerRef = useRef<string | null | undefined>(undefined);
   const prevScreenRef = useRef<string | undefined>(undefined);
   // Final-blow cinematic: delayed hit SFX / impact cues / Defeat Burn / result sheet timers, cleared on Rematch, Home, or unmount.
@@ -555,7 +559,7 @@ export function App() {
         else setFx({ kind, key: e.seq });
       }
       if (e.type === 'turn_start') sfx.playTurn(e.player === YOU);
-      else if (e.type === 'draw') sfx.playCardDraw();
+      else if (e.type === 'draw') { /* draw SFX plays per card from DuelVfxOverlay as each card leaves the deck */ }
       else if (e.type === 'mulligan') sfx.playShuffle();
       else if (e.type === 'summon') sfx.playSummon(false);
       else if (e.type === 'ex_summon') sfx.playSummon(true);
@@ -887,7 +891,7 @@ export function App() {
   const resbar = (p: PlayerId) => {
     const pl = s.players[p];
     const up = pl.chakra.filter((c) => c.faceUp).length;
-    const pile = (n: number, label: string, inner?: ReactNode) => <span className="pile">{inner}<b>{n}</b><small>{label}</small></span>;
+    const pile = (n: number, label: string, inner?: ReactNode, mark?: Record<string, string>) => <span className="pile" {...mark}>{inner}<b>{n}</b><small>{label}</small></span>;
     return (
       <div className={'resbar ' + p + (s.activePlayer === p ? ' active' : '') + (cues.some((c) => c.kind === 'chakra' && c.side === p) ? ' chakra-burst' : '')}>
         <div className="chakra-strip" aria-label={tr('duel.chakraOf', { n: up, max: pl.chakra.length })}>
@@ -897,11 +901,11 @@ export function App() {
         <div className="piles">
           {(() => {
             const sid = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
-            return pile(pl.deck.length, tr('duel.deck'), <i className={'deck-stack' + (hasSleeve(sid) ? ' sleeved' : '')} style={{ backgroundImage: 'url(' + cardBackArt('character', sid) + ')' }} />);
+            return pile(pl.deck.length, tr('duel.deck'), <i className={'deck-stack' + (hasSleeve(sid) ? ' sleeved' : '')} style={{ backgroundImage: 'url(' + cardBackArt('character', sid) + ')' }} />, { 'data-vfx-deck': p });
           })()}
           <button type="button" data-vfx-trash={p} className={'pile trash-pile' + (pl.trash.length ? ' has' : '')} aria-label={tr('duel.trashAria', { who: p === YOU ? tr('duel.your') : tr('duel.opponent'), n: pl.trash.length })}
             onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>{tr('duel.trash')}</small></button>
-          {p === AI && pile(pl.hand.length, tr('duel.hand'), <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />)}
+          {p === AI && pile(pl.hand.length, tr('duel.hand'), <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />, { 'data-vfx-opp-hand': p })}
         </div>
       </div>
     );
@@ -959,7 +963,7 @@ export function App() {
   else if (s.pendingChoice?.player === YOU) prompt = tr('duel.chooseCard');
   else if (s.awaitingMulligan === YOU) {
     prompt = tr('duel.keepOpening');
-    cta = <><button type="button" className="btn ghost" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: false })}>{tr('duel.mulligan')}</button>
+    cta = mulliganDealHold ? null : <><button type="button" className="btn ghost" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: false })}>{tr('duel.mulligan')}</button>
       <button type="button" className="btn" data-tut="keep" onClick={() => act({ type: 'MULLIGAN', player: YOU, keep: true })}>{tr('duel.keepHand')}</button></>;
   } else if (decider === YOU && s.step === 'counter') {
     prompt = tr('duel.respond');
@@ -1100,7 +1104,7 @@ export function App() {
           <div className="fan" style={{ width: `calc(${step * Math.max(0, hand.length - 1)}px + var(--hand-card-w))` }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
-              return <span key={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legal.some((a) => a.type === 'SUMMON' && a.handUid === h.uid && (!tutOn || h.cardId !== 'N-002')) ? 'tut-summonable ' : '') + (legal.some((a) => a.type === 'SET_SUPPORT' && a.handUid === h.uid && (!tutOn || h.cardId === 'N-002')) ? 'tut-support-hand ' : '') + (legal.some((a) => a.type === 'SUMMON_EX' && a.handUid === h.uid) ? 'tut-ex-hand ' : '') + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
+              return <span key={h.uid} data-vfx-hand-card={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legal.some((a) => a.type === 'SUMMON' && a.handUid === h.uid && (!tutOn || h.cardId !== 'N-002')) ? 'tut-summonable ' : '') + (legal.some((a) => a.type === 'SET_SUPPORT' && a.handUid === h.uid && (!tutOn || h.cardId === 'N-002')) ? 'tut-support-hand ' : '') + (legal.some((a) => a.type === 'SUMMON_EX' && a.handUid === h.uid) ? 'tut-ex-hand ' : '') + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
                 style={{ left: i * step, rotate: off * 2.5 + 'deg', translate: '0 ' + off * off * 2.2 + 'px', zIndex: i } as CSSProperties}
                 onClick={() => { if (dragged.current) { dragged.current = false; return; } if (fxOn) setFxSel(null); else if (exOn) setExSel(null); else if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
             })}
@@ -1235,7 +1239,7 @@ export function App() {
         {isPvp && pvp.status === 'connecting' && <div className="pvp-pill pvp-conn lost" role="status">{tr('duel.connectionLost')}</div>}
         {isPvp && pvp.status !== 'connecting' && !pvp.stateMsg!.opponentConnected && !s.winner && <OppDropCountdown key={pvp.stateMsg!.opponentDisconnectedAtMs ?? 0} msg={pvp.stateMsg!} name={oppName} />}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
-        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} leaderColors={{ p1: getCard(s.players.p1.leaderId)?.color ?? null, p2: getCard(s.players.p2.leaderId)?.color ?? null }} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
+        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} onOpeningDeal={(dealing) => setMulliganDealHold(dealing)} leaderColors={{ p1: getCard(s.players.p1.leaderId)?.color ?? null, p2: getCard(s.players.p2.leaderId)?.color ?? null }} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
 

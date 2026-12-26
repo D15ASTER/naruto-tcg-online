@@ -5,6 +5,7 @@ import { ArtImg } from './ProtectedArtCanvas';
 import type { GameState, PlayerId } from '../../../engine';
 import type { CardColor } from '../../../data/cards';
 import { CARD_BACKS } from '../lib/art';
+import { playCardDraw } from '../lib/sfx';
 import {
   BOARD_VFX_BY_ID,
   arcFlight,
@@ -95,18 +96,39 @@ function lungeFrames(kf: LungeKf, lx: number, ly: number, dir: number): Keyframe
 }
 const FLY_START_ROT = -6;
 
+interface HandFly {
+  id: number;
+  kind: 'draw' | 'discard' | 'return';
+  owner: PlayerId;
+  artId: string | null;
+  src: string | null;
+  back: string;
+  w: number;
+  h: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  delayMs: number;
+  durationMs: number;
+  revealUid: string | null;
+}
+
 export function DuelVfxOverlay({
   s,
   you,
   reduced: reducedProp,
   artFor,
   leaderColors,
+  onOpeningDeal,
 }: {
   s: GameState;
   you: PlayerId;
   reduced: boolean;
   artFor: (cardId: string, owner: PlayerId) => { src: string; artId: string };
   leaderColors?: Record<PlayerId, CardColor>;
+  /** Opening-hand deal gate: true while the deal plays (hold the Mulligan prompt), false when done. */
+  onOpeningDeal?: (dealing: boolean) => void;
 }) {
   const [sysReduced, setSysReduced] = useState(
     () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -138,6 +160,13 @@ export function DuelVfxOverlay({
   // Last laid-out rect of every live character, keyed by uid, so a KO'd card can be
   // re-shown at its exact pre-KO position even though React already removed it.
   const charRectsRef = useRef<Map<string, StageRect>>(new Map());
+  const [handFlies, setHandFlies] = useState<HandFly[]>([]);
+  const handEls = useRef(new Map<number, HTMLElement>());
+  const handSeq = useRef(1);
+  const dealtOpeningRef = useRef(false);
+  const handRectsRef = useRef(new Map<string, StageRect>());
+  const onOpeningDealRef = useRef(onOpeningDeal);
+  onOpeningDealRef.current = onOpeningDeal;
   const prevStateRef = useRef<GameState | null>(null);
   const lastSeqRef = useRef<number>(s.eventSeq);
   const artForRef = useRef(artFor);
@@ -210,6 +239,7 @@ export function DuelVfxOverlay({
     setFlyCards([]);
     setStatStamps([]);
     setKoFlies([]);
+    setHandFlies([]);
     setFinale(null);
   }, [revealAll]);
 
@@ -304,6 +334,131 @@ export function DuelVfxOverlay({
     },
     [reduced],
   );
+
+
+  const cacheHandRects = useCallback(() => {
+    const root = rootRef.current;
+    const board = root?.parentElement;
+    if (!root || !board) return;
+    const rr = root.getBoundingClientRect();
+    const next = new Map<string, StageRect>();
+    board.querySelectorAll<HTMLElement>('[data-vfx-hand-card]').forEach((el) => {
+      const uid = el.getAttribute('data-vfx-hand-card');
+      const er = el.getBoundingClientRect();
+      if (uid && er.width > 0) next.set(uid, { x: er.left - rr.left, y: er.top - rr.top, w: er.width, h: er.height });
+    });
+    handRectsRef.current = next;
+  }, []);
+
+  // Draw (Deck -> Hand), Mulligan return (Hand -> Deck) and hand discard (Hand -> Discard) flights.
+  useLayoutEffect(() => {
+    const prev = prevStateRef.current;
+    const root = rootRef.current;
+    const board = root?.parentElement ?? null;
+    const flights: HandFly[] = [];
+    if (!root || !board) return;
+    const q = (sel: string) => board.querySelector<HTMLElement>(sel);
+    const backOf = (p: PlayerId) => {
+      const stack = q('[data-vfx-deck="' + p + '"] .deck-stack');
+      const bg = stack ? getComputedStyle(stack).backgroundImage : '';
+      const m = /url\(["']?(.*?)["']?\)/.exec(bg);
+      return m ? m[1] : CARD_BACKS.character;
+    };
+    const handSlot = (p: PlayerId, uid: string | null) =>
+      p === you ? (uid ? q('[data-vfx-hand-card="' + CSS.escape(uid) + '"]') : null) ?? q('[data-vfx-hand]') : q('[data-vfx-opp-hand="' + p + '"]');
+    const fresh = prev ? s.events.filter((e) => e.seq > lastSeqRef.current) : [];
+    const mulliganed = (p: PlayerId) => fresh.some((e) => e.type === 'mulligan' && e.player === p);
+    const onBoard = (st: GameState, uid: string) =>
+      (['p1', 'p2'] as const).some((pid) => st.players[pid].characters.some((c) => c && c.uid === uid));
+
+    // Rematch / new game inside the same overlay: allow the opening deal again.
+    if (prev && s.eventSeq < lastSeqRef.current) dealtOpeningRef.current = false;
+    let gate = false;
+    for (const p of ['p1', 'p2'] as const) {
+      const deck = measureInRoot(q('[data-vfx-deck="' + p + '"] .deck-stack') ?? q('[data-vfx-deck="' + p + '"]'));
+      const hand = s.players[p].hand;
+      const back = backOf(p);
+      const opening = !dealtOpeningRef.current && !s.rps && !s.winner && (s.awaitingMulligan !== null || (s.turn <= 1 && !prev));
+      let draws: { uid: string; cardId: string }[] = [];
+      let returns: { uid: string; cardId: string }[] = [];
+      let discards: { uid: string; cardId: string }[] = [];
+      let base = 0;
+      if (opening) {
+        draws = hand;
+        gate = true;
+      } else if (prev && prev !== s) {
+        const ph = prev.players[p].hand;
+        if (mulliganed(p)) {
+          returns = ph;
+          draws = hand;
+          base = reduced ? 0 : 280;
+        } else if (p === you) {
+          const prevUids = new Set(ph.map((c) => c.uid));
+          draws = hand.filter((c) => !prevUids.has(c.uid) && !onBoard(prev, c.uid));
+          const nextUids = new Set(hand.map((c) => c.uid));
+          const prevTrash = new Set(prev.players[p].trash.map((c) => c.uid));
+          const trashNew = new Set(s.players[p].trash.filter((c) => !prevTrash.has(c.uid)).map((c) => c.uid));
+          discards = ph.filter((c) => !nextUids.has(c.uid) && trashNew.has(c.uid));
+        } else {
+          // Opponent hand uids are redacted per index online: compare counts, and trash uids for discards.
+          const prevTrash = new Set(prev.players[p].trash.map((c) => c.uid));
+          const prevChars = new Set(prev.players[p].characters.filter(Boolean).map((c) => c!.uid));
+          discards = s.players[p].trash.filter((c) => !prevTrash.has(c.uid) && !prevChars.has(c.uid) && ph.some((h) => h.cardId === c.cardId || h.cardId === 'HIDDEN'));
+          const delta = hand.length - ph.length;
+          draws = delta > 0 ? hand.slice(hand.length - delta) : [];
+        }
+      }
+      if (reduced) {
+        draws = [];
+        returns = [];
+        discards = [];
+      }
+      const flyMs = 320;
+      returns.forEach((c, i) => {
+        const from = handRectsRef.current.get(c.uid) ?? measureInRoot(handSlot(p, null));
+        if (!deck || !from) return;
+        const art = p === you ? artForRef.current(c.cardId, p) : null;
+        flights.push({ id: handSeq.current++, kind: 'return', owner: p, artId: art?.artId ?? null, src: art?.src ?? null, back, w: from.w, h: from.h,
+          x0: from.x, y0: from.y, x1: deck.x + (deck.w - from.w) / 2, y1: deck.y + (deck.h - from.h) / 2, delayMs: i * 40, durationMs: 260, revealUid: null });
+      });
+      discards.forEach((c, i) => {
+        const from = handRectsRef.current.get(c.uid) ?? measureInRoot(handSlot(p, null));
+        const pile = measureInRoot(q('[data-vfx-trash="' + p + '"]'));
+        if (!from || !pile) return;
+        const art = artForRef.current(c.cardId, p);
+        const known = p === you || c.cardId !== 'HIDDEN';
+        flights.push({ id: handSeq.current++, kind: 'discard', owner: p, artId: known ? art.artId : null, src: known ? art.src : null, back,
+          w: from.w, h: from.h, x0: from.x, y0: from.y, x1: pile.x + (pile.w - from.w * 0.8) / 2, y1: pile.y + (pile.h - from.h * 0.8) / 2,
+          delayMs: i * 80, durationMs: 340, revealUid: null });
+      });
+      draws.forEach((c, i) => {
+        const slotEl = handSlot(p, c.uid);
+        const to = measureInRoot(slotEl);
+        if (!deck || !to) return;
+        const delay = base + i * 90;
+        const art = p === you ? artForRef.current(c.cardId, p) : null;
+        if (p === you && slotEl) conceal(slotEl);
+        flights.push({ id: handSeq.current++, kind: 'draw', owner: p, artId: art?.artId ?? null, src: art?.src ?? null, back,
+          w: to.w, h: to.h, x0: deck.x + (deck.w - to.w) / 2, y0: deck.y + (deck.h - to.h) / 2, x1: to.x, y1: to.y,
+          delayMs: delay, durationMs: flyMs, revealUid: p === you && slotEl ? c.uid : null });
+        schedule(() => playCardDraw(), delay);
+        if (p === you && slotEl) schedule(() => reveal(q('[data-vfx-hand-card="' + CSS.escape(c.uid) + '"]')), delay + flyMs);
+      });
+    }
+    if (gate) {
+      dealtOpeningRef.current = true;
+      const total = reduced ? 0 : 4 * 90 + 320 + 120;
+      onOpeningDealRef.current?.(true);
+      schedule(() => onOpeningDealRef.current?.(false), total);
+    }
+    if (flights.length) setHandFlies((cur) => [...cur, ...flights]);
+    for (const f of flights) {
+      schedule(() => setHandFlies((cur) => cur.filter((x) => x.id !== f.id)), f.delayMs + f.durationMs + 40);
+    }
+    cacheHandRects();
+    // Runs before the main VFX layout effect updates prevStateRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s]);
 
   // Layout effect: runs before paint, so destination cards are hidden and KO cards are
   // re-mounted on the very first frame of the new state (no 1-frame flash or vanish).
@@ -648,7 +803,21 @@ export function DuelVfxOverlay({
         { holdMs: kf.holdMs, fadeOut: true },
       );
     }
-  }, [flyCards, koFlies]);
+    for (const hf of handFlies) {
+      const node = handEls.current.get(hf.id);
+      if (!node || startedAnims.current.has(node)) continue;
+      startedAnims.current.add(node);
+      const scale = hf.kind === 'discard' ? 0.8 : 1;
+      arcFlight(
+        node,
+        { x: hf.x0, y: hf.y0, scale: hf.kind === 'draw' ? 0.9 : 1, rot: hf.kind === 'draw' ? -8 : 0 },
+        { x: hf.x1, y: hf.y1, scale, rot: hf.kind === 'discard' ? (hf.owner === you ? -8 : 8) : 0 },
+        hf.durationMs,
+        hf.kind === 'draw' ? 26 : 14,
+        { holdMs: hf.delayMs, fadeOut: hf.kind !== 'draw' },
+      );
+    }
+  }, [flyCards, koFlies, handFlies, you]);
 
   const stageDim = activeOverlay?.kind === 'deck_reveal' || activeOverlay?.kind === 'defeat_burn';
 
@@ -701,6 +870,31 @@ export function DuelVfxOverlay({
                 <img src={CARD_BACKS.character} alt="" draggable={false} decoding="sync" />
               )}
             </div>
+          )}
+        </div>
+      ))}
+
+      {handFlies.map((hf) => (
+        <div
+          key={'hand-' + hf.id}
+          ref={(node) => {
+            if (node) handEls.current.set(hf.id, node);
+            else handEls.current.delete(hf.id);
+          }}
+          className={'dvfx-fly-card dvfx-hand-fly dvfx-hand-fly--' + hf.kind}
+          style={{ width: hf.w + 'px', height: hf.h + 'px', transform: 'translate3d(' + hf.x0.toFixed(1) + 'px, ' + hf.y0.toFixed(1) + 'px, 0)', '--flip-ms': hf.durationMs + 'ms', '--flip-delay': hf.delayMs + 'ms' } as CSSProperties}
+        >
+          {hf.kind === 'draw' && hf.owner === you ? (
+            <div className="dvfx-fly-flip dvfx-fly-flip--reveal">
+              <div className="dvfx-fly-face dvfx-fly-face--front"><img src={hf.back} alt="" draggable={false} decoding="sync" /></div>
+              <div className="dvfx-fly-face dvfx-fly-face--back">
+                {hf.src ? <ArtImg artId={hf.artId ?? ''} src={hf.src} alt="" draggable={false} decoding="sync" /> : <img src={hf.back} alt="" draggable={false} decoding="sync" />}
+              </div>
+            </div>
+          ) : hf.kind === 'discard' && hf.src ? (
+            <div className="dvfx-card"><ArtImg artId={hf.artId ?? ''} src={hf.src} alt="" draggable={false} decoding="sync" /></div>
+          ) : (
+            <div className="dvfx-card"><img src={hf.back} alt="" draggable={false} decoding="sync" /></div>
           )}
         </div>
       ))}

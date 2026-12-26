@@ -542,3 +542,7 @@
 @keyframes dvfx-final-undim { from { opacity: 1; } to { opacity: 0; } }
 @keyframes dvfx-final-impact { 0% { transform: scale(0.3); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dvfx-final--strike .dvfx-final-impact { animation: none; } }
+
+/* Draw flight: starts as the card back and flips to the face while arcing into the hand. */
+.dvfx-fly-flip--reveal { animation-delay: var(--flip-delay, 0ms); }
+.dvfx-hand-fly { z-index: 25; }
