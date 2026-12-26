@@ -60,6 +60,20 @@ const SASUKE_ATTACK_HIT_SFX = 'sfx/sasuke-attack-hit.mp3';
 const FORFEIT_SFX = 'sfx/forfeit.mp3';
 // Collin's uploaded Itachi ability clip (played alone, no generic ability/leader layer on top).
 const ITACHI_ABILITY_SFX = 'sfx/itachi-ability.mp3';
+// Collin's uploaded duel-start clip (plays once when Rock-Paper-Scissors ends and the duel begins).
+const DUEL_START_SFX = 'sfx/duel-start.mp3';
+// Collin's uploaded Defeat Burn clip (plays when the end-of-match Defeat Burn starts).
+const DEFEAT_BURN_SFX = 'sfx/defeat-burn.mp3';
+// Collin's uploaded online-opponent connect clip.
+const PVP_CONNECT_SFX = 'sfx/pvp-connect.mp3';
+// Collin's uploaded Shisui effect clip (played alone, no generic support/ability layer on top).
+const SHISUI_EFFECT_SFX = 'sfx/shisui-effect.mp3';
+// Collin's uploaded Sasuke final-blow clip (lethal leader hit by any Sasuke card; replaces sasuke-attack-hit on that hit).
+const SASUKE_FINAL_BLOW_SFX = 'sfx/sasuke-final-blow.mp3';
+// Collin's uploaded default card-effect clip (any effect activation without a unique character SFX).
+const CARD_EFFECT_SFX = 'sfx/card-effect.mp3';
+// Shisui Uchiha: N-016 (Support "Koto Amatsukami").
+const SHISUI_CARD_IDS = new Set(['N-016']);
 // Itachi Uchiha: N-013 (On Summon freeze) and SAMPLE-6 / N-reveal-06.
 const ITACHI_CARD_IDS = new Set(['N-013', 'SAMPLE-6', 'N-reveal-06']);
 // Every Sasuke card in data/cards.json: N-012 leader, N-014 EX, N-015 + SAMPLE-3/7/11 characters.
@@ -85,6 +99,12 @@ const CORE_PRELOAD: readonly string[] = [
   SASUKE_ATTACK_HIT_SFX,
   FORFEIT_SFX,
   ITACHI_ABILITY_SFX,
+  DUEL_START_SFX,
+  DEFEAT_BURN_SFX,
+  PVP_CONNECT_SFX,
+  SHISUI_EFFECT_SFX,
+  CARD_EFFECT_SFX,
+  SASUKE_FINAL_BLOW_SFX,
 ];
 
 function resolveAudioUrl(relPath: string): string {
@@ -571,8 +591,14 @@ function isSasukeAttacker(idOrName?: string): boolean {
 }
 
 /** attackerIdOrName: the damage event's cardId (attacker's card) so Sasuke's hits use Collin's clip. */
-export function playHit(heavy = false, attackerIdOrName?: string) {
+export function playHit(heavy = false, attackerIdOrName?: string, finalBlow = false) {
   if (!allowCue('hit', 42)) return;
+  if (finalBlow && isSasukeAttacker(attackerIdOrName)) {
+    // Lethal leader hit by Sasuke (leader or character): final-blow clip INSTEAD of sasuke-attack-hit, never both.
+    playSample(SASUKE_FINAL_BLOW_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+    duckBgm(-6, 2800, 600);
+    return;
+  }
   if (isSasukeAttacker(attackerIdOrName)) {
     // Replaces the generic light/heavy hit so the two never stack; natural pitch, SFX bus.
     playSample(SASUKE_ATTACK_HIT_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
@@ -645,11 +671,8 @@ export function playLeaderEffect(leaderIdOrName?: string) {
     duckBgm(-5, 280, 600);
     return;
   }
-  // Card fan + warm dry wood drum + natural wind sweep.
-  playPool('cardFan', { bus: 'sfx', gain: 0.8, rate: 1.02, pitchVar: 0.02, maxDurSec: 0.55 });
-  playPool('woodDrum', { bus: 'sfx', gain: 0.78, rate: 0.9, pitchVar: 0.02, delaySec: 0.04 });
-  airSweep(500, 1600, 400, 0.34, 0.1, 0.02);
-  duckBgm(-5, 280, 600);
+  // Non-Sasuke leaders use the default card-effect clip (old wood/wind fallback removed).
+  playCardEffect();
 }
 
 export function playVictory() {
@@ -686,6 +709,105 @@ export function playDefeat() {
   // Collin's defeat track replaces the old 2-hit wood cadence; crossfade duel BGM -> defeat BGM.
   // The screen effect in App.tsx owns the switch back to 'duel' (Rematch) or 'menu' (Home).
   setBgmTrack('defeat');
+}
+
+export function playDuelStart() {
+  // Once per match start: RPS ties/re-renders and duplicate event batches can't retrigger it.
+  if (!allowCue('duel-start', 4000)) return;
+  playSample(DUEL_START_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+  // Hold the duck for the clip (~6.2 s) so it punches cleanly as the duel BGM sits underneath.
+  duckBgm(-5, 6000, 600);
+}
+
+// ---------- Defeat Burn voice (stoppable on Rematch / Home) ----------
+let defeatBurnSrc: AudioBufferSourceNode | null = null;
+let defeatBurnGain: GainNode | null = null;
+let defeatBurnGen = 0;
+let defeatBurnActive = false;
+
+function startDefeatBurnVoice(buf: AudioBuffer) {
+  const c = ac();
+  if (!c || !sfxBus) return;
+  if (c.state === 'suspended' || (c.state as string) === 'interrupted') c.resume().catch(() => {});
+  stopDefeatBurnVoice(0);
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const g = c.createGain();
+  g.gain.setValueAtTime(1, c.currentTime);
+  src.connect(g);
+  g.connect(sfxBus);
+  src.onended = () => {
+    if (defeatBurnSrc === src) { defeatBurnSrc = null; defeatBurnGain = null; }
+  };
+  src.start();
+  defeatBurnSrc = src;
+  defeatBurnGain = g;
+}
+
+function stopDefeatBurnVoice(fadeSec = 0.15) {
+  const src = defeatBurnSrc;
+  const g = defeatBurnGain;
+  defeatBurnSrc = null;
+  defeatBurnGain = null;
+  if (!src || !ctx) return;
+  try {
+    if (g && fadeSec > 0) {
+      const now = ctx.currentTime;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(g.gain.value, now);
+      g.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      src.stop(now + fadeSec + 0.02);
+    } else {
+      src.stop();
+    }
+  } catch { /* already stopped */ }
+}
+
+export function playDefeatBurn() {
+  // One trigger per defeat: stays latched until the burn is stopped (Rematch / Home).
+  if (defeatBurnActive) return;
+  if (!allowCue('defeat-burn', 1500)) return;
+  defeatBurnActive = true;
+  const gen = ++defeatBurnGen;
+  duckBgm(-5, 3200, 600);
+  if (!sfxEnabled || sfxVol <= 0.001) return;
+  const cached = buffers.get(DEFEAT_BURN_SFX);
+  if (cached) { startDefeatBurnVoice(cached); return; }
+  void loadBuffer(DEFEAT_BURN_SFX).then((buf) => {
+    if (buf && gen === defeatBurnGen && defeatBurnActive && sfxEnabled) startDefeatBurnVoice(buf);
+  });
+}
+
+export function stopDefeatBurn() {
+  defeatBurnGen += 1; // cancel a decode that hasn't started playing yet
+  defeatBurnActive = false;
+  stopDefeatBurnVoice(0.15);
+}
+
+export function playPvpConnect() {
+  if (!allowCue('pvp-connect', 3000)) return;
+  playSample(PVP_CONNECT_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+  duckBgm(-4, 900, 450);
+}
+
+export function isShisuiCard(idOrName?: string): boolean {
+  if (!idOrName) return false;
+  return SHISUI_CARD_IDS.has(idOrName) || /shisui/i.test(idOrName);
+}
+
+export function playShisuiEffect() {
+  if (!allowCue('shisui-effect', 180)) return;
+  // Collin's Shisui clip only, at natural pitch/level, on the SFX bus.
+  playSample(SHISUI_EFFECT_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+  duckBgm(-5, 1400, 500);
+}
+
+export function playCardEffect() {
+  // Default effect-activation cue. 320 ms cooldown collapses multi-step resolution of one effect
+  // (e.g. support_activated -> chain_resolve -> negate, reveal -> support_no_effect) into one play.
+  if (!allowCue('card-effect', 320)) return;
+  playSample(CARD_EFFECT_SFX, { bus: 'sfx', gain: 1, pitchVar: 0.02, gainVarDb: 0 });
+  duckBgm(-3, 900, 450);
 }
 
 export function previewSfxVolume() {

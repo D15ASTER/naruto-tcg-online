@@ -369,14 +369,34 @@ export function App() {
     prevWinnerRef.current = s.winner ?? null;
     prevScreenRef.current = screen;
     // Hold only for a live finish inside an already-open duel (the Defeat Burn plays then); a hydrated/rejoined finished match shows the result at once.
-    if (screen !== 'duel' || !s.winner) { setResultHeld(false); return; }
+    if (screen !== 'duel' || !s.winner) {
+      // Rematch clears s.winner and Home leaves the duel: fade out a Defeat Burn SFX that is still playing.
+      if (prev) sfx.stopDefeatBurn();
+      setResultHeld(false);
+      return;
+    }
     if (prev !== null || prevScreen !== 'duel') return;
+    // Live finish inside an open duel: the Defeat Burn starts now (win or loss, solo or PvP).
+    sfx.playDefeatBurn();
     const spec = BOARD_VFX_BY_ID.defeat_burn;
     setResultHeld(true);
     const id = window.setTimeout(() => setResultHeld(false), (reduced || matchMedia('(prefers-reduced-motion: reduce)').matches ? spec.reducedMs : spec.durationMs) + 150);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.winner, screen]);
+
+  // Online opponent connected: first 'playing' state for a room (quick-match found, private room opponent joined,
+  // or joining a room that already has the opponent). Remembered per room in sessionStorage so reconnects,
+  // page-reload rejoins, duplicate state messages, and rematches in the same room never replay it.
+  useEffect(() => {
+    if (pvp.status !== 'playing' || !pvp.stateMsg) return;
+    const key = 'ntcgo_pvp_connect_sfx:' + pvp.stateMsg.roomCode;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch { /* private mode: fall through to the cooldown guard in playPvpConnect */ }
+    sfx.playPvpConnect();
+  }, [pvp.status, pvp.stateMsg]);
 
   // Flag a finished duel so the Home Invite Rewards reminder can use its "after a duel" cadence.
   useEffect(() => {
@@ -467,20 +487,37 @@ export function App() {
       else if (e.type === 'ex_summon') sfx.playSummon(true);
       else if (e.type === 'set_support') sfx.playSetSupport();
       else if (e.type === 'attack_declared') sfx.playAttack();
-      else if (e.type === 'damage' && e.amount) sfx.playHit(e.amount >= 2 || e.detail === 'leader', e.cardId ?? e.characterName);
+      else if (e.type === 'damage' && e.amount) {
+        // Final blow: a leader hit that drops the defending leader to 0 Life emits 'win' (winReason 'life') right after it, in the same batch.
+        const finalBlow = e.detail === 'leader' && s.winReason === 'life'
+          && fresh.some((w) => w.type === 'win' && w.seq > e.seq && w.player === e.player);
+        sfx.playHit(e.amount >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, finalBlow);
+      }
       else if (e.type === 'recovery') sfx.playRestoreChakra();
       else if (e.type === 'ko') sfx.playCardDestroyed();
       else if (e.type === 'leader_effect' && e.detail !== 'putBack') {
         if (sfx.isItachiCard(e.cardId) || sfx.isItachiCard(e.characterName)) sfx.playItachiAbility();
         else sfx.playLeaderEffect(e.cardId ?? e.characterName);
       }
-      else if (
-        (e.type === 'freeze' || e.type === 'support_no_effect' || e.type === 'character_ability')
-        && (sfx.isItachiCard(e.cardId) || sfx.isItachiCard(e.characterName))
-      ) {
+      else if (e.type === 'turn_order_chosen') {
+        // Rock-Paper-Scissors ends when the RPS winner picks turn order; the RPS sheet closes and the duel begins.
+        // Same engine event for solo/AI and PvP. playDuelStart guards against double-firing.
+        sfx.playDuelStart();
+      }
+      else if (e.type === 'support_activated') {
+        // Support effect activation (incl. from hand). Shisui Uchiha (N-016, Koto Amatsukami) plays its unique clip alone.
+        if (sfx.isShisuiCard(e.cardId) || sfx.isShisuiCard(e.characterName)) sfx.playShisuiEffect();
+        else if (sfx.isItachiCard(e.cardId) || sfx.isItachiCard(e.characterName)) sfx.playItachiAbility();
+        else sfx.playCardEffect();
+      }
+      else if (e.type === 'freeze' || e.type === 'support_no_effect' || e.type === 'character_ability') {
         // N-013 On Summon resolves as freeze (reveal matched) or support_no_effect (reveal missed).
         // Those events carry Itachi as cardId (the source). The preceding 'reveal' carries the revealed card, so it is ignored.
-        sfx.playItachiAbility();
+        if (sfx.isItachiCard(e.cardId) || sfx.isItachiCard(e.characterName)) sfx.playItachiAbility();
+        else if (sfx.isShisuiCard(e.cardId) || sfx.isShisuiCard(e.characterName)) sfx.playShisuiEffect();
+        // Other characters' activated abilities and On Summon freeze / reveal-miss resolutions get the default clip.
+        // support_no_effect from a Support resolving is skipped: that Support already sounded on support_activated.
+        else if (e.type === 'character_ability' || e.type === 'freeze' || e.detail === 'revealNoMatch') sfx.playCardEffect();
       }
       else if (e.type === 'win') {
         if (e.player === YOU) sfx.playVictory();
