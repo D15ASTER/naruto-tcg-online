@@ -74,6 +74,8 @@ const SHISUI_EFFECT_SFX = 'sfx/shisui-effect.mp3';
 const SASUKE_FINAL_BLOW_SFX = 'sfx/sasuke-final-blow.mp3';
 // Collin's uploaded Sasuke CHARACTER attack-connect clip (non-leader Sasuke cards; leader N-012 keeps sasuke-attack-hit).
 const SASUKE_CHARACTER_ATTACK_SFX = 'sfx/sasuke-character-attack.mp3';
+// Collin's uploaded Naruto Leader final-blow clip (first 7s; lethal leader hit by Naruto Leader only).
+const NARUTO_FINAL_BLOW_SFX = 'sfx/naruto-final-blow.mp3';
 // Collin's uploaded Restore Chakra clip (replaces the old breath/wood cue).
 const RESTORE_CHAKRA_SFX = 'sfx/restore-chakra.mp3';
 // Collin's uploaded character-defeated clip (replaces the Kenney KO impact/tear/wood composite).
@@ -114,6 +116,7 @@ const CORE_PRELOAD: readonly string[] = [
   SHISUI_EFFECT_SFX,
   CARD_EFFECT_SFX,
   SASUKE_FINAL_BLOW_SFX,
+  NARUTO_FINAL_BLOW_SFX,
   SASUKE_CHARACTER_ATTACK_SFX,
   RESTORE_CHAKRA_SFX,
   CHARACTER_DEFEATED_SFX,
@@ -656,9 +659,21 @@ function isSasukeAttacker(idOrName?: string): boolean {
   return SASUKE_CARD_IDS.has(idOrName) || /sasuke/i.test(idOrName);
 }
 
+/** Naruto Leader only: N-001 plus its cosmetic alt/gold/custom ids (ST01-001*). Never Naruto character cards (N-003/N-004/SAMPLE-*). */
+function isNarutoLeader(idOrName?: string): boolean {
+  if (!idOrName) return false;
+  return idOrName === 'N-001' || /^N-001-/i.test(idOrName) || /^ST01-001(?:-|$)/i.test(idOrName);
+}
+
 /** attackerIdOrName: the damage event's cardId (attacker's card) so Sasuke's hits use Collin's clip. */
 export function playHit(heavy = false, attackerIdOrName?: string, finalBlow = false) {
   if (!allowCue('hit', 42)) return;
+  if (finalBlow && isNarutoLeader(attackerIdOrName)) {
+    // Lethal leader hit by Naruto Leader: final-blow clip INSTEAD of the generic hit, never both.
+    playSample(NARUTO_FINAL_BLOW_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+    duckBgm(-6, 2800, 600);
+    return;
+  }
   if (finalBlow && isSasukeAttacker(attackerIdOrName)) {
     // Lethal leader hit by Sasuke (leader or character): final-blow clip INSTEAD of sasuke-attack-hit, never both.
     playSample(SASUKE_FINAL_BLOW_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
