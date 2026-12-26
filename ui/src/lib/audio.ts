@@ -164,7 +164,7 @@ const lastPick = new Map<string, number>();
 const lastCueAt = new Map<string, number>();
 
 const RAMP = 0.025;
-const BGM_MAX_GAIN = 0.58; // Keeps BGM sitting comfortably under SFX even at 100% slider.
+const BGM_MAX_GAIN = 0.24; // BGM output ceiling (was 0.58, about -7.7 dB lower) so music sits under the subtle menu SFX.
 
 function ramp(param: AudioParam, value: number, tc = RAMP) {
   if (!ctx) return;
