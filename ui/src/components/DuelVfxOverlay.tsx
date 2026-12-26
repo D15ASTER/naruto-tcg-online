@@ -121,6 +121,7 @@ export function DuelVfxOverlay({
   artFor,
   leaderColors,
   onOpeningDeal,
+  onDealStep,
 }: {
   s: GameState;
   you: PlayerId;
@@ -129,6 +130,8 @@ export function DuelVfxOverlay({
   leaderColors?: Record<PlayerId, CardColor>;
   /** Opening-hand deal gate: true while the deal plays (hold the Mulligan prompt), false when done. */
   onOpeningDeal?: (dealing: boolean) => void;
+  /** Cards of owner that have launched toward hand so far during the opening deal / mulligan redraw. */
+  onDealStep?: (owner: PlayerId, launched: number) => void;
 }) {
   const [sysReduced, setSysReduced] = useState(
     () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -167,6 +170,8 @@ export function DuelVfxOverlay({
   const handRectsRef = useRef(new Map<string, StageRect>());
   const onOpeningDealRef = useRef(onOpeningDeal);
   onOpeningDealRef.current = onOpeningDeal;
+  const onDealStepRef = useRef(onDealStep);
+  onDealStepRef.current = onDealStep;
   const prevStateRef = useRef<GameState | null>(null);
   const lastSeqRef = useRef<number>(s.eventSeq);
   const artForRef = useRef(artFor);
@@ -342,8 +347,10 @@ export function DuelVfxOverlay({
     if (!root || !board) return;
     const rr = root.getBoundingClientRect();
     const next = new Map<string, StageRect>();
-    board.querySelectorAll<HTMLElement>('[data-vfx-hand-card]').forEach((el) => {
-      const uid = el.getAttribute('data-vfx-hand-card');
+    board.querySelectorAll<HTMLElement>('[data-vfx-hand-card]').forEach((wrap) => {
+      const uid = wrap.getAttribute('data-vfx-hand-card');
+      // The wrapper span is an empty inline box (the card inside is position:absolute), so measure the card itself.
+      const el = wrap.querySelector<HTMLElement>('.in-hand') ?? wrap;
       const er = el.getBoundingClientRect();
       if (uid && er.width > 0) next.set(uid, { x: er.left - rr.left, y: er.top - rr.top, w: er.width, h: er.height });
     });
@@ -364,8 +371,19 @@ export function DuelVfxOverlay({
       const m = /url\(["']?(.*?)["']?\)/.exec(bg);
       return m ? m[1] : CARD_BACKS.character;
     };
-    const handSlot = (p: PlayerId, uid: string | null) =>
-      p === you ? (uid ? q('[data-vfx-hand-card="' + CSS.escape(uid) + '"]') : null) ?? q('[data-vfx-hand]') : q('[data-vfx-opp-hand="' + p + '"]');
+    // Always a single card-sized element. The hand wrapper span has a 0x0 box, and the .hand
+    // section is a full-width strip, which used to size the flight as a giant box.
+    const handSlot = (p: PlayerId, uid: string | null) => {
+      if (p !== you) return q('[data-vfx-opp-hand="' + p + '"] .deck-stack') ?? q('[data-vfx-opp-hand="' + p + '"]');
+      const span = uid ? q('[data-vfx-hand-card="' + CSS.escape(uid) + '"]') : null;
+      return span?.querySelector<HTMLElement>('.in-hand') ?? q('[data-vfx-hand-card] .in-hand')
+        ?? q('[data-vfx-deck="' + p + '"] .deck-stack');
+    };
+    const portrait = (r: StageRect | null): StageRect | null => {
+      if (!r || r.w <= r.h * 0.8) return r;
+      const w = r.h * 63 / 88;
+      return { x: r.x + (r.w - w) / 2, y: r.y, w, h: r.h };
+    };
     const fresh = prev ? s.events.filter((e) => e.seq > lastSeqRef.current) : [];
     const mulliganed = (p: PlayerId) => fresh.some((e) => e.type === 'mulligan' && e.player === p);
     const onBoard = (st: GameState, uid: string) =>
@@ -374,6 +392,7 @@ export function DuelVfxOverlay({
     // Rematch / new game inside the same overlay: allow the opening deal again.
     if (prev && s.eventSeq < lastSeqRef.current) dealtOpeningRef.current = false;
     let gate = false;
+    let redeal = false;
     for (const p of ['p1', 'p2'] as const) {
       const deck = measureInRoot(q('[data-vfx-deck="' + p + '"] .deck-stack') ?? q('[data-vfx-deck="' + p + '"]'));
       const hand = s.players[p].hand;
@@ -392,6 +411,7 @@ export function DuelVfxOverlay({
           returns = ph;
           draws = hand;
           base = reduced ? 0 : 280;
+          redeal = true;
         } else if (p === you) {
           const prevUids = new Set(ph.map((c) => c.uid));
           draws = hand.filter((c) => !prevUids.has(c.uid) && !onBoard(prev, c.uid));
@@ -415,14 +435,14 @@ export function DuelVfxOverlay({
       }
       const flyMs = 320;
       returns.forEach((c, i) => {
-        const from = handRectsRef.current.get(c.uid) ?? measureInRoot(handSlot(p, null));
+        const from = portrait(handRectsRef.current.get(c.uid) ?? measureInRoot(handSlot(p, null)));
         if (!deck || !from) return;
         const art = p === you ? artForRef.current(c.cardId, p) : null;
         flights.push({ id: handSeq.current++, kind: 'return', owner: p, artId: art?.artId ?? null, src: art?.src ?? null, back, w: from.w, h: from.h,
           x0: from.x, y0: from.y, x1: deck.x + (deck.w - from.w) / 2, y1: deck.y + (deck.h - from.h) / 2, delayMs: i * 40, durationMs: 260, revealUid: null });
       });
       discards.forEach((c, i) => {
-        const from = handRectsRef.current.get(c.uid) ?? measureInRoot(handSlot(p, null));
+        const from = portrait(handRectsRef.current.get(c.uid) ?? measureInRoot(handSlot(p, null)));
         const pile = measureInRoot(q('[data-vfx-trash="' + p + '"]'));
         if (!from || !pile) return;
         const art = artForRef.current(c.cardId, p);
@@ -433,21 +453,46 @@ export function DuelVfxOverlay({
       });
       draws.forEach((c, i) => {
         const slotEl = handSlot(p, c.uid);
-        const to = measureInRoot(slotEl);
+        const to = portrait(measureInRoot(slotEl));
         if (!deck || !to) return;
-        const delay = base + i * 90;
+        const step = opening || base > 0 ? 110 : 90;
+        const delay = base + i * step;
         const art = p === you ? artForRef.current(c.cardId, p) : null;
-        if (p === you && slotEl) conceal(slotEl);
+        const wrap = p === you && c.uid ? q('[data-vfx-hand-card="' + CSS.escape(c.uid) + '"]') : null;
+        if (wrap) conceal(wrap);
         flights.push({ id: handSeq.current++, kind: 'draw', owner: p, artId: art?.artId ?? null, src: art?.src ?? null, back,
           w: to.w, h: to.h, x0: deck.x + (deck.w - to.w) / 2, y0: deck.y + (deck.h - to.h) / 2, x1: to.x, y1: to.y,
-          delayMs: delay, durationMs: flyMs, revealUid: p === you && slotEl ? c.uid : null });
+          delayMs: delay, durationMs: flyMs, revealUid: wrap ? c.uid : null });
         schedule(() => playCardDraw(), delay);
-        if (p === you && slotEl) schedule(() => reveal(q('[data-vfx-hand-card="' + CSS.escape(c.uid) + '"]')), delay + flyMs);
+        if (opening || base > 0) schedule(() => onDealStepRef.current?.(p, i + 1), delay);
+        if (wrap) schedule(() => {
+          const el = q('[data-vfx-hand-card="' + CSS.escape(c.uid) + '"]');
+          reveal(el);
+          el?.setAttribute('data-deal-shown', '');
+        }, delay + flyMs);
       });
     }
+    if (redeal && !reduced && mulliganed(you)) {
+      const handEl = q('[data-vfx-hand]');
+      handEl?.setAttribute('data-deal-hide', '');
+      handEl?.querySelectorAll('[data-deal-shown]').forEach((el) => el.removeAttribute('data-deal-shown'));
+    }
+    if (redeal && !reduced) {
+      onOpeningDealRef.current?.(true);
+      for (const p of ['p1', 'p2'] as const) if (mulliganed(p)) onDealStepRef.current?.(p, 0);
+      const n = Math.max(s.players.p1.hand.length, s.players.p2.hand.length, 1);
+      schedule(() => onOpeningDealRef.current?.(false), 280 + (n - 1) * 110 + 320 + 150);
+    }
+    if (gate && !reduced) {
+      const handEl = q('[data-vfx-hand]');
+      handEl?.setAttribute('data-deal-hide', '');
+      handEl?.querySelectorAll('[data-deal-shown]').forEach((el) => el.removeAttribute('data-deal-shown'));
+    }
     if (gate) {
+      for (const p of ['p1', 'p2'] as const) onDealStepRef.current?.(p, 0);
       dealtOpeningRef.current = true;
-      const total = reduced ? 0 : 4 * 90 + 320 + 120;
+      const n = Math.max(s.players.p1.hand.length, s.players.p2.hand.length, 1);
+      const total = reduced ? 0 : (n - 1) * 110 + 320 + 150;
       onOpeningDealRef.current?.(true);
       schedule(() => onOpeningDealRef.current?.(false), total);
     }

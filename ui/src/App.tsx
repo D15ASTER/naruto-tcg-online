@@ -330,9 +330,14 @@ export function App() {
   // Hold the result sheet until the end-of-match Defeat Burn has played out.
   const [resultHeld, setResultHeld] = useState(false);
   // Opening-hand deal: hold the Mulligan / Keep buttons until the dealt cards have landed in hand.
-  const [mulliganDealHold, setMulliganDealHold] = useState(false);
-  // Safety: never leave the Mulligan prompt hidden if the deal callback is missed.
-  useEffect(() => { if (!mulliganDealHold) return; const t = window.setTimeout(() => setMulliganDealHold(false), 2500); return () => window.clearTimeout(t); }, [mulliganDealHold]);
+  // Opening deal starts visually at 0 cards. Initialised synchronously so the first duel paint is already empty.
+  const openingDealNow = (st: GameState) => !st.winner && (!!st.rps || st.awaitingMulligan !== null);
+  const [mulliganDealHold, setMulliganDealHold] = useState(() => (params.has('deck') || initialSoloResume.current?.inDuel) && openingDealNow(soloS) && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [dealShown, setDealShown] = useState<Record<PlayerId, number>>({ p1: 0, p2: 0 });
+  const [dealIntro, setDealIntro] = useState(() => (params.has('deck') || initialSoloResume.current?.inDuel) && openingDealNow(soloS) && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Safety: never leave the Mulligan prompt hidden if the deal callback is missed. Paused during RPS, which can outlast it.
+  useEffect(() => { if (!mulliganDealHold || s.rps) return; const t = window.setTimeout(() => setMulliganDealHold(false), 2500); return () => window.clearTimeout(t); }, [mulliganDealHold, s.rps]);
+  const dealActive = mulliganDealHold && !reduced;
   const prevWinnerRef = useRef<string | null | undefined>(undefined);
   const prevScreenRef = useRef<string | undefined>(undefined);
   // Final-blow cinematic: delayed hit SFX / impact cues / Defeat Burn / result sheet timers, cleared on Rematch, Home, or unmount.
@@ -649,7 +654,7 @@ export function App() {
     }
     saveSoloResume({ state: soloS, setup, log: log.slice(-40), inDuel: screen === 'duel', savedAt: Date.now() });
   }, [mode, started, tutOn, soloS, setup, log, screen]);
-  const start = (o: Setup) => { setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setSel(null); setTgt(null); setPop(null); setFxSel(null); setPaused(false); setPauseSetup(false); setTicker(''); setStarted(true); setScreen('duel'); };
+  const start = (o: Setup) => { setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setDealIntro(true); setMulliganDealHold(!matchMedia('(prefers-reduced-motion: reduce)').matches); setDealShown({ p1: 0, p2: 0 }); setSel(null); setTgt(null); setPop(null); setFxSel(null); setPaused(false); setPauseSetup(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const leavePvp = () => {
     if (isPvp && !s.winner) {
       pvpRef.current?.sendResign();
@@ -901,11 +906,11 @@ export function App() {
         <div className="piles">
           {(() => {
             const sid = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
-            return pile(pl.deck.length, tr('duel.deck'), <i className={'deck-stack' + (hasSleeve(sid) ? ' sleeved' : '')} style={{ backgroundImage: 'url(' + cardBackArt('character', sid) + ')' }} />, { 'data-vfx-deck': p });
+            return pile(dealActive ? pl.deck.length + pl.hand.length - Math.min(dealShown[p], pl.hand.length) : pl.deck.length, tr('duel.deck'), <i className={'deck-stack' + (hasSleeve(sid) ? ' sleeved' : '')} style={{ backgroundImage: 'url(' + cardBackArt('character', sid) + ')' }} />, { 'data-vfx-deck': p });
           })()}
           <button type="button" data-vfx-trash={p} className={'pile trash-pile' + (pl.trash.length ? ' has' : '')} aria-label={tr('duel.trashAria', { who: p === YOU ? tr('duel.your') : tr('duel.opponent'), n: pl.trash.length })}
             onClick={() => { setPop(null); setPeek(null); setTrashView(p); }}><i className="trash-slot" /><b>{pl.trash.length}</b><small>{tr('duel.trash')}</small></button>
-          {p === AI && pile(pl.hand.length, tr('duel.hand'), <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />, { 'data-vfx-opp-hand': p })}
+          {p === AI && pile(dealActive ? Math.min(dealShown[p], pl.hand.length) : pl.hand.length, tr('duel.hand'), <i className={"deck-stack" + (hasSleeve(oppCosmetics?.sleeve) ? " sleeved" : "")} style={{ backgroundImage: 'url(' + cardBackArt('character', oppCosmetics?.sleeve) + ')' }} />, { 'data-vfx-opp-hand': p })}
         </div>
       </div>
     );
@@ -1013,7 +1018,7 @@ export function App() {
     onPvpCancel={() => pvpRef.current?.disconnect()} /></>;
 
   return (<>{adminBar}
-    <div className={'app duel ' + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
+    <div className={'app duel ' + (dealActive && dealIntro ? 'deal-pending ' : '') + (dealActive ? 'deal-running ' : '') + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
       {(() => {
         const previewId = hoveredCard?.id ?? s.players[YOU].leaderId;
         const previewArt = hoveredCard?.artId ?? cardDisplayId(s.players[YOU].leaderId, cosmetics, s.ruleset);
@@ -1239,7 +1244,7 @@ export function App() {
         {isPvp && pvp.status === 'connecting' && <div className="pvp-pill pvp-conn lost" role="status">{tr('duel.connectionLost')}</div>}
         {isPvp && pvp.status !== 'connecting' && !pvp.stateMsg!.opponentConnected && !s.winner && <OppDropCountdown key={pvp.stateMsg!.opponentDisconnectedAtMs ?? 0} msg={pvp.stateMsg!} name={oppName} />}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
-        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} onOpeningDeal={(dealing) => setMulliganDealHold(dealing)} leaderColors={{ p1: getCard(s.players.p1.leaderId)?.color ?? null, p2: getCard(s.players.p2.leaderId)?.color ?? null }} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
+        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} onOpeningDeal={(dealing) => { setMulliganDealHold(dealing); if (!dealing) setDealIntro(false); }} onDealStep={(owner, launched) => setDealShown((cur) => ({ ...cur, [owner]: launched }))} leaderColors={{ p1: getCard(s.players.p1.leaderId)?.color ?? null, p2: getCard(s.players.p2.leaderId)?.color ?? null }} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
 

@@ -546,3 +546,39 @@
 /* Draw flight: starts as the card back and flips to the face while arcing into the hand. */
 .dvfx-fly-flip--reveal { animation-delay: var(--flip-delay, 0ms); }
 .dvfx-hand-fly { z-index: 25; }
+
+/* Hand flights are one portrait card: no dark plate behind a contained image. */
+.dvfx-hand-fly,
+.dvfx-hand-fly .dvfx-card,
+.dvfx-hand-fly .dvfx-fly-face {
+  background: transparent;
+  border-color: transparent;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.dvfx-hand-fly .dvfx-card img,
+.dvfx-hand-fly .dvfx-card canvas.protected-art,
+.dvfx-hand-fly .dvfx-fly-face img,
+.dvfx-hand-fly .dvfx-fly-face canvas.protected-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.dvfx-hand-fly .dvfx-fly-face {
+  position: absolute;
+  inset: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* Opening deal / mulligan redraw: hand starts empty and each card appears when its flight lands. */
+.deal-pending .hand [data-vfx-hand-card]:not([data-deal-shown]),
+.deal-running .hand[data-deal-hide] [data-vfx-hand-card]:not([data-deal-shown]) {
+  opacity: 0;
+  pointer-events: none;
+}
+.deal-pending .hand [data-vfx-hand-card]:not([data-deal-shown]) .in-hand,
+.deal-running .hand[data-deal-hide] [data-vfx-hand-card]:not([data-deal-shown]) .in-hand {
+  animation: none;
+}
