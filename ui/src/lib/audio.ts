@@ -70,10 +70,8 @@ const DEFEAT_BURN_SFX = 'sfx/defeat-burn.mp3';
 const PVP_CONNECT_SFX = 'sfx/pvp-connect.mp3';
 // Collin's uploaded Shisui effect clip (played alone, no generic support/ability layer on top).
 const SHISUI_EFFECT_SFX = 'sfx/shisui-effect.mp3';
-// Collin's uploaded Sasuke final-blow clip (lethal leader hit by any Sasuke card; replaces sasuke-attack-hit on that hit).
+// Collin's uploaded Sasuke final-blow clip (lethal leader hit by Sasuke Leader only; replaces sasuke-attack-hit on that hit).
 const SASUKE_FINAL_BLOW_SFX = 'sfx/sasuke-final-blow.mp3';
-// Collin's uploaded Sasuke CHARACTER attack-connect clip (non-leader Sasuke cards; leader N-012 keeps sasuke-attack-hit).
-const SASUKE_CHARACTER_ATTACK_SFX = 'sfx/sasuke-character-attack.mp3';
 // Collin's uploaded Naruto Leader final-blow clip (first 7s; lethal leader hit by Naruto Leader only).
 const NARUTO_FINAL_BLOW_SFX = 'sfx/naruto-final-blow.mp3';
 // Collin's uploaded Naruto Leader effect clip (plays on Naruto Leader effect activation).
@@ -93,8 +91,6 @@ const DECK_DELETE_SFX = 'sfx/deck-delete.mp3';
 const SHISUI_CARD_IDS = new Set(['N-016']);
 // Itachi Uchiha: N-013 (On Summon freeze) and SAMPLE-6 / N-reveal-06.
 const ITACHI_CARD_IDS = new Set(['N-013', 'SAMPLE-6', 'N-reveal-06']);
-// Every Sasuke card in data/cards.json: N-012 leader, N-014 EX, N-015 + SAMPLE-3/7/11 characters.
-const SASUKE_CARD_IDS = new Set(['N-012', 'N-014', 'N-015', 'SAMPLE-3', 'SAMPLE-7', 'SAMPLE-11']);
 
 export type BgmTrack = 'menu' | 'duel' | 'victory' | 'defeat' | 'none';
 const BGM_FILES: Record<Exclude<BgmTrack, 'none'>, string> = {
@@ -126,7 +122,6 @@ const CORE_PRELOAD: readonly string[] = [
   NARUTO_FINAL_BLOW_SFX,
   NARUTO_LEADER_SFX,
   NARUTO_MINATO_ATTACK_SFX,
-  SASUKE_CHARACTER_ATTACK_SFX,
   RESTORE_CHAKRA_SFX,
   CHARACTER_DEFEATED_SFX,
   DECK_SAVE_SFX,
@@ -678,11 +673,6 @@ export function playAttack() {
   playPool('attack', { bus: 'sfx', gain: 0.96, pitchVar: 0.04, gainVarDb: 0.8 });
 }
 
-function isSasukeAttacker(idOrName?: string): boolean {
-  if (!idOrName) return false;
-  return SASUKE_CARD_IDS.has(idOrName) || /sasuke/i.test(idOrName);
-}
-
 /** Naruto Leader only: N-001 plus its cosmetic alt/gold/custom ids (ST01-001*). Never Naruto character cards (N-003/N-004/SAMPLE-*). */
 function isNarutoLeader(idOrName?: string): boolean {
   if (!idOrName) return false;
@@ -698,8 +688,8 @@ export function playHit(heavy = false, attackerIdOrName?: string, finalBlow = fa
     duckBgm(-6, 2800, 600);
     return;
   }
-  if (finalBlow && isSasukeAttacker(attackerIdOrName)) {
-    // Lethal leader hit by Sasuke (leader or character): final-blow clip INSTEAD of sasuke-attack-hit, never both.
+  if (finalBlow && isSasukeLeader(attackerIdOrName)) {
+    // Lethal leader hit by Sasuke Leader only: final-blow clip INSTEAD of sasuke-attack-hit, never both.
     playSample(SASUKE_FINAL_BLOW_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
     duckBgm(-6, 2800, 600);
     return;
@@ -710,11 +700,9 @@ export function playHit(heavy = false, attackerIdOrName?: string, finalBlow = fa
     duckBgm(-3, 120, 320);
     return;
   }
-  if (isSasukeAttacker(attackerIdOrName)) {
-    // Replaces the generic light/heavy hit so the two never stack; natural pitch, SFX bus.
-    // Sasuke Leader (N-012) keeps sasuke-attack-hit; Sasuke characters / EX (N-014, N-015, SAMPLE-3/7/11) use the character clip.
-    const sasukeLeader = attackerIdOrName === 'N-012';
-    playSample(sasukeLeader ? SASUKE_ATTACK_HIT_SFX : SASUKE_CHARACTER_ATTACK_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+  if (isSasukeLeader(attackerIdOrName)) {
+    // Sasuke Leader only; Sasuke characters / EX fall through to the standard hit pools.
+    playSample(SASUKE_ATTACK_HIT_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
     duckBgm(-3, 120, 320);
     return;
   }
@@ -753,10 +741,10 @@ export function playCardDestroyed() {
   duckBgm(-5, 900, 500);
 }
 
+/** Sasuke Leader only: N-012 plus its cosmetic alt/gold/custom ids (ST02-001*). Never Sasuke character / EX cards. */
 function isSasukeLeader(idOrName?: string): boolean {
   if (!idOrName) return false;
-  // Original sfx.ts keyed Sasuke's leader clip on N-012; also accept a name fallback ('Sasuke Uchiha').
-  return idOrName === 'N-012' || /sasuke/i.test(idOrName);
+  return idOrName === 'N-012' || /^N-012-/i.test(idOrName) || /^ST02-001(?:-|$)/i.test(idOrName);
 }
 
 function playSample(path: string, opts: PlayOpts = {}) {

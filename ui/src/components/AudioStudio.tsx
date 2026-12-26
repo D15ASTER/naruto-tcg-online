@@ -15,7 +15,6 @@ const PADS: Pad[] = [
   { id: 'sas-final', cat: 'Signatures', name: 'Sasuke Final Blow', sub: 'sasuke-final-blow.mp3', duck: true, play: () => playHit(true, 'N-012', true) },
   { id: 'nar-final', cat: 'Signatures', name: 'Naruto Final Blow', sub: 'naruto-final-blow.mp3', duck: true, play: () => playHit(true, 'N-001', true) },
   { id: 'sas-leader-hit', cat: 'Signatures', name: 'Sasuke Leader Hit', sub: 'sasuke-attack-hit.mp3', duck: true, play: () => playHit(true, 'N-012', false) },
-  { id: 'sas-char', cat: 'Signatures', name: 'Sasuke Char Attack', sub: 'sasuke-character-attack.mp3', duck: true, play: () => playHit(true, 'N-014', false) },
   { id: 'nar-atk', cat: 'Signatures', name: 'Naruto Leader Attack', sub: 'naruto-minato-attack.mp3', duck: true, play: () => playHit(true, 'N-001', false) },
   { id: 'sas-leader-fx', cat: 'Signatures', name: 'Sasuke Leader FX', sub: 'sasuke-leader-effect.mp3', duck: true, play: () => playLeaderEffect('N-012') },
   { id: 'nar-leader-fx', cat: 'Signatures', name: 'Naruto Leader FX', sub: 'naruto-leader-effect.mp3', duck: true, play: () => playLeaderEffect('N-001') },
