@@ -9,7 +9,7 @@ import {
   getCardTrait,
   type MessageKey,
 } from './i18n';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { ArtImg } from './components/ProtectedArtCanvas';
 import { handSupportBlock } from '../../engine/engine';
 import {
@@ -37,8 +37,9 @@ import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, can
 import { AuthSheet } from './components/AuthSheet';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
 import { BOARD_VFX_BY_ID } from './vfx/boardVfx';
-const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 import { getSiteData, refreshSiteData, subscribeSiteData, setSiteDevViewer, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
+import { lazyWithRetry, AdminChunkBoundary, AdminLoadFallback } from './lib/lazyWithRetry';
+const AdminPortal = lazyWithRetry(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 const peekTier = (shown: string, c: CardData) => chaseTier(shown) ?? (c.type === 'ex_character' ? 'ex'
   : c.rarity === 'SR' ? 'sr' : c.rarity === 'R' ? 'r' : c.rarity === 'SB' ? 'sb' : 'base');
 const isFoil = (c: CardData) => c.type === 'ex_character' || ['L', 'SR', 'R'].includes(c.rarity ?? '');
@@ -1031,7 +1032,7 @@ export function App() {
   const adminBar = maint && isAdmin && <>
     <div className="mnt-bar" role="status"><span>{tr('duel.maintenanceLock')}</span>
       <button type="button" onClick={() => setLockAdmin(true)}>{tr('home.adminPortal')}</button></div>
-    {lockAdmin && <Suspense fallback={null}><AdminPortal currentUser={authUser!} onClose={() => setLockAdmin(false)} /></Suspense>}
+    {lockAdmin && <AdminChunkBoundary onClose={() => setLockAdmin(false)}><Suspense fallback={<AdminLoadFallback />}><AdminPortal currentUser={authUser!} onClose={() => setLockAdmin(false)} /></Suspense></AdminChunkBoundary>}
   </>;
 
   if (screen === 'home') return <>{adminBar}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} resumeLeaderColor={getCard(soloS.players.p1.leaderId)?.color} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}

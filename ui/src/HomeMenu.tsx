@@ -12,7 +12,7 @@ import {
 import { LanguageSelect } from './i18n/LanguageSelect';
 import { tutorialDone, markTutorialDone } from './TutorialOverlay';
 import { ArtImg, getProtectedArt } from './components/ProtectedArtCanvas';
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { CARDS, getCardForRuleset, requireCard, JUMP_FESTA_27_SCAN_SET, JUMP_FESTA_27_CHANGED_SET, type CardData, type Ruleset } from '../../data/cards';
 import { type AiDifficulty } from '../../engine';
 import { loadSfx, setSfx, sfxVolume, setSfxVolume, previewSfxVolume, isBgmEnabled, setBgmEnabled, getBgmVolume, setBgmVolume, loadAutoPass, saveAutoPass, loadCallouts, saveCallouts, loadAiDiff, saveAiDiff, fastDuel, saveFastDuel, loadFx, setFx, resetGameSettings } from './lib/sfx';
@@ -30,11 +30,12 @@ import { getCookieConsent } from './lib/cookieConsent';
 import { EventRewardModal, eventLaunchKey, eventUnlockKey } from './components/EventRewardModal';
 import { conditionSummary, evaluateEventProgress, getLiveEvents, getLockedEventRewards, loadLiveEvents, rewardKey, subscribeEvents, type GameEvent, type LockedReward } from './lib/events';
 import { WinRewardModal, winRewardLaunchKey, winRewardSeenKey, type WinRewardId } from './components/WinRewardModal';
-const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 import { apiFetch, deleteAccount, fetchCurrentUser, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, copyText, inviteLink, type AuthUser } from './lib/auth';
 import { checkAccessRule, getSiteData, getCardDisplayName, getCardOverride, refreshSiteData, resolveCardOverride, subscribeSiteData, type AccessRule, type NewsAnnouncement, type NewsPost, type PublicSiteData } from './lib/siteConfig';
 import { isPvpConfigured, loadPlayerName, savePlayerName, inviteUrl, createPrivateRoom, fetchLobby, type OpenQueue, type PvpSession } from './lib/pvp';
 import { artOf, rulesetArtId, skinColor, summonArt, sleeveArt, sleeveName, deckCoverArt, deckCosmetics, setDeckCosmetics, getAllSleeves, getCustomAssets, getCustomCovers, assetDisplayName, isSummonCover, SUMMON_ALTS, CARD_SKIN_OPTIONS, getAltArt, getAltArts, PLAYMATS, useCustomCards, UNRELEASED_CARDS, WIN_REWARD_LEADER_SKINS, resolveUnreleasedCard, ALT_LEADER_SKINS, LEADER_ALT_BASE, isGoldHoloId, isDevOnlySkin, CUSTOM_ALT_LEADER_SKINS, type Cosmetics } from './lib/art';
+import { lazyWithRetry, AdminChunkBoundary, AdminLoadFallback } from './lib/lazyWithRetry';
+const AdminPortal = lazyWithRetry(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 
 export type TurnOrderPref = 'rps' | 'first' | 'second';
 export interface DuelSetup { you: string; ai: string; aiDifficulty?: AiDifficulty; turnOrder?: TurnOrderPref; ruleset?: Ruleset; tutorial?: boolean }
@@ -435,7 +436,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
           onClose={() => { setPendingPvp(false); setAuthPrompt(null); setModal(null); }}
         />
       )}
-      {showAdmin && authUser?.role === 'admin' && <Suspense fallback={null}><AdminPortal currentUser={authUser} onClose={() => setShowAdmin(false)} /></Suspense>}
+      {showAdmin && authUser?.role === 'admin' && <AdminChunkBoundary onClose={() => setShowAdmin(false)}><Suspense fallback={<AdminLoadFallback />}><AdminPortal currentUser={authUser} onClose={() => setShowAdmin(false)} /></Suspense></AdminChunkBoundary>}
       {modal === 'swap' && (
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
           <div className="hm-sheet" role="dialog" aria-label={tr('home.swapAria')} onClick={(e) => e.stopPropagation()}>

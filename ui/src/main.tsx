@@ -14,6 +14,15 @@ import './styles/desktop.css';
 import { loadFx } from './lib/sfx';
 import { installUiSounds } from './lib/uiSounds';
 import { captureRefCode } from './lib/auth';
+import { isChunkLoadError, reloadForStaleChunk } from './lib/lazyWithRetry';
+
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  reloadForStaleChunk();
+});
+window.addEventListener('unhandledrejection', (event) => {
+  if (isChunkLoadError(event.reason)) reloadForStaleChunk();
+});
 
 captureRefCode();
 installUiSounds();

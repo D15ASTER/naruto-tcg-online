@@ -4,9 +4,8 @@ import { WinRewardModal } from './WinRewardModal';
 import { AdminEventsManager } from './AdminEventsManager';
 import { ProfanityPanel, UserManageModal } from './AdminModeration';
 import { CardEditorPanel, CosmeticsManagerPanel, NewsPublisherPanel, ProtectedArtPanel, protectedArtCount } from './AdminContentTools';
-const AdminPromoStudio = lazy(() => import('./AdminPromoStudio').then((m) => ({ default: m.AdminPromoStudio })));
 import { UNRELEASED_CARDS } from '../lib/art';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CARDS } from '../../../data/cards';
 import { apiFetch, type AuthUser, type UserRole } from '../lib/auth';
 import { getSiteData, refreshSiteData, type PublicSiteData, type SiteConfig } from '../lib/siteConfig';
@@ -18,6 +17,8 @@ import { AnimationStudio } from './AnimationStudio';
 import { AudioStudio } from './AudioStudio';
 import { AltArtRegistrar } from './AltArtRegistrar';
 import { AnimStudioIcon, BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, StackIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
+import { lazyWithRetry } from '../lib/lazyWithRetry';
+const AdminPromoStudio = lazyWithRetry(() => import('./AdminPromoStudio').then((m) => ({ default: m.AdminPromoStudio })));
 
 const AudioStudioIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
