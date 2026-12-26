@@ -597,7 +597,7 @@ function airRush(durSec: number, gain: number, delaySec = 0) {
 // UI Foley (100% pure Kenney Interface recorded clicks)
 export function playTap() {
   if (!allowCue('uiTap', 28)) return;
-  playPool('uiTap', { bus: 'ui', gain: 0.9, pitchVar: 0.03, gainVarDb: 0.6 });
+  playPool('uiTap', { bus: 'ui', gain: 0.19, pitchVar: 0.03, gainVarDb: 0.6 });
 }
 export const playUiTap = playTap;
 
