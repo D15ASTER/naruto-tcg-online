@@ -395,7 +395,9 @@ export function DuelVfxOverlay({
         item.kind === 'effect_stage' ||
         item.kind === 'defeat_burn'
       ) {
-        if (item.kind === 'defeat_burn' && lethal) schedule(() => enqueueOverlay(item), finaleTiming.burnAt);
+        // Defeat Burn (and its DEFEAT stamp) plays only for the player who lost.
+        if (item.kind === 'defeat_burn' && item.loser !== you) { /* winner: no burn */ }
+        else if (item.kind === 'defeat_burn' && lethal) schedule(() => enqueueOverlay(item), finaleTiming.burnAt);
         else enqueueOverlay(item);
         continue;
       }

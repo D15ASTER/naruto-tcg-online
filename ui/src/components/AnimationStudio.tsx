@@ -650,7 +650,9 @@ export function AnimationStudio() {
       schedule(() => setFinale(null), buildup + strikeMs + 120);
     }
 
-    schedule(() => {
+    // Defeat Burn only when the previewing player lost (Opponent delivered the Final Blow).
+    const lost = !mine;
+    if (lost) schedule(() => {
       setStageDim(true);
       setDefeatHalf(half);
       if (!reduced) burnCtrlRef.current?.start(half, burnMs, getCard(resultLeader)?.color);
@@ -669,7 +671,7 @@ export function AnimationStudio() {
         else playDefeat();
         duckBgm(-6, 3500, 800);
       });
-    }, burnAt + burnMs + 150);
+    }, lost ? burnAt + burnMs + 150 : burnAt);
   }, [mine, reduced, sel, measureInStage, schedule, stopAll, resultLeader, cue, syncAll]);
 
   useEffect(() => {

@@ -421,13 +421,16 @@ export function App() {
       return;
     }
     if (prev !== null || prevScreen !== 'duel') return;
-    // Live finish inside an open duel: the Defeat Burn starts now (win or loss, solo or PvP).
+    // Live finish inside an open duel: the Defeat Burn starts now for the loser only (solo or PvP).
     // Final blow: hold the burn until the buildup + finishing strike (Final Blow SFX) have landed and had a short breath.
     const rm = reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const finale = isLethalFinalBlow(s);
     const burnAt = finale ? finalBlowTiming(rm, finalBlowAttacker(s)).burnAt : 0;
+    // Defeat Burn plays only for the loser. The winner of a Final Blow still waits for the strike + short breath before Victory.
+    const lost = s.winner !== YOU;
     if (finale) setFinalBgmHold(true);
-    if (burnAt) finalLater(() => sfx.playDefeatBurn(), burnAt);
+    if (!lost) { /* winner: no Defeat Burn SFX */ }
+    else if (burnAt) finalLater(() => sfx.playDefeatBurn(), burnAt);
     else sfx.playDefeatBurn();
     const spec = BOARD_VFX_BY_ID.defeat_burn;
     setResultHeld(true);
@@ -440,7 +443,7 @@ export function App() {
         setFinalBgmHold(false);
         sfx.duckBgm(-6, 3500, 800);
       }
-    }, burnAt + (rm ? spec.reducedMs : spec.durationMs) + 150);
+    }, lost ? burnAt + (rm ? spec.reducedMs : spec.durationMs) + 150 : burnAt);
     finalTimersRef.current.push(id);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
