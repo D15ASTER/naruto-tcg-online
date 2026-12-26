@@ -930,3 +930,15 @@
 }
 .reduced-fx .card__rainbow-tint,
 .reduced-fx .card__rainbow-sheen { display: none; }
+
+/* Cosmos Holo: HQ transparent canvas foil, masked like the art shine, under emboss and border foil. */
+.naruto-holo-card .card__cosmos {
+  position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%;
+  border-radius: inherit; pointer-events: none;
+  mix-blend-mode: screen;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.naruto-holo-card[data-foil='cosmos'] .card__shine,
+.naruto-holo-card[data-foil='cosmos'] .card__glare { display: none; }
+.reduced-fx .card__cosmos { display: none; }

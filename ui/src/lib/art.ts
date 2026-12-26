@@ -97,7 +97,7 @@ const inSlot = (n: string, artId: string, slot: string) =>
 /** Raw ids of one layer of an art id, dev drafts or public saves, for Card Studio dev-save bookkeeping. */
 export const layerAssetIds = (artId: string, slot: 'mask' | 'emboss' | 'eo' | 'ex' | 'frame' | 'rainbow' | 'ci', dev: boolean): string[] =>
   rawHolo().filter((a) => a.name.startsWith(DEV) === dev && inSlot(dev ? a.name.slice(DEV.length) : a.name, artId, slot)).map((a) => a.id);
-const GLOSS_CODES: Record<string, string> = { auto: 'a', common: 'c', rare: 'r', 'super-rare': 's', 'secret-rare': 'x', 'gold-holo': 'h', 'rainbow-rare': 'w', 'holospot-prism': 'p', 'holospot-sunburst': 'u', 'holospot-gold-shatter': 'o', 'holospot-silver-shatter': 'v', 'holospot-nebula': 'n', 'holospot-sparkle': 'k', 'holospot-vortex': 't' };
+const GLOSS_CODES: Record<string, string> = { auto: 'a', common: 'c', rare: 'r', 'super-rare': 's', 'secret-rare': 'x', 'gold-holo': 'h', 'rainbow-rare': 'w', 'cosmos-holo': 'q', 'holospot-prism': 'p', 'holospot-sunburst': 'u', 'holospot-gold-shatter': 'o', 'holospot-silver-shatter': 'v', 'holospot-nebula': 'n', 'holospot-sparkle': 'k', 'holospot-vortex': 't' };
 const codeOf = (m: Record<string, string>, c: string | undefined) => Object.keys(m).find((k) => m[k] === c);
 const devMarker = (kind: 'g' | 'b', artId: string): string | undefined =>
   rawHolo().filter((a) => a.name.startsWith(DEV + kind + '~') && a.name.slice(6) === artId).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0]?.name[4];
@@ -114,7 +114,7 @@ export const hasDevDraft = (artId: string): boolean => rawHolo().some((a) => {
   const n = a.name.slice(DEV.length);
   if (/^[gb]~/.test(n)) return n.slice(2) === artId;
   const slot = layerSlot(n);
-  return slot === artId || slot.startsWith(artId + '|') || slot === artId + '__emboss' || slot === artId + '__ex' || slot === artId + '__rainbow';
+  return slot === artId || slot.startsWith(artId + '|') || slot === artId + '__emboss' || slot === artId + '__ex' || slot === artId + '__rainbow' || slot === artId + '__cosmos';
 });
 /** Remembered Card Studio save target. */
 export const readSaveForDev = (): boolean => { try { return localStorage.getItem('ntcgo_card_studio_save_dev') === '1'; } catch { return false; } };
@@ -145,7 +145,7 @@ export function setHoloGlossOverrides(m: unknown): void {
 }
 export const getHoloGlossOverride = (artId: string): string | undefined => {
   const dev = getDevGloss(artId);
-  if (dev !== undefined) return dev === 'auto' || dev === 'rainbow-rare' ? undefined : dev;
+  if (dev !== undefined) return dev === 'auto' || dev === 'rainbow-rare' || dev === 'cosmos-holo' ? undefined : dev;
   return holoGloss[artId];
 };
 
@@ -542,6 +542,9 @@ export const PLAYMATS = [
 /** Rainbow Rare holo choice. The server gloss whitelist rejects new keys, so it is saved as a tiny holo_mask marker asset named artId + '__rainbow' (no Worker change). */
 export const getRainbowRareIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId + '__rainbow').map((a) => a.id);
 export const hasRainbowRare = (artId: string): boolean => { const dev = getDevGloss(artId); return dev !== undefined ? dev === 'rainbow-rare' : !!artId && getRainbowRareIds(artId).length > 0; };
+/** Cosmos Holo choice. Stored like Rainbow Rare as a holo_mask marker named artId + '__cosmos' (server gloss whitelist rejects new keys). */
+export const getCosmosHoloIds = (artId: string): string[] => customAssets.filter((a) => a.kind === 'holo_mask' && a.name === artId + '__cosmos').map((a) => a.id);
+export const hasCosmosHolo = (artId: string): boolean => { const dev = getDevGloss(artId); return dev !== undefined ? dev === 'cosmos-holo' : !!artId && getCosmosHoloIds(artId).length > 0; };
 export const RAINBOW_MARKER_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 /** Per-artwork cut-in crop, stored as a holo_mask marker asset named `<artId>__ci__<x>_<y>_<zoom>` (no Worker change; name max 48 chars). */

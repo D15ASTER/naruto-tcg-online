@@ -3,7 +3,7 @@ import { ArtImg } from './ProtectedArtCanvas';
 import { createPortal } from 'react-dom';
 import { CARDS, getCard, getCardForRuleset, JUMP_FESTA_27_SCAN_IDS, type CardData } from '../../../data/cards';
 import { apiFetch } from '../lib/auth';
-import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getEmbossExtra, getEmbossExtraIds, embossExtraName, getSavedFrameFoil, frameFoilName, getMaskTemplates, maskTemplateName, getHoloGlossOverride, hasRainbowRare, getRainbowRareIds, RAINBOW_MARKER_PNG, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS, SUMMON_ALTS, getCustomCovers, assetDisplayName, devAssetName, layerAssetIds, devGlossName, devFinishName, devGlossIds, devFinishIds, hasDevDraft, readSaveForDev, writeSaveForDev } from '../lib/art';
+import { artOf, summonArt, CARD_SKIN_OPTIONS, getCustomAssets, getHoloMaskUrl, getSavedHoloMaskIds, getHoloEmbossUrl, getSavedHoloEmbossIds, getEmbossExtra, getEmbossExtraIds, embossExtraName, getSavedFrameFoil, frameFoilName, getMaskTemplates, maskTemplateName, getHoloGlossOverride, hasRainbowRare, getRainbowRareIds, hasCosmosHolo, getCosmosHoloIds, RAINBOW_MARKER_PNG, getBaseFinish, BASE_FINISH_STORED, type BaseFinish, useCustomCards, UNRELEASED_CARDS, SUMMON_ALTS, getCustomCovers, assetDisplayName, devAssetName, layerAssetIds, devGlossName, devFinishName, devGlossIds, devFinishIds, hasDevDraft, readSaveForDev, writeSaveForDev } from '../lib/art';
 import { refreshSiteData, type CardStudioPreset } from '../lib/siteConfig';
 import { NarutoHoloCard, type HoloRarity } from './NarutoHoloCard';
 import { EMBOSS_STYLES, generateEmbossPlate, randomEmbossOptions, encodeEmbossOpts, decodeEmbossOpts, type EmbossOptions, type EmbossStyle, type EmbossZone } from '../lib/embossGenerator';
@@ -59,9 +59,9 @@ async function mirrorPlate(url: string): Promise<string> {
   return c.toDataURL('image/png');
 }
 
-type Gloss = HoloRarity | 'gold-holo' | 'rainbow-rare' | 'auto';
-const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Base Only)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo'], ['rainbow-rare', 'Rainbow Rare']];
-const savedGloss = (artId: string): Gloss => { const v = getHoloGlossOverride(artId); return v && ['common', 'rare', 'super-rare', 'secret-rare', 'gold-holo'].includes(v) ? (v as Gloss) : hasRainbowRare(artId) ? 'rainbow-rare' : 'auto'; };
+type Gloss = HoloRarity | 'gold-holo' | 'rainbow-rare' | 'cosmos-holo' | 'auto';
+const GLOSS_OPTIONS: Array<[Gloss, string]> = [['auto', 'Auto (Default)'], ['common', 'None (Base Only)'], ['rare', 'Rare Holo'], ['super-rare', 'Super Rare Holo'], ['secret-rare', 'Secret Rare Holo'], ['gold-holo', 'Gold Holo'], ['rainbow-rare', 'Rainbow Rare'], ['cosmos-holo', 'Cosmos Holo']];
+const savedGloss = (artId: string): Gloss => { const v = getHoloGlossOverride(artId); return v && ['common', 'rare', 'super-rare', 'secret-rare', 'gold-holo'].includes(v) ? (v as Gloss) : hasCosmosHolo(artId) ? 'cosmos-holo' : hasRainbowRare(artId) ? 'rainbow-rare' : 'auto'; };
 const BASE_FINISH_OPTIONS: Array<[BaseFinish, string]> = [['matte', 'Matte'], ['satin', 'Satin'], ['gloss', 'Gloss'], ['none', 'None (Flat Raw Art)']];
 type Tool = 'cut' | 'restore' | 'wand' | 'pan' | 'anchor';
 type LoopKey = 'out' | 'in';
@@ -735,6 +735,7 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
     setBusy(true); setMsg(null);
     try {
       const rainbow = g === 'rainbow-rare';
+      const cosmos = g === 'cosmos-holo';
       if (saveForDev) {
         // Dev holo + finish live as marker assets; the public gloss maps stay untouched.
         const post = (name: string) => apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name, dataUrl: RAINBOW_MARKER_PNG }) });
@@ -742,9 +743,11 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
         await post(devGlossName(sel.artId, g));
         await post(devFinishName(sel.artId, bf));
       } else {
-      await apiFetch('/api/admin/holo-gloss', { method: 'PUT', body: JSON.stringify({ cardId: sel.artId, gloss: g === 'auto' || rainbow ? '' : g, secondaryGloss: BASE_FINISH_STORED[bf] }) });
+      await apiFetch('/api/admin/holo-gloss', { method: 'PUT', body: JSON.stringify({ cardId: sel.artId, gloss: g === 'auto' || rainbow || cosmos ? '' : g, secondaryGloss: BASE_FINISH_STORED[bf] }) });
       if (rainbow && !hasRainbowRare(sel.artId)) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__rainbow', dataUrl: RAINBOW_MARKER_PNG }) });
       if (!rainbow) for (const id of getRainbowRareIds(sel.artId)) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+      if (cosmos && !hasCosmosHolo(sel.artId)) await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__cosmos', dataUrl: RAINBOW_MARKER_PNG }) });
+      if (!cosmos) for (const id of getCosmosHoloIds(sel.artId)) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
       await delIds([...devGlossIds(sel.artId), ...devFinishIds(sel.artId)]);
       }
       await refreshSiteData(true);
@@ -1174,11 +1177,12 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       setGloss(targetHolo);
       setBaseFinish(targetFinish);
       const isRainbow = targetHolo === 'rainbow-rare';
+      const isCosmos = targetHolo === 'cosmos-holo';
       await apiFetch('/api/admin/holo-gloss', {
         method: 'PUT',
         body: JSON.stringify({
           cardId: sel.artId,
-          gloss: targetHolo === 'auto' || isRainbow ? '' : targetHolo,
+          gloss: targetHolo === 'auto' || isRainbow || isCosmos ? '' : targetHolo,
           secondaryGloss: BASE_FINISH_STORED[targetFinish],
         }),
       });
@@ -1187,6 +1191,12 @@ export function HoloMaskEditor({ initialArtId, mode = 'mask', onSwitchMode }: { 
       }
       if (!isRainbow) {
         for (const id of getRainbowRareIds(sel.artId)) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
+      }
+      if (isCosmos && !hasCosmosHolo(sel.artId)) {
+        await apiFetch('/api/admin/assets', { method: 'POST', body: JSON.stringify({ kind: 'holo_mask', name: sel.artId + '__cosmos', dataUrl: RAINBOW_MARKER_PNG }) });
+      }
+      if (!isCosmos) {
+        for (const id of getCosmosHoloIds(sel.artId)) await apiFetch('/api/admin/assets/' + encodeURIComponent(id), { method: 'DELETE' });
       }
       }
 

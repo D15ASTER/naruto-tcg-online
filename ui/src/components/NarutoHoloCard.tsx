@@ -2,7 +2,8 @@ import { Children, isValidElement, useEffect, useRef, useState, type CSSProperti
 import { ArtImg } from './ProtectedArtCanvas';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
-import { getHoloMaskUrl, getHoloEmbossUrl, getEmbossExtra, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, hasRainbowRare, type BaseFinish } from '../lib/art';
+import { getHoloMaskUrl, getHoloEmbossUrl, getEmbossExtra, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, hasRainbowRare, hasCosmosHolo, type BaseFinish } from '../lib/art';
+import { generateCosmosField, paintCosmosHolo } from '../lib/cosmosHolo';
 import { getCardObjectPosition, subscribeSiteData } from '../lib/siteConfig';
 import { buildUnifiedEmboss, getCachedUnifiedEmboss, buildArtMaskMinusBorder, getCachedArtMaskMinusBorder } from '../lib/embossEdgeStroke';
 
@@ -126,6 +127,43 @@ export const CHROME_STORAGE_TO_COLORWAY: Record<string, ChromeColorway> = {
   'holospot-gold-shatter': 'obsidian-black',
 };
 
+
+function CosmosHoloOverlay({ cardId, maskStyle }: { cardId: string; maskStyle?: CSSProperties }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const host = canvas?.parentElement;
+    if (!canvas || !host) return;
+    const field = generateCosmosField(cardId);
+    let last = '';
+    const draw = () => {
+      const cssW = host.clientWidth;
+      const cssH = host.clientHeight;
+      if (cssW < 2 || cssH < 2) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const px = parseFloat(host.style.getPropertyValue('--pointer-from-left') || '0.5') || 0.5;
+      const py = parseFloat(host.style.getPropertyValue('--pointer-from-top') || '0.5') || 0.5;
+      const key = cssW + 'x' + cssH + '@' + dpr + ':' + px.toFixed(3) + ',' + py.toFixed(3);
+      if (key === last) return;
+      last = key;
+      const bw = Math.max(1, Math.round(cssW * dpr));
+      const bh = Math.max(1, Math.round(cssH * dpr));
+      if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paintCosmosHolo(ctx, cssW, cssH, field, px, py);
+    };
+    draw();
+    const mo = new MutationObserver(draw);
+    mo.observe(host, { attributes: true, attributeFilter: ['style', 'class'] });
+    const ro = new ResizeObserver(draw);
+    ro.observe(host);
+    return () => { mo.disconnect(); ro.disconnect(); };
+  }, [cardId]);
+  return <canvas ref={canvasRef} className="card__cosmos" aria-hidden="true" style={maskStyle} />;
+}
+
 export function NarutoHoloCard({ card, artId, rarity, active, className, style, children, maskOverrideUrl, embossOverrideUrl, glossOverride, chromeOverride, baseFinishOverride, borderFoilOverride, embossEraseOverrideUrl }:
   { card?: CardData | null; artId?: string; rarity?: HoloRarity; active?: boolean; className?: string; style?: CSSProperties; children: ReactNode; maskOverrideUrl?: string | null; embossOverrideUrl?: string | null; glossOverride?: HoloRarity | 'gold-holo' | string | 'auto'; chromeOverride?: ChromeColorway | null; baseFinishOverride?: BaseFinish; borderFoilOverride?: { maskUrl: string; color: string; darkText?: boolean } | null; embossEraseOverrideUrl?: string | null }) {
   // Re-render when admin site data (masks, gloss overrides) refreshes.
@@ -134,9 +172,10 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
   const cardObjPos = getCardObjectPosition(artId ?? card?.id ?? '');
   const adminGloss = glossOverride ?? getHoloGlossOverride(artId ?? card?.id ?? '');
   const chromeColorway: ChromeColorway | undefined = chromeOverride ?? (adminGloss && adminGloss !== 'auto' ? CHROME_STORAGE_TO_COLORWAY[adminGloss] : undefined);
-  const gold = !chromeOverride && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId)));
+  const gold = !chromeOverride && (adminGloss === 'gold-holo' || ((!adminGloss || adminGloss === 'auto') && isGoldHoloId(artId) && !hasCosmosHolo(artId ?? card?.id ?? '')));
   // Rainbow Rare: picked in Card Studio (live preview passes 'rainbow-rare'; saved as a marker asset). Any explicit admin gloss wins over the marker.
   const rainbow = !chromeOverride && (adminGloss === 'rainbow-rare' || ((!adminGloss || adminGloss === 'auto') && hasRainbowRare(artId ?? card?.id ?? '')));
+  const cosmos = !chromeOverride && !rainbow && (adminGloss === 'cosmos-holo' || ((!adminGloss || adminGloss === 'auto') && hasCosmosHolo(artId ?? card?.id ?? '')));
   const effId = (artId ?? card?.id ?? '').toUpperCase();
   const lowName = (card?.name?.en ?? '').toLowerCase();
   const swirlKind = gold
@@ -146,7 +185,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
       : undefined)
     : undefined;
   const goldOn = gold && !rainbow;
-  const gloss = (goldOn || chromeColorway || rainbow) ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
+  const gloss = (goldOn || chromeColorway || rainbow || cosmos) ? 'secret-rare' as HoloRarity : adminGloss && adminGloss !== 'auto' && ['common', 'rare', 'super-rare', 'secret-rare'].includes(adminGloss) ? (adminGloss as HoloRarity) : undefined;
   const ref = useRef<HTMLDivElement>(null);
   // maskOverrideUrl: undefined = look up saved/static mask; null = force no mask; string = unsaved editor preview.
   const maskUrl = maskOverrideUrl === undefined ? getHoloMaskUrl(artId ?? card?.id ?? '') : maskOverrideUrl ?? undefined;
@@ -221,7 +260,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
 
   return (
     <div ref={ref} className={'naruto-holo-card' + (active ? ' is-active' : '') + (maskUrl ? ' has-shine-mask' : '') + (className ? ' ' + className : '')} style={style}
-      data-art={effId || undefined} data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={goldOn ? 'gold-holo' : chromeColorway ? 'chrome' : rainbow ? 'rainbow' : undefined} data-chrome={chromeColorway} data-base-finish={baseFinish} data-swirl={swirlKind}
+      data-art={effId || undefined} data-rarity={gloss ?? rarity ?? resolveHoloRarity(card, artId)} data-foil={goldOn ? 'gold-holo' : chromeColorway ? 'chrome' : rainbow ? 'rainbow' : cosmos ? 'cosmos' : undefined} data-chrome={chromeColorway} data-base-finish={baseFinish} data-swirl={swirlKind}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') begin(e); }} onPointerMove={move} onPointerDown={down}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) settle(); }}
       onPointerUp={release} onPointerCancel={release}>
@@ -244,6 +283,7 @@ export function NarutoHoloCard({ card, artId, rarity, active, className, style, 
             {chromeColorway && <i className={'card__chrome-tint' + artCut} aria-hidden="true" style={artStyle} />}
             {rainbow && <i className={'card__rainbow-tint' + artCut} aria-hidden="true" style={artStyle} />}
             {rainbow && <i className={'card__rainbow-sheen' + artCut} aria-hidden="true" style={artStyle} />}
+            {cosmos && <CosmosHoloOverlay cardId={artId ?? card?.id ?? 'cosmos'} maskStyle={artStyle} />}
             {effId === 'ST01-001' && !goldOn && !chromeColorway && !rainbow && foilOn && <i className={'card__red-glaze' + artCut} aria-hidden="true" style={artStyle} />}
             <i className={'card__shine' + artCut} aria-hidden="true" style={artStyle} />
             {(gold || chromeColorway) && <i className={'card__gold-sweep' + artCut} aria-hidden="true" style={artStyle} />}
