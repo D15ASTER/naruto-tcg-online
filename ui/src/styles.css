@@ -187,7 +187,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .choice-side h4 { margin: 0; font: 700 12px 'Poppins', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .choice-side.mine { background: rgba(232,106,12,.09); border-left-color: #e86a0c; }
 .choice-side.mine h4 { color: #e86a0c; }
-.choice-side.theirs { background: rgba(120,160,200,.08); border-left-color: #7f9bb8; border-top: 1px solid rgba(255,255,255,.14); }
+.choice-side.theirs { background: rgba(120,160,200,.08); border-left-color: #7f9bb8; }
 .choice-side.theirs h4 { color: #9eb4c9; }
 .result { text-align: center; }
 .result h2 { margin: 0; font: 800 40px/1 'Poppins', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--brand-primary); text-shadow: 0 0 24px rgba(232,106,12,.6); }

@@ -1412,8 +1412,8 @@ export function App() {
                     if (!mine.length || !theirs.length || !opts.every(onBoard)) return grid(opts);
                     return (
                       <>
-                        <section className="choice-side mine"><h4>{tr('choice.yourBoard')}</h4>{grid(mine)}</section>
                         <section className="choice-side theirs"><h4>{oppLabel(tr('choice.oppBoard', { name: oppName }))}</h4>{grid(theirs)}</section>
+                        <section className="choice-side mine"><h4>{tr('choice.yourBoard')}</h4>{grid(mine)}</section>
                       </>
                     );
                   })()}

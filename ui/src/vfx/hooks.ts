@@ -1,6 +1,6 @@
 // Character VFX hook points & live-duel whole-card VFX event extraction.
 // Pure UI/event logic — reads engine state & events only, never mutates game state.
-import { characterHealth, characterPower, type GameEvent, type GameEventType, type GameState, type PlayerId } from '../../../engine';
+import { characterDamage, characterHealth, characterPower, type GameEvent, type GameEventType, type GameState, type PlayerId } from '../../../engine';
 import { getCardForRuleset } from '../../../data/cards';
 import { getCardName, getCardSkillLabel, getCardSkillText, getCardSupportName, getCardSupportText } from '../i18n/cards';
 
@@ -327,6 +327,23 @@ export function extractDuelVfx(
           ? (next.players[foe].characters.find((c) => c && c.cardId === e.targetCardId)?.uid ?? null)
           : null;
 
+      // A lethal Leader hit plays only the Final Blow (charge, then one strike). Skip the regular lunge
+      // that would otherwise tap the Leader first, both when the win is already in this batch and when
+      // the declared Leader attack will drop the defending Leader to 0 Life.
+      const lethalNow = next.winner !== null && next.winReason === 'life';
+      let lethalSoon = false;
+      if (targetKind === 'leader') {
+        const foeLife = next.players[foe].life;
+        let amount = 0;
+        if (attackerKind === 'leader') {
+          amount = getCardForRuleset(next.players[e.player].leaderId, next.ruleset)?.stats.damage ?? 0;
+        } else {
+          const ch = next.players[e.player].characters.find((c) => c && c.uid === attackerUid);
+          amount = ch ? characterDamage(ch, next.ruleset) : 0;
+        }
+        lethalSoon = amount > 0 && foeLife <= amount;
+      }
+      if (lethalNow || lethalSoon) continue;
       items.push({
         kind: 'attack_lunge',
         key: e.seq,
