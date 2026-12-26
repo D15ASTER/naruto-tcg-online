@@ -130,7 +130,7 @@ const CORE_PRELOAD: readonly string[] = [
 ];
 
 // Bump when replacing an existing audio file so browsers skip the cached copy (Pages serves max-age=600).
-const AUDIO_ASSET_VERSION = '2';
+const AUDIO_ASSET_VERSION = '3';
 
 function resolveAudioUrl(relPath: string): string {
   try {

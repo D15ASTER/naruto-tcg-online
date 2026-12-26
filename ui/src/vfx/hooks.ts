@@ -131,13 +131,13 @@ export function finalBlowTiming(reduced: boolean, attackerIdOrName?: string, syn
 export interface LeaderAttackSync { audioStartMs: number; impactMs: number }
 export const LEADER_ATTACK_SYNC_KEY = 'naruto_tcg_leader_attack_timing_v1';
 export const LEADER_ATTACK_CONTACT_MS = 380;
-// Measured strike transients: naruto-minato-attack.mp3 jumps at ~650ms; sasuke-attack-hit.mp3 hits at ~490ms (peak ~560ms).
+// Measured strike transients: naruto-minato-attack.mp3 (trimmed to 2.09s) jumps at ~650ms; sasuke-attack-hit.mp3 hits at ~490ms (peak ~560ms).
 export const LEADER_ATTACK_SYNC_DEFAULTS: Record<FinalBlowLeader, LeaderAttackSync> = {
   naruto: { audioStartMs: 0, impactMs: 650 },
   sasuke: { audioStartMs: 0, impactMs: 490 },
   default: { audioStartMs: 0, impactMs: 380 },
 };
-export const LEADER_ATTACK_CLIP_MS: Record<FinalBlowLeader, number> = { naruto: 4750, sasuke: 1830, default: 1200 };
+export const LEADER_ATTACK_CLIP_MS: Record<FinalBlowLeader, number> = { naruto: 2090, sasuke: 1830, default: 1200 };
 
 export function loadLeaderAttackSync(): Record<FinalBlowLeader, LeaderAttackSync> {
   const out = structuredClone(LEADER_ATTACK_SYNC_DEFAULTS);
