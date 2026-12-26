@@ -169,3 +169,4 @@
   cursor: pointer;
 }
 .aud-rand:active { transform: scale(0.97); }
+.aud-seg--menu { margin-top: 6px; }

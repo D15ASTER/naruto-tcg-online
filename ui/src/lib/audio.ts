@@ -93,8 +93,9 @@ const SHISUI_CARD_IDS = new Set(['N-016']);
 const ITACHI_CARD_IDS = new Set(['N-013', 'SAMPLE-6', 'N-reveal-06']);
 
 export type BgmTrack = 'menu' | 'duel' | 'victory' | 'defeat' | 'none';
-const BGM_FILES: Record<Exclude<BgmTrack, 'none'>, string> = {
-  menu: 'bgm-menu.mp3',
+// Collin's 3 uploaded menu songs; menu BGM shuffles through them (see menu shuffle bag below).
+const MENU_BGM_FILES: readonly string[] = ['bgm-menu-1.mp3', 'bgm-menu-2.mp3', 'bgm-menu-3.mp3'];
+const BGM_FILES: Record<Exclude<BgmTrack, 'none' | 'menu'>, string> = {
   duel: 'bgm-duel.mp3',
   victory: 'bgm-victory.mp3',
   defeat: 'bgm-defeat.mp3',
@@ -280,6 +281,7 @@ function unlockNow() {
   if (bgmTrack !== 'none' && bgmEnabled && !voiceFor(bgmTrack)) {
     void syncBgm();
   }
+  resumePausedMenuSongs();
 }
 
 if (typeof window !== 'undefined') {
@@ -290,12 +292,15 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) {
+      for (const v of bgmVoices) if (v.el && !v.stopping) v.el.pause();
       if (ctx.state === 'running') ctx.suspend().catch(() => {});
     } else if (unlocked) {
       ctx.resume().catch(() => {});
+      resumePausedMenuSongs();
     }
   });
   window.addEventListener('pagehide', () => {
+    for (const v of bgmVoices) if (v.el && !v.stopping) v.el.pause();
     if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
   });
   window.addEventListener('pageshow', () => {
@@ -944,9 +949,32 @@ export function duckBgm(amountDb = -6, holdMs = 200, releaseMs = 480) {
 // ---------- BGM: Main Menu + Battle + Victory + Defeat, singleton voices + generation token ----------
 interface BgmVoice {
   track: Exclude<BgmTrack, 'none'>;
-  src: AudioBufferSourceNode;
+  src: AudioBufferSourceNode | null; // null for streamed menu songs
+  el: HTMLAudioElement | null; // menu songs stream through an <audio> element (no full decode in memory)
+  node: MediaElementAudioSourceNode | null;
+  file: string;
   gain: GainNode;
   stopping: boolean;
+}
+
+// Menu shuffle bag: each song once per cycle, never the same song twice in a row across reshuffles.
+let menuBag: number[] = [];
+let lastMenuSong = -1;
+let menuFile = '';
+
+function nextMenuSong(): string {
+  if (!menuBag.length) {
+    menuBag = MENU_BGM_FILES.map((_, i) => i);
+    for (let i = menuBag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [menuBag[i], menuBag[j]] = [menuBag[j], menuBag[i]];
+    }
+    const end = menuBag.length - 1; // bag plays from the end
+    if (menuBag[end] === lastMenuSong && end > 0) [menuBag[end], menuBag[0]] = [menuBag[0], menuBag[end]];
+  }
+  const i = menuBag.pop()!;
+  lastMenuSong = i;
+  return MENU_BGM_FILES[i];
 }
 
 let bgmTrack: BgmTrack = 'none';
@@ -966,7 +994,47 @@ function fadeOutVoice(v: BgmVoice, fadeSec: number) {
   g.cancelScheduledValues(now);
   g.setValueAtTime(Math.max(0.0001, g.value), now);
   g.linearRampToValueAtTime(0.0001, now + fadeSec);
-  try { v.src.stop(now + fadeSec + 0.03); } catch { /* already stopped */ }
+  if (v.src) {
+    try { v.src.stop(now + fadeSec + 0.03); } catch { /* already stopped */ }
+  } else if (v.el) {
+    const el = v.el;
+    window.setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); }, (fadeSec + 0.05) * 1000);
+  }
+}
+
+/** Menu songs paused by a blocked autoplay or by leaving the tab pick up again on the next gesture / return. */
+function resumePausedMenuSongs() {
+  if (!unlocked || !bgmEnabled || bgmVol <= 0 || bgmTrack !== 'menu' || document.hidden) return;
+  for (const v of bgmVoices) if (v.el && !v.stopping && v.el.paused && !v.el.ended) v.el.play()?.catch(() => {});
+}
+
+function dropVoice(voice: BgmVoice) {
+  const i = bgmVoices.indexOf(voice);
+  if (i >= 0) bgmVoices.splice(i, 1);
+  try { voice.src?.disconnect(); voice.node?.disconnect(); voice.gain.disconnect(); } catch { /* ignore */ }
+}
+
+/** Streams one menu song; when it ends while still on the menu, the next shuffled song starts. */
+function startMenuVoice(c: AudioContext, hadOthers: boolean, forceFile?: string) {
+  const file = forceFile ?? nextMenuSong();
+  menuFile = file;
+  const el = new Audio();
+  el.preload = 'auto';
+  el.src = resolveAudioUrl(file);
+  const node = c.createMediaElementSource(el);
+  const g = c.createGain();
+  const now = c.currentTime;
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(1, now + (hadOthers ? 0.4 : 0.5));
+  node.connect(g);
+  g.connect(musicBus!);
+  const voice: BgmVoice = { track: 'menu', src: null, el, node, file, gain: g, stopping: false };
+  bgmVoices.push(voice);
+  el.onended = () => {
+    dropVoice(voice);
+    if (!voice.stopping && bgmTrack === 'menu') void syncBgm();
+  };
+  el.play()?.catch(() => { /* autoplay blocked: the next user gesture retries via unlockNow */ });
 }
 
 function fadeOutAll(fadeSec: number) {
@@ -992,6 +1060,12 @@ async function syncBgm() {
     c.resume().catch(() => {});
   }
   const gen = ++bgmGen;
+  if (want === 'menu') {
+    const hadMenuOthers = bgmVoices.some((v) => !v.stopping);
+    fadeOutAll(0.3);
+    startMenuVoice(c, hadMenuOthers);
+    return;
+  }
   const buf = await loadBuffer(BGM_FILES[want]);
   if (!buf || gen !== bgmGen || bgmTrack !== want || !bgmEnabled || bgmVol <= 0 || !ctx || !musicBus) return;
   if (voiceFor(want)) return;
@@ -1009,13 +1083,9 @@ async function syncBgm() {
   g.gain.linearRampToValueAtTime(1, now + fadeIn);
   src.connect(g);
   g.connect(musicBus);
-  const voice: BgmVoice = { track: want, src, gain: g, stopping: false };
+  const voice: BgmVoice = { track: want, src, el: null, node: null, file: BGM_FILES[want], gain: g, stopping: false };
   bgmVoices.push(voice);
-  src.onended = () => {
-    const i = bgmVoices.indexOf(voice);
-    if (i >= 0) bgmVoices.splice(i, 1);
-    try { src.disconnect(); g.disconnect(); } catch { /* ignore */ }
-  };
+  src.onended = () => dropVoice(voice);
   src.start(now);
 }
 
@@ -1101,6 +1171,27 @@ export function setStudioBypassCooldown(enabled: boolean): void {
 /** Currently selected BGM track ('menu' | 'duel' | 'victory' | 'defeat' | 'none'). */
 export function getBgmTrack(): BgmTrack {
   return bgmTrack;
+}
+
+/** File name of the menu song currently picked (Audio Studio display). */
+export function getMenuBgmFile(): string {
+  return menuFile;
+}
+
+/** Audio Studio: jump straight to menu song 1-3 (the shuffle continues from there). */
+export function playMenuBgmSong(n: number): void {
+  const file = MENU_BGM_FILES[n - 1];
+  if (!file) return;
+  menuBag = menuBag.filter((i) => i !== n - 1);
+  lastMenuSong = n - 1;
+  bgmTrack = 'menu';
+  bgmGen++;
+  if (!unlocked || !bgmEnabled || bgmVol <= 0) { menuFile = file; return; }
+  const c = ac();
+  if (!c || !musicBus) { menuFile = file; return; }
+  const hadOthers = bgmVoices.some((v) => !v.stopping);
+  fadeOutAll(0.3);
+  startMenuVoice(c, hadOthers, file);
 }
 
 /** Stops BGM, the Defeat Burn voice, and every active one-shot SFX (including clips scheduled with a delay). */

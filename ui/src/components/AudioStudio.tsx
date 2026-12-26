@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  duckBgm, getBgmTrack, HIT_CANDIDATES, getBgmVolume, isBgmEnabled, playAttack, playCardDestroyed, playCardDraw, playCardEffect,
+  duckBgm, getBgmTrack, getMenuBgmFile, playMenuBgmSong, HIT_CANDIDATES, getBgmVolume, isBgmEnabled, playAttack, playCardDestroyed, playCardDraw, playCardEffect,
   playCardPlay, playCardSelect, playDeckDelete, playDeckSave, playDefeat, playDefeatBurn, playDuelStart, playForfeit, playHit, playItachiAbility,
   playHitCandidate, playLeaderEffect, playPvpConnect, playRestoreChakra, playSetSupport, playShuffle, playShisuiEffect, playSummon,
   playTap, playTurn, playUiBack, playUiConfirm, playUiToggle, playVictory, setBgmEnabled, setBgmTrack, setBgmVolume,
@@ -85,6 +85,7 @@ export function AudioStudio() {
   const [bgmMuted, setBgmMuted] = useState(() => !isBgmEnabled());
   const [sfxVol, setSfxVol] = useState(() => Math.round(sfxVolume() * 100));
   const [bgmVol, setBgmVol] = useState(() => Math.round(getBgmVolume()));
+  const [menuSong, setMenuSong] = useState('');
   const hitBags = useRef<{ regular?: HitBag; heavy?: HitBag }>({});
   const timers = useRef<number[]>([]);
   const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
@@ -112,7 +113,8 @@ export function AudioStudio() {
     setTrack(getBgmTrack());
   };
 
-  const pickTrack = (t: BgmTrack) => { setBgmTrack(t); setTrack(t); };
+  const pickTrack = (t: BgmTrack) => { setBgmTrack(t); setTrack(t); setMenuSong(t === 'menu' ? getMenuBgmFile() : ''); };
+  const pickMenuSong = (n: number) => { playMenuBgmSong(n); setTrack('menu'); setMenuSong(getMenuBgmFile()); };
 
   const stopAll = () => {
     stopAllStudioAudio();
@@ -142,7 +144,7 @@ export function AudioStudio() {
           <span className={'aud-eq' + (eqOn ? ' aud-eq--on' : '')} aria-hidden="true"><i /><i /><i /></span>
           <div className="aud-now-text">
             <b>{now ? now.name : 'Idle'}</b>
-            <small>{now ? now.sub : track !== 'none' ? `bgm-${track}.mp3` : 'No cue playing'}</small>
+            <small>{now ? now.sub : track === 'menu' && menuSong ? menuSong : track !== 'none' ? `bgm-${track}.mp3` : 'No cue playing'}</small>
           </div>
           <button type="button" className="aud-pill" onClick={stopAll}>Stop All</button>
         </div>
@@ -152,6 +154,13 @@ export function AudioStudio() {
             <button key={t} type="button" className={track === t ? 'on' : ''} aria-pressed={track === t} onClick={() => pickTrack(t)}>{label}</button>
           ))}
         </div>
+        {track === 'menu' && (
+          <div className="aud-seg aud-seg--menu" role="group" aria-label="Menu song">
+            {[1, 2, 3].map((n) => (
+              <button key={n} type="button" className={menuSong === `bgm-menu-${n}.mp3` ? 'on' : ''} aria-pressed={menuSong === `bgm-menu-${n}.mp3`} onClick={() => pickMenuSong(n)}>Menu {n}</button>
+            ))}
+          </div>
+        )}
 
         <div className="aud-vols">
           <div className="aud-vol">
