@@ -28,7 +28,7 @@ const PADS: Pad[] = [
   { id: 'summon-ex', cat: 'Combat', name: 'EX Summon', sub: 'summon + wood-drum', duck: true, play: () => playSummon(true) },
   { id: 'duel-start', cat: 'Match', name: 'Duel Start', sub: 'duel-start.mp3', duck: true, play: () => playDuelStart() },
   { id: 'pvp', cat: 'Match', name: 'PvP Connect', sub: 'pvp-connect.mp3', duck: true, play: () => playPvpConnect() },
-  { id: 'victory', cat: 'Match', name: 'Victory', sub: 'wood-drum cadence', play: () => playVictory() },
+  { id: 'victory', cat: 'Match', name: 'Victory', sub: 'bgm-victory.mp3', play: () => playVictory() },
   { id: 'defeat', cat: 'Match', name: 'Defeat', sub: 'bgm-defeat.mp3', play: () => playDefeat() },
   { id: 'burn', cat: 'Match', name: 'Defeat Burn', sub: 'defeat-burn.mp3', duck: true, play: () => playDefeatBurn(), stopBurn: true },
   { id: 'forfeit', cat: 'Match', name: 'Forfeit', sub: 'forfeit.mp3', duck: true, play: () => playForfeit() },
@@ -46,7 +46,7 @@ const PADS: Pad[] = [
   { id: 'toggle-off', cat: 'UI', name: 'Toggle Off', sub: 'ui-toggle-off.mp3', play: () => playUiToggle(false) },
 ];
 const CATS = ['All', 'Signatures', 'Combat', 'Match', 'Cards', 'UI', 'Hit Tests'] as const;
-const TRACKS: [BgmTrack, string][] = [['none', 'Off'], ['menu', 'Menu'], ['duel', 'Duel'], ['defeat', 'Defeat']];
+const TRACKS: [BgmTrack, string][] = [['none', 'Off'], ['menu', 'Menu'], ['duel', 'Duel'], ['victory', 'Victory'], ['defeat', 'Defeat']];
 
 export function AudioStudio() {
   const [cat, setCat] = useState<(typeof CATS)[number]>('All');
@@ -80,7 +80,7 @@ export function AudioStudio() {
     p.play();
     if (p.stopBurn) setBurn(true);
     pulse(p.id, p.name, p.sub);
-    // Victory stops BGM and Defeat switches to the defeat track inside the engine.
+    // Victory and Defeat switch to their result tracks inside the engine.
     setTrack(getBgmTrack());
   };
 

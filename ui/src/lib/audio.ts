@@ -87,10 +87,11 @@ const ITACHI_CARD_IDS = new Set(['N-013', 'SAMPLE-6', 'N-reveal-06']);
 // Every Sasuke card in data/cards.json: N-012 leader, N-014 EX, N-015 + SAMPLE-3/7/11 characters.
 const SASUKE_CARD_IDS = new Set(['N-012', 'N-014', 'N-015', 'SAMPLE-3', 'SAMPLE-7', 'SAMPLE-11']);
 
-export type BgmTrack = 'menu' | 'duel' | 'defeat' | 'none';
+export type BgmTrack = 'menu' | 'duel' | 'victory' | 'defeat' | 'none';
 const BGM_FILES: Record<Exclude<BgmTrack, 'none'>, string> = {
   menu: 'bgm-menu.mp3',
   duel: 'bgm-duel.mp3',
+  victory: 'bgm-victory.mp3',
   defeat: 'bgm-defeat.mp3',
 };
 
@@ -741,12 +742,9 @@ export function playLeaderEffect(leaderIdOrName?: string) {
 
 export function playVictory() {
   if (!allowCue('victory', 300)) return;
-  stopBgm();
-  // Grounded wood/taiko cadence, rising slightly.
-  playPool('woodDrum', { bus: 'sfx', gain: 0.78, rate: 0.9, pitchVar: 0 });
-  playPool('woodDrum', { bus: 'sfx', gain: 0.72, rate: 0.98, pitchVar: 0, delaySec: 0.17 });
-  playPool('woodTap', { bus: 'sfx', gain: 0.6, rate: 0.96, pitchVar: 0, delaySec: 0.34 });
-  playPool('woodDrum', { bus: 'sfx', gain: 0.85, rate: 1.04, pitchVar: 0, delaySec: 0.46 });
+  // Collin's victory track replaces the old wood-drum cadence; crossfade duel BGM -> victory BGM.
+  // The screen effect in App.tsx owns the switch back to 'duel' (Rematch) or 'menu' (Home).
+  setBgmTrack('victory');
 }
 
 export function playForfeit() {
@@ -902,7 +900,7 @@ export function duckBgm(amountDb = -6, holdMs = 200, releaseMs = 480) {
   }, holdMs);
 }
 
-// ---------- BGM: Main Menu + Battle + Defeat, singleton voices + generation token ----------
+// ---------- BGM: Main Menu + Battle + Victory + Defeat, singleton voices + generation token ----------
 interface BgmVoice {
   track: Exclude<BgmTrack, 'none'>;
   src: AudioBufferSourceNode;
@@ -962,7 +960,7 @@ async function syncBgm() {
 
   const src = ctx.createBufferSource();
   src.buffer = buf;
-  src.loop = want !== 'defeat'; // Defeat theme plays once and ends on its natural fade-out.
+  src.loop = want !== 'defeat' && want !== 'victory'; // Result themes play once and end on their natural fade-out.
   const g = ctx.createGain();
   const now = ctx.currentTime;
   const fadeIn = hadOthers ? 0.4 : 0.5;
@@ -1059,7 +1057,7 @@ export function setStudioBypassCooldown(enabled: boolean): void {
   studioBypassCooldown = enabled;
 }
 
-/** Currently selected BGM track ('menu' | 'duel' | 'defeat' | 'none'). */
+/** Currently selected BGM track ('menu' | 'duel' | 'victory' | 'defeat' | 'none'). */
 export function getBgmTrack(): BgmTrack {
   return bgmTrack;
 }
