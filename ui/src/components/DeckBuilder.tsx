@@ -11,6 +11,7 @@ import {
 import { canUseAltLeaders, canUseCustomNaruto, canUseCustomSasuke, canUseGoldLeaders, type AuthUser } from '../lib/auth';
 import { getLockedEventRewards, rewardKey, type GameEvent } from '../lib/events';
 import { getCardDisplayName, getSiteData } from '../lib/siteConfig';
+import { playDeckSave, playDeckDelete } from '../lib/sfx';
 import { chaseFoil } from '../RarityDemo';
 import { ArtImg } from './ProtectedArtCanvas';
 import { NarutoHoloCard } from './NarutoHoloCard';
@@ -209,6 +210,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
     if (!draft) return;
     const next = { ...draft, name: draft.name.trim() || tr('db.customDeck') };
     onSave(next);
+    playDeckSave();
     setDraft(next);
     setBaseline(cloneDeck(next));
     setSelectedKey(next.key);
@@ -218,6 +220,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
     if (draft) {
       const next = { ...draft, name: draft.name.trim() || tr('db.customDeck') };
       onSave(next);
+      playDeckSave();
     } else if (!confirmLeave()) return;
     onHome();
   };
@@ -358,7 +361,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
               <button type="button" role="menuitem" onClick={() => onDuplicate(working)}><CopyIcon />{tr('db.duplicate')}</button>
               <button type="button" role="menuitem" onClick={() => { setImportText(''); setImportErr(null); setCopiedMode(null); setPicker('io'); setMenuOpen(false); }}><CopyIcon />{tr('db.importExport')}</button>
               {persisted && <button type="button" role="menuitem" onClick={() => { onEditCover(working.key); setMenuOpen(false); }}><PencilIcon />{tr('home.customize')}</button>}
-              {custom && persisted && <button type="button" role="menuitem" className="danger" onClick={() => { if (confirm(tr('db.deleteConfirm', { name: working.name }))) { onDelete(working.key); setDraft(null); setBaseline(null); setSelectedKey(decks.find((d) => d.key !== working.key)?.key ?? ''); } setMenuOpen(false); }}><TrashIcon />{tr('settings.delete')}</button>}
+              {custom && persisted && <button type="button" role="menuitem" className="danger" onClick={() => { if (confirm(tr('db.deleteConfirm', { name: working.name }))) { onDelete(working.key); playDeckDelete(); setDraft(null); setBaseline(null); setSelectedKey(decks.find((d) => d.key !== working.key)?.key ?? ''); } setMenuOpen(false); }}><TrashIcon />{tr('settings.delete')}</button>}
             </div>
           )}
         </div>
@@ -590,6 +593,7 @@ export function DeckBuilder({ decks, cosmetics, authUser, liveEvents, onCosmetic
                 const res = importDeckText(importText);
                 if (!res.ok) { setImportErr(res.error); return; }
                 onSave(res.deck);
+                playDeckSave();
                 setDraft(res.deck);
                 setBaseline(cloneDeck(res.deck));
                 setSelectedKey(res.deck.key);

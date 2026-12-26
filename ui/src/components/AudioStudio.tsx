@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   duckBgm, getBgmTrack, HIT_CANDIDATES, getBgmVolume, isBgmEnabled, playAttack, playCardDestroyed, playCardDraw, playCardEffect,
-  playCardPlay, playCardSelect, playDefeat, playDefeatBurn, playDuelStart, playForfeit, playHit, playItachiAbility,
+  playCardPlay, playCardSelect, playDeckDelete, playDeckSave, playDefeat, playDefeatBurn, playDuelStart, playForfeit, playHit, playItachiAbility,
   playHitCandidate, playLeaderEffect, playPvpConnect, playRestoreChakra, playSetSupport, playShuffle, playShisuiEffect, playSummon,
   playTap, playTurn, playUiBack, playUiConfirm, playUiToggle, playVictory, setBgmEnabled, setBgmTrack, setBgmVolume,
   setSfx, setSfxVolume, setStudioBypassCooldown, sfxOn, sfxVolume, stopAllStudioAudio, stopDefeatBurn, type BgmTrack,
@@ -47,6 +47,8 @@ const PADS: Pad[] = [
   { id: 'back', cat: 'UI', name: 'Back', sub: 'ui-back.mp3', play: () => playUiBack() },
   { id: 'toggle-on', cat: 'UI', name: 'Toggle On', sub: 'ui-toggle-on.mp3', play: () => playUiToggle(true) },
   { id: 'toggle-off', cat: 'UI', name: 'Toggle Off', sub: 'ui-toggle-off.mp3', play: () => playUiToggle(false) },
+  { id: 'deck-save', cat: 'UI', name: 'Save Deck', sub: 'deck-save.mp3', play: () => playDeckSave() },
+  { id: 'deck-delete', cat: 'UI', name: 'Delete Deck', sub: 'deck-delete.mp3', play: () => playDeckDelete() },
 ];
 const CATS = ['All', 'Signatures', 'Combat', 'Match', 'Cards', 'UI', 'Hit Tests'] as const;
 const REGULAR_HITS = [1, 2, 3, 4, 9, 10, 11, 12, 13];

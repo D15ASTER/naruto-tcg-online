@@ -1,7 +1,7 @@
 // Settings + audio facade. Sample-backed Web Audio SFX/BGM live in ./audio; non-audio preferences stay here.
 export {
   loadSfx, saveSfx, setSfx, sfxOn, sfxVolume, setSfxVolume,
-  playTap, playUiTap, playUiConfirm, playUiBack, playUiToggle,
+  playTap, playUiTap, playUiConfirm, playUiBack, playUiToggle, playDeckSave, playDeckDelete,
   playCardDraw, playCardSelect, playSnap, playCardPlay, playShuffle,
   playTurn, playSummon, playSetSupport, playAttack, playHit,
   playRestoreChakra, playCardDestroyed, playLeaderEffect,

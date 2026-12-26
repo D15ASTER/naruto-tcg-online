@@ -86,6 +86,9 @@ const RESTORE_CHAKRA_SFX = 'sfx/restore-chakra.mp3';
 const CHARACTER_DEFEATED_SFX = 'sfx/character-defeated.mp3';
 // Collin's uploaded default card-effect clip (any effect activation without a unique character SFX).
 const CARD_EFFECT_SFX = 'sfx/card-effect.mp3';
+// Collin's uploaded Deck Builder Save Deck / Delete Deck clips.
+const DECK_SAVE_SFX = 'sfx/deck-save.mp3';
+const DECK_DELETE_SFX = 'sfx/deck-delete.mp3';
 // Shisui Uchiha: N-016 (Support "Koto Amatsukami").
 const SHISUI_CARD_IDS = new Set(['N-016']);
 // Itachi Uchiha: N-013 (On Summon freeze) and SAMPLE-6 / N-reveal-06.
@@ -128,6 +131,8 @@ const CORE_PRELOAD: readonly string[] = [
   SASUKE_CHARACTER_ATTACK_SFX,
   RESTORE_CHAKRA_SFX,
   CHARACTER_DEFEATED_SFX,
+  DECK_SAVE_SFX,
+  DECK_DELETE_SFX,
 ];
 
 function resolveAudioUrl(relPath: string): string {
@@ -603,6 +608,16 @@ export const playUiTap = playTap;
 export function playUiConfirm() {
   if (!allowCue('uiConfirm', 35)) return;
   playPool('uiConfirm', { bus: 'ui', gain: 0.92, pitchVar: 0.02, gainVarDb: 0.5 });
+}
+
+export function playDeckSave() {
+  if (!allowCue('deck-save', 120)) return;
+  playSample(DECK_SAVE_SFX, { bus: 'ui', gain: 1, pitchVar: 0, gainVarDb: 0 });
+}
+
+export function playDeckDelete() {
+  if (!allowCue('deck-delete', 120)) return;
+  playSample(DECK_DELETE_SFX, { bus: 'ui', gain: 1, pitchVar: 0, gainVarDb: 0 });
 }
 
 export function playUiBack() {
