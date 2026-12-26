@@ -15,7 +15,7 @@ import {
 } from '../vfx/boardVfx';
 import { DefeatBurnController } from '../vfx/defeatBurnGl';
 import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, finalBlowLeader, leaderAttackSync, loadLeaderAttackSync, type DuelVfxItem } from '../vfx/hooks';
-import { playRasengan, preloadRasengan, stopRasengan } from '../vfx/rasenganAttack';
+import { LIVE_LEADER_ATTACK_VFX, playRasengan, preloadRasengan, stopRasengan } from '../vfx/rasenganAttack';
 import '../duel-vfx.css';
 
 type OverlayVfxItem = Extract<
@@ -252,7 +252,7 @@ export function DuelVfxOverlay({
     setFinale(null);
   }, [revealAll]);
 
-  useEffect(() => { preloadRasengan(); }, []);
+  useEffect(() => { if (LIVE_LEADER_ATTACK_VFX) preloadRasengan(); }, []);
   useEffect(() => () => clearAllFx(), [clearAllFx]);
 
   const measureInRoot = useCallback((el: Element | null): StageRect | null => {
@@ -709,7 +709,7 @@ export function DuelVfxOverlay({
           // re-rendering the element's className mid-lunge.
           const la = item.attackerKind === 'leader' ? leaderAttackSync('leader', item.attackerCardId) : null;
           const leaderVfx = item.attackerKind === 'leader' ? finalBlowLeader(item.attackerCardId) : 'default';
-          if (leaderVfx === 'naruto' || leaderVfx === 'sasuke') {
+          if (LIVE_LEADER_ATTACK_VFX && (leaderVfx === 'naruto' || leaderVfx === 'sasuke')) {
             const host = rootRef.current?.parentElement;
             if (host) {
               const sync = loadLeaderAttackSync()[leaderVfx];

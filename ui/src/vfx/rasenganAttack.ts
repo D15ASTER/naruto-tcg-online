@@ -7,6 +7,9 @@
 
 export type LeaderAttackVfx = 'naruto' | 'sasuke';
 
+/** Flip to true to show Leader Naruto / Sasuke attack clips in live Solo and Online duels. */
+export const LIVE_LEADER_ATTACK_VFX = false;
+
 const CLIPS: Record<LeaderAttackVfx, { src: string; strikeMs: number; clipMs: number; syncRate: boolean }> = {
   naruto: { src: import.meta.env.BASE_URL + 'vfx/naruto-rasengan.mp4', strikeMs: 650, clipMs: 2090, syncRate: true },
   // Play Chidori at 1x so its fade-in/out stay on the Sasuke attack audio.
