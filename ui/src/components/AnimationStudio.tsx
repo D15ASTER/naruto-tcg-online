@@ -210,7 +210,7 @@ export function AnimationStudio() {
   const [laSyncSaved, setLaSyncSaved] = useState(false);
   const fbStartRef = useRef(0);
   const [playhead, setPlayhead] = useState<number | null>(null);
-  const [finale, setFinale] = useState<{ ax: number; ay: number; tx: number; ty: number; buildup: number; strike: boolean } | null>(null);
+  const [finale, setFinale] = useState<{ ax: number; ay: number; tx: number; ty: number; buildup: number; strike: boolean; clip?: boolean } | null>(null);
   const finaleAnimsRef = useRef<Animation[]>([]);
   const [resultScale, setResultScale] = useState(1);
   const resultRef = useRef<HTMLDivElement | null>(null);
@@ -629,7 +629,23 @@ export function AnimationStudio() {
     if (atkRect && tgtRect) {
       const a = { x: atkRect.x + atkRect.w * 0.5, y: atkRect.y + atkRect.h * 0.5 };
       const t = { x: tgtRect.x + tgtRect.w * 0.5, y: tgtRect.y + tgtRect.h * 0.5 };
-      setFinale({ ax: a.x, ay: a.y, tx: t.x, ty: t.y, buildup, strike: false });
+      const fbWho = finalBlowLeader(attackerId);
+      const fbClip = fbWho === 'naruto' || fbWho === 'sasuke';
+      setFinale({ ax: a.x, ay: a.y, tx: t.x, ty: t.y, buildup, strike: false, clip: fbClip });
+      if (fbClip && stageRef.current) {
+        const sync = syncAll[fbWho];
+        playRasengan({
+          host: stageRef.current,
+          from: atkRect,
+          to: tgtRect,
+          audioStartMs: sync.audioStartMs,
+          impactMs: sync.impactMs,
+          reduced,
+          who: fbWho,
+          finale: true,
+          audioEndMs: Math.max(0, sync.audioStartMs) + FINAL_BLOW_CLIP_MS[fbWho],
+        });
+      }
 
       let wind: Animation | null = null;
       if (atkEl && !reduced) {
@@ -1020,7 +1036,7 @@ export function AnimationStudio() {
             return (
               <div key={'fb-' + runSeq} className={'dvfx-final' + (finale.strike ? ' dvfx-final--strike' : '')} style={vars}>
                 <span className="dvfx-final-vignette" />
-                <span className="dvfx-final-impact" />
+                {!finale.clip && <span className="dvfx-final-impact" />}
               </div>
             );
           })()}

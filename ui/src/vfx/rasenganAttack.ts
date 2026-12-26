@@ -23,6 +23,7 @@ const preloadEls: Partial<Record<LeaderAttackVfx, HTMLVideoElement>> = {};
 let active: HTMLVideoElement | null = null;
 let startTimer = 0;
 let endTimer = 0;
+let rateTimer = 0;
 
 function makeVideo(who: LeaderAttackVfx): HTMLVideoElement {
   const v = document.createElement('video');
@@ -54,8 +55,10 @@ export function preloadRasengan(): void {
 export function stopRasengan(): void {
   if (startTimer) window.clearTimeout(startTimer);
   if (endTimer) window.clearTimeout(endTimer);
+  if (rateTimer) window.clearTimeout(rateTimer);
   startTimer = 0;
   endTimer = 0;
+  rateTimer = 0;
   if (active) {
     active.pause();
     active.remove();
@@ -75,6 +78,10 @@ export function playRasengan(opts: {
   impactMs: number;
   reduced: boolean;
   who?: LeaderAttackVfx;
+  /** Final Blow: stretch the clip so it covers the Final Blow audio, with the strike at impactMs. */
+  finale?: boolean;
+  /** End of the Final Blow audio, ms from the lethal hit (audioStart + clip length). */
+  audioEndMs?: number;
 }): void {
   stopRasengan();
   preloadRasengan();
@@ -83,7 +90,17 @@ export function playRasengan(opts: {
   const { host, from, to, reduced } = opts;
   const audioStart = Math.max(0, opts.audioStartMs);
   const impact = Math.max(audioStart + 80, opts.impactMs);
-  const rate = clip.syncRate ? Math.min(4, Math.max(0.25, clip.strikeMs / (impact - audioStart))) : 1;
+  const finale = !!opts.finale;
+  const clampRate = (n: number) => Math.min(4, Math.max(0.1, n));
+  const audioEnd = Math.max(impact + 200, opts.audioEndMs ?? impact + clip.clipMs);
+  // Naruto finale: slow the inward spiral so the burst lands at impact, then play the spin out to the audio end.
+  // Sasuke finale: one rate so the crackle and its encoded fade cover the whole Final Blow audio.
+  const rate = finale
+    ? (who === 'naruto'
+      ? clampRate(clip.strikeMs / (impact - audioStart))
+      : clampRate(clip.clipMs / (audioEnd - audioStart)))
+    : clip.syncRate ? Math.min(4, Math.max(0.25, clip.strikeMs / (impact - audioStart))) : 1;
+  const postRate = finale && who === 'naruto' ? clampRate((clip.clipMs - clip.strikeMs) / (audioEnd - impact)) : rate;
   const size = Math.max(from.w, from.h, to.w, to.h) * (who === 'sasuke' ? 2.15 : 1.7);
   const ax = from.x + from.w * 0.5;
   const ay = from.y + from.h * 0.5;
@@ -107,8 +124,13 @@ export function playRasengan(opts: {
     const chargeEnd = Math.max(0, impact - audioStart);
     const travel = reduced ? 0 : Math.min(TRAVEL_MS, chargeEnd * 0.45);
     const travelStart = Math.max(0, chargeEnd - travel);
-    const clipWall = clip.clipMs / rate;
-    const hit = who === 'sasuke' ? 1.42 : 1.28;
+    const clipWall = finale ? Math.max(chargeEnd + 200, audioEnd - audioStart) : clip.clipMs / rate;
+    if (finale && who === 'naruto') {
+      rateTimer = window.setTimeout(() => {
+        if (active === v) v.playbackRate = postRate;
+      }, chargeEnd);
+    }
+    const hit = finale ? (who === 'sasuke' ? 1.72 : 1.62) : who === 'sasuke' ? 1.42 : 1.28;
     const settle = who === 'sasuke' ? 1.12 : 1.18;
     const settleAt = chargeEnd + (who === 'sasuke' ? 140 : 220);
     const frames: Keyframe[] = reduced

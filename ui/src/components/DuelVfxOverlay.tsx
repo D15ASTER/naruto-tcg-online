@@ -14,7 +14,7 @@ import {
   type StageRect,
 } from '../vfx/boardVfx';
 import { DefeatBurnController } from '../vfx/defeatBurnGl';
-import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, finalBlowLeader, leaderAttackSync, loadLeaderAttackSync, LIVE_CARD_REMOVAL_SMOKE_VFX, type DuelVfxItem } from '../vfx/hooks';
+import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, finalBlowLeader, leaderAttackSync, loadLeaderAttackSync, loadFinalBlowSync, FINAL_BLOW_CLIP_MS, LIVE_CARD_REMOVAL_SMOKE_VFX, type DuelVfxItem } from '../vfx/hooks';
 import { LIVE_LEADER_ATTACK_VFX, playRasengan, preloadRasengan, stopRasengan } from '../vfx/rasenganAttack';
 import '../duel-vfx.css';
 
@@ -149,7 +149,7 @@ export function DuelVfxOverlay({
   const [statStamps, setStatStamps] = useState<StatStampState[]>([]);
   const [koFlies, setKoFlies] = useState<KoFlyState[]>([]);
   // Final-blow buildup: vignette + energy gathering on the attacker, then a finishing strike flash on the defending leader.
-  const [finale, setFinale] = useState<{ key: number; ax: number; ay: number; tx: number; ty: number; color: CardColor | null; buildup: number; strike: boolean } | null>(null);
+  const [finale, setFinale] = useState<{ key: number; ax: number; ay: number; tx: number; ty: number; color: CardColor | null; buildup: number; strike: boolean; clip?: boolean } | null>(null);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -825,7 +825,28 @@ export function DuelVfxOverlay({
         const a = center(measureInRoot(atkEl), attacker === you ? 0.8 : 0.2);
         const t = center(measureInRoot(tgtEl), defender === you ? 0.8 : 0.2);
         const { buildup } = finaleTiming;
-        setFinale({ key: dmg.seq, ax: a.x, ay: a.y, tx: t.x, ty: t.y, color: leaderColorsRef.current?.[attacker] ?? null, buildup, strike: false });
+        const fbWho = finalBlowLeader(dmg.cardId ?? dmg.characterName);
+        const fbClip = fbWho === 'naruto' || fbWho === 'sasuke';
+        setFinale({ key: dmg.seq, ax: a.x, ay: a.y, tx: t.x, ty: t.y, color: leaderColorsRef.current?.[attacker] ?? null, buildup, strike: false, clip: fbClip });
+        if (fbClip && LIVE_LEADER_ATTACK_VFX) {
+          const host = rootRef.current?.parentElement;
+          const from = measureInRoot(atkEl);
+          const to = measureInRoot(tgtEl);
+          if (host && from && to) {
+            const sync = loadFinalBlowSync()[fbWho];
+            playRasengan({
+              host,
+              from,
+              to,
+              audioStartMs: sync.audioStartMs,
+              impactMs: sync.impactMs,
+              reduced,
+              who: fbWho,
+              finale: true,
+              audioEndMs: Math.max(0, sync.audioStartMs) + FINAL_BLOW_CLIP_MS[fbWho],
+            });
+          }
+        }
 
         // Anticipation: the attacker winds back away from the target while energy gathers.
         let windRef: Animation | null = null;
@@ -1097,7 +1118,7 @@ export function DuelVfxOverlay({
         return (
           <div key={'fb-' + finale.key} className={'dvfx-final' + (finale.strike ? ' dvfx-final--strike' : '')} style={vars}>
             <span className="dvfx-final-vignette" />
-            <span className="dvfx-final-impact" />
+            {!finale.clip && <span className="dvfx-final-impact" />}
           </div>
         );
       })()}
