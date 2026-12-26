@@ -3,7 +3,7 @@ import { ArtImg } from './ProtectedArtCanvas';
 import type { CardData } from '../../../data/cards';
 import { chaseTier } from '../RarityDemo';
 import { getHoloMaskUrl, getHoloEmbossUrl, getEmbossExtra, getHoloGlossOverride, getBaseFinish, getSavedFrameFoil, isGoldHoloId, hasRainbowRare, hasCosmosHolo, type BaseFinish } from '../lib/art';
-import { generateCosmosField, paintCosmosHolo } from '../lib/cosmosHolo';
+import { COSMOS_GRID_W, COSMOS_GRID_H, generateCosmosField, paintCosmosPixels } from '../lib/cosmosHolo';
 import { getCardObjectPosition, subscribeSiteData } from '../lib/siteConfig';
 import { buildUnifiedEmboss, getCachedUnifiedEmboss, buildArtMaskMinusBorder, getCachedArtMaskMinusBorder } from '../lib/embossEdgeStroke';
 
@@ -140,19 +140,20 @@ function CosmosHoloOverlay({ cardId, maskStyle }: { cardId: string; maskStyle?: 
       const cssW = host.clientWidth;
       const cssH = host.clientHeight;
       if (cssW < 2 || cssH < 2) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const px = parseFloat(host.style.getPropertyValue('--pointer-from-left') || '0.5') || 0.5;
       const py = parseFloat(host.style.getPropertyValue('--pointer-from-top') || '0.5') || 0.5;
-      const key = cssW + 'x' + cssH + '@' + dpr + ':' + px.toFixed(3) + ',' + py.toFixed(3);
+      const key = px.toFixed(3) + ',' + py.toFixed(3);
       if (key === last) return;
       last = key;
-      const bw = Math.max(1, Math.round(cssW * dpr));
-      const bh = Math.max(1, Math.round(cssH * dpr));
-      if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+      if (canvas.width !== COSMOS_GRID_W || canvas.height !== COSMOS_GRID_H) {
+        canvas.width = COSMOS_GRID_W;
+        canvas.height = COSMOS_GRID_H;
+      }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      paintCosmosHolo(ctx, cssW, cssH, field, px, py);
+      const img = ctx.createImageData(COSMOS_GRID_W, COSMOS_GRID_H);
+      paintCosmosPixels(img.data, field, px, py);
+      ctx.putImageData(img, 0, 0);
     };
     draw();
     const mo = new MutationObserver(draw);
