@@ -325,7 +325,11 @@ function preloadCoreSamples() {
 }
 
 // ---------- Sample Playback Helpers ----------
+// Audio Studio only. Default false: live duel cooldown behavior is unchanged unless the studio turns it on.
+let studioBypassCooldown = false;
+
 function allowCue(key: string, cooldownMs: number): boolean {
+  if (studioBypassCooldown) return true;
   const now = performance.now();
   const prev = lastCueAt.get(key) ?? 0;
   if (now - prev < cooldownMs) return false;
@@ -350,6 +354,20 @@ interface PlayOpts {
   gainVarDb?: number; // e.g. 0.8 => ±0.8 dB
   delaySec?: number;
   maxDurSec?: number;
+}
+
+// One-shot SFX sources (sample voices + procedural accent layers), so the Audio Studio can stop long clips on demand.
+// Tracking never changes playback; entries are removed in onended.
+const activeOneShots = new Set<AudioBufferSourceNode>();
+// Bumped by stopAllStudioAudio() so a sample still decoding when Stop is pressed doesn't start afterwards.
+let oneShotStopGen = 0;
+
+function trackOneShot(src: AudioBufferSourceNode) {
+  activeOneShots.add(src);
+  src.onended = () => {
+    activeOneShots.delete(src);
+    try { src.disconnect(); } catch { /* ignore */ }
+  };
 }
 
 function triggerBuffer(buf: AudioBuffer, opts: PlayOpts = {}) {
@@ -383,6 +401,7 @@ function triggerBuffer(buf: AudioBuffer, opts: PlayOpts = {}) {
 
   src.connect(g);
   g.connect(dest);
+  trackOneShot(src);
   src.start(now);
   if (opts.maxDurSec && opts.maxDurSec < buf.duration) {
     src.stop(now + opts.maxDurSec + 0.015);
@@ -394,6 +413,7 @@ function playPool(poolKey: keyof typeof POOLS, opts: PlayOpts = {}) {
   const c = ac();
   if (!c) return;
   const path = pickTake(poolKey, POOLS[poolKey]);
+  const stopGen = oneShotStopGen;
   const cached = buffers.get(path);
   if (cached) {
     triggerBuffer(cached, opts);
@@ -402,7 +422,7 @@ function playPool(poolKey: keyof typeof POOLS, opts: PlayOpts = {}) {
   const requestedAt = performance.now();
   void loadBuffer(path).then((buf) => {
     // Only play late-decoded sample if it arrived quickly so rapid gameplay never plays stale cues.
-    if (buf && sfxEnabled && performance.now() - requestedAt < 260) {
+    if (buf && sfxEnabled && stopGen === oneShotStopGen && performance.now() - requestedAt < 260) {
       triggerBuffer(buf, opts);
     }
   });
@@ -450,6 +470,7 @@ function airWhoosh(fromHz: number, toHz: number, durSec: number, gain: number, q
   src.connect(bp);
   bp.connect(g);
   g.connect(sfxBus);
+  trackOneShot(src);
   src.start(now);
   src.stop(now + durSec + 0.02);
 }
@@ -473,6 +494,7 @@ function airSwell(fromHz: number, toHz: number, durSec: number, gain: number, de
   src.connect(bp);
   bp.connect(g);
   g.connect(sfxBus);
+  trackOneShot(src);
   src.start(now);
   src.stop(now + durSec + 0.02);
 }
@@ -497,6 +519,7 @@ function airSweep(fromHz: number, peakHz: number, toHz: number, durSec: number, 
   src.connect(bp);
   bp.connect(g);
   g.connect(sfxBus);
+  trackOneShot(src);
   src.start(now);
   src.stop(now + durSec + 0.02);
 }
@@ -519,6 +542,7 @@ function airRush(durSec: number, gain: number, delaySec = 0) {
   src.connect(lp);
   lp.connect(g);
   g.connect(sfxBus);
+  trackOneShot(src);
   src.start(now);
   src.stop(now + durSec + 0.02);
 }
@@ -659,6 +683,7 @@ function isSasukeLeader(idOrName?: string): boolean {
 
 function playSample(path: string, opts: PlayOpts = {}) {
   if (!sfxEnabled || sfxVol <= 0.001) return;
+  const stopGen = oneShotStopGen;
   const cached = buffers.get(path);
   if (cached) {
     triggerBuffer(cached, opts);
@@ -666,7 +691,7 @@ function playSample(path: string, opts: PlayOpts = {}) {
   }
   const requestedAt = performance.now();
   void loadBuffer(path).then((buf) => {
-    if (buf && sfxEnabled && performance.now() - requestedAt < 260) triggerBuffer(buf, opts);
+    if (buf && sfxEnabled && stopGen === oneShotStopGen && performance.now() - requestedAt < 260) triggerBuffer(buf, opts);
   });
 }
 
@@ -772,7 +797,8 @@ function stopDefeatBurnVoice(fadeSec = 0.15) {
 
 export function playDefeatBurn() {
   // One trigger per defeat: stays latched until the burn is stopped (Rematch / Home).
-  if (defeatBurnActive) return;
+  // Studio bypass skips the latch so a re-tap can restart the clip (startDefeatBurnVoice stops the previous voice).
+  if (defeatBurnActive && !studioBypassCooldown) return;
   if (!allowCue('defeat-burn', 1500)) return;
   defeatBurnActive = true;
   const gen = ++defeatBurnGen;
@@ -987,4 +1013,34 @@ export function resetAudioSettings() {
   setSfxVolume(0.85);
   setBgmEnabled(true);
   setBgmVolume(45);
+}
+
+// ---------- Audio Studio helpers (admin audition only; no-ops for live duels unless the studio calls them) ----------
+/** Clears every SFX cooldown timestamp, plus the Defeat Burn re-trigger latch, so rapid studio re-taps always play. */
+export function resetStudioCooldowns(): void {
+  lastCueAt.clear();
+  defeatBurnActive = false;
+}
+
+/** When true, cooldown guards (and the Defeat Burn latch) are skipped. Default false. Studio unmount should set false. */
+export function setStudioBypassCooldown(enabled: boolean): void {
+  studioBypassCooldown = enabled;
+}
+
+/** Currently selected BGM track ('menu' | 'duel' | 'defeat' | 'none'). */
+export function getBgmTrack(): BgmTrack {
+  return bgmTrack;
+}
+
+/** Stops BGM, the Defeat Burn voice, and every active one-shot SFX (including clips scheduled with a delay). */
+export function stopAllStudioAudio(): void {
+  oneShotStopGen++;
+  setBgmTrack('none');
+  stopDefeatBurn();
+  for (const src of activeOneShots) {
+    try { src.stop(); } catch { /* not started yet, or already stopped */ }
+    // A source scheduled in the future throws if stopped before start; disconnecting keeps it silent when it does start.
+    try { src.disconnect(); } catch { /* ignore */ }
+  }
+  activeOneShots.clear();
 }

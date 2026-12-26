@@ -9,7 +9,9 @@ export {
   playDuelStart, playDefeatBurn, stopDefeatBurn, playPvpConnect, playShisuiEffect, isShisuiCard, playCardEffect,
   startBgm, stopBgm, setBgmTrack, startMenuBgm, startDuelBgm, isBgmEnabled, setBgmEnabled, getBgmVolume, setBgmVolume,
   resetAudioSettings,
+  resetStudioCooldowns, setStudioBypassCooldown, getBgmTrack, stopAllStudioAudio,
 } from './audio';
+export type { BgmTrack } from './audio';
 
 import { resetAudioSettings } from './audio';
 
