@@ -52,10 +52,11 @@ const POOLS = {
   koTear: ['sfx/ko-tear.mp3'],
 } as const;
 
-export type BgmTrack = 'menu' | 'duel' | 'none';
+export type BgmTrack = 'menu' | 'duel' | 'defeat' | 'none';
 const BGM_FILES: Record<Exclude<BgmTrack, 'none'>, string> = {
   menu: 'bgm-menu.mp3',
   duel: 'bgm-duel.mp3',
+  defeat: 'bgm-defeat.mp3',
 };
 
 const CORE_PRELOAD: readonly string[] = [
@@ -609,11 +610,9 @@ export function playVictory() {
 
 export function playDefeat() {
   if (!allowCue('defeat', 300)) return;
-  stopBgm();
-  // Two low, slow wood-drum hits.
-  playPool('woodDrum', { bus: 'sfx', gain: 0.8, rate: 0.78, pitchVar: 0 });
-  playPool('koImpact', { bus: 'sfx', gain: 0.45, rate: 0.74, pitchVar: 0, delaySec: 0.02 });
-  playPool('woodDrum', { bus: 'sfx', gain: 0.62, rate: 0.68, pitchVar: 0, delaySec: 0.3 });
+  // Collin's defeat track replaces the old 2-hit wood cadence; crossfade duel BGM -> defeat BGM.
+  // The screen effect in App.tsx owns the switch back to 'duel' (Rematch) or 'menu' (Home).
+  setBgmTrack('defeat');
 }
 
 export function previewSfxVolume() {
@@ -643,7 +642,7 @@ export function duckBgm(amountDb = -6, holdMs = 200, releaseMs = 480) {
   }, holdMs);
 }
 
-// ---------- BGM: Main Menu + Battle, singleton voices + generation token ----------
+// ---------- BGM: Main Menu + Battle + Defeat, singleton voices + generation token ----------
 interface BgmVoice {
   track: Exclude<BgmTrack, 'none'>;
   src: AudioBufferSourceNode;
@@ -703,7 +702,7 @@ async function syncBgm() {
 
   const src = ctx.createBufferSource();
   src.buffer = buf;
-  src.loop = true;
+  src.loop = want !== 'defeat'; // Defeat theme plays once and ends on its natural fade-out.
   const g = ctx.createGain();
   const now = ctx.currentTime;
   const fadeIn = hadOthers ? 0.4 : 0.5;
