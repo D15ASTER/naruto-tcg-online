@@ -164,7 +164,8 @@ const lastPick = new Map<string, number>();
 const lastCueAt = new Map<string, number>();
 
 const RAMP = 0.025;
-const BGM_MAX_GAIN = 0.24; // BGM output ceiling (was 0.58, about -7.7 dB lower) so music sits under the subtle menu SFX.
+const BGM_MAX_GAIN = 0.06; // BGM output ceiling: old 50% slider (0.24 * 0.5^2) is the new 100%.
+const SFX_MAX_GAIN = 0.16; // SFX/UI output ceiling: old 40% slider (0.4^2) is the new 100%.
 
 function ramp(param: AudioParam, value: number, tc = RAMP) {
   if (!ctx) return;
@@ -205,11 +206,11 @@ function ensureGraph(c: AudioContext) {
 
   const sfxG = sfxEnabled ? sliderGain(sfxVol) : 0;
   uiBus = c.createGain();
-  uiBus.gain.value = sfxG * 0.78;
+  uiBus.gain.value = sfxG * 0.78 * SFX_MAX_GAIN;
   uiBus.connect(limiter);
 
   sfxBus = c.createGain();
-  sfxBus.gain.value = sfxG;
+  sfxBus.gain.value = sfxG * SFX_MAX_GAIN;
   sfxBus.connect(limiter);
 
   // Music bus: musicBus (fade in/out) -> musicDuckGain (-6 dB ducking) -> musicGain (user slider) -> masterGain.
@@ -1137,16 +1138,16 @@ export const setSfx = (v: boolean) => {
   sfxEnabled = v;
   saveSfx(v);
   const g = v ? sliderGain(sfxVol) : 0;
-  if (sfxBus) ramp(sfxBus.gain, g);
-  if (uiBus) ramp(uiBus.gain, g * 0.78);
+  if (sfxBus) ramp(sfxBus.gain, g * SFX_MAX_GAIN);
+  if (uiBus) ramp(uiBus.gain, g * 0.78 * SFX_MAX_GAIN);
 };
 
 export const setSfxVolume = (v: number) => {
   sfxVol = clamp(v, 0, 1);
   wr(VOL_KEY, String(sfxVol));
   const g = sfxEnabled ? sliderGain(sfxVol) : 0;
-  if (sfxBus) ramp(sfxBus.gain, g);
-  if (uiBus) ramp(uiBus.gain, g * 0.78);
+  if (sfxBus) ramp(sfxBus.gain, g * SFX_MAX_GAIN);
+  if (uiBus) ramp(uiBus.gain, g * 0.78 * SFX_MAX_GAIN);
 };
 
 export function resetAudioSettings() {
