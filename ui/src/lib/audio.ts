@@ -76,6 +76,8 @@ const SASUKE_FINAL_BLOW_SFX = 'sfx/sasuke-final-blow.mp3';
 const SASUKE_CHARACTER_ATTACK_SFX = 'sfx/sasuke-character-attack.mp3';
 // Collin's uploaded Naruto Leader final-blow clip (first 7s; lethal leader hit by Naruto Leader only).
 const NARUTO_FINAL_BLOW_SFX = 'sfx/naruto-final-blow.mp3';
+// Collin's uploaded Naruto Leader effect clip (plays on Naruto Leader effect activation).
+const NARUTO_LEADER_SFX = 'sfx/naruto-leader-effect.mp3';
 // Collin's uploaded Restore Chakra clip (replaces the old breath/wood cue).
 const RESTORE_CHAKRA_SFX = 'sfx/restore-chakra.mp3';
 // Collin's uploaded character-defeated clip (replaces the Kenney KO impact/tear/wood composite).
@@ -117,6 +119,7 @@ const CORE_PRELOAD: readonly string[] = [
   CARD_EFFECT_SFX,
   SASUKE_FINAL_BLOW_SFX,
   NARUTO_FINAL_BLOW_SFX,
+  NARUTO_LEADER_SFX,
   SASUKE_CHARACTER_ATTACK_SFX,
   RESTORE_CHAKRA_SFX,
   CHARACTER_DEFEATED_SFX,
@@ -751,7 +754,13 @@ export function playLeaderEffect(leaderIdOrName?: string) {
     duckBgm(-5, 280, 600);
     return;
   }
-  // Non-Sasuke leaders use the default card-effect clip (old wood/wind fallback removed).
+  if (isNarutoLeader(leaderIdOrName)) {
+    // Collin's Naruto Leader clip only, at natural pitch/level, on the SFX bus.
+    playSample(NARUTO_LEADER_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+    duckBgm(-5, 280, 600);
+    return;
+  }
+  // Other leaders use the default card-effect clip (old wood/wind fallback removed).
   playCardEffect();
 }
 

@@ -17,6 +17,7 @@ const PADS: Pad[] = [
   { id: 'sas-leader-hit', cat: 'Signatures', name: 'Sasuke Leader Hit', sub: 'sasuke-attack-hit.mp3', duck: true, play: () => playHit(true, 'N-012', false) },
   { id: 'sas-char', cat: 'Signatures', name: 'Sasuke Char Attack', sub: 'sasuke-character-attack.mp3', duck: true, play: () => playHit(true, 'N-014', false) },
   { id: 'sas-leader-fx', cat: 'Signatures', name: 'Sasuke Leader FX', sub: 'sasuke-leader-effect.mp3', duck: true, play: () => playLeaderEffect('N-012') },
+  { id: 'nar-leader-fx', cat: 'Signatures', name: 'Naruto Leader FX', sub: 'naruto-leader-effect.mp3', duck: true, play: () => playLeaderEffect('N-001') },
   { id: 'itachi', cat: 'Signatures', name: 'Itachi Ability', sub: 'itachi-ability.mp3', duck: true, play: () => playItachiAbility() },
   { id: 'shisui', cat: 'Signatures', name: 'Shisui Effect', sub: 'shisui-effect.mp3', duck: true, play: () => playShisuiEffect() },
   { id: 'ko', cat: 'Signatures', name: 'Character Defeated', sub: 'character-defeated.mp3', duck: true, play: () => playCardDestroyed() },
