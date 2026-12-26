@@ -5,7 +5,7 @@ export {
   playCardDraw, playCardSelect, playSnap, playCardPlay, playShuffle,
   playTurn, playSummon, playSetSupport, playAttack, playHit,
   playRestoreChakra, playCardDestroyed, playLeaderEffect,
-  playVictory, playDefeat, previewSfxVolume, duckBgm,
+  playVictory, playDefeat, playForfeit, playItachiAbility, isItachiCard, previewSfxVolume, duckBgm,
   startBgm, stopBgm, setBgmTrack, startMenuBgm, startDuelBgm, isBgmEnabled, setBgmEnabled, getBgmVolume, setBgmVolume,
   resetAudioSettings,
 } from './audio';

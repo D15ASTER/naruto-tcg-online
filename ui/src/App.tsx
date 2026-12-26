@@ -470,8 +470,23 @@ export function App() {
       else if (e.type === 'damage' && e.amount) sfx.playHit(e.amount >= 2 || e.detail === 'leader', e.cardId ?? e.characterName);
       else if (e.type === 'recovery') sfx.playRestoreChakra();
       else if (e.type === 'ko') sfx.playCardDestroyed();
-      else if (e.type === 'leader_effect' && e.detail !== 'putBack') sfx.playLeaderEffect(e.cardId ?? e.characterName);
-      else if (e.type === 'win') { if (e.player === YOU) sfx.playVictory(); else sfx.playDefeat(); }
+      else if (e.type === 'leader_effect' && e.detail !== 'putBack') {
+        if (sfx.isItachiCard(e.cardId) || sfx.isItachiCard(e.characterName)) sfx.playItachiAbility();
+        else sfx.playLeaderEffect(e.cardId ?? e.characterName);
+      }
+      else if (
+        (e.type === 'freeze' || e.type === 'support_no_effect' || e.type === 'character_ability')
+        && (sfx.isItachiCard(e.cardId) || sfx.isItachiCard(e.characterName))
+      ) {
+        // N-013 On Summon resolves as freeze (reveal matched) or support_no_effect (reveal missed).
+        // Those events carry Itachi as cardId (the source). The preceding 'reveal' carries the revealed card, so it is ignored.
+        sfx.playItachiAbility();
+      }
+      else if (e.type === 'win') {
+        if (e.player === YOU) sfx.playVictory();
+        else sfx.playDefeat();
+        if ((e.detail === 'forfeit' || e.detail === 'resign') && e.player !== YOU) sfx.playForfeit();
+      }
       const call = e.player === AI ? aiCallout(e, s, YOU, oppName) : null;
       if (call) setCallout({ text: call, key: e.seq });
       const text = eventText(e, YOU, oppName, s.turn);
@@ -514,7 +529,10 @@ export function App() {
   }, [mode, started, tutOn, soloS, setup, log, screen]);
   const start = (o: Setup) => { setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setSel(null); setTgt(null); setPop(null); setFxSel(null); setPaused(false); setPauseSetup(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const leavePvp = () => {
-    if (isPvp && !s.winner) pvpRef.current?.sendResign();
+    if (isPvp && !s.winner) {
+      pvpRef.current?.sendResign();
+      sfx.playForfeit(); // resigning an unfinished match, then straight to the menu
+    }
     clearActivePvpSession();
     pvpRef.current?.disconnect();
     setEmoteOpen(false);
@@ -525,6 +543,7 @@ export function App() {
   };
   const forfeit = () => {
     if (s.winner) return;
+    sfx.playForfeit();
     if (isPvp) pvpRef.current?.sendResign(); // server ends the match; both players stay for the result screen
     else {
       clearSoloResume();

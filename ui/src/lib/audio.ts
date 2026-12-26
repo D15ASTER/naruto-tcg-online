@@ -56,6 +56,12 @@ const POOLS = {
 const SASUKE_LEADER_SFX = 'sfx/sasuke-leader-effect.mp3';
 // Collin's uploaded Sasuke attack-connect clip (plays on the damage/hit moment instead of the generic hit).
 const SASUKE_ATTACK_HIT_SFX = 'sfx/sasuke-attack-hit.mp3';
+// Collin's uploaded forfeit clip.
+const FORFEIT_SFX = 'sfx/forfeit.mp3';
+// Collin's uploaded Itachi ability clip (played alone, no generic ability/leader layer on top).
+const ITACHI_ABILITY_SFX = 'sfx/itachi-ability.mp3';
+// Itachi Uchiha: N-013 (On Summon freeze) and SAMPLE-6 / N-reveal-06.
+const ITACHI_CARD_IDS = new Set(['N-013', 'SAMPLE-6', 'N-reveal-06']);
 // Every Sasuke card in data/cards.json: N-012 leader, N-014 EX, N-015 + SAMPLE-3/7/11 characters.
 const SASUKE_CARD_IDS = new Set(['N-012', 'N-014', 'N-015', 'SAMPLE-3', 'SAMPLE-7', 'SAMPLE-11']);
 
@@ -77,6 +83,8 @@ const CORE_PRELOAD: readonly string[] = [
   ...POOLS.koImpact, ...POOLS.koTear,
   SASUKE_LEADER_SFX,
   SASUKE_ATTACK_HIT_SFX,
+  FORFEIT_SFX,
+  ITACHI_ABILITY_SFX,
 ];
 
 function resolveAudioUrl(relPath: string): string {
@@ -652,6 +660,25 @@ export function playVictory() {
   playPool('woodDrum', { bus: 'sfx', gain: 0.72, rate: 0.98, pitchVar: 0, delaySec: 0.17 });
   playPool('woodTap', { bus: 'sfx', gain: 0.6, rate: 0.96, pitchVar: 0, delaySec: 0.34 });
   playPool('woodDrum', { bus: 'sfx', gain: 0.85, rate: 1.04, pitchVar: 0, delaySec: 0.46 });
+}
+
+export function playForfeit() {
+  if (!allowCue('forfeit', 1200)) return;
+  // Collin's forfeit clip at natural pitch/level, on the SFX bus.
+  playSample(FORFEIT_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+  duckBgm(-5, 700, 500);
+}
+
+export function isItachiCard(idOrName?: string): boolean {
+  if (!idOrName) return false;
+  return ITACHI_CARD_IDS.has(idOrName) || /itachi/i.test(idOrName);
+}
+
+export function playItachiAbility() {
+  if (!allowCue('itachi-ability', 180)) return;
+  // Collin's Itachi clip only, at natural pitch/level, on the SFX bus.
+  playSample(ITACHI_ABILITY_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+  duckBgm(-5, 500, 500);
 }
 
 export function playDefeat() {
