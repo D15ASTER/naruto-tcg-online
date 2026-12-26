@@ -16,7 +16,13 @@ import {
   type StageRect,
 } from '../vfx/boardVfx';
 import { DefeatBurnController } from '../vfx/defeatBurnGl';
-import { stopDefeatBurn } from '../lib/sfx';
+import {
+  duckBgm, getBgmTrack, isItachiCard, isShisuiCard, playAttack, playCardDestroyed, playCardEffect, playDefeat, playDefeatBurn,
+  playHit, playItachiAbility, playLeaderEffect, playSetSupport, playShisuiEffect, playSummon, playTurn, playVictory,
+  setBgmTrack, setStudioBypassCooldown, stopAllStudioAudio, stopDefeatBurn, type BgmTrack,
+} from '../lib/sfx';
+import { finalBlowTiming } from '../vfx/hooks';
+import '../duel-vfx.css';
 import '../styles/animation-studio.css';
 
 interface CardEntry {
@@ -131,7 +137,24 @@ const DEFAULT_OPP_BATTLE: [string | null, string | null, string | null] = ['N-01
 const DEFAULT_MINE_BATTLE: [string | null, string | null, string | null] = ['N-004', 'N-009', null];
 const HAND_CARDS = ['N-006', 'N-007', 'N-008'] as const;
 const RESULT_LEADERS = ['N-001', 'N-012', 'ST03-001'] as const;
-type StudioId = BoardVfxId | 'result_screen';
+type StudioId = BoardVfxId | 'result_screen' | 'ex_summon' | 'final_blow';
+
+/** Effect Stage audio, routed exactly like App.tsx routes the matching engine event for the selected card. */
+function playEffectStageSfx(card: CardData | undefined, artId: string) {
+  const id = card?.id ?? artId;
+  const itachi = isItachiCard(id) || isItachiCard(card?.name.en ?? undefined);
+  const shisui = isShisuiCard(id) || isShisuiCard(card?.name.en ?? undefined);
+  if (card?.type === 'leader') {
+    if (itachi) playItachiAbility();
+    else playLeaderEffect(id);
+  } else if (!card || card.support) {
+    if (shisui) playShisuiEffect();
+    else if (itachi) playItachiAbility();
+    else playCardEffect();
+  } else if (itachi) playItachiAbility();
+  else if (shisui) playShisuiEffect();
+  else playCardEffect();
+}
 
 export function AnimationStudio() {
   const customCards = useCustomCards();
@@ -172,6 +195,10 @@ export function AnimationStudio() {
   const [stageDim, setStageDim] = useState(false);
   const [defeatHalf, setDefeatHalf] = useState<'top' | 'bottom' | null>(null);
   const [resultLeader, setResultLeader] = useState<(typeof RESULT_LEADERS)[number]>('N-001');
+  const [audioOn, setAudioOn] = useState(true);
+  const audioOnRef = useRef(true);
+  const [finale, setFinale] = useState<{ ax: number; ay: number; tx: number; ty: number; buildup: number; strike: boolean } | null>(null);
+  const finaleAnimsRef = useRef<Animation[]>([]);
   const [resultScale, setResultScale] = useState(1);
   const resultRef = useRef<HTMLDivElement | null>(null);
 
@@ -213,9 +240,31 @@ export function AnimationStudio() {
     timersRef.current.add(id);
   }, []);
 
+  // Studio audio: every cue goes through here so the Audio toggle can silence the tester without touching global settings.
+  const cue = useCallback((fn: () => void) => { if (audioOnRef.current) fn(); }, []);
+  const bgmBeforeRef = useRef<BgmTrack>('none');
+  const stopStudioAudio = useCallback(() => {
+    stopAllStudioAudio();
+    setBgmTrack(bgmBeforeRef.current);
+  }, []);
+
+  useEffect(() => {
+    bgmBeforeRef.current = getBgmTrack();
+    setStudioBypassCooldown(true);
+    return () => {
+      setStudioBypassCooldown(false);
+      stopAllStudioAudio();
+      setBgmTrack(bgmBeforeRef.current);
+    };
+  }, []);
+
   const stopAll = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id);
     timersRef.current.clear();
+    for (const a of finaleAnimsRef.current) a.cancel();
+    finaleAnimsRef.current = [];
+    setFinale(null);
+    stopStudioAudio();
     cancelFxRef.current?.();
     cancelFxRef.current = null;
     clearFxCanvas(fxCanvasRef.current);
@@ -239,7 +288,7 @@ export function AnimationStudio() {
     setMineBattle(DEFAULT_MINE_BATTLE);
     setOppSupCount(1);
     setMineSupCount(1);
-  }, []);
+  }, [stopStudioAudio]);
 
   useEffect(() => () => stopAll(), [stopAll]);
 
@@ -294,9 +343,9 @@ export function AnimationStudio() {
     return () => anim.cancel();
   }, [koFly]);
 
-  const trigger = useCallback((id: BoardVfxId) => {
+  const trigger = useCallback((id: BoardVfxId | 'ex_summon') => {
     stopAll();
-    const spec = BOARD_VFX_BY_ID[id];
+    const spec = BOARD_VFX_BY_ID[id === 'ex_summon' ? 'summon' : id];
     const dur = reduced ? spec.reducedMs : spec.durationMs;
     const side: 'mine' | 'opp' = mine ? 'mine' : 'opp';
     const foe: 'mine' | 'opp' = mine ? 'opp' : 'mine';
@@ -313,12 +362,14 @@ export function AnimationStudio() {
     };
 
     if (id === 'turn_banner' || id === 'deck_reveal') {
+      if (id === 'turn_banner') cue(() => playTurn(mine));
       if (id === 'deck_reveal') setStageDim(true);
       finishAfter(dur);
       return;
     }
 
     if (id === 'set_support') {
+      cue(playSetSupport);
       const origin = measureInStage(handMidRef.current);
       const targetKey = side === 'mine' ? 'mine-sup-1' : 'opp-sup-1';
       const target = measureInStage(slotRefs.current[targetKey]);
@@ -351,7 +402,8 @@ export function AnimationStudio() {
       return;
     }
 
-    if (id === 'summon') {
+    if (id === 'summon' || id === 'ex_summon') {
+      cue(() => playSummon(id === 'ex_summon'));
       const origin = measureInStage(handMidRef.current);
       const targetKey = side === 'mine' ? 'mine-battle-2' : 'opp-battle-2';
       const target = measureInStage(slotRefs.current[targetKey]);
@@ -403,6 +455,7 @@ export function AnimationStudio() {
     }
 
     if (id === 'attack_lunge') {
+      cue(playAttack);
       const atkKey = side === 'mine' ? 'mine-battle-0' : 'opp-battle-0';
       const leaderKey = foe === 'opp' ? 'opp-leader' : 'mine-leader';
       const atkRect = measureInStage(slotRefs.current[atkKey]);
@@ -419,6 +472,8 @@ export function AnimationStudio() {
 
         const impactAt = reduced ? 100 : 380;
         schedule(() => {
+          // Leader target: App plays the heavy hit with the attacking card (Leader color = the attacking Leader here).
+          cue(() => playHit(true, sel.card?.id ?? sel.artId, false));
           setLifeHitSide(foe);
           if (foe === 'opp') setOppLife(17);
           else setMineLife(17);
@@ -444,12 +499,14 @@ export function AnimationStudio() {
     }
 
     if (id === 'effect_stage') {
+      cue(() => playEffectStageSfx(sel.card, sel.artId));
       setShowEffectStage(true);
       finishAfter(dur, () => setShowEffectStage(false));
       return;
     }
 
     if (id === 'ko_discard') {
+      cue(playCardDestroyed);
       // The KO'd card belongs to the defending side and settles on that side's own Discard Pile.
       const tgtKey = foe === 'opp' ? 'opp-battle-1' : 'mine-battle-1';
       const pileKey = foe === 'opp' ? 'opp-discard' : 'mine-discard';
@@ -495,6 +552,7 @@ export function AnimationStudio() {
     }
 
     if (id === 'defeat_burn') {
+      cue(playDefeatBurn);
       const half: 'top' | 'bottom' = mine ? 'top' : 'bottom';
       setStageDim(true);
       setDefeatHalf(half);
@@ -504,11 +562,104 @@ export function AnimationStudio() {
       // Keep activeId so the Leader color picker stays up for re-previewing.
       schedule(() => {
         burnCtrlRef.current?.stop();
+        stopDefeatBurn();
         setDefeatHalf(null);
         setStageDim(false);
       }, dur);
     }
-  }, [mine, reduced, sel, measureInStage, schedule, stopAll, resultLeader]);
+  }, [mine, reduced, sel, measureInStage, schedule, stopAll, resultLeader, cue]);
+
+  // Final Blow cinematic: same beats as live duels (DuelVfxOverlay finale + App audio).
+  // 0ms buildup charge -> buildup finishing strike + Final Blow SFX -> burnAt Defeat Burn + burn SFX
+  // -> burn end +150ms stop burn, result sheet, Victory/Defeat music ducked -6dB for 3.5s.
+  const triggerFinalBlow = useCallback(() => {
+    stopAll();
+    const side: 'mine' | 'opp' = mine ? 'mine' : 'opp';
+    const foe: 'mine' | 'opp' = mine ? 'opp' : 'mine';
+    const { buildup, burnAt } = finalBlowTiming(reduced);
+    const burnSpec = BOARD_VFX_BY_ID.defeat_burn;
+    const burnMs = reduced ? burnSpec.reducedMs : burnSpec.durationMs;
+    const half: 'top' | 'bottom' = mine ? 'top' : 'bottom';
+    const attackerId = sel.card?.id ?? sel.artId;
+
+    setActiveId('final_blow');
+    setRunSeq((n) => n + 1);
+
+    const atkEl = slotRefs.current[`${side}-battle-0`]?.querySelector<HTMLElement>('.as-card') ?? null;
+    const atkRect = measureInStage(atkEl);
+    const tgtRect = measureInStage(slotRefs.current[foe === 'opp' ? 'opp-leader' : 'mine-leader']);
+    if (atkRect && tgtRect) {
+      const a = { x: atkRect.x + atkRect.w * 0.5, y: atkRect.y + atkRect.h * 0.5 };
+      const t = { x: tgtRect.x + tgtRect.w * 0.5, y: tgtRect.y + tgtRect.h * 0.5 };
+      setFinale({ ax: a.x, ay: a.y, tx: t.x, ty: t.y, buildup, strike: false });
+
+      let wind: Animation | null = null;
+      if (atkEl && !reduced) {
+        wind = atkEl.animate(
+          [
+            { transform: 'translate3d(0, 0, 0) scale(1)' },
+            { transform: `translate3d(${((a.x - t.x) * 0.06).toFixed(1)}px, ${((a.y - t.y) * 0.06).toFixed(1)}px, 0) scale(1.08)` },
+          ],
+          { duration: buildup, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', composite: 'add', fill: 'forwards' },
+        );
+        finaleAnimsRef.current.push(wind);
+      }
+
+      const strikeMs = reduced ? 160 : 300;
+      schedule(() => {
+        setFinale((cur) => (cur ? { ...cur, strike: true } : cur));
+        cue(() => playHit(true, attackerId, true));
+        setLifeHitSide(foe);
+        if (foe === 'opp') setOppLife(0);
+        else setMineLife(0);
+        if (fxCanvasRef.current && !reduced) {
+          cancelFxRef.current = runSmokePuffCanvas(fxCanvasRef.current, t.x, t.y, 90, 'impact', 320);
+        }
+      }, buildup);
+      schedule(() => {
+        if (atkEl && !reduced) {
+          const lx = (t.x - a.x) * 0.72;
+          const ly = (t.y - a.y) * 0.72;
+          const pose = (k: number, sc: number): Keyframe => ({
+            transform: `translate3d(${(lx * k).toFixed(1)}px, ${(ly * k).toFixed(1)}px, 0) scale(${sc})`,
+          });
+          const hit = atkEl.animate(
+            [
+              { ...pose(0, 1.08), offset: 0 },
+              { ...pose(1, 1.16), offset: 0.3 },
+              { ...pose(0.96, 1.12), offset: 0.48 },
+              { ...pose(0, 1), offset: 1 },
+            ],
+            { duration: strikeMs, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', composite: 'add', fill: 'none' },
+          );
+          finaleAnimsRef.current.push(hit);
+          hit.onfinish = hit.oncancel = () => wind?.cancel();
+        }
+      }, Math.max(0, buildup - strikeMs * 0.3));
+      schedule(() => setFinale(null), buildup + strikeMs + 120);
+    }
+
+    schedule(() => {
+      setStageDim(true);
+      setDefeatHalf(half);
+      if (!reduced) burnCtrlRef.current?.start(half, burnMs, getCard(resultLeader)?.color);
+      cue(playDefeatBurn);
+    }, burnAt);
+    schedule(() => {
+      burnCtrlRef.current?.stop();
+      stopDefeatBurn();
+      setDefeatHalf(null);
+      setStageDim(false);
+      setLifeHitSide(null);
+      setActiveId('result_screen');
+      setRunSeq((n) => n + 1);
+      cue(() => {
+        if (mine) playVictory();
+        else playDefeat();
+        duckBgm(-6, 3500, 800);
+      });
+    }, burnAt + burnMs + 150);
+  }, [mine, reduced, sel, measureInStage, schedule, stopAll, resultLeader, cue]);
 
   const burnLeaderRef = useRef(resultLeader);
   useEffect(() => {
@@ -524,7 +675,8 @@ export function AnimationStudio() {
   }, [entries, query]);
 
   const effectCopy = useMemo(() => getEffectCopy(sel), [sel]);
-  const activeSpec = activeId && activeId !== 'result_screen' ? BOARD_VFX_BY_ID[activeId] : null;
+  const specId = activeId === 'ex_summon' ? 'summon' : activeId === 'final_blow' ? 'defeat_burn' : activeId;
+  const activeSpec = specId && specId !== 'result_screen' ? BOARD_VFX_BY_ID[specId] : null;
   const resultColor = getCard(resultLeader)?.color;
   const boardGroup = BOARD_VFX_SPECS.filter((s) => s.group === 'board');
   const combatGroup = BOARD_VFX_SPECS.filter((s) => s.group === 'combat');
@@ -573,7 +725,7 @@ export function AnimationStudio() {
     <div className={'as-root' + (reduced ? ' as-root--reduced' : '')}>
       {/* Left / Top: Interactive Mini-Board Stage */}
       <div className="as-stage-wrap">
-        <div ref={stageRef} className={'as-stage' + (stageDim ? ' as-stage--dim' : '')}>
+        <div ref={stageRef} className={'as-stage' + (stageDim ? ' as-stage--dim' : '') + (reduced ? ' dvfx-root--reduced' : '')}>
           {/* Opponent Row (Top) */}
           <div className="as-row">
             <div className="as-leader-col">
@@ -777,6 +929,33 @@ export function AnimationStudio() {
           {/* z: 38 WebGL Defeat Burn Shader Canvas */}
           <canvas ref={burnCanvasRef} className="as-burn-canvas" aria-hidden="true" />
 
+          {finale && (() => {
+            // Attacker Leader color, as in live duels: Your Side is Naruto (red), Opponent is Sasuke (blue).
+            const fbColor = getCard(mine ? 'N-001' : 'N-012')?.color;
+            const dx = finale.tx - finale.ax;
+            const dy = finale.ty - finale.ay;
+            const vars = {
+              '--fb-ms': finale.buildup + 'ms',
+              '--fb': fbColor ? 'var(--' + fbColor + ', #e86a0c)' : '#e86a0c',
+              '--ax': finale.ax + 'px',
+              '--ay': finale.ay + 'px',
+              '--tx': finale.tx + 'px',
+              '--ty': finale.ty + 'px',
+              '--bx': finale.ax + dx * 0.18 + 'px',
+              '--by': finale.ay + dy * 0.18 + 'px',
+              '--blen': Math.hypot(dx, dy) * 0.82 + 'px',
+              '--bang': (Math.atan2(dy, dx) * 180) / Math.PI + 'deg',
+            } as CSSProperties;
+            return (
+              <div key={'fb-' + runSeq} className={'dvfx-final' + (finale.strike ? ' dvfx-final--strike' : '')} style={vars}>
+                <span className="dvfx-final-vignette" />
+                <span className="dvfx-final-charge" />
+                <span className="dvfx-final-beam" />
+                <span className="dvfx-final-impact" />
+              </div>
+            );
+          })()}
+
           {/* z: 40 Center Overlays */}
           {activeId === 'turn_banner' && (
             <div key={'tb-' + runSeq} className="as-overlay-40">
@@ -897,6 +1076,19 @@ export function AnimationStudio() {
           </div>
           <button
             type="button"
+            className={'as-rm-pill' + (audioOn ? ' on' : '')}
+            aria-pressed={audioOn}
+            onClick={() => {
+              const next = !audioOn;
+              audioOnRef.current = next;
+              setAudioOn(next);
+              if (!next) stopStudioAudio();
+            }}
+          >
+            {audioOn ? 'Audio On' : 'Audio Off'}
+          </button>
+          <button
+            type="button"
             className={'as-rm-pill' + (reduced ? ' on' : '')}
             aria-pressed={reduced}
             onClick={() => setReducedPref((v) => !v)}
@@ -938,6 +1130,13 @@ export function AnimationStudio() {
                 {s.label}
               </button>
             ))}
+            <button
+              type="button"
+              className={'as-btn as-btn--combat' + (activeId === 'ex_summon' ? ' as-btn--active' : '')}
+              onClick={() => trigger('ex_summon')}
+            >
+              EX Summon
+            </button>
           </div>
         </div>
 
@@ -956,26 +1155,41 @@ export function AnimationStudio() {
             ))}
             <button
               type="button"
+              className={'as-btn as-btn--climax' + (activeId === 'final_blow' ? ' as-btn--active' : '')}
+              onClick={triggerFinalBlow}
+            >
+              Final Blow
+            </button>
+            <button
+              type="button"
               className={'as-btn as-btn--climax' + (activeId === 'result_screen' ? ' as-btn--active' : '')}
               onClick={() => {
                 stopAll();
-                stopDefeatBurn();
                 setActiveId('result_screen');
                 setRunSeq((n) => n + 1);
+                cue(() => (mine ? playVictory() : playDefeat()));
               }}
             >
               Victory Screen
             </button>
           </div>
-          {(activeId === 'result_screen' || activeId === 'defeat_burn') && (
-            <div className="as-side-seg as-result-leaders" role="group" aria-label="Leader color">
-              {RESULT_LEADERS.map((id) => (
-                <button key={id} type="button" className={resultLeader === id ? 'on' : ''} aria-pressed={resultLeader === id} onClick={() => setResultLeader(id)}>
-                  <span className="as-dot" style={{ background: dotColor(getCard(id)?.color ?? '') }} /> {getCard(id)?.color}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="as-side-seg as-result-leaders" role="group" aria-label="Leader color">
+            {RESULT_LEADERS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={resultLeader === id ? 'on' : ''}
+                aria-pressed={resultLeader === id}
+                onClick={() => {
+                  setResultLeader(id);
+                  // Leader color picks the Leader card, so Effect Stage / attacks use that Leader's signature SFX.
+                  setSelId(id);
+                }}
+              >
+                <span className="as-dot" style={{ background: dotColor(getCard(id)?.color ?? '') }} /> {getCard(id)?.color}
+              </button>
+            ))}
+          </div>
         </div>
       </aside>
 
