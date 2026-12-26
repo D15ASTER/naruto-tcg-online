@@ -41,9 +41,11 @@ const POOLS = {
   cardShove: ['sfx/card-shove-1.mp3', 'sfx/card-shove-2.mp3'],
   cardSelect: ['sfx/card-select.mp3'],
   cardShuffle: ['sfx/card-shuffle.mp3'],
-  attack: ['sfx/atk-1.mp3', 'sfx/atk-2.mp3', 'sfx/atk-3.mp3'],
-  hitLight: ['sfx/hit-light-1.mp3', 'sfx/hit-light-2.mp3'],
-  hitHeavy: ['sfx/hit-heavy-1.mp3', 'sfx/hit-heavy-2.mp3', 'sfx/hit-heavy-3.mp3'],
+  // Regular attacks / light hits: Collin's hit candidates 1–4 and 9–13.
+  attack: ['sfx/hit-candidate-01.mp3', 'sfx/hit-candidate-02.mp3', 'sfx/hit-candidate-03.mp3', 'sfx/hit-candidate-04.mp3', 'sfx/hit-candidate-09.mp3', 'sfx/hit-candidate-10.mp3', 'sfx/hit-candidate-11.mp3', 'sfx/hit-candidate-12.mp3', 'sfx/hit-candidate-13.mp3'],
+  hitLight: ['sfx/hit-candidate-01.mp3', 'sfx/hit-candidate-02.mp3', 'sfx/hit-candidate-03.mp3', 'sfx/hit-candidate-04.mp3', 'sfx/hit-candidate-09.mp3', 'sfx/hit-candidate-10.mp3', 'sfx/hit-candidate-11.mp3', 'sfx/hit-candidate-12.mp3', 'sfx/hit-candidate-13.mp3'],
+  // Heavy hits: Collin's hit candidates 5–8.
+  hitHeavy: ['sfx/hit-candidate-05.mp3', 'sfx/hit-candidate-06.mp3', 'sfx/hit-candidate-07.mp3', 'sfx/hit-candidate-08.mp3'],
   cardFan: ['sfx/card-select.mp3', 'sfx/card-fan-2.mp3'],
   summonThud: ['sfx/summon-thud-1.mp3', 'sfx/summon-thud-2.mp3'],
   woodTap: ['sfx/wood-tap-1.mp3', 'sfx/wood-tap-2.mp3'],
@@ -346,6 +348,32 @@ function pickTake(poolKey: string, list: readonly string[]): string {
   return list[idx];
 }
 
+// Fisher-Yates shuffle bags for the live hit-candidate pools. Each clip plays once before reshuffle,
+// and a reshuffle never starts with the clip that just played.
+const shuffleBags = new Map<string, { order: string[]; i: number; last: string | null }>();
+
+function nextShuffleBag(bagKey: string, list: readonly string[]): string {
+  if (list.length === 1) return list[0];
+  let bag = shuffleBags.get(bagKey);
+  if (!bag || bag.i >= bag.order.length) {
+    const order = [...list];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const last = bag?.last ?? null;
+    if (last && order[0] === last) {
+      const swap = 1 + Math.floor(Math.random() * (order.length - 1));
+      [order[0], order[swap]] = [order[swap], order[0]];
+    }
+    bag = { order, i: 0, last };
+    shuffleBags.set(bagKey, bag);
+  }
+  const path = bag.order[bag.i++];
+  bag.last = path;
+  return path;
+}
+
 interface PlayOpts {
   bus?: 'ui' | 'sfx';
   gain?: number;
@@ -412,7 +440,11 @@ function playPool(poolKey: keyof typeof POOLS, opts: PlayOpts = {}) {
   if (!sfxEnabled || sfxVol <= 0.001) return;
   const c = ac();
   if (!c) return;
-  const path = pickTake(poolKey, POOLS[poolKey]);
+  const path = poolKey === 'hitHeavy'
+    ? nextShuffleBag('hitHeavy', POOLS.hitHeavy)
+    : poolKey === 'attack' || poolKey === 'hitLight'
+      ? nextShuffleBag('regularHit', POOLS[poolKey])
+      : pickTake(poolKey, POOLS[poolKey]);
   const stopGen = oneShotStopGen;
   const cached = buffers.get(path);
   if (cached) {
@@ -1045,7 +1077,7 @@ export function stopAllStudioAudio(): void {
   activeOneShots.clear();
 }
 
-// ---------- Audio Studio: potential hit SFX candidates (audition only; NOT wired into live duel hits) ----------
+// ---------- Hit SFX candidates: live combat pools above, plus Audio Studio audition ----------
 export interface HitCandidate {
   id: number;
   label: string;
@@ -1053,7 +1085,7 @@ export interface HitCandidate {
   durationMs: number;
 }
 
-/** Collin's 13 "potential hit" uploads, mastered to about -15 LUFS. Studio audition only. */
+/** Collin's 13 hit uploads, mastered to about -15 LUFS. Live pools use 5–8 for heavy hits and the rest for regular attacks / light hits. */
 export const HIT_CANDIDATES: readonly HitCandidate[] = [
   { id: 1, label: 'Hit Candidate #1', path: 'audio/sfx/hit-candidate-01.mp3', durationMs: 1045 },
   { id: 2, label: 'Hit Candidate #2', path: 'audio/sfx/hit-candidate-02.mp3', durationMs: 1045 },
