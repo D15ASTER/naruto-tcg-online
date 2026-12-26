@@ -78,7 +78,7 @@ const SASUKE_CHARACTER_ATTACK_SFX = 'sfx/sasuke-character-attack.mp3';
 const NARUTO_FINAL_BLOW_SFX = 'sfx/naruto-final-blow.mp3';
 // Collin's uploaded Naruto Leader effect clip (plays on Naruto Leader effect activation).
 const NARUTO_LEADER_SFX = 'sfx/naruto-leader-effect.mp3';
-// Collin's uploaded regular-attack clip for every Naruto card (leader, characters, EX) and Minato.
+// Collin's uploaded regular-attack clip for Naruto Leader only (characters, EX, and Minato use the shuffle pool).
 const NARUTO_MINATO_ATTACK_SFX = 'sfx/naruto-minato-attack.mp3';
 // Collin's uploaded Restore Chakra clip (replaces the old breath/wood cue).
 const RESTORE_CHAKRA_SFX = 'sfx/restore-chakra.mp3';
@@ -95,8 +95,6 @@ const SHISUI_CARD_IDS = new Set(['N-016']);
 const ITACHI_CARD_IDS = new Set(['N-013', 'SAMPLE-6', 'N-reveal-06']);
 // Every Sasuke card in data/cards.json: N-012 leader, N-014 EX, N-015 + SAMPLE-3/7/11 characters.
 const SASUKE_CARD_IDS = new Set(['N-012', 'N-014', 'N-015', 'SAMPLE-3', 'SAMPLE-7', 'SAMPLE-11']);
-// Naruto leader N-001, EX N-003, characters N-004 + SAMPLE-4/8/12, Minato N-007, plus simId aliases.
-const NARUTO_MINATO_ATTACK_IDS = new Set(['N-001', 'N-003', 'N-004', 'SAMPLE-4', 'SAMPLE-8', 'SAMPLE-12', 'N-007', 'N-naruto-ex', 'N-reveal-04', 'N-reveal-08']);
 
 export type BgmTrack = 'menu' | 'duel' | 'victory' | 'defeat' | 'none';
 const BGM_FILES: Record<Exclude<BgmTrack, 'none'>, string> = {
@@ -691,13 +689,6 @@ function isNarutoLeader(idOrName?: string): boolean {
   return idOrName === 'N-001' || /^N-001-/i.test(idOrName) || /^ST01-001(?:-|$)/i.test(idOrName);
 }
 
-function isNarutoOrMinatoAttacker(idOrName?: string): boolean {
-  if (!idOrName) return false;
-  if (NARUTO_MINATO_ATTACK_IDS.has(idOrName) || isNarutoLeader(idOrName)) return true;
-  if (/chakra/i.test(idOrName)) return false;
-  return /naruto|minato/i.test(idOrName);
-}
-
 /** attackerIdOrName: the damage event's cardId (attacker's card) so Sasuke's hits use Collin's clip. */
 export function playHit(heavy = false, attackerIdOrName?: string, finalBlow = false) {
   if (!allowCue('hit', 42)) return;
@@ -713,8 +704,8 @@ export function playHit(heavy = false, attackerIdOrName?: string, finalBlow = fa
     duckBgm(-6, 2800, 600);
     return;
   }
-  if (isNarutoOrMinatoAttacker(attackerIdOrName)) {
-    // Regular hits by any Naruto (leader or character) or Minato: Collin's clip INSTEAD of the shuffle pools.
+  if (isNarutoLeader(attackerIdOrName)) {
+    // Regular hits by Naruto Leader only: Collin's clip INSTEAD of the shuffle pools.
     playSample(NARUTO_MINATO_ATTACK_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
     duckBgm(-3, 120, 320);
     return;
