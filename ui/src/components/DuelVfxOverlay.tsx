@@ -13,7 +13,7 @@ import {
   type StageRect,
 } from '../vfx/boardVfx';
 import { DefeatBurnController } from '../vfx/defeatBurnGl';
-import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, type DuelVfxItem } from '../vfx/hooks';
+import { extractDuelVfx, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, type DuelVfxItem } from '../vfx/hooks';
 import '../duel-vfx.css';
 
 type OverlayVfxItem = Extract<
@@ -345,7 +345,7 @@ export function DuelVfxOverlay({
     const impactDelayMs = reduced ? 100 : 380;
     let koStaggerIdx = 0;
     const lethal = items.some((it) => it.kind === 'defeat_burn') && isLethalFinalBlow(s);
-    const finaleTiming = finalBlowTiming(reduced);
+    const finaleTiming = finalBlowTiming(reduced, lethal ? finalBlowAttacker(s) : undefined);
 
     // Pass 1: read every rect before any style/attribute write.
     type Plan = { item: DuelVfxItem; el: HTMLElement | null; rect: StageRect | null; extra?: StageRect | null; hand?: StageRect | null };
@@ -778,8 +778,6 @@ export function DuelVfxOverlay({
         return (
           <div key={'fb-' + finale.key} className={'dvfx-final' + (finale.strike ? ' dvfx-final--strike' : '')} style={vars}>
             <span className="dvfx-final-vignette" />
-            <span className="dvfx-final-charge" />
-            <span className="dvfx-final-beam" />
             <span className="dvfx-final-impact" />
           </div>
         );

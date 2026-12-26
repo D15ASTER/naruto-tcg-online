@@ -19,7 +19,7 @@ import {
 import { getCard, getCardForRuleset, requireCard, requireCardForRuleset, type CardData, type Ruleset } from '../../data/cards';
 import { expandCounts, type StarterDeck } from '../../data/starter-decks';
 import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck, fetchRemoteCustomDecks, pushRemoteCustomDecks, mergeCustomDecks } from './lib/decks';
-import { onCardActionVfx, battleCues, isLethalFinalBlow, finalBlowTiming, type VfxKind, type BattleCue } from './vfx/hooks';
+import { onCardActionVfx, battleCues, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, type VfxKind, type BattleCue } from './vfx/hooks';
 import { chaseFoil, chaseTier } from './RarityDemo';
 import { NarutoHoloCard, type ChromeColorway } from './components/NarutoHoloCard';
 import { FlipCardArt } from './components/FlipCardArt';
@@ -425,7 +425,7 @@ export function App() {
     // Final blow: hold the burn until the buildup + finishing strike (Final Blow SFX) have landed and had a short breath.
     const rm = reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const finale = isLethalFinalBlow(s);
-    const burnAt = finale ? finalBlowTiming(rm).burnAt : 0;
+    const burnAt = finale ? finalBlowTiming(rm, finalBlowAttacker(s)).burnAt : 0;
     if (finale) setFinalBgmHold(true);
     if (burnAt) finalLater(() => sfx.playDefeatBurn(), burnAt);
     else sfx.playDefeatBurn();
@@ -542,7 +542,8 @@ export function App() {
     const fresh = s.events.filter((e) => e.seq > prevSeq);
     // Final blow: the finishing impact (flash, shake, Final Blow SFX) waits for the buildup beat.
     const finale = isLethalFinalBlow(s);
-    const impactAt = finale ? finalBlowTiming(reduced || matchMedia('(prefers-reduced-motion: reduce)').matches).buildup : 0;
+    const finaleTiming = finale ? finalBlowTiming(reduced || matchMedia('(prefers-reduced-motion: reduce)').matches, finalBlowAttacker(s)) : null;
+    const impactAt = finaleTiming ? finaleTiming.buildup : 0;
     const atImpact = (fn: () => void) => { if (impactAt) finalLater(fn, impactAt); else fn(); };
     for (const e of fresh) {
       const kind = onCardActionVfx(e);
@@ -556,12 +557,13 @@ export function App() {
       else if (e.type === 'summon') sfx.playSummon(false);
       else if (e.type === 'ex_summon') sfx.playSummon(true);
       else if (e.type === 'set_support') sfx.playSetSupport();
-      else if (e.type === 'attack_declared') sfx.playAttack();
+      else if (e.type === 'attack_declared') sfx.playAttack(e.cardId ?? e.characterName);
       else if (e.type === 'damage' && e.amount) {
         // Final blow: a leader hit that drops the defending leader to 0 Life emits 'win' (winReason 'life') right after it, in the same batch.
         const finalBlow = e.detail === 'leader' && s.winReason === 'life'
           && fresh.some((w) => w.type === 'win' && w.seq > e.seq && w.player === e.player);
-        if (finalBlow) atImpact(() => sfx.playHit(e.amount! >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, true));
+        // Final Blow SFX starts as the charge-up begins (audioStart), so the strike can land on the attack name.
+        if (finalBlow) { const hit = () => sfx.playHit(e.amount! >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, true); if (finaleTiming?.audioStart) finalLater(hit, finaleTiming.audioStart); else hit(); }
         else sfx.playHit(e.amount >= 2 || e.detail === 'leader', e.cardId ?? e.characterName, false);
       }
       else if (e.type === 'recovery') sfx.playRestoreChakra();

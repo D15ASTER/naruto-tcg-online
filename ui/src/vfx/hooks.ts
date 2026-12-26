@@ -68,10 +68,59 @@ export function isLethalFinalBlow(s: Pick<GameState, 'winner' | 'winReason' | 'e
   return s.events.some((e) => e.type === 'damage' && !!e.amount && e.detail === 'leader' && e.player === win.player && e.seq < win.seq);
 }
 
-/** Final-blow cinematic timing: charge/buildup, then the finishing strike, then a short breath before the Defeat Burn. */
-export function finalBlowTiming(reduced: boolean) {
-  const buildup = reduced ? 180 : 600;
-  return { buildup, burnAt: buildup + (reduced ? 260 : 620) };
+/**
+ * Final-blow cinematic timing, per attacking Leader. All ms are from the moment the lethal hit lands in state.
+ * audioStartMs: Final Blow SFX starts (0 = as the charge-up begins). impactMs: finishing strike lands.
+ * burnOffsetMs: Defeat Burn starts this long after impact. Collin tunes these in Animation Studio > Final Blow > Audio Sync.
+ */
+export interface FinalBlowSync { audioStartMs: number; impactMs: number; burnOffsetMs: number }
+export type FinalBlowLeader = 'naruto' | 'sasuke' | 'default';
+export const FINAL_BLOW_SYNC_KEY = 'naruto_tcg_final_blow_timing_v1';
+// Defaults from the clips: Naruto Leader shouts the attack name from ~4.1s; Sasuke Leader's "Fire Style: ..." call starts ~0.7s, jutsu name ~1.5s.
+export const FINAL_BLOW_SYNC_DEFAULTS: Record<FinalBlowLeader, FinalBlowSync> = {
+  naruto: { audioStartMs: 0, impactMs: 4100, burnOffsetMs: 620 },
+  sasuke: { audioStartMs: 0, impactMs: 1500, burnOffsetMs: 620 },
+  default: { audioStartMs: 0, impactMs: 600, burnOffsetMs: 620 },
+};
+export const FINAL_BLOW_CLIP_MS: Record<FinalBlowLeader, number> = { naruto: 7030, sasuke: 4100, default: 3000 };
+
+export function finalBlowLeader(idOrName?: string): FinalBlowLeader {
+  if (!idOrName) return 'default';
+  if (idOrName === 'N-001' || /^N-001-/i.test(idOrName) || /^ST01-001(?:-|$)/i.test(idOrName)) return 'naruto';
+  if (idOrName === 'N-012' || /^N-012-/i.test(idOrName) || /^ST02-001(?:-|$)/i.test(idOrName)) return 'sasuke';
+  return 'default';
+}
+
+export function loadFinalBlowSync(): Record<FinalBlowLeader, FinalBlowSync> {
+  const out = structuredClone(FINAL_BLOW_SYNC_DEFAULTS);
+  try {
+    const saved = JSON.parse(localStorage.getItem(FINAL_BLOW_SYNC_KEY) || '{}') as Partial<Record<FinalBlowLeader, Partial<FinalBlowSync>>>;
+    for (const k of ['naruto', 'sasuke', 'default'] as const) {
+      for (const f of ['audioStartMs', 'impactMs', 'burnOffsetMs'] as const) {
+        const v = saved[k]?.[f];
+        if (typeof v === 'number' && Number.isFinite(v)) out[k][f] = v;
+      }
+    }
+  } catch { /* private mode or bad JSON: defaults */ }
+  return out;
+}
+
+export function saveFinalBlowSync(all: Record<FinalBlowLeader, FinalBlowSync>): void {
+  try { localStorage.setItem(FINAL_BLOW_SYNC_KEY, JSON.stringify(all)); } catch { /* private mode */ }
+}
+
+/** Attacker card of the lethal leader hit (for per-Leader timing). */
+export function finalBlowAttacker(s: Pick<GameState, 'winner' | 'events'>): string | undefined {
+  const e = [...s.events].reverse().find((ev) => ev.type === 'damage' && ev.detail === 'leader' && ev.player === s.winner);
+  return e?.cardId ?? e?.characterName;
+}
+
+export function finalBlowTiming(reduced: boolean, attackerIdOrName?: string, sync?: FinalBlowSync) {
+  const t = sync ?? loadFinalBlowSync()[finalBlowLeader(attackerIdOrName)];
+  // Reduced motion keeps the same beats so the strike still lands on the voice line; only movement is simplified.
+  void reduced;
+  const buildup = Math.max(0, t.impactMs);
+  return { audioStart: Math.max(0, Math.min(t.audioStartMs, buildup)), buildup, burnAt: buildup + Math.max(0, t.burnOffsetMs) };
 }
 
 export interface ExtractDuelVfxResult {

@@ -668,7 +668,9 @@ export function playTurn(isPlayer = true) {
   }
 }
 
-export function playAttack() {
+export function playAttack(attackerIdOrName?: string) {
+  // Naruto / Sasuke Leaders have their own attack sounds (played on the hit); skip the regular attack pool for them. Gaara Leader still uses it.
+  if (isNarutoLeader(attackerIdOrName) || isSasukeLeader(attackerIdOrName)) return;
   if (!allowCue('attack', 45)) return;
   playPool('attack', { bus: 'sfx', gain: 0.96, pitchVar: 0.04, gainVarDb: 0.8 });
 }

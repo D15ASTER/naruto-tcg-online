@@ -21,7 +21,10 @@ import {
   playHit, playItachiAbility, playLeaderEffect, playSetSupport, playShisuiEffect, playSummon, playTurn, playVictory,
   setBgmTrack, setStudioBypassCooldown, stopAllStudioAudio, stopDefeatBurn, type BgmTrack,
 } from '../lib/sfx';
-import { finalBlowTiming } from '../vfx/hooks';
+import {
+  finalBlowTiming, finalBlowLeader, loadFinalBlowSync, saveFinalBlowSync, FINAL_BLOW_SYNC_DEFAULTS, FINAL_BLOW_CLIP_MS,
+  type FinalBlowSync, type FinalBlowLeader,
+} from '../vfx/hooks';
 import '../duel-vfx.css';
 import '../styles/animation-studio.css';
 
@@ -197,6 +200,11 @@ export function AnimationStudio() {
   const [resultLeader, setResultLeader] = useState<(typeof RESULT_LEADERS)[number]>('N-001');
   const [audioOn, setAudioOn] = useState(true);
   const audioOnRef = useRef(true);
+  const [syncAll, setSyncAll] = useState(loadFinalBlowSync);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncSaved, setSyncSaved] = useState(false);
+  const fbStartRef = useRef(0);
+  const [playhead, setPlayhead] = useState<number | null>(null);
   const [finale, setFinale] = useState<{ ax: number; ay: number; tx: number; ty: number; buildup: number; strike: boolean } | null>(null);
   const finaleAnimsRef = useRef<Animation[]>([]);
   const [resultScale, setResultScale] = useState(1);
@@ -345,6 +353,7 @@ export function AnimationStudio() {
 
   const trigger = useCallback((id: BoardVfxId | 'ex_summon') => {
     stopAll();
+    setSyncOpen(false);
     const spec = BOARD_VFX_BY_ID[id === 'ex_summon' ? 'summon' : id];
     const dur = reduced ? spec.reducedMs : spec.durationMs;
     const side: 'mine' | 'opp' = mine ? 'mine' : 'opp';
@@ -455,7 +464,7 @@ export function AnimationStudio() {
     }
 
     if (id === 'attack_lunge') {
-      cue(playAttack);
+      cue(() => playAttack(sel.card?.id ?? sel.artId));
       const atkKey = side === 'mine' ? 'mine-battle-0' : 'opp-battle-0';
       const leaderKey = foe === 'opp' ? 'opp-leader' : 'mine-leader';
       const atkRect = measureInStage(slotRefs.current[atkKey]);
@@ -567,7 +576,7 @@ export function AnimationStudio() {
         setStageDim(false);
       }, dur);
     }
-  }, [mine, reduced, sel, measureInStage, schedule, stopAll, resultLeader, cue]);
+  }, [mine, reduced, sel, measureInStage, schedule, stopAll, resultLeader, cue, syncAll]);
 
   // Final Blow cinematic: same beats as live duels (DuelVfxOverlay finale + App audio).
   // 0ms buildup charge -> buildup finishing strike + Final Blow SFX -> burnAt Defeat Burn + burn SFX
@@ -576,12 +585,15 @@ export function AnimationStudio() {
     stopAll();
     const side: 'mine' | 'opp' = mine ? 'mine' : 'opp';
     const foe: 'mine' | 'opp' = mine ? 'opp' : 'mine';
-    const { buildup, burnAt } = finalBlowTiming(reduced);
+    const attackerId = sel.card?.id ?? sel.artId;
+    const { audioStart, buildup, burnAt } = finalBlowTiming(reduced, attackerId, syncAll[finalBlowLeader(attackerId)]);
     const burnSpec = BOARD_VFX_BY_ID.defeat_burn;
     const burnMs = reduced ? burnSpec.reducedMs : burnSpec.durationMs;
     const half: 'top' | 'bottom' = mine ? 'top' : 'bottom';
-    const attackerId = sel.card?.id ?? sel.artId;
-
+    setSyncOpen(true);
+    if (audioStart) schedule(() => cue(() => playHit(true, attackerId, true)), audioStart);
+    else cue(() => playHit(true, attackerId, true));
+    fbStartRef.current = performance.now();
     setActiveId('final_blow');
     setRunSeq((n) => n + 1);
 
@@ -608,7 +620,6 @@ export function AnimationStudio() {
       const strikeMs = reduced ? 160 : 300;
       schedule(() => {
         setFinale((cur) => (cur ? { ...cur, strike: true } : cur));
-        cue(() => playHit(true, attackerId, true));
         setLifeHitSide(foe);
         if (foe === 'opp') setOppLife(0);
         else setMineLife(0);
@@ -659,7 +670,15 @@ export function AnimationStudio() {
         duckBgm(-6, 3500, 800);
       });
     }, burnAt + burnMs + 150);
-  }, [mine, reduced, sel, measureInStage, schedule, stopAll, resultLeader, cue]);
+  }, [mine, reduced, sel, measureInStage, schedule, stopAll, resultLeader, cue, syncAll]);
+
+  useEffect(() => {
+    if (!syncOpen || activeId !== 'final_blow') { setPlayhead(null); return; }
+    let raf = 0;
+    const tick = () => { setPlayhead(performance.now() - fbStartRef.current); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [syncOpen, activeId, runSeq]);
 
   const burnLeaderRef = useRef(resultLeader);
   useEffect(() => {
@@ -949,8 +968,6 @@ export function AnimationStudio() {
             return (
               <div key={'fb-' + runSeq} className={'dvfx-final' + (finale.strike ? ' dvfx-final--strike' : '')} style={vars}>
                 <span className="dvfx-final-vignette" />
-                <span className="dvfx-final-charge" />
-                <span className="dvfx-final-beam" />
                 <span className="dvfx-final-impact" />
               </div>
             );
@@ -1051,6 +1068,77 @@ export function AnimationStudio() {
 
       {/* Right / Bottom: Liquid Glass Control Sheet */}
       <aside className="as-controls" aria-label="Animation Studio Controls">
+        {syncOpen && (() => {
+          const leader = finalBlowLeader(sel.card?.id ?? sel.artId);
+          const sync = syncAll[leader];
+          const clipMs = FINAL_BLOW_CLIP_MS[leader];
+          const span = Math.max(clipMs, sync.impactMs + sync.burnOffsetMs);
+          const pct = (ms: number) => `${Math.max(0, Math.min(100, ((ms - sync.audioStartMs) / span) * 100)).toFixed(2)}%`;
+          const names: Record<FinalBlowLeader, string> = { naruto: 'Red · Naruto', sasuke: 'Blue · Sasuke', default: 'Green · Gaara / Default' };
+          const update = (patch: Partial<FinalBlowSync>) => {
+            setSyncSaved(false);
+            setSyncAll((cur) => ({ ...cur, [leader]: { ...cur[leader], ...patch } }));
+          };
+          const row = (label: string, field: keyof FinalBlowSync, min: number, max: number) => (
+            <div className="as-sync-row">
+              <span className="as-sync-label">{label}</span>
+              <button type="button" className="as-sync-step" aria-label={`${label} minus 50 ms`} onClick={() => update({ [field]: Math.max(min, sync[field] - 50) })}>−50</button>
+              <input
+                type="range" min={min} max={max} step={50} value={sync[field]}
+                aria-label={label}
+                onChange={(e) => update({ [field]: Number(e.target.value) })}
+              />
+              <button type="button" className="as-sync-step" aria-label={`${label} plus 50 ms`} onClick={() => update({ [field]: Math.min(max, sync[field] + 50) })}>+50</button>
+              <b className="as-sync-val">{sync[field]}</b>
+            </div>
+          );
+          const setFromBar = (e: React.PointerEvent<HTMLDivElement>) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const ms = sync.audioStartMs + ((e.clientX - r.left) / r.width) * span;
+            update({ impactMs: Math.max(200, Math.min(6500, Math.round(ms / 50) * 50)) });
+          };
+          return (
+            <div className="as-sync" aria-label="Final Blow Audio Sync">
+              <div className="as-sync-hd"><b>Audio Sync</b><span>{names[leader]}</span></div>
+              <div
+                className="as-sync-bar"
+                onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setFromBar(e); }}
+                onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) setFromBar(e); }}
+              >
+                <span className="as-sync-clip" style={{ width: `${((clipMs / span) * 100).toFixed(2)}%` }} />
+                <span className="as-sync-mark as-sync-mark--impact" style={{ left: pct(sync.impactMs) }} />
+                <span className="as-sync-mark as-sync-mark--burn" style={{ left: pct(sync.impactMs + sync.burnOffsetMs) }} />
+                {playhead !== null && <span className="as-sync-head" style={{ left: pct(sync.audioStartMs + playhead) }} />}
+              </div>
+              <div className="as-sync-legend"><span><i className="as-sync-mark--impact" />Strike {sync.impactMs}ms</span><span><i className="as-sync-mark--burn" />Burn {sync.impactMs + sync.burnOffsetMs}ms</span><span>Clip {(clipMs / 1000).toFixed(1)}s</span></div>
+              {row('Audio Start (ms)', 'audioStartMs', 0, 2000)}
+              {row('Strike / Impact (ms)', 'impactMs', 200, 6500)}
+              {row('Defeat Burn After Strike (ms)', 'burnOffsetMs', 200, 2000)}
+              <div className="as-sync-actions">
+                <button
+                  type="button"
+                  className="as-btn as-sync-mark-btn"
+                  onClick={() => {
+                    const ms = Math.round((performance.now() - fbStartRef.current) / 50) * 50;
+                    update({ impactMs: Math.max(200, Math.min(6500, ms)) });
+                  }}
+                >
+                  Tap to Mark Strike
+                </button>
+                <button type="button" className="as-btn" onClick={triggerFinalBlow}>Replay</button>
+                <button type="button" className="as-btn" onClick={() => { setSyncSaved(false); setSyncAll((cur) => ({ ...cur, [leader]: { ...FINAL_BLOW_SYNC_DEFAULTS[leader] } })); }}>Reset Default</button>
+                <button
+                  type="button"
+                  className="as-btn as-sync-save"
+                  onClick={() => { saveFinalBlowSync(syncAll); setSyncSaved(true); }}
+                >
+                  {syncSaved ? 'Saved' : 'Save Live'}
+                </button>
+              </div>
+              <p className="as-sync-note">Saved on this device. Tap Replay after changing a value to preview it.</p>
+            </div>
+          );
+        })()}
         {/* 1. Card Selector Pill (48px) */}
         <button type="button" className="as-card-pill" onClick={() => setPickerOpen(true)}>
           <span className="as-pill-thumb">

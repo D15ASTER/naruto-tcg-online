@@ -1063,3 +1063,42 @@
   text-shadow: 0 3px 0 color-mix(in srgb, var(--db) 40%, #000), 0 0 22px var(--db), 0 8px 24px rgba(0, 0, 0, 0.85);
 }
 .as-defeat-stamp-wrap[data-leader-color="red"] { --db: #c81e1e !important; }
+
+/* Final Blow Audio Sync panel */
+.as-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(8, 10, 16, 0.62);
+  border: 1px solid rgba(232, 106, 12, 0.45);
+}
+.as-sync-hd { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-display); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.as-sync-hd span { color: var(--ember-hi, #ff9a4d); font-size: 11px; }
+.as-sync-bar {
+  position: relative;
+  height: 34px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-strong);
+  touch-action: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+.as-sync-clip { position: absolute; inset: 0 auto 0 0; background: rgba(232, 106, 12, 0.14); border-right: 1px dashed rgba(255, 255, 255, 0.25); }
+.as-sync-mark { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; }
+.as-sync-mark--impact { background: #e86a0c; }
+.as-sync-mark--burn { background: #ef4444; }
+.as-sync-head { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 6px #fff; }
+.as-sync-legend { display: flex; gap: 12px; font-size: 10.5px; color: var(--ink-2); }
+.as-sync-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+.as-sync-row { display: grid; grid-template-columns: 1fr 40px minmax(70px, 1.4fr) 40px 40px; align-items: center; gap: 6px; }
+.as-sync-label { font-size: 11px; color: var(--ink-2); }
+.as-sync-step { min-height: 36px; border-radius: 8px; border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.04); color: var(--ink); font: 700 11px/1 var(--font-ui); cursor: pointer; }
+.as-sync-row input[type='range'] { width: 100%; accent-color: #e86a0c; min-height: 36px; }
+.as-sync-val { font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.as-sync-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.as-sync-mark-btn { grid-column: 1 / -1; border-color: #e86a0c !important; }
+.as-sync-save { background: #e86a0c !important; color: #fff !important; }
+.as-sync-note { margin: 0; font-size: 10.5px; color: var(--ink-3, #8b8f9c); }
