@@ -74,6 +74,8 @@ const SASUKE_FINAL_BLOW_SFX = 'sfx/sasuke-final-blow.mp3';
 const SASUKE_CHARACTER_ATTACK_SFX = 'sfx/sasuke-character-attack.mp3';
 // Collin's uploaded Restore Chakra clip (replaces the old breath/wood cue).
 const RESTORE_CHAKRA_SFX = 'sfx/restore-chakra.mp3';
+// Collin's uploaded character-defeated clip (replaces the Kenney KO impact/tear/wood composite).
+const CHARACTER_DEFEATED_SFX = 'sfx/character-defeated.mp3';
 // Collin's uploaded default card-effect clip (any effect activation without a unique character SFX).
 const CARD_EFFECT_SFX = 'sfx/card-effect.mp3';
 // Shisui Uchiha: N-016 (Support "Koto Amatsukami").
@@ -111,6 +113,7 @@ const CORE_PRELOAD: readonly string[] = [
   SASUKE_FINAL_BLOW_SFX,
   SASUKE_CHARACTER_ATTACK_SFX,
   RESTORE_CHAKRA_SFX,
+  CHARACTER_DEFEATED_SFX,
 ];
 
 function resolveAudioUrl(relPath: string): string {
@@ -643,12 +646,9 @@ export function playRestoreChakra() {
 
 export function playCardDestroyed() {
   if (!allowCue('ko', 70)) return;
-  // Dry heavy punch + card tear/crumple. No glass or bell ring.
-  playPool('koImpact', { bus: 'sfx', gain: 0.95, pitchVar: 0.03, gainVarDb: 0.6 });
-  playPool('koTear', { bus: 'sfx', gain: 0.62, rate: 0.96, pitchVar: 0.03, gainVarDb: 0.5, delaySec: 0.02, maxDurSec: 0.5 });
-  playPool('woodDrum', { bus: 'sfx', gain: 0.55, rate: 0.86, pitchVar: 0.02, delaySec: 0.015 });
-  subPunch(78, 34, 0.14, 0.18, 0);
-  duckBgm(-5, 220, 500);
+  // Collin's character-defeated clip alone on the SFX bus (old KO impact/tear/wood/sub composite removed).
+  playSample(CHARACTER_DEFEATED_SFX, { bus: 'sfx', gain: 1, pitchVar: 0, gainVarDb: 0 });
+  duckBgm(-5, 900, 500);
 }
 
 function isSasukeLeader(idOrName?: string): boolean {
