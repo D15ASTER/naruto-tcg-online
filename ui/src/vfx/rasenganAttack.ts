@@ -126,9 +126,6 @@ export function playRasengan(opts: {
 
   const run = () => {
     if (active !== v) return;
-    v.playbackRate = rate;
-    const play = v.play();
-    if (play) play.catch(() => { /* autoplay blocked: skip visual */ });
 
     const chargeEnd = Math.max(0, impact - audioStart);
     const travel = reduced ? 0 : Math.min(TRAVEL_MS, chargeEnd * 0.45);
@@ -138,6 +135,9 @@ export function playRasengan(opts: {
       const formedAt = reduced || travelStart <= 0 ? chargeEnd : travelStart;
       rate = clampRate(clip.strikeMs / Math.max(1, formedAt));
     }
+    v.playbackRate = rate;
+    const play = v.play();
+    if (play) play.catch(() => { /* autoplay blocked: skip visual */ });
     const clipWall = finale && who !== 'naruto' ? Math.max(chargeEnd + 200, audioEnd - audioStart) : clip.clipMs / rate;
     const hit = finale ? (who === 'sasuke' ? 1.72 : 1.62) : who === 'sasuke' ? 1.42 : 1.28;
     const settle = who === 'sasuke' ? 1.12 : 1.18;
