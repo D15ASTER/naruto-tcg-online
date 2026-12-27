@@ -111,7 +111,7 @@ export function playRasengan(opts: {
       ? clampRate(clip.strikeMs / (impact - audioStart))
       : 2.4)
     : ('syncRate' in clip && clip.syncRate) ? Math.min(4, Math.max(0.25, clip.strikeMs / (impact - audioStart))) : 1;
-  const size = Math.max(from.w, from.h, to.w, to.h) * (narutoFinale ? 3.8 : sasukeFinale ? 3.2 : who === 'sasuke' ? 2.15 : 1.7);
+  const size = Math.max(from.w, from.h, to.w, to.h) * (narutoFinale ? 3.8 : sasukeFinale ? 4.2 : who === 'sasuke' ? 2.15 : 1.7);
   const ax = from.x + from.w * 0.5;
   const ay = from.y + from.h * 0.5;
   const tx = to.x + to.w * 0.5;
@@ -153,8 +153,8 @@ export function playRasengan(opts: {
     const play = v.play();
     if (play) play.catch(() => { /* autoplay blocked: skip visual */ });
     const clipWall = finale && who !== 'naruto' ? Math.max(chargeEnd + 200, audioEnd - audioStart) : clip.clipMs / rate;
-    const hit = narutoFinale ? 1.85 : sasukeFinale ? 1.95 : who === 'sasuke' ? 1.42 : 1.28;
-    const settle = narutoFinale ? 1.42 : sasukeFinale ? 1.45 : who === 'sasuke' ? 1.12 : 1.18;
+    const hit = narutoFinale ? 1.85 : sasukeFinale ? 2.15 : who === 'sasuke' ? 1.42 : 1.28;
+    const settle = narutoFinale ? 1.42 : sasukeFinale ? 1.55 : who === 'sasuke' ? 1.12 : 1.18;
     const settleAt = chargeEnd + (who === 'sasuke' ? 140 : 220);
     const frames: Keyframe[] = reduced
       ? [
@@ -163,8 +163,8 @@ export function playRasengan(opts: {
           { transform: pose(tx, ty, 0.9), offset: 1 },
         ]
       : [
-          { transform: pose(ax, ay, finale ? 0.45 : 0.32), opacity: 1, offset: 0 },
-          { transform: pose(ax, ay, finale ? 1.15 : 1), opacity: 1, offset: Math.min(0.95, travelStart / clipWall) },
+          { transform: pose(ax, ay, sasukeFinale ? 0.55 : finale ? 0.45 : 0.32), opacity: 1, offset: 0 },
+          { transform: pose(ax, ay, sasukeFinale ? 1.3 : finale ? 1.15 : 1), opacity: 1, offset: Math.min(0.95, travelStart / clipWall) },
           { transform: pose(tx, ty, hit), opacity: 1, offset: Math.min(0.96, chargeEnd / clipWall) },
           { transform: pose(tx, ty, settle), opacity: 1, offset: Math.min(0.97, settleAt / clipWall) },
           ...(sasukeFinale ? [{ transform: pose(tx, ty, 1.36), opacity: 1, offset: Math.min(0.98, Math.max(settleAt + 80, clipWall - 450) / clipWall) }] : []),

@@ -606,8 +606,8 @@
   mask-image: radial-gradient(circle, #000 56%, transparent 74%);
 }
 .rasengan-vfx--sasuke {
-  -webkit-mask-image: radial-gradient(circle, #000 72%, transparent 94%);
-  mask-image: radial-gradient(circle, #000 72%, transparent 94%);
+  -webkit-mask-image: radial-gradient(closest-side circle, #000 38%, rgba(0, 0, 0, 0.78) 62%, rgba(0, 0, 0, 0.25) 82%, transparent 100%);
+  mask-image: radial-gradient(closest-side circle, #000 38%, rgba(0, 0, 0, 0.78) 62%, rgba(0, 0, 0, 0.25) 82%, transparent 100%);
 }
 .rasengan-vfx--finale {
   -webkit-mask-image: radial-gradient(ellipse 48% 30% at 50% 50%, #000 34%, rgba(0,0,0,0.82) 58%, rgba(0,0,0,0.28) 80%, transparent 100%);
