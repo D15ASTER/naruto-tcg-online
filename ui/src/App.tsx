@@ -20,6 +20,7 @@ import { getCard, getCardForRuleset, requireCard, requireCardForRuleset, type Ca
 import { expandCounts, type StarterDeck } from '../../data/starter-decks';
 import { loadCustomDecks, saveCustomDecks, allDecks, validateDeck, fetchRemoteCustomDecks, pushRemoteCustomDecks, mergeCustomDecks } from './lib/decks';
 import { onCardActionVfx, battleCues, isLethalFinalBlow, finalBlowTiming, finalBlowAttacker, leaderAttackSync, type VfxKind, type BattleCue } from './vfx/hooks';
+import { stopRasengan } from './vfx/rasenganAttack';
 import { chaseFoil, chaseTier } from './RarityDemo';
 import { NarutoHoloCard, type ChromeColorway } from './components/NarutoHoloCard';
 import { FlipCardArt } from './components/FlipCardArt';
@@ -428,6 +429,7 @@ export function App() {
       // Rematch clears s.winner and Home leaves the duel: fade out a Defeat Burn SFX that is still playing.
       if (prev) sfx.stopDefeatBurn();
       clearFinalTimers();
+      stopRasengan();
       setFinalBgmHold(false);
       setResultHeld(false);
       return;
@@ -449,6 +451,7 @@ export function App() {
     const id = window.setTimeout(() => {
       // Result sheet appears now: cut the Defeat Burn SFX (the clip is ~17s, longer than the burn VFX).
       sfx.stopDefeatBurn();
+      stopRasengan();
       setResultHeld(false);
       if (finale) {
         // Result music comes in now; duck it so the tail of a long Final Blow clip (Naruto Leader, 7s) still reads.
