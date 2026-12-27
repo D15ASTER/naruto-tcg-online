@@ -15,19 +15,22 @@ const CLIPS: Record<LeaderAttackVfx, { src: string; strikeMs: number; clipMs: nu
   // Play Chidori at 1x so its fade-in/out stay on the Sasuke attack audio.
   sasuke: { src: import.meta.env.BASE_URL + 'vfx/sasuke-chidori.mp4', strikeMs: 490, clipMs: 1830, syncRate: false },
 };
+// Leader Naruto Final Blow clip: flash/lens flare at 3800ms, ends ~6.47s.
+const NARUTO_FINALE = { src: import.meta.env.BASE_URL + 'vfx/naruto-final-blow.mp4', strikeMs: 3800, clipMs: 6470 };
 const TRAVEL_MS = 180;
 
 export interface RasenganRect { x: number; y: number; w: number; h: number }
 
 const preloadEls: Partial<Record<LeaderAttackVfx, HTMLVideoElement>> = {};
+let finalePreload: HTMLVideoElement | null = null;
 let active: HTMLVideoElement | null = null;
 let startTimer = 0;
 let endTimer = 0;
 let rateTimer = 0;
 
-function makeVideo(who: LeaderAttackVfx): HTMLVideoElement {
+function makeVideo(who: LeaderAttackVfx, src = CLIPS[who].src): HTMLVideoElement {
   const v = document.createElement('video');
-  v.src = CLIPS[who].src;
+  v.src = src;
   v.muted = true;
   v.defaultMuted = true;
   v.playsInline = true;
@@ -49,6 +52,12 @@ export function preloadRasengan(): void {
     document.body.appendChild(v);
     v.load();
     preloadEls[who] = v;
+  }
+  if (!finalePreload) {
+    finalePreload = makeVideo('naruto', NARUTO_FINALE.src);
+    finalePreload.className = 'rasengan-vfx rasengan-vfx--preload';
+    document.body.appendChild(finalePreload);
+    finalePreload.load();
   }
 }
 
@@ -86,7 +95,8 @@ export function playRasengan(opts: {
   stopRasengan();
   preloadRasengan();
   const who = opts.who ?? 'naruto';
-  const clip = CLIPS[who];
+  const narutoFinale = !!opts.finale && who === 'naruto';
+  const clip = narutoFinale ? NARUTO_FINALE : CLIPS[who];
   const { host, from, to, reduced } = opts;
   const audioStart = Math.max(0, opts.audioStartMs);
   const impact = Math.max(audioStart + 80, opts.impactMs);
@@ -99,16 +109,16 @@ export function playRasengan(opts: {
     ? (who === 'naruto'
       ? clampRate(clip.strikeMs / (impact - audioStart))
       : clampRate(clip.clipMs / (audioEnd - audioStart)))
-    : clip.syncRate ? Math.min(4, Math.max(0.25, clip.strikeMs / (impact - audioStart))) : 1;
+    : ('syncRate' in clip && clip.syncRate) ? Math.min(4, Math.max(0.25, clip.strikeMs / (impact - audioStart))) : 1;
   const postRate = finale && who === 'naruto' ? clampRate((clip.clipMs - clip.strikeMs) / (audioEnd - impact)) : rate;
-  const size = Math.max(from.w, from.h, to.w, to.h) * (who === 'sasuke' ? 2.15 : 1.7);
+  const size = Math.max(from.w, from.h, to.w, to.h) * (narutoFinale ? 2.6 : who === 'sasuke' ? 2.15 : 1.7);
   const ax = from.x + from.w * 0.5;
   const ay = from.y + from.h * 0.5;
   const tx = to.x + to.w * 0.5;
   const ty = to.y + to.h * 0.5;
 
-  const v = makeVideo(who);
-  v.className = 'rasengan-vfx' + (who === 'sasuke' ? ' rasengan-vfx--sasuke' : '');
+  const v = makeVideo(who, clip.src);
+  v.className = 'rasengan-vfx' + (who === 'sasuke' ? ' rasengan-vfx--sasuke' : '') + (narutoFinale ? ' rasengan-vfx--finale' : '');
   v.style.width = size.toFixed(1) + 'px';
   v.style.height = size.toFixed(1) + 'px';
   v.style.transform = pose(ax, ay, 0.35);
