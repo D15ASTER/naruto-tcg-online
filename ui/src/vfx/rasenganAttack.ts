@@ -15,9 +15,8 @@ const CLIPS: Record<LeaderAttackVfx, { src: string; strikeMs: number; clipMs: nu
   // Play Chidori at 1x so its fade-in/out stay on the Sasuke attack audio.
   sasuke: { src: import.meta.env.BASE_URL + 'vfx/sasuke-chidori.mp4', strikeMs: 490, clipMs: 1830, syncRate: false },
 };
-// Leader Naruto Final Blow clip: flash/lens flare at 3800ms, ends ~6.47s.
-// Continuous build-up: the orb is fully charged at ~4000ms of the clip, not a burst.
-const NARUTO_FINALE = { src: import.meta.env.BASE_URL + 'vfx/naruto-final-blow.mp4', strikeMs: 4000, clipMs: 6470 };
+// Leader Naruto Final Blow clip: Rasenshuriken blades are formed by ~4800ms, holds bright through ~6000ms, fades by ~6470ms.
+const NARUTO_FINALE = { src: import.meta.env.BASE_URL + 'vfx/naruto-final-blow.mp4', strikeMs: 4800, clipMs: 6470 };
 const TRAVEL_MS = 180;
 
 export interface RasenganRect { x: number; y: number; w: number; h: number }
@@ -106,12 +105,11 @@ export function playRasengan(opts: {
   const audioEnd = Math.max(impact + 200, opts.audioEndMs ?? impact + clip.clipMs);
   // Naruto finale: slow the inward spiral so the burst lands at impact, then play the spin out to the audio end.
   // Sasuke finale: one rate so the crackle and its encoded fade cover the whole Final Blow audio.
-  const rate = finale
+  let rate = finale
     ? (who === 'naruto'
       ? clampRate(clip.strikeMs / (impact - audioStart))
       : clampRate(clip.clipMs / (audioEnd - audioStart)))
     : ('syncRate' in clip && clip.syncRate) ? Math.min(4, Math.max(0.25, clip.strikeMs / (impact - audioStart))) : 1;
-  // Naruto Final Blow stays at one steady rate: full charge lands at impact, no mid-clip speed switch.
   const size = Math.max(from.w, from.h, to.w, to.h) * (narutoFinale ? 2.6 : who === 'sasuke' ? 2.15 : 1.7);
   const ax = from.x + from.w * 0.5;
   const ay = from.y + from.h * 0.5;
@@ -135,6 +133,11 @@ export function playRasengan(opts: {
     const chargeEnd = Math.max(0, impact - audioStart);
     const travel = reduced ? 0 : Math.min(TRAVEL_MS, chargeEnd * 0.45);
     const travelStart = Math.max(0, chargeEnd - travel);
+    // Speed the build-up so the Rasenshuriken is already formed when it leaves Naruto (travel start), not still an orb.
+    if (narutoFinale) {
+      const formedAt = reduced || travelStart <= 0 ? chargeEnd : travelStart;
+      rate = clampRate(clip.strikeMs / Math.max(1, formedAt));
+    }
     const clipWall = finale && who !== 'naruto' ? Math.max(chargeEnd + 200, audioEnd - audioStart) : clip.clipMs / rate;
     const hit = finale ? (who === 'sasuke' ? 1.72 : 1.62) : who === 'sasuke' ? 1.42 : 1.28;
     const settle = who === 'sasuke' ? 1.12 : 1.18;
