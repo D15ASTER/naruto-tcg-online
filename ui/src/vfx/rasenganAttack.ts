@@ -109,7 +109,7 @@ export function playRasengan(opts: {
   let rate = finale
     ? (who === 'naruto'
       ? clampRate(clip.strikeMs / (impact - audioStart))
-      : 1.15)
+      : 2.4)
     : ('syncRate' in clip && clip.syncRate) ? Math.min(4, Math.max(0.25, clip.strikeMs / (impact - audioStart))) : 1;
   const size = Math.max(from.w, from.h, to.w, to.h) * (narutoFinale ? 3.8 : sasukeFinale ? 3.2 : who === 'sasuke' ? 2.15 : 1.7);
   const ax = from.x + from.w * 0.5;
@@ -130,14 +130,26 @@ export function playRasengan(opts: {
     if (active !== v) return;
 
     const chargeEnd = Math.max(0, impact - audioStart);
-    const travel = reduced ? 0 : Math.min(TRAVEL_MS, chargeEnd * 0.45);
+    const travelMs = sasukeFinale ? 110 : TRAVEL_MS;
+    const travel = reduced ? 0 : Math.min(travelMs, chargeEnd * 0.45);
     const travelStart = Math.max(0, chargeEnd - travel);
     // Speed the build-up so the Rasenshuriken is already formed when it leaves Naruto (travel start), not still an orb.
     if (narutoFinale) {
       const formedAt = reduced || travelStart <= 0 ? chargeEnd : travelStart;
       rate = clampRate(clip.strikeMs / Math.max(1, formedAt));
     }
-    v.playbackRate = rate;
+    const applyRate = () => {
+      v.defaultPlaybackRate = rate;
+      v.playbackRate = rate;
+    };
+    applyRate();
+    v.addEventListener('loadedmetadata', applyRate, { once: true });
+    v.addEventListener('playing', applyRate);
+    if (sasukeFinale) {
+      v.addEventListener('timeupdate', () => {
+        if (v.currentTime >= 1.42) v.currentTime = 0.14;
+      });
+    }
     const play = v.play();
     if (play) play.catch(() => { /* autoplay blocked: skip visual */ });
     const clipWall = finale && who !== 'naruto' ? Math.max(chargeEnd + 200, audioEnd - audioStart) : clip.clipMs / rate;
