@@ -11,6 +11,7 @@ import './styles/deck-builder.css';
 import './styles/gallery-news.css';
 import './styles/pause-menu.css';
 import './styles/desktop.css';
+import './styles/glassmorphism.css';
 import { loadFx } from './lib/sfx';
 import { installUiSounds } from './lib/uiSounds';
 import { captureRefCode } from './lib/auth';

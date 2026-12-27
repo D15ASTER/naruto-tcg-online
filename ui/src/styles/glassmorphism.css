@@ -1,0 +1,306 @@
+/* Glassmorphism polish (preview) — smoked obsidian glass on chrome, menus, dialogs, and HUD.
+   Surfaces only: no layout, size, position, or hero-art changes. Card art and VFX stay unblurred. */
+
+:root {
+  --glass-bg: rgba(14, 16, 22, 0.58);
+  --glass-bg-strong: rgba(12, 14, 20, 0.74);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --glass-blur: blur(16px) saturate(145%);
+  --glass-blur-strong: blur(18px) saturate(150%);
+  --glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 42%, transparent 64%);
+  --glass-ember-glow: 0 8px 24px rgba(232, 106, 12, 0.30);
+}
+
+/* ---------- Home header controls: frosted obsidian pills ---------- */
+.frame.home.lobby .hm-hud-left,
+.frame.home.lobby .hm-hud-right,
+.frame.home.lobby .hm-hero-acts,
+.hm-back,
+.gal-back {
+  background: var(--glass-sheen), rgba(14, 16, 22, 0.58);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+/* ---------- Home menu buttons: smoked glass over the stationary hero ---------- */
+.frame.home.lobby .hm-tile,
+.frame.home.lobby .hm-tab,
+.frame.home.lobby .hm-pvp,
+.hm-resume {
+  background: var(--glass-sheen), var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+.frame.home.lobby .hm-tile.t-decks,
+.frame.home.lobby .hm-tile.t-gallery,
+.frame.home.lobby .hm-tile.t-news {
+  background: var(--glass-sheen), rgba(16, 18, 26, 0.62);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.frame.home.lobby .hm-cta-row .hm-solo {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 228, 0.55),
+    inset 0 -1px 0 rgba(255, 180, 90, 0.22),
+    var(--glass-ember-glow);
+}
+@media (hover: hover) {
+  .frame.home.lobby .hm-tile:hover,
+  .frame.home.lobby .hm-pvp:hover {
+    border-color: rgba(232, 106, 12, 0.38);
+    box-shadow: var(--glass-highlight), var(--glass-shadow), 0 0 18px rgba(232, 106, 12, 0.16);
+  }
+}
+.frame.home.lobby .hm-tile:active,
+.frame.home.lobby .hm-pvp:active {
+  border-color: rgba(232, 106, 12, 0.5);
+  box-shadow: var(--glass-highlight), 0 0 20px rgba(232, 106, 12, 0.26);
+}
+
+/* ---------- Centered dialogs: frosted obsidian glass + blurred scrim ---------- */
+.hm-scrim,
+.scrim {
+  background: rgba(6, 8, 12, 0.52);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+}
+.hm-sheet,
+.sheet,
+.drawer,
+.popover,
+.pause-menu,
+.insp-body,
+.hand-peek,
+.adm-manage,
+.ps-modal,
+.hme-tpl-modal,
+.db-sheet {
+  background: var(--glass-sheen), var(--glass-bg-strong);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--glass-highlight), 0 18px 44px rgba(0, 0, 0, 0.5);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+}
+.sheet.result {
+  background:
+    var(--glass-sheen),
+    radial-gradient(120% 60% at 50% 18%, rgba(42, 26, 12, 0.80) 0%, rgba(20, 14, 10, 0.84) 55%, rgba(10, 7, 6, 0.88) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--glass-highlight), 0 18px 44px rgba(0, 0, 0, 0.55);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+}
+.sheet.result.lose {
+  background:
+    var(--glass-sheen),
+    radial-gradient(120% 60% at 50% 18%, rgba(36, 16, 18, 0.80) 0%, rgba(18, 11, 12, 0.84) 55%, rgba(8, 6, 7, 0.88) 100%);
+}
+.sheet-x,
+.close {
+  background: var(--glass-sheen), rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+/* Inner groups inside dialogs: translucent, no nested blur */
+.set-group,
+.nh-card,
+.lb-row,
+.db-rows {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: var(--glass-highlight);
+}
+.lb-row.me {
+  background: rgba(232, 106, 12, 0.14);
+  border-color: rgba(232, 106, 12, 0.5);
+  box-shadow: var(--glass-highlight), 0 0 14px rgba(232, 106, 12, 0.18);
+}
+
+/* ---------- Collection / Deck Builder / Lobby panels & tabs ---------- */
+.db-back,
+.db-icon-btn,
+.db-deck-pick,
+.db-search,
+.db-dock-bar,
+.db-inspect,
+.gal-search,
+.gal-count,
+.hm-chip,
+.hm-kv,
+.pvp-card,
+.solo-card,
+.solo-vs,
+.fr-opt,
+.pvp-code-big,
+.pvp-q-refresh,
+.nh-close {
+  background: var(--glass-sheen), var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+.db-pool,
+.db-panel {
+  border-radius: 14px;
+  background: rgba(14, 16, 22, 0.40);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), var(--glass-highlight);
+}
+.nh-tabs,
+.rs-seg,
+.set-seg,
+.lb-tabs,
+.db-seg {
+  background: rgba(10, 12, 18, 0.55);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+.nh-tab.on,
+.rs-btn.on,
+.hm-chip.on,
+.db-chip.on,
+.set-seg button.on,
+.lb-tabs button.on {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 228, 0.5),
+    0 0 14px rgba(232, 106, 12, 0.28);
+}
+
+/* ---------- Duel HUD: frosted bars and controls only ---------- */
+.app.duel .resbar,
+.app.duel .resbar.p1,
+.app.duel .resbar.p2,
+.app.duel .center,
+.app.duel .duel-foot {
+  background: var(--glass-sheen), var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 8px 20px rgba(0, 0, 0, 0.30);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+.app.duel .cta-bar .btn.ghost {
+  background: var(--glass-sheen), var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 8px 20px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+.pause-menu .foot-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+/* Never blur card art or animated VFX */
+.app.duel .card,
+.app.duel .card img,
+.app.duel .card canvas,
+.naruto-holo-card,
+canvas.protected-art,
+.db-tile-art,
+.hm-hero-art {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .frame.home.lobby .hm-hud-left,
+  .frame.home.lobby .hm-hud-right,
+  .frame.home.lobby .hm-hero-acts,
+  .hm-back,
+  .gal-back,
+  .frame.home.lobby .hm-tile,
+  .frame.home.lobby .hm-tab,
+  .frame.home.lobby .hm-pvp,
+  .hm-resume,
+  .hm-sheet,
+  .sheet,
+  .drawer,
+  .popover,
+  .pause-menu,
+  .insp-body,
+  .hand-peek,
+  .adm-manage,
+  .ps-modal,
+  .hme-tpl-modal,
+  .db-sheet,
+  .sheet.result,
+  .db-back,
+  .db-icon-btn,
+  .db-deck-pick,
+  .db-search,
+  .db-dock-bar,
+  .db-inspect,
+  .gal-search,
+  .gal-count,
+  .hm-chip,
+  .hm-kv,
+  .pvp-card,
+  .solo-card,
+  .solo-vs,
+  .fr-opt,
+  .pvp-code-big,
+  .pvp-q-refresh,
+  .nh-close,
+  .app.duel .resbar,
+  .app.duel .center,
+  .app.duel .duel-foot,
+  .app.duel .cta-bar .btn.ghost,
+  .hm-scrim,
+  .scrim {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .frame.home.lobby .hm-hud-left,
+  .frame.home.lobby .hm-hud-right,
+  .frame.home.lobby .hm-hero-acts,
+  .hm-back,
+  .gal-back,
+  .frame.home.lobby .hm-tile,
+  .frame.home.lobby .hm-tab,
+  .frame.home.lobby .hm-pvp,
+  .hm-resume,
+  .hm-sheet,
+  .sheet,
+  .drawer,
+  .popover,
+  .pause-menu,
+  .insp-body,
+  .hand-peek,
+  .adm-manage,
+  .ps-modal,
+  .hme-tpl-modal,
+  .db-sheet,
+  .db-back,
+  .db-icon-btn,
+  .db-deck-pick,
+  .db-search,
+  .db-dock-bar,
+  .db-inspect,
+  .gal-search,
+  .gal-count,
+  .hm-chip,
+  .hm-kv,
+  .pvp-card,
+  .solo-card,
+  .solo-vs,
+  .fr-opt,
+  .pvp-code-big,
+  .pvp-q-refresh,
+  .nh-close,
+  .app.duel .resbar,
+  .app.duel .center,
+  .app.duel .duel-foot,
+  .app.duel .cta-bar .btn.ghost {
+    background: #161922;
+  }
+  .sheet.result { background: #140e0a; }
+  .sheet.result.lose { background: #120b0c; }
+  .hm-scrim, .scrim { background: rgba(6, 8, 12, 0.9); }
+}
