@@ -96,6 +96,7 @@ export function playRasengan(opts: {
   preloadRasengan();
   const who = opts.who ?? 'naruto';
   const narutoFinale = !!opts.finale && who === 'naruto';
+  const sasukeFinale = !!opts.finale && who === 'sasuke';
   const clip = narutoFinale ? NARUTO_FINALE : CLIPS[who];
   const { host, from, to, reduced } = opts;
   const audioStart = Math.max(0, opts.audioStartMs);
@@ -108,15 +109,16 @@ export function playRasengan(opts: {
   let rate = finale
     ? (who === 'naruto'
       ? clampRate(clip.strikeMs / (impact - audioStart))
-      : clampRate(clip.clipMs / (audioEnd - audioStart)))
+      : 1.15)
     : ('syncRate' in clip && clip.syncRate) ? Math.min(4, Math.max(0.25, clip.strikeMs / (impact - audioStart))) : 1;
-  const size = Math.max(from.w, from.h, to.w, to.h) * (narutoFinale ? 3.8 : who === 'sasuke' ? 2.15 : 1.7);
+  const size = Math.max(from.w, from.h, to.w, to.h) * (narutoFinale ? 3.8 : sasukeFinale ? 3.2 : who === 'sasuke' ? 2.15 : 1.7);
   const ax = from.x + from.w * 0.5;
   const ay = from.y + from.h * 0.5;
   const tx = to.x + to.w * 0.5;
   const ty = to.y + to.h * 0.5;
 
   const v = makeVideo(who, clip.src);
+  if (sasukeFinale) v.loop = true;
   v.className = 'rasengan-vfx' + (who === 'sasuke' ? ' rasengan-vfx--sasuke' : '') + (narutoFinale ? ' rasengan-vfx--finale' : '');
   v.style.width = size.toFixed(1) + 'px';
   v.style.height = size.toFixed(1) + 'px';
@@ -139,8 +141,8 @@ export function playRasengan(opts: {
     const play = v.play();
     if (play) play.catch(() => { /* autoplay blocked: skip visual */ });
     const clipWall = finale && who !== 'naruto' ? Math.max(chargeEnd + 200, audioEnd - audioStart) : clip.clipMs / rate;
-    const hit = narutoFinale ? 1.85 : finale ? 1.72 : who === 'sasuke' ? 1.42 : 1.28;
-    const settle = narutoFinale ? 1.42 : who === 'sasuke' ? 1.12 : 1.18;
+    const hit = narutoFinale ? 1.85 : sasukeFinale ? 1.95 : who === 'sasuke' ? 1.42 : 1.28;
+    const settle = narutoFinale ? 1.42 : sasukeFinale ? 1.45 : who === 'sasuke' ? 1.12 : 1.18;
     const settleAt = chargeEnd + (who === 'sasuke' ? 140 : 220);
     const frames: Keyframe[] = reduced
       ? [
@@ -149,11 +151,12 @@ export function playRasengan(opts: {
           { transform: pose(tx, ty, 0.9), offset: 1 },
         ]
       : [
-          { transform: pose(ax, ay, narutoFinale ? 0.45 : 0.32), offset: 0 },
-          { transform: pose(ax, ay, narutoFinale ? 1.15 : 1), offset: Math.min(0.98, travelStart / clipWall) },
-          { transform: pose(tx, ty, hit), offset: Math.min(0.99, chargeEnd / clipWall) },
-          { transform: pose(tx, ty, settle), offset: Math.min(1, settleAt / clipWall) },
-          { transform: pose(tx, ty, narutoFinale ? 1.32 : 1.12), offset: 1 },
+          { transform: pose(ax, ay, finale ? 0.45 : 0.32), opacity: 1, offset: 0 },
+          { transform: pose(ax, ay, finale ? 1.15 : 1), opacity: 1, offset: Math.min(0.95, travelStart / clipWall) },
+          { transform: pose(tx, ty, hit), opacity: 1, offset: Math.min(0.96, chargeEnd / clipWall) },
+          { transform: pose(tx, ty, settle), opacity: 1, offset: Math.min(0.97, settleAt / clipWall) },
+          ...(sasukeFinale ? [{ transform: pose(tx, ty, 1.36), opacity: 1, offset: Math.min(0.98, Math.max(settleAt + 80, clipWall - 450) / clipWall) }] : []),
+          { transform: pose(tx, ty, finale ? 1.32 : 1.12), opacity: sasukeFinale ? 0 : 1, offset: 1 },
         ];
     const clean = frames.filter((f, i) => i === 0 || (f.offset ?? 0) > (frames[i - 1].offset ?? 0) + 0.001);
     v.animate(clean, { duration: clipWall, easing: 'linear', fill: 'forwards' });
