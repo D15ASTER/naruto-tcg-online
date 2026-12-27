@@ -76,13 +76,13 @@ export function isLethalFinalBlow(s: Pick<GameState, 'winner' | 'winReason' | 'e
 export interface FinalBlowSync { audioStartMs: number; impactMs: number; burnOffsetMs: number }
 export type FinalBlowLeader = 'naruto' | 'sasuke' | 'default';
 export const FINAL_BLOW_SYNC_KEY = 'naruto_tcg_final_blow_timing_v1';
-// Defaults from the clips: Naruto Leader shouts the attack name from ~4.1s; Sasuke Leader's "Fire Style: ..." call starts ~0.7s, jutsu name ~1.5s.
+// Defaults from the clips: Naruto Leader shouts the attack name from ~4.1s; Sasuke Leader's replacement final-strike clip hits at ~4.82s.
 export const FINAL_BLOW_SYNC_DEFAULTS: Record<FinalBlowLeader, FinalBlowSync> = {
   naruto: { audioStartMs: 0, impactMs: 4100, burnOffsetMs: 620 },
-  sasuke: { audioStartMs: 0, impactMs: 1500, burnOffsetMs: 620 },
+  sasuke: { audioStartMs: 0, impactMs: 4820, burnOffsetMs: 620 },
   default: { audioStartMs: 0, impactMs: 600, burnOffsetMs: 620 },
 };
-export const FINAL_BLOW_CLIP_MS: Record<FinalBlowLeader, number> = { naruto: 7030, sasuke: 4100, default: 3000 };
+export const FINAL_BLOW_CLIP_MS: Record<FinalBlowLeader, number> = { naruto: 7030, sasuke: 7180, default: 3000 };
 
 export function finalBlowLeader(idOrName?: string): FinalBlowLeader {
   if (!idOrName) return 'default';
@@ -94,7 +94,9 @@ export function finalBlowLeader(idOrName?: string): FinalBlowLeader {
 export function loadFinalBlowSync(): Record<FinalBlowLeader, FinalBlowSync> {
   const out = structuredClone(FINAL_BLOW_SYNC_DEFAULTS);
   try {
-    const saved = JSON.parse(localStorage.getItem(FINAL_BLOW_SYNC_KEY) || '{}') as Partial<Record<FinalBlowLeader, Partial<FinalBlowSync>>>;
+    const saved = JSON.parse(localStorage.getItem(FINAL_BLOW_SYNC_KEY) || '{}') as Partial<Record<FinalBlowLeader, Partial<FinalBlowSync>>> & { sasukeRev?: number };
+    // Sasuke Final Blow audio was replaced; drop timing saved against the old clip, keep Naruto.
+    if (saved.sasuke && saved.sasukeRev !== 2) delete saved.sasuke;
     for (const k of ['naruto', 'sasuke', 'default'] as const) {
       for (const f of ['audioStartMs', 'impactMs', 'burnOffsetMs'] as const) {
         const v = saved[k]?.[f];
@@ -106,7 +108,7 @@ export function loadFinalBlowSync(): Record<FinalBlowLeader, FinalBlowSync> {
 }
 
 export function saveFinalBlowSync(all: Record<FinalBlowLeader, FinalBlowSync>): void {
-  try { localStorage.setItem(FINAL_BLOW_SYNC_KEY, JSON.stringify(all)); } catch { /* private mode */ }
+  try { localStorage.setItem(FINAL_BLOW_SYNC_KEY, JSON.stringify({ ...all, sasukeRev: 2 })); } catch { /* private mode */ }
 }
 
 /** Attacker card of the lethal leader hit (for per-Leader timing). */
