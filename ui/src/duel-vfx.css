@@ -610,8 +610,8 @@
   mask-image: radial-gradient(circle, #000 72%, transparent 94%);
 }
 .rasengan-vfx--finale {
-  -webkit-mask-image: none;
-  mask-image: none;
+  -webkit-mask-image: radial-gradient(ellipse 48% 30% at 50% 50%, #000 34%, rgba(0,0,0,0.82) 58%, rgba(0,0,0,0.28) 80%, transparent 100%);
+  mask-image: radial-gradient(ellipse 48% 30% at 50% 50%, #000 34%, rgba(0,0,0,0.82) 58%, rgba(0,0,0,0.28) 80%, transparent 100%);
 }
 .rasengan-vfx--preload {
   width: 2px;
