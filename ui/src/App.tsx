@@ -592,7 +592,7 @@ export function App() {
       }
       else if (e.type === 'damage' && e.amount) {
         // Final blow: a leader hit that drops the defending leader to 0 Life emits 'win' (winReason 'life') right after it, in the same batch.
-        const finalBlow = e.detail === 'leader' && s.winReason === 'life'
+        const finalBlow = finale && e.detail === 'leader' && s.winReason === 'life'
           && fresh.some((w) => w.type === 'win' && w.seq > e.seq && w.player === e.player);
         // Final Blow SFX starts as the charge-up begins (audioStart), so the strike can land on the attack name.
         const started = leaderAttackRef.current;

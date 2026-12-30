@@ -1,6 +1,6 @@
 // Character VFX hook points & live-duel whole-card VFX event extraction.
 // Pure UI/event logic — reads engine state & events only, never mutates game state.
-import { characterDamage, characterHealth, characterPower, type GameEvent, type GameEventType, type GameState, type PlayerId } from '../../../engine';
+import { characterHealth, characterPower, type GameEvent, type GameEventType, type GameState, type PlayerId } from '../../../engine';
 import { getCardForRuleset } from '../../../data/cards';
 import { getCardName, getCardSkillLabel, getCardSkillText, getCardSupportName, getCardSupportText } from '../i18n/cards';
 
@@ -61,11 +61,14 @@ export type DuelVfxItem =
  * Final blow: a leader hit that drops the defending leader to 0 Life emits 'win' (winReason 'life') right after it.
  * Forfeits / resigns / timeouts carry a win detail and never count.
  */
-export function isLethalFinalBlow(s: Pick<GameState, 'winner' | 'winReason' | 'events'>): boolean {
+export function isLethalFinalBlow(s: Pick<GameState, 'winner' | 'winReason' | 'events' | 'players'>): boolean {
   if (!s.winner || s.winReason !== 'life') return false;
   const win = s.events.find((e) => e.type === 'win' && e.player === s.winner);
   if (!win || win.detail) return false;
-  return s.events.some((e) => e.type === 'damage' && !!e.amount && e.detail === 'leader' && e.player === win.player && e.seq < win.seq);
+  // Only the winning player's Leader gets a Final Blow; skins change display art, not leaderId.
+  const leaderId = s.players[s.winner].leaderId;
+  const hit = [...s.events].reverse().find((e) => e.type === 'damage' && !!e.amount && e.detail === 'leader' && e.player === win.player && e.seq < win.seq);
+  return !!hit && hit.cardId === leaderId;
 }
 
 /**
@@ -335,20 +338,12 @@ export function extractDuelVfx(
       // A lethal Leader hit plays only the Final Blow (charge, then one strike). Skip the regular lunge
       // that would otherwise tap the Leader first, both when the win is already in this batch and when
       // the declared Leader attack will drop the defending Leader to 0 Life.
-      const lethalNow = next.winner !== null && next.winReason === 'life';
-      let lethalSoon = false;
-      if (targetKind === 'leader') {
-        const foeLife = next.players[foe].life;
-        let amount = 0;
-        if (attackerKind === 'leader') {
-          amount = getCardForRuleset(next.players[e.player].leaderId, next.ruleset)?.stats.damage ?? 0;
-        } else {
-          const ch = next.players[e.player].characters.find((c) => c && c.uid === attackerUid);
-          amount = ch ? characterDamage(ch, next.ruleset) : 0;
-        }
-        lethalSoon = amount > 0 && foeLife <= amount;
+      if (attackerKind === 'leader') {
+        const lethalNow = next.winner !== null && next.winReason === 'life';
+        const amount = targetKind === 'leader' ? getCardForRuleset(next.players[e.player].leaderId, next.ruleset)?.stats.damage ?? 0 : 0;
+        const lethalSoon = amount > 0 && next.players[foe].life <= amount;
+        if (lethalNow || lethalSoon) continue;
       }
-      if (lethalNow || lethalSoon) continue;
       items.push({
         kind: 'attack_lunge',
         key: e.seq,
