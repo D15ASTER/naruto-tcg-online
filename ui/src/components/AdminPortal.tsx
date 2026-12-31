@@ -18,6 +18,7 @@ import { AudioStudio } from './AudioStudio';
 import { AltArtRegistrar } from './AltArtRegistrar';
 import { AnimStudioIcon, BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, StackIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
+import { IpaBetaPanel } from './IpaBetaPanel';
 const AdminPromoStudio = lazyWithRetry(() => import('./AdminPromoStudio').then((m) => ({ default: m.AdminPromoStudio })));
 
 const AudioStudioIcon = () => (
@@ -26,7 +27,7 @@ const AudioStudioIcon = () => (
   </svg>
 );
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'animstudio' | 'audiostudio' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics' | 'protected';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'animstudio' | 'audiostudio' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics' | 'protected' | 'ipa';
 
 interface AdminBugReport {
   id: string;
@@ -95,7 +96,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 
 export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; onClose: () => void }) {
   const [tab, setTab] = useState<Tab | null>(null); // null = menu
-  const [hub, setHub] = useState<'mod' | 'studio' | 'anim' | 'audio' | null>(null); // null = hub choice
+  const [hub, setHub] = useState<'mod' | 'studio' | 'anim' | 'audio' | 'ipa' | null>(null); // null = hub choice
   const [rewardPreview, setRewardPreview] = useState(false);
 
   const [maskArtId, setMaskArtId] = useState<string | undefined>();
@@ -426,6 +427,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
     ['studio', 'Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['border', 'Border Foil', FrameIcon], ['emboss', 'Embossing', StackIcon], ['cutin', 'Cut-In', FrameIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['altart', 'Register Alt Art', StackIcon], ['protected', 'Protected Art', ShieldIcon], ['cards', 'Custom Cards', ScrollIcon], ['devskins', 'Dev Skins', SparklesIcon], ['assets', 'Assets & Cards', StackIcon]]],
     ['anim', 'Animation Studio', [['animstudio', 'Animation Studio', AnimStudioIcon]]],
     ['audio', 'Audio Studio', [['audiostudio', 'Audio Studio', AudioStudioIcon]]],
+    ['ipa', 'IPA Beta', [['ipa', 'IPA Beta', ScrollIcon]]],
   ] as const;
   const hubItems = GROUPS.find(([id]) => id === hub)?.[2] ?? [];
 
@@ -443,13 +445,13 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
             </div>
           ) : (
             <>
-              <button type="button" className="adm-back" onClick={() => { setMaskArtId(undefined); if (tab === null || hub === 'anim' || hub === 'audio') { setHub(null); setTab(null); } else setTab(null); setErr(null); setNotice(null); }}><ChevronLeftIcon /> Menu</button>
+              <button type="button" className="adm-back" onClick={() => { setMaskArtId(undefined); if (tab === null || hub === 'anim' || hub === 'audio' || hub === 'ipa') { setHub(null); setTab(null); } else setTab(null); setErr(null); setNotice(null); }}><ChevronLeftIcon /> Menu</button>
             </>
           )}
-          {hub !== null && (
+          {hub !== null && hub !== 'ipa' && (
             <div className="adm-hub-seg" role="group" aria-label="Admin section">
-              {GROUPS.map(([id, name]) => <button key={id} type="button" className={hub === id ? 'on' : ''} aria-pressed={hub === id}
-                onClick={() => { if (hub !== id) { setMaskArtId(undefined); setHub(id); setTab(id === 'anim' ? 'animstudio' : id === 'audio' ? 'audiostudio' : null); setErr(null); setNotice(null); } }}>{id === 'anim' || id === 'audio' ? <><span className="adm-seg-full">{name}</span><span className="adm-seg-short">{id === 'anim' ? 'Anim Studio' : 'Audio'}</span></> : name}</button>)}
+              {GROUPS.filter(([id]) => id !== 'ipa').map(([id, name]) => <button key={id} type="button" className={hub === id ? 'on' : ''} aria-pressed={hub === id}
+                onClick={() => { if (hub !== id) { setMaskArtId(undefined); setHub(id); setTab(id === 'anim' ? 'animstudio' : id === 'audio' ? 'audiostudio' : id === 'ipa' ? 'ipa' : null); setErr(null); setNotice(null); } }}>{id === 'anim' || id === 'audio' ? <><span className="adm-seg-full">{name}</span><span className="adm-seg-short">{id === 'anim' ? 'Anim Studio' : 'Audio'}</span></> : name}</button>)}
             </div>
           )}
           <button type="button" className="sheet-x" aria-label="Close Admin Portal" onClick={onClose}><CloseIcon /></button>
@@ -458,10 +460,10 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
         {tab === null && hub === null && (
           <div className="adm-body adm-hub">
             {GROUPS.map(([id, name, items]) => (
-              <button key={id} type="button" className="adm-hub-card" onClick={() => { setHub(id); setTab(id === 'anim' ? 'animstudio' : id === 'audio' ? 'audiostudio' : null); }}>
+              <button key={id} type="button" className="adm-hub-card" onClick={() => { setHub(id); setTab(id === 'anim' ? 'animstudio' : id === 'audio' ? 'audiostudio' : id === 'ipa' ? 'ipa' : null); }}>
                 {id === 'mod' ? <ShieldIcon /> : id === 'anim' ? <AnimStudioIcon /> : id === 'audio' ? <AudioStudioIcon /> : <SparklesIcon />}
                 <b>{name}</b>
-                <small>{id === 'anim' ? 'Mini-Board Stage · Summon · Combat · Climax VFX' : id === 'audio' ? 'Live FX Pad · BGM · Ducking · Signatures' : items.map(([, label]) => label).join(' · ')}</small>
+                <small>{id === 'anim' ? 'Mini-Board Stage · Summon · Combat · Climax VFX' : id === 'audio' ? 'Live FX Pad · BGM · Ducking · Signatures' : id === 'ipa' ? 'Download the latest iOS build' : items.map(([, label]) => label).join(' · ')}</small>
                 {id === 'mod' && openBugCount > 0 && <em className="adm-menu-badge">{openBugCount} open</em>}
                 {(id === 'anim' || id === 'audio') && <em className="adm-menu-badge">DEV</em>}
               </button>
@@ -705,6 +707,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
           {tab === 'cutin' && <CutInEditor />}
           {tab === 'animstudio' && <AnimationStudio />}
+          {tab === 'ipa' && <IpaBetaPanel />}
           {tab === 'audiostudio' && <AudioStudio />}
           {tab === 'altart' && <AltArtRegistrar />}
           {tab === 'cardeditor' && <CardEditorPanel siteData={siteData} flash={flash} fail={failMsg} />}

@@ -3,6 +3,7 @@ import { handleAdminRequest, handleGetAsset, handleGetProtectedArt, handleGetCus
 import { authenticateRequest, handleDeleteMe, handleGetDecks, handlePutDecks, handleLeaderboard, handleMyMatches, handleChangeUsername, handleLogin, handleLogout, handleMe, handleRegister } from './auth';
 import type { Env } from './cf-types';
 import { handlePublicEvents } from './events';
+import { handleIpaBeta } from './ipa-beta';
 import { MatchmakerDO, generateRoomCode, normalizeRoomCode } from './matchmaker';
 import { RoomDO } from './room';
 
@@ -130,6 +131,11 @@ export default {
     if (request.method === 'POST' && pathname === '/api/bugs') {
       const res = await handleSubmitBug(request, env);
       return json(request, res.body, res.status);
+    }
+
+    if (pathname === '/api/admin/ipa' || pathname.startsWith('/api/ipa-beta/')) {
+      const res = await handleIpaBeta(request, env, url, corsHeaders(request));
+      if (res) return res;
     }
 
     // ---- Admin Portal API ----

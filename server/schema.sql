@@ -113,3 +113,17 @@ CREATE TABLE IF NOT EXISTS events (
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
+
+-- Latest admin-only iOS beta build.
+CREATE TABLE IF NOT EXISTS ipa_beta_chunks (
+      build_id TEXT NOT NULL, idx INTEGER NOT NULL, data TEXT NOT NULL,
+      size INTEGER NOT NULL, created_at INTEGER NOT NULL, published INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (build_id, idx));
+
+CREATE TABLE IF NOT EXISTS ipa_beta_latest (
+      slot INTEGER PRIMARY KEY CHECK (slot = 1), build_id TEXT NOT NULL,
+      run_id INTEGER NOT NULL, run_attempt INTEGER NOT NULL, metadata TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS ipa_beta_tickets (
+      token_hash TEXT PRIMARY KEY, build_id TEXT NOT NULL,
+      session_hash TEXT NOT NULL, expires_at INTEGER NOT NULL);
