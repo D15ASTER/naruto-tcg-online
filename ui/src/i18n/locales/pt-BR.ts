@@ -417,6 +417,7 @@ const messages: Messages = {
   "auth.guestNote": "O Duelo Solo está sempre aberto para visitantes. Contas desbloqueiam PvP Online, acompanhamento de ELO e rankings.",
   "auth.changeFailed": "Não foi possível alterar o nome de usuário",
   "auth.failed": "Falha na autenticação",
+  "auth.signupLimit": "É permitida apenas uma conta por jogador. Entre na sua conta existente ou tente novamente mais tarde.",
   "auth.dob": "Data de nascimento",
   "auth.dobMonth": "Mês",
   "auth.dobDay": "Dia",

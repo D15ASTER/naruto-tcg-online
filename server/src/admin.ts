@@ -3,6 +3,7 @@ import { getAdminGameStats } from './game-stats';
 import { authenticateRequest, computeEloDelta, ensureWinRewardColumns, loadProfanityRules, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
 import { handleAdminEvents } from './events';
 import { handleCreateUserMessage } from './user-messages';
+import { NO_CONTEST_SAME_PLAYER } from './anti-alt';
 import { BUILT_IN_BLOCKED_COUNT, isUsernameBlocked, type ProfanityRules } from './profanity';
 import type { CfD1Database, Env } from './cf-types';
 import type { Format } from '../../engine/types';
@@ -89,6 +90,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
 };
 
 export interface CompletedMatchInput {
+  noContest?: boolean;
   roomCode: string;
   format: Format;
   p1UserId?: string | null;
@@ -576,12 +578,14 @@ export async function recordCompletedMatch(db: CfD1Database, input: CompletedMat
       input.p1Name,
       input.p2UserId ?? null,
       input.p2Name,
-      input.winnerSeat,
-      winnerUserId,
-      input.reason ?? 'win',
+      input.noContest ? null : input.winnerSeat,
+      input.noContest ? null : winnerUserId,
+      input.noContest ? NO_CONTEST_SAME_PLAYER : input.reason ?? 'win',
       now,
     )
     .run();
+
+  if (input.noContest) return;
 
   if (winnerUserId && loserUserId && winnerUserId !== loserUserId) {
     const [wRow, lRow] = await Promise.all([
@@ -662,8 +666,8 @@ export async function handleAdminRequest(
       env.DB.prepare('SELECT COUNT(*) AS c FROM users').first<{ c: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS c FROM users WHERE last_seen_at >= ?').bind(fiveMinAgo).first<{ c: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS c FROM users WHERE banned = 1').first<{ c: number }>(),
-      env.DB.prepare('SELECT COUNT(*) AS c FROM matches').first<{ c: number }>(),
-      env.DB.prepare('SELECT COUNT(*) AS c FROM matches WHERE created_at >= ?').bind(dayAgo).first<{ c: number }>(),
+      env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE COALESCE(reason, '') <> 'no_contest_same_player'").first<{ c: number }>(),
+      env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE created_at >= ? AND COALESCE(reason, '') <> 'no_contest_same_player'").bind(dayAgo).first<{ c: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS c FROM custom_assets').first<{ c: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS c FROM card_overrides').first<{ c: number }>(),
       env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global'))

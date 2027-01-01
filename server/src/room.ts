@@ -4,6 +4,7 @@ import type { Action, DeckList, Format, GameState, PlayerId, Ruleset } from '../
 import { recordCompletedMatch, type CompletedMatchInput } from './admin';
 import { collectGameCounts, finishGameCounts, newGameCounts, type GameCounts } from './game-counts';
 import { recordGameStats, type GameStatsReport } from './game-stats';
+import { getSignals, samePlayer, type Signals } from './anti-alt';
 import { createWebSocketPair, webSocketResponse, type CfDurableObjectState, type CfWebSocket, type Env } from './cf-types';
 import { resolveAndValidateDeck, sanitizeCosmetics, sanitizeName } from './deck';
 import { EMOTE_IDS, type EmoteId, playerToSeat, seatToPlayer, type ClientMessage, type DeckPayload, type PlayerCosmetics, type Seat, type ServerMessage } from './protocol';
@@ -15,6 +16,7 @@ export const RPS_TIMEOUT_MS = 20_000;
 export const TURN_LIMIT_MS = 240_000;
 
 export interface SeatRecord {
+  signals?: Signals;
   seat: Seat;
   clientId: string;
   userId?: string;
@@ -30,6 +32,7 @@ export interface SeatRecord {
 }
 
 export interface JoinInput {
+  signals?: Signals;
   clientId: string;
   userId?: string;
   name?: string;
@@ -115,6 +118,7 @@ export class RoomEngine {
     }
   }
   private matchRecorded = false;
+  private selfMatch = false;
   private rematchVotes = new Set<Seat>();
   private lastEmoteAt: [number, number] = [0, 0];
   private readonly seedFn: () => number;
@@ -155,6 +159,13 @@ export class RoomEngine {
       const existing = this.seats[seat];
       if (existing && (existing.clientId === clientId || (input.userId && existing.userId === input.userId))) {
         existing.send = input.send;
+        if (input.signals && existing.userId === input.userId) {
+          existing.signals = {
+            ipHash: input.signals.ipHash ?? existing.signals?.ipHash ?? null,
+            deviceHashes: input.signals.deviceHashes.length ? input.signals.deviceHashes : existing.signals?.deviceHashes ?? [],
+          };
+          if (samePlayer(this.seats[0]?.signals, this.seats[1]?.signals)) this.selfMatch = true;
+        }
         existing.connected = true;
         existing.disconnectedAt = null;
         if (input.isDev !== undefined) existing.isDev = input.isDev;
@@ -179,6 +190,7 @@ export class RoomEngine {
         seat: 0,
         clientId,
         userId: input.userId,
+        signals: input.signals,
         name: sanitizeName(input.name, 'Shinobi 1'),
         isDev: input.isDev === true,
         deck: validated.deck,
@@ -210,6 +222,7 @@ export class RoomEngine {
         seat: 1,
         clientId,
         userId: input.userId,
+        signals: input.signals,
         name: sanitizeName(input.name, 'Shinobi 2'),
         isDev: input.isDev === true,
         deck: validated.deck,
@@ -234,6 +247,7 @@ export class RoomEngine {
     if (!s0 || !s1) return;
     this.rematchVotes.clear();
     this.matchRecorded = false;
+    this.selfMatch = samePlayer(s0.signals, s1.signals);
     this.currentState = null;
     this.gameCounts = newGameCounts();
     this.rpsStartedAt = this.useRps ? Date.now() : null;
@@ -279,6 +293,7 @@ export class RoomEngine {
       winnerSeat: playerToSeat(this.state.winner),
       winnerLeaderId: (this.state.winner === 'p1' ? s0 : s1).deck.leaderId,
       reason: reason ?? this.state.winReason ?? 'win',
+      ...(this.selfMatch || samePlayer(s0.signals, s1.signals) ? { noContest: true } : {}),
     }, stats);
   }
 
@@ -562,13 +577,14 @@ export class RoomDO {
     const authUserName = request.headers.get('X-User-Name') || undefined;
     const devHeader = request.headers.get('X-User-Dev');
     const authUserIsDev = devHeader === null ? undefined : devHeader === '1';
+    const signals = await getSignals(request);
 
     if (!this.engine) {
       this.engine = new RoomEngine(code, {
         onMatchEnd: (result, stats) => {
           if (this.env?.DB) {
             void recordCompletedMatch(this.env.DB, result).catch(() => { /* non-fatal */ });
-            if (stats) void recordGameStats(this.env, stats).catch(() => { /* non-fatal */ });
+            if (stats && !result.noContest) void recordGameStats(this.env, stats).catch(() => { /* non-fatal */ });
           }
         },
       });
@@ -592,6 +608,7 @@ export class RoomDO {
         const res = this.engine!.join({
           clientId: msg.clientId,
           userId: authUserId,
+          signals,
           name: authUserName ?? msg.name,
           isDev: authUserIsDev,
           deck: msg.deck,

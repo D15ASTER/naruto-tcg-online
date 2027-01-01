@@ -25,6 +25,30 @@ export interface AuthUser {
 const SESSION_KEY = 'naruto_tcg_session_v1';
 const FALLBACK_API_BASE = 'https://naruto-tcg-pvp.narutotcgonline.workers.dev';
 
+const DEVICE_KEY = 'naruto_tcg_device_v1';
+type DeviceSignals = { deviceId?: string; cookieDeviceId?: string };
+
+export function getDeviceSignals(): DeviceSignals {
+  const valid = (v: string | null | undefined): v is string => !!v && /^[A-Za-z0-9_-]{8,128}$/.test(v);
+  let local: string | null = null;
+  let cookie: string | null = null;
+  try { local = localStorage.getItem(DEVICE_KEY); } catch { /* storage blocked */ }
+  try { cookie = document.cookie.split('; ').find((c) => c.startsWith(DEVICE_KEY + '='))?.slice(DEVICE_KEY.length + 1) ?? null; } catch { /* cookies blocked */ }
+  try {
+    const id = valid(local) ? local : valid(cookie) ? cookie : crypto.randomUUID();
+    try { localStorage.setItem(DEVICE_KEY, id); } catch { /* storage blocked */ }
+    try { document.cookie = DEVICE_KEY + '=' + id + '; Path=/; Max-Age=34560000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch { /* cookies blocked */ }
+    return { deviceId: id, ...(valid(cookie) && cookie !== id ? { cookieDeviceId: cookie } : {}) };
+  } catch {
+    return {};
+  }
+}
+
+export function deviceQuery(): string {
+  const d = getDeviceSignals();
+  return (d.deviceId ? 'device=' + encodeURIComponent(d.deviceId) : '') + (d.cookieDeviceId ? '&deviceCookie=' + encodeURIComponent(d.cookieDeviceId) : '');
+}
+
 export function getApiBaseUrl(): string {
   return getPvpServerUrl() || FALLBACK_API_BASE;
 }
@@ -105,7 +129,7 @@ export function captureRefCode(): void {
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   if (!getSessionToken()) return null;
   try {
-    const data = await apiFetch<{ user: AuthUser }>('/api/auth/me', { method: 'GET' });
+    const data = await apiFetch<{ user: AuthUser }>('/api/auth/me?' + deviceQuery(), { method: 'GET' });
     return data.user ?? null;
   } catch (e) {
     const status = (e as { status?: number }).status;
@@ -126,7 +150,7 @@ export async function registerAccount(input: {
   const data = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/register', {
     method: 'POST',
     auth: false,
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, ...getDeviceSignals() }),
   });
   setSessionToken(data.token);
   return data.user;
@@ -139,7 +163,7 @@ export async function loginAccount(input: {
   const data = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/login', {
     method: 'POST',
     auth: false,
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, ...getDeviceSignals() }),
   });
   setSessionToken(data.token);
   return data.user;

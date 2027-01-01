@@ -417,6 +417,7 @@ const messages: Messages = {
   "auth.guestNote": "ソロ対戦はゲストでもいつでも遊べます。アカウントでオンライン対戦、ELO記録、ランキングが使えます。",
   "auth.changeFailed": "ユーザー名を変更できませんでした",
   "auth.failed": "認証に失敗しました",
+  "auth.signupLimit": "アカウントは1人につき1つまでです。既存のアカウントでログインするか、しばらくしてからもう一度お試しください。",
   "auth.dob": "生年月日",
   "auth.dobMonth": "月",
   "auth.dobDay": "日",

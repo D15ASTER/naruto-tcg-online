@@ -449,6 +449,7 @@ export const en = {
   'auth.guestNote': 'Solo Duel is always open to guests. Accounts unlock Online PvP, ELO tracking, and leaderboards.',
   'auth.changeFailed': 'Could not change username',
   'auth.failed': 'Authentication failed',
+  "auth.signupLimit": "Only one account per player is allowed. Please sign in to your existing account, or try again later.",
   'auth.dob': 'Date of birth',
   'auth.dobMonth': 'Month',
   'auth.dobDay': 'Day',

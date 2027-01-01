@@ -2,6 +2,7 @@
 import { handleAdminRequest, handleGetAsset, handleGetProtectedArt, handleGetCustomCardImage, handleListCustomCards, handlePublicConfig, handleSubmitBug, isMaintenanceMode } from './admin';
 import { authenticateRequest, handleDeleteMe, handleGetDecks, handlePutDecks, handleLeaderboard, handleMyMatches, handleChangeUsername, handleLogin, handleLogout, handleMe, handleRegister } from './auth';
 import type { Env } from './cf-types';
+import { getSignals, saveSignals } from './anti-alt';
 import { handlePublicEvents } from './events';
 import { handleIpaBeta } from './ipa-beta';
 import { handleGameStatsReport } from './game-stats';
@@ -184,6 +185,7 @@ export default {
       if (auth.user.role !== 'admin' && (await isMaintenanceMode(env.DB))) {
         return json(request, { error: 'Online PvP is currently paused for maintenance' }, 503);
       }
+      await saveSignals(env.DB, auth.user.id, await getSignals(request));
       const stub = env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global'));
       const headers = new Headers(request.headers);
       headers.set('X-User-Id', auth.user.id);
@@ -202,6 +204,7 @@ export default {
       }
       const code = normalizeRoomCode(decodeURIComponent(roomMatch[1]));
       if (!code) return json(request, { error: 'Invalid room code (must be 4 letters/digits)' }, 400);
+      await saveSignals(env.DB, auth.user.id, await getSignals(request));
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
       const headers = new Headers(request.headers);
       headers.set('X-Room-Code', code);

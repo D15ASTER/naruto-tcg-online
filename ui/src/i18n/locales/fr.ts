@@ -417,6 +417,7 @@ const messages: Messages = {
   "auth.guestNote": "Le duel solo reste toujours ouvert aux invités. Les comptes débloquent le JcJ en ligne, le suivi ELO et les classements.",
   "auth.changeFailed": "Impossible de changer le nom d’utilisateur",
   "auth.failed": "Échec de l’authentification",
+  "auth.signupLimit": "Un seul compte par joueur est autorisé. Connectez-vous à votre compte existant ou réessayez plus tard.",
   "auth.dob": "Date de naissance",
   "auth.dobMonth": "Mois",
   "auth.dobDay": "Jour",

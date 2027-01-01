@@ -189,7 +189,7 @@ export async function getAdminGameStats(env: Env): Promise<Body> {
   const [data, since, pvp] = await env.DB.batch([
     env.DB.prepare('SELECT mode, result, difficulty, format, ruleset, stats, created_at FROM game_stats'),
     env.DB.prepare("SELECT value FROM site_config WHERE key = 'game_stats_tracking_since'"),
-    env.DB.prepare('SELECT COUNT(*) AS c FROM matches'),
+    env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE COALESCE(reason, '') <> 'no_contest_same_player'"),
   ]);
   const rows = (data.results as unknown as Row[]).map((row) => ({ row, s: JSON.parse(row.stats) as GameStatsData }));
   const sinceValue = (since.results[0] as { value?: string } | undefined)?.value;

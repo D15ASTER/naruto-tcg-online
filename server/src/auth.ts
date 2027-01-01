@@ -1,6 +1,7 @@
 import { isUsernameBlocked, type ProfanityRules } from './profanity';
 // Player authentication, password hashing (Web Crypto PBKDF2-SHA256), and session management.
 import type { CfD1Database, Env } from './cf-types';
+import { getSignals, samePlayer, saveSignals, SIGNUP_WINDOW_MS } from './anti-alt';
 
 export type UserRole = 'player' | 'mod' | 'admin';
 
@@ -196,6 +197,9 @@ export function ensureWinRewardColumns(db: CfD1Database): Promise<void> {
   winColsReady ??= (async () => {
     const info = await db.prepare('PRAGMA table_info(users)').all<{ name: string }>();
     const have = new Set((info.results ?? []).map((c) => c.name));
+    for (const col of ['signup_ip_hash', 'device_id_hash', 'last_ip_hash', 'last_device_id_hash']) {
+      if (!have.has(col)) await db.prepare('ALTER TABLE users ADD COLUMN ' + col + ' TEXT').run().catch(() => { /* added concurrently */ });
+    }
     for (const col of ['red_wins', 'blue_wins']) {
       if (!have.has(col)) await db.prepare(`ALTER TABLE users ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`).run().catch(() => { /* added concurrently */ });
     }
@@ -373,24 +377,60 @@ export async function handleRegister(
   const now = Date.now();
   const passwordHash = await hashPassword(pCheck.value);
 
+  const signals = await getSignals(request, payload);
+  const device = signals.deviceHashes[0] ?? null;
+
+  // Admin Portal requests authenticated as an admin are exempt from the sign-up limit.
+  let exempt = role === 'admin';
+  if (!exempt && request.headers.has('Authorization')) {
+    const caller = await authenticateRequest(env, request, { touchLastSeen: false });
+    exempt = caller.ok && caller.user.role === 'admin';
+  }
+
   // Optional referral: a matching existing username (case-insensitive) credits the referrer and unlocks their Alt Art Leaders.
   let referredBy: string | null = null;
   const ref = typeof payload.ref === 'string' ? payload.ref.trim().replace(/^@/, '') : '';
   if (ref && ref.toLowerCase() !== usernameLower) {
-    const referrer = await env.DB.prepare('SELECT id FROM users WHERE username_lower = ? LIMIT 1')
+    const referrer = await env.DB.prepare('SELECT id, signup_ip_hash, last_ip_hash, device_id_hash, last_device_id_hash FROM users WHERE username_lower = ? LIMIT 1')
       .bind(ref.toLowerCase())
-      .first<{ id: string }>();
-    referredBy = referrer?.id ?? null;
+      .first<{ id: string; signup_ip_hash: string | null; last_ip_hash: string | null; device_id_hash: string | null; last_device_id_hash: string | null }>();
+    if (referrer) {
+      const devices = [referrer.device_id_hash, referrer.last_device_id_hash].filter((v): v is string => !!v);
+      const self = samePlayer(signals, { ipHash: referrer.signup_ip_hash, deviceHashes: devices })
+        || samePlayer(signals, { ipHash: referrer.last_ip_hash, deviceHashes: devices });
+      referredBy = self ? null : referrer.id;
+    }
   }
 
-  // New accounts start locked (admins are always treated as unlocked).
+  const conditions: string[] = [];
+  const conditionArgs: unknown[] = [];
+  if (!exempt) {
+    for (const d of signals.deviceHashes) {
+      conditions.push('device_id_hash = ? OR last_device_id_hash = ?');
+      conditionArgs.push(d, d);
+    }
+    if (signals.ipHash) {
+      conditions.push('(signup_ip_hash = ? AND created_at > ?)');
+      conditionArgs.push(signals.ipHash, now - SIGNUP_WINDOW_MS);
+    }
+  }
+
+  // New accounts start locked (admins are always treated as unlocked). The conditional insert is atomic.
   await env.DB.prepare(
-    `INSERT INTO users
-      (id, username, username_lower, email, email_lower, password_hash, role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referred_by, referral_count, alt_leaders_unlocked)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 0, 0, 1000, ?, ?, ?, 0, 0)`,
+    'INSERT INTO users ' +
+    '(id, username, username_lower, email, email_lower, password_hash, role, banned, ban_reason, wins, losses, elo, created_at, last_seen_at, referred_by, referral_count, alt_leaders_unlocked, signup_ip_hash, device_id_hash, last_ip_hash, last_device_id_hash) ' +
+    'SELECT ?, ?, ?, ?, ?, ?, ?, 0, NULL, 0, 0, 1000, ?, ?, ?, 0, 0, ?, ?, ?, ?' +
+    (conditions.length ? ' WHERE NOT EXISTS (SELECT 1 FROM users WHERE ' + conditions.join(' OR ') + ')' : ''),
   )
-    .bind(id, username, usernameLower, email, emailLower, passwordHash, role, now, now, referredBy)
+    .bind(id, username, usernameLower, email, emailLower, passwordHash, role, now, now, referredBy, signals.ipHash, device, signals.ipHash, device, ...conditionArgs)
     .run();
+
+  if (conditions.length) {
+    const created = await env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(id).first<{ id: string }>();
+    if (!created) {
+      return { status: 429, body: { error: 'Only one account per player is allowed.', code: 'signup_limit' } };
+    }
+  }
 
   if (referredBy) {
     await env.DB.prepare('UPDATE users SET referral_count = referral_count + 1, alt_leaders_unlocked = 1 WHERE id = ?')
@@ -467,6 +507,7 @@ export async function handleLogin(
   const now = Date.now();
   await env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').bind(now, row.id).run();
   row.last_seen_at = now;
+  await saveSignals(env.DB, row.id, await getSignals(request, payload));
 
   const token = await createSession(env.DB, row.id, now);
   return { status: 200, body: { token, user: toPublicUser(row) } };
@@ -586,6 +627,7 @@ export async function handleMe(
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const auth = await authenticateRequest(env, request, { touchLastSeen: true });
   if (!auth.ok) return { status: auth.status, body: { error: auth.error } };
+  await saveSignals(env.DB, auth.user.id, await getSignals(request));
   return { status: 200, body: { user: auth.user } };
 }
 
@@ -639,7 +681,7 @@ export async function handleMyMatches(
      FROM matches m
      LEFT JOIN users u1 ON u1.id = m.p1_user_id
      LEFT JOIN users u2 ON u2.id = m.p2_user_id
-     WHERE m.p1_user_id = ? OR m.p2_user_id = ?
+     WHERE (m.p1_user_id = ? OR m.p2_user_id = ?) AND COALESCE(m.reason, '') <> 'no_contest_same_player'
      ORDER BY m.created_at DESC
      LIMIT 30`,
   )

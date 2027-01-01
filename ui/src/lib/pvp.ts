@@ -4,7 +4,7 @@ import type { StarterDeck } from '../../../data/starter-decks';
 import type { ClientMessage, DeckPayload, EmoteId, PlayerCosmetics, Seat, ServerMessage } from '../../../server/src/protocol';
 import { EMOTE_IDS, REDACTED_CARD_ID, seatToPlayer } from '../../../server/src/protocol';
 import type { Cosmetics } from './art';
-import { getSessionToken } from './auth';
+import { deviceQuery, getSessionToken } from './auth';
 
 export { EMOTE_IDS, REDACTED_CARD_ID, seatToPlayer, type EmoteId, type Seat, type PlayerCosmetics, type ServerMessage };
 
@@ -236,7 +236,7 @@ export class PvpClient {
 
     const token = getSessionToken();
     if (!token) { this.emit({ status: 'idle', error: 'Sign in required for Online PvP' }); return; }
-    const ws = new WebSocket(toWsBase(base) + '/ws/queue?token=' + encodeURIComponent(token));
+    const ws = new WebSocket(toWsBase(base) + '/ws/queue?token=' + encodeURIComponent(token) + '&' + deviceQuery());
     this.ws = ws;
     ws.onopen = () => {
       this.startHeartbeat();
@@ -278,7 +278,7 @@ export class PvpClient {
 
     const token = getSessionToken();
     if (!token) { this.emit({ status: 'idle', error: 'Sign in required for Online PvP' }); return; }
-    const ws = new WebSocket(toWsBase(base) + '/ws/room/' + encodeURIComponent(code) + '?token=' + encodeURIComponent(token));
+    const ws = new WebSocket(toWsBase(base) + '/ws/room/' + encodeURIComponent(code) + '?token=' + encodeURIComponent(token) + '&' + deviceQuery());
     this.ws = ws;
     ws.onopen = () => {
       this.reconnectAttempts = 0;

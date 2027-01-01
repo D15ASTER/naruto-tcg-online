@@ -105,7 +105,7 @@ export function AuthSheet({ user, prompt, onAuth, onOpenAdmin, onOpenLeaderboard
       savePlayerName(nextUser.username);
       onAuth(nextUser);
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : tr('auth.failed'));
+      setErr(ex instanceof Error ? (ex.message === 'Only one account per player is allowed.' ? tr('auth.signupLimit') : ex.message) : tr('auth.failed'));
     } finally {
       setBusy(false);
     }

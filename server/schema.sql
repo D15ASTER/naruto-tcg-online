@@ -21,8 +21,15 @@ CREATE TABLE IF NOT EXISTS users (
         alt_leaders_unlocked INTEGER NOT NULL DEFAULT 0,
         username_changes INTEGER NOT NULL DEFAULT 0,
         red_wins INTEGER NOT NULL DEFAULT 0,
-        blue_wins INTEGER NOT NULL DEFAULT 0
+        blue_wins INTEGER NOT NULL DEFAULT 0,
+        signup_ip_hash TEXT,
+        device_id_hash TEXT,
+        last_ip_hash TEXT,
+        last_device_id_hash TEXT
       );
+CREATE INDEX IF NOT EXISTS idx_users_signup_ip ON users(signup_ip_hash, created_at);
+CREATE INDEX IF NOT EXISTS idx_users_device ON users(device_id_hash);
+CREATE INDEX IF NOT EXISTS idx_users_last_device ON users(last_device_id_hash);
 -- Online Win Rewards: red_wins / blue_wins count Online PvP wins with a Red / Blue Leader (5 unlocks Custom Naruto / Custom Sasuke).
 -- Referral unlock for Leader Alt Arts (live D1 migrated with ALTER TABLE; every account that existed before was grandfathered with alt_leaders_unlocked = 1).
 
