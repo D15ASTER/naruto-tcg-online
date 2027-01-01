@@ -2,7 +2,7 @@
 // and Leader playstyles with seeded near-tie variety. Deterministic (seeded roll only).
 import { requireCardForRuleset } from '../data/cards';
 import { effectsOf } from './effects';
-import { applyAction, characterHealth, deciderOf, faceUpChakra, getLegalActions, opponentOf } from './engine';
+import { applyAction, characterDamage, characterHealth, characterPower, deciderOf, faceUpChakra, getLegalActions, opponentOf } from './engine';
 import type { Action, GameState, PlayerId } from './types';
 
 const WIN = 1e6;
@@ -88,7 +88,7 @@ function rollout(s: GameState, me: PlayerId, b: Budget, depth = 0): GameState {
     const who = deciderOf(cur);
     if (!who) break;
     if (cur.pendingChoice) {
-      const opts = getLegalActions(cur, who);
+      const opts = boostTargets(cur, who, getLegalActions(cur, who));
       if (opts.length === 0) break;
       let pick = opts[0];
       if (depth === 0 && opts.length > 1) {
@@ -109,17 +109,19 @@ function rollout(s: GameState, me: PlayerId, b: Budget, depth = 0): GameState {
     if (cur.step === 'counter') {
       let pick: Action = { type: 'PASS', player: who };
       // Jonin: the opponent is assumed to use a counter when it clearly helps them.
-      if (isAdvanced(b.difficulty) && who !== me && depth === 0) {
+      // Top tiers also let us answer a lethal attack with our own set counter.
+      if (isAdvanced(b.difficulty) && depth === 0 && (who !== me || (isTopTier(b.difficulty) && lethalIfPassed(cur, who, b)))) {
         const opts = getLegalActions(cur, who).filter((a) => a.type !== 'PASS').slice(0, b.difficulty === 'kage' ? 8 : b.difficulty === 'sannin' ? 6 : 4);
         if (opts.length) {
           const passV = evaluate(passThrough(cur, b), me);
-          let bestV = passV - (b.difficulty === 'kage' ? 0.25 : b.difficulty === 'sannin' ? 0.5 : 1.0);
+          const margin = b.difficulty === 'kage' ? 0.25 : b.difficulty === 'sannin' ? 0.5 : 1.0;
+          let bestV = who === me ? passV + margin : passV - margin;
           for (const a of opts) {
             if (b.left <= 0) break;
             const nx = sim(b, cur, a);
             if (nx === cur) continue;
             const v = evaluate(rollout(nx, me, b, 1), me);
-            if (v < bestV) { bestV = v; pick = a; }
+            if (who === me ? v > bestV : v < bestV) { bestV = v; pick = a; }
           }
         }
       }
@@ -150,6 +152,7 @@ function scoreAction(s: GameState, a: Action, me: PlayerId, difficulty: AiDiffic
   const after = rollout(sim(b, s, a), me, b);
   let v = evaluate(after, me) + gaaraWaste(s, a, me);
   if (isAdvanced(difficulty)) v += joninBonus(s, a, me, after);
+  if (isTopTier(difficulty)) v += metaBonus(s, a, me, after, difficulty);
   return { a, v, after };
 }
 
@@ -241,8 +244,9 @@ export function chooseAction(s: GameState, me: PlayerId, difficulty: AiDifficult
   const b = newBudget(difficulty, difficulty === 'kage' ? 1800 : difficulty === 'sannin' ? 900 : difficulty === 'jonin' ? 420 : difficulty === 'standard' ? 260 : 80);
 
   if (s.pendingChoice) {
-    let best = legal[0], bv = -Infinity;
-    for (const a of legal) { const v = scoreAction(s, a, me, difficulty, b).v; if (v > bv) { bv = v; best = a; } }
+    const choices = boostTargets(s, me, legal);
+    let best = choices[0], bv = -Infinity;
+    for (const a of choices) { const v = scoreAction(s, a, me, difficulty, b).v; if (v > bv) { bv = v; best = a; } }
     return best;
   }
   if (s.step === 'counter') return counterChoice(s, me, difficulty, legal, b);
@@ -330,7 +334,7 @@ function counterChoice(s: GameState, me: PlayerId, difficulty: AiDifficulty, leg
     };
     bv = adjusted(passed, passV) + 0.05 + (threat.trivial ? 1.5 : 0);
     for (const c of counters.sort((x, y) => y.v - x.v).slice(0, kage ? 8 : 5)) {
-      const v = adjusted(c.after, c.v);
+      const v = adjusted(c.after, c.v) + counterPreference(s, c.a, me);
       if (v > bv) { bv = v; best = c.a; }
     }
   }
@@ -410,5 +414,213 @@ function joninBonus(s: GameState, a: Action, me: PlayerId, after: GameState): nu
     const spent = ch.filter((c) => !c.faceUp).length;
     b += spent >= Math.max(2, Math.ceil(ch.length / 2)) ? 0.6 : -1.2; // keep the Leader standing to attack otherwise
   }
+  // Set an affordable Counter before ending the turn when the opponent's board can kill us next turn.
+  if (a.type === 'SET_SUPPORT' && shouldSetCounter(s, a, me)) b += 3;
+  // Naruto's boost only helps our own Characters that can still attack (or gain Rush from it).
+  if (a.type === 'LEADER_EFFECT' && s.players[me].leaderId === 'N-001' && !hasBoostTarget(s, me)) b -= 3;
+  return b;
+}
+
+
+// ---------- bug fixes: boost targets, setting a Counter before lethal ----------
+const charsOf = (s: GameState, p: PlayerId) => s.players[p].characters.filter((c) => c !== null);
+
+function hasRushNow(ch: NonNullable<GameState['players'][PlayerId]['characters'][number]>, s: GameState, extraPower = 0): boolean {
+  if (ch.rushUntilTurn >= s.turn) return true;
+  if (ch.effectsNegated) return false;
+  const fx = effectsOf(ch.cardId, s.ruleset);
+  return !!fx.rush || (fx.rushIfPowerAtLeast !== undefined && characterPower(ch, s.turn, s.ruleset) + extraPower >= fx.rushIfPowerAtLeast);
+}
+
+/** Standing, unfrozen Character that can still attack, or a fresh Minato that the +3 boost would give Rush. */
+function canStillAttack(s: GameState, p: PlayerId, uid: string, boost = 0): boolean {
+  if (s.turn <= 2) return false;
+  const ch = s.players[p].characters.find((c) => c?.uid === uid);
+  if (!ch || ch.rested || ch.attacksUsed >= 1 || s.turn <= ch.cannotAttackUntilTurn) return false;
+  if (ch.summonedOnTurn === s.turn && !hasRushNow(ch, s, boost)) return false;
+  return true;
+}
+
+function hasBoostTarget(s: GameState, me: PlayerId): boolean {
+  return charsOf(s, me).some((c) => canStillAttack(s, me, c!.uid) || canStillAttack(s, me, c!.uid, 3));
+}
+
+/** leaderBoost: only our own Characters that can still use the power; otherwise cancel. */
+function boostTargets(s: GameState, who: PlayerId, legal: Action[]): Action[] {
+  if (s.pendingChoice?.effect !== 'leaderBoost') return legal;
+  const own = legal.filter((a) => {
+    if (a.type !== 'RESOLVE_CHOICE' || a.key === null) return false;
+    const opt = s.pendingChoice!.options.find((o) => o.key === a.key);
+    return !!opt && opt.owner === who && (canStillAttack(s, who, opt.key) || canStillAttack(s, who, opt.key, 3));
+  });
+  if (own.length) return own;
+  const cancel = legal.find((a) => a.type === 'RESOLVE_CHOICE' && a.key === null);
+  return cancel ? [cancel] : legal;
+}
+
+const isCounterCard = (cardId: string, s: GameState) => requireCardForRuleset(cardId, s.ruleset).support?.timingKind === 'counter';
+
+function unusedCounterSet(s: GameState, me: PlayerId): boolean {
+  return s.players[me].supports.some((x) => x && !x.revealed && isCounterCard(x.cardId, s));
+}
+
+/** Damage the opponent's current board can deal to our Leader on their next turn. */
+function nextTurnThreat(s: GameState, me: PlayerId): number {
+  const op = opponentOf(me);
+  const next = s.turn + (s.activePlayer === me ? 1 : 0);
+  let dmg = 0;
+  for (const c of charsOf(s, op)) {
+    if (next <= c!.cannotAttackUntilTurn) continue;
+    dmg += characterDamage(c!, s.ruleset);
+  }
+  if (next > s.players[op].leaderCannotAttackUntilTurn) dmg += requireCardForRuleset(s.players[op].leaderId, s.ruleset).stats.damage ?? 0;
+  return dmg;
+}
+
+function counterAffordable(s: GameState, me: PlayerId, cardId: string): boolean {
+  const cost = requireCardForRuleset(cardId, s.ruleset).support?.cost ?? 99;
+  const open = faceUpChakra(s.players[me]);
+  if (open >= cost) return true;
+  const pl = s.players[me];
+  const canRecover = s.turn >= 2 && !pl.leaderRested && pl.chakraLockedUntilTurn < s.turn;
+  return canRecover && pl.chakra.length >= cost;
+}
+
+function shouldSetCounter(s: GameState, a: Action, me: PlayerId): boolean {
+  if (a.type !== 'SET_SUPPORT' || s.activePlayer !== me) return false;
+  const card = s.players[me].hand.find((h) => h.uid === a.handUid);
+  if (!card || !isCounterCard(card.cardId, s) || !counterAffordable(s, me, card.cardId)) return false;
+  if (unusedCounterSet(s, me)) return false;
+  return nextTurnThreat(s, me) >= s.players[me].life;
+}
+
+function lethalIfPassed(s: GameState, who: PlayerId, b: Budget): boolean {
+  const pa = s.pendingAttack;
+  if (!pa || pa.targetKind !== 'leader' || pa.attacker === who) return false;
+  const passed = passThrough(s, b);
+  return passed.winner === opponentOf(who);
+}
+
+// ---------- meta knowledge (Sannin / Kage) ----------
+const META = {
+  cap: 3,
+  scale: { sannin: 0.6, kage: 1 } as Record<string, number>,
+  counters: new Set(['N-008', 'N-018', 'N-006', 'N-010', 'N-020', 'N-017']),
+};
+
+function metaBonus(s: GameState, a: Action, me: PlayerId, after: GameState, difficulty: AiDifficulty): number {
+  if (s.winner || after.winner) return 0;
+  const scale = META.scale[difficulty] ?? 0;
+  if (!scale) return 0;
+  const raw = metaScore(s, a, me, after);
+  return Math.max(-META.cap, Math.min(META.cap, raw)) * scale;
+}
+
+function metaScore(s: GameState, a: Action, me: PlayerId, after: GameState): number {
+  const op = opponentOf(me);
+  const jf = s.ruleset === 'jumpfesta27';
+  let b = 0;
+  const mine = charsOf(s, me);
+  const theirs = charsOf(s, op);
+
+  if (a.type === 'SUMMON') {
+    const card = s.players[me].hand.find((h) => h.uid === a.handUid)?.cardId;
+    if (card === 'N-007' && s.players[me].leaderId === 'N-001') b += 0.8;
+    if (card === 'N-011' && effectsOf('N-011', s.ruleset).activateMain && s.turn <= 6) b += 0.6;
+  }
+
+  if (a.type === 'ACTIVATE_CHARACTER') {
+    const ch = mine.find((c) => c!.uid === a.uid);
+    if (ch && ch.cardId === 'N-011' && effectsOf('N-011', s.ruleset).activateMain) b += 1.4;
+  }
+
+  if (a.type === 'LEADER_EFFECT' && s.players[me].leaderId === 'N-012') {
+    const wantsReveal = s.players[me].hand.some((h) => h.cardId === 'N-013' || h.cardId === 'N-022' || (!jf && h.cardId === 'N-019' && !!effectsOf('N-019', s.ruleset).whenAttacking));
+    if (wantsReveal) b += 0.5;
+  }
+
+  if (a.type === 'RESOLVE_CHOICE' && a.key && s.pendingChoice?.player === me) {
+    const opt = s.pendingChoice.options.find((o) => o.key === a.key);
+    if (s.pendingChoice.effect === 'leaderBoost' && opt?.owner === me) {
+      const ch = mine.find((c) => c!.uid === opt.key);
+      if (ch?.cardId === 'N-007') b += 1.2;
+      else b += 0.4;
+    }
+    if (s.pendingChoice.effect === 'leaderPutBack' && opt) {
+      const placed = requireCardForRuleset(opt.cardId, s.ruleset);
+      const hand = s.players[me].hand;
+      const uchiha = placed.traits.includes('Uchiha Clan');
+      const nonEx = placed.type === 'character';
+      const taka = placed.name.en === 'Sasuke Uchiha' || placed.traits.includes('The Taka');
+      if (hand.some((h) => h.cardId === 'N-013') && uchiha) b += 1.2;
+      else if (hand.some((h) => h.cardId === 'N-022') && nonEx) b += 1.0;
+      else if (!jf && effectsOf('N-019', s.ruleset).whenAttacking && mine.some((c) => c!.cardId === 'N-019') && taka && nonEx) b += 1.0;
+    }
+  }
+
+  if (a.type === 'SUMMON_EX') {
+    const paid = a.payment.map((uid) => mine.find((c) => c!.uid === uid)).filter(Boolean);
+    const unused = paid.filter((c) => c && !c.rested && c.attacksUsed < 1 && !(c.summonedOnTurn === s.turn && !hasRushNow(c, s)) && s.turn > c.cannotAttackUntilTurn);
+    const oppSet = s.players[op].supports.some((x) => x && !x.revealed);
+    const oppChakra = faceUpChakra(s.players[op]) >= 1;
+    if (paid.length && unused.length === 0) b += 0.8;
+    else if (unused.length && !(oppSet && oppChakra)) b -= 1;
+  }
+
+  if (a.type === 'DECLARE_ATTACK' && a.attackerKind === 'character') {
+    const atk = mine.find((c) => c!.uid === a.attackerUid);
+    const atkDmg = atk ? characterDamage(atk, s.ruleset) : 0;
+    const ready = mine.filter((c) => canStillAttack(s, me, c!.uid));
+    const maxDmg = Math.max(0, ...ready.map((c) => characterDamage(c!, s.ruleset)));
+    if (a.targetKind === 'character' && a.targetUid) {
+      const target = theirs.find((c) => c!.uid === a.targetUid);
+      const gone = target && !after.players[op].characters.some((c) => c?.uid === a.targetUid);
+      if (gone && atkDmg < maxDmg) b += 0.6;
+      if (gone && target) {
+        const strongest = Math.max(0, ...theirs.map((c) => characterDamage(c!, s.ruleset)));
+        const losing = nextTurnThreat(s, me) >= s.players[me].life || theirs.reduce((n, c) => n + characterDamage(c!, s.ruleset), 0) > mine.reduce((n, c) => n + characterDamage(c!, s.ruleset), 0);
+        if (losing && characterDamage(target, s.ruleset) >= strongest) b += 0.8;
+      }
+    } else if (a.targetKind === 'leader') {
+      const hidden = s.players[op].supports.some((x) => x && !x.revealed) && faceUpChakra(s.players[op]) >= 2;
+      const attackedAlready = mine.some((c) => c!.rested && c!.attacksUsed >= 1);
+      if (hidden && !attackedAlready && atkDmg >= maxDmg && maxDmg > 1) b += 0.4;
+    }
+  }
+
+  if (a.type === 'SET_SUPPORT') {
+    const card = s.players[me].hand.find((h) => h.uid === a.handUid)?.cardId;
+    if (card && META.counters.has(card) && isCounterCard(card, s) && theirs.length > 0) {
+      const already = s.players[me].supports.some((x) => x && x.cardId === card);
+      const openAfter = faceUpChakra(after.players[me]);
+      const cost = requireCardForRuleset(card, s.ruleset).support?.cost ?? 1;
+      if (!already && openAfter >= cost && s.players[op].life > 4) b += 0.5;
+    }
+    if (card === 'N-008' && !jf && effectsOf('N-011', s.ruleset).activateMain && mine.some((c) => c!.cardId === 'N-011')) b += 0.4;
+  }
+
+  if (a.type === 'ACTIVATE_SUPPORT' || a.type === 'ACTIVATE_SUPPORT_FROM_HAND') {
+    const id = a.type === 'ACTIVATE_SUPPORT' ? s.players[me].supports[a.slot]?.cardId : s.players[me].hand.find((h) => h.uid === a.handUid)?.cardId;
+    if (id === 'N-004' || id === 'N-015') {
+      b += theirs.length >= mine.length + 2 ? 1 : -0.8;
+    }
+  }
+  return b;
+}
+
+/** Top-tier counter preferences: interrupt that develops, survive, bounce EX, double removal. */
+function counterPreference(s: GameState, a: Action, me: PlayerId): number {
+  if (a.type !== 'ACTIVATE_SUPPORT') return 0;
+  const id = s.players[me].supports[a.slot]?.cardId;
+  if (!id) return 0;
+  const pa = s.pendingAttack;
+  let b = 0;
+  if (id === 'N-008') b += 0.8;
+  if (id === 'N-010' && s.players[me].life <= 8) b += 0.6;
+  if (id === 'N-020' && pa?.attackerKind === 'character') {
+    const atk = charsOf(s, opponentOf(me)).find((c) => c!.uid === pa.attackerUid);
+    if (atk && requireCardForRuleset(atk.cardId, s.ruleset).type === 'ex_character') b += 0.8;
+  }
+  if ((id === 'N-006' || id === 'N-017') && charsOf(s, opponentOf(me)).filter((c) => c!.rested).length >= 2) b += 0.8;
   return b;
 }
