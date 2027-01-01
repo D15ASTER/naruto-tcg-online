@@ -116,6 +116,8 @@ const messages: Messages = {
   "settings.casual": "Décontracté",
   "settings.standard": "Standard",
   "settings.jonin": "Jonin",
+  "settings.sannin": "Sannin",
+  "settings.kage": "Kage",
   "settings.duelSpeed": "Vitesse du duel",
   "settings.normal": "Normale",
   "settings.fast": "Rapide",

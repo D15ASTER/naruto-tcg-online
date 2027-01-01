@@ -941,6 +941,11 @@ button:not(.card):not(:disabled):active { transform: scale(.97); }
 .set-seg button { min-height: 32px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; cursor: pointer;
   font: 700 12px 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--surface-textSecondary); }
 .set-seg button.on { color: #1c0b00; background: linear-gradient(180deg, var(--brand-primaryHighlight), var(--brand-primary)); }
+.set-row.set-seg-multi { flex-wrap: wrap; gap: 8px; }
+.set-seg-multi .set-seg { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
+.set-seg-multi .set-seg button { flex: 1 0 auto; padding: 0 5px; letter-spacing: .02em; white-space: nowrap; }
+.hm-diff-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hm-diff-chips .hm-chip { min-width: 0; padding: 0 6px; overflow-wrap: anywhere; }
 .set-name { flex: none; width: 170px; min-height: 40px; font-size: 14px; }
 .set-reset.confirm { color: #fff; border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.22); }
 .set-ver { font: 700 12px 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; font-variant-numeric: tabular-nums; color: var(--surface-textSecondary); }

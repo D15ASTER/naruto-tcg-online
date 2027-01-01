@@ -48,6 +48,22 @@ describe('AI difficulty tiers', () => {
     const a = chooseAction(s, 'p1', 'jonin');
     expect(a).toMatchObject({ type: 'DECLARE_ATTACK', attackerUid: atk, targetKind: 'leader' });
   });
+  it.each(['sannin', 'kage'] as const)('%s returns legal actions deterministically', (tier) => {
+    let s = toTurn(newGame({ seed: 11 }), 3);
+    field(s, 'p1', 'SAMPLE-2'); field(s, 'p2', 'SAMPLE-1');
+    for (let i = 0; i < 60 && !s.winner; i += 1) {
+      const who = deciderOf(s)!;
+      const a = chooseAction(s, who, tier);
+      expect(getLegalActions(s, who).map(key)).toContain(key(a));
+      expect(key(chooseAction(s, who, tier))).toBe(key(a));
+      s = step(s, a);
+    }
+
+    const lethal = toTurn(newGame(), 3);
+    const atk = field(lethal, 'p1', 'SAMPLE-2');
+    lethal.players.p2.life = 2;
+    expect(chooseAction(lethal, 'p1', tier)).toMatchObject({ type: 'DECLARE_ATTACK', attackerUid: atk, targetKind: 'leader' });
+  });
 });
 
 function step(s: GameState, a: Action): GameState { return applyAction(s, a); }

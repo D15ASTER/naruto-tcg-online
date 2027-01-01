@@ -614,7 +614,7 @@ export function SettingsSheet({ authUser, onAuthUser, hasNews, donationUrl, onOp
           <section className="set-sec"><h4>{tr('settings.gameplay')}</h4><div className="set-group">
             <Switch label={tr('settings.autoPass')} hint={tr('settings.autoPassHint')} on={autoPass} onChange={(v) => { saveAutoPass(v); refresh(); }} />
             <Switch label={tr('settings.callouts')} hint={tr('settings.calloutsHint')} on={callouts} onChange={(v) => { saveCallouts(v); refresh(); }} />
-            <Segment label={tr('settings.aiDifficulty')} value={diff} options={[['casual', tr('settings.casual')], ['standard', tr('settings.standard')], ['jonin', tr('settings.jonin')]]} onChange={(v) => { saveAiDiff(v); refresh(); }} />
+            <Segment label={tr('settings.aiDifficulty')} value={diff} options={[['casual', tr('settings.casual')], ['standard', tr('settings.standard')], ['jonin', tr('settings.jonin')], ['sannin', tr('settings.sannin')], ['kage', tr('settings.kage')]]} onChange={(v) => { saveAiDiff(v); refresh(); }} />
             <Segment label={tr('settings.duelSpeed')} value={fast ? 'fast' : 'normal'} options={[['normal', tr('settings.normal')], ['fast', tr('settings.fast')]]} onChange={(v) => { saveFastDuel(v === 'fast'); refresh(); }} />
           </div></section>
 
@@ -727,8 +727,9 @@ function Switch({ label, hint, on, onChange }: { label: string; hint?: string; o
 }
 
 function Segment<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  const multi = options.length > 3;
   return (
-    <div className="set-row set-seg-row">
+    <div className={'set-row set-seg-row' + (multi ? ' set-seg-multi' : '')}>
       <span className="set-label">{label}</span>
       <div className="set-seg" role="radiogroup" aria-label={label}>
         {options.map(([k, t]) => <button type="button" role="radio" aria-checked={value === k} key={k} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>{t}</button>)}
@@ -798,7 +799,6 @@ export function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, rul
   const aiDeck = pool.find((d) => d.key === o.ai);
   const ready = Boolean(youDeck && aiDeck);
   const diff = o.aiDifficulty ?? 'standard';
-  const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
   const start = () => { if (youDeck && aiDeck) onStart({ ...o, turnOrder: 'rps', ruleset }); };
   return (
     <>
@@ -835,9 +835,9 @@ export function SetupSheet({ decks: STARTER_DECKS, setup, cosmetics, format, rul
           <div className="hm-sheet" role="dialog" aria-label={sub === 'you' ? tr('setup.chooseDeck') : tr('setup.opponentDiff')} onClick={(e) => e.stopPropagation()}>
             <SheetHead title={sub === 'you' ? tr('setup.chooseDeck') : tr('setup.opponentDiff')} onClose={() => setSub(null)} />
             {sub === 'ai' && (
-              <div className="hm-chips" role="radiogroup" aria-label={tr('settings.aiDifficulty')}>
-                {(['casual', 'standard', 'jonin'] as const).map((d) => (
-                  <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => { saveAiDiff(d); setO({ ...o, aiDifficulty: d }); }}>{cap(d)}</button>
+              <div className="hm-chips hm-diff-chips" role="radiogroup" aria-label={tr('settings.aiDifficulty')}>
+                {(['casual', 'standard', 'jonin', 'sannin', 'kage'] as const).map((d) => (
+                  <button type="button" role="radio" aria-checked={diff === d} key={d} className={'hm-chip ' + (diff === d ? 'on' : '')} onClick={() => { saveAiDiff(d); setO({ ...o, aiDifficulty: d }); }}>{tr(`settings.${d}`)}</button>
                 ))}
               </div>
             )}

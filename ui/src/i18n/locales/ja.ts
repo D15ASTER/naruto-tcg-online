@@ -116,6 +116,8 @@ const messages: Messages = {
   "settings.casual": "カジュアル",
   "settings.standard": "スタンダード",
   "settings.jonin": "上忍",
+  "settings.sannin": "三忍",
+  "settings.kage": "影",
   "settings.duelSpeed": "対戦スピード",
   "settings.normal": "通常",
   "settings.fast": "高速",

@@ -7,7 +7,9 @@ import type { Action, GameState, PlayerId } from './types';
 
 const WIN = 1e6;
 
-export type AiDifficulty = 'casual' | 'standard' | 'jonin';
+export type AiDifficulty = 'casual' | 'standard' | 'jonin' | 'sannin' | 'kage';
+const isTopTier = (d: AiDifficulty) => d === 'sannin' || d === 'kage';
+const isAdvanced = (d: AiDifficulty) => d === 'jonin' || isTopTier(d);
 
 interface Style { aggression: number; control: number; counterHold: number; ex: number }
 const BALANCED: Style = { aggression: 1, control: 1, counterHold: 1, ex: 1 };
@@ -107,11 +109,11 @@ function rollout(s: GameState, me: PlayerId, b: Budget, depth = 0): GameState {
     if (cur.step === 'counter') {
       let pick: Action = { type: 'PASS', player: who };
       // Jonin: the opponent is assumed to use a counter when it clearly helps them.
-      if (b.difficulty === 'jonin' && who !== me && depth === 0) {
-        const opts = getLegalActions(cur, who).filter((a) => a.type !== 'PASS').slice(0, 4);
+      if (isAdvanced(b.difficulty) && who !== me && depth === 0) {
+        const opts = getLegalActions(cur, who).filter((a) => a.type !== 'PASS').slice(0, b.difficulty === 'kage' ? 8 : b.difficulty === 'sannin' ? 6 : 4);
         if (opts.length) {
           const passV = evaluate(passThrough(cur, b), me);
-          let bestV = passV - 1.0;
+          let bestV = passV - (b.difficulty === 'kage' ? 0.25 : b.difficulty === 'sannin' ? 0.5 : 1.0);
           for (const a of opts) {
             if (b.left <= 0) break;
             const nx = sim(b, cur, a);
@@ -147,7 +149,7 @@ interface Scored { a: Action; v: number; after: GameState }
 function scoreAction(s: GameState, a: Action, me: PlayerId, difficulty: AiDifficulty, b: Budget): Scored {
   const after = rollout(sim(b, s, a), me, b);
   let v = evaluate(after, me) + gaaraWaste(s, a, me);
-  if (difficulty === 'jonin') v += joninBonus(s, a, me, after);
+  if (isAdvanced(difficulty)) v += joninBonus(s, a, me, after);
   return { a, v, after };
 }
 
@@ -155,36 +157,72 @@ function scoreAction(s: GameState, a: Action, me: PlayerId, difficulty: AiDiffic
 const turnContinues = (after: GameState, me: PlayerId) =>
   !after.winner && !after.pendingChoice && after.step !== 'counter' && after.activePlayer === me && deciderOf(after) === me;
 
-interface Plan { first: Scored; v: number }
+interface Plan { first: Scored; v: number; end?: GameState }
 
 /** Budgeted beam search over our own turn; returns each root action with the best line value reachable from it. */
 function beamPlan(s: GameState, me: PlayerId, difficulty: AiDifficulty, legal: Action[], b: Budget): Plan[] {
-  const width = difficulty === 'jonin' ? 5 : 3;
-  const maxDepth = difficulty === 'jonin' ? 4 : 3;
+  const width = difficulty === 'kage' ? 10 : difficulty === 'sannin' ? 7 : difficulty === 'jonin' ? 5 : 3;
+  const maxDepth = difficulty === 'kage' ? 7 : difficulty === 'sannin' ? 5 : difficulty === 'jonin' ? 4 : 3;
+  const top = isTopTier(difficulty);
   const roots: Plan[] = [];
-  let beam: { state: GameState; root: Plan; depth: number }[] = [];
+  let beam: { state: GameState; root: Plan; depth: number; v: number }[] = [];
   for (const a of legal) {
     if (b.left <= 0) break;
     const sc = scoreAction(s, a, me, difficulty, b);
-    const root = { first: sc, v: sc.v };
+    const root: Plan = { first: sc, v: sc.v };
+    if (top) root.end = sc.after;
     roots.push(root);
-    if (a.type !== 'END_TURN' && turnContinues(sc.after, me)) beam.push({ state: sc.after, root, depth: 1 });
+    if (a.type !== 'END_TURN' && turnContinues(sc.after, me)) beam.push({ state: sc.after, root, depth: 1, v: sc.v });
   }
   for (let depth = 1; depth < maxDepth && beam.length && b.left > 0; depth += 1) {
     const next: typeof beam = [];
-    beam.sort((x, y) => y.root.v - x.root.v);
+    if (top) beam.sort((x, y) => y.v - x.v);
+    else beam.sort((x, y) => y.root.v - x.root.v);
     for (const node of beam.slice(0, width)) {
       for (const a of getLegalActions(node.state, me)) {
         if (b.left <= 0) break;
         if (a.type === 'END_TURN') continue;
         const sc = scoreAction(node.state, a, me, difficulty, b);
-        if (sc.v > node.root.v) node.root.v = sc.v;
-        if (turnContinues(sc.after, me)) next.push({ state: sc.after, root: node.root, depth: depth + 1 });
+        if (sc.v > node.root.v) {
+          node.root.v = sc.v;
+          if (top) node.root.end = sc.after;
+        }
+        if (turnContinues(sc.after, me)) next.push({ state: sc.after, root: node.root, depth: depth + 1, v: sc.v });
       }
     }
     beam = next;
   }
   return roots;
+}
+
+/** Estimate the damage the opponent can do with their strongest follow-up actions. */
+function opponentLoss(state: GameState, me: PlayerId, b: Budget, steps: number, finishTurn: boolean): number {
+  if (state.winner || b.left <= 0) return 0;
+  const op = opponentOf(me);
+  let cur = state;
+  if (finishTurn && turnContinues(cur, me)) {
+    const end = sim(b, cur, { type: 'END_TURN', player: me });
+    if (end === cur) return 0;
+    cur = rollout(end, me, b);
+  }
+  const initial = evaluate(cur, me);
+  let value = initial;
+  for (let step = 0; step < steps && !cur.winner && b.left > 0; step += 1) {
+    if (cur.activePlayer !== op || deciderOf(cur) !== op || cur.step === 'counter' || cur.pendingChoice) break;
+    let next: GameState | null = null;
+    let nextV = value - 0.01;
+    for (const a of getLegalActions(cur, op)) {
+      if (b.left <= 0) break;
+      if (a.type === 'END_TURN' || a.type === 'PASS') continue;
+      const nx = rollout(sim(b, cur, a), me, b);
+      const v = evaluate(nx, me);
+      if (v < nextV) { next = nx; nextV = v; }
+    }
+    if (!next) break;
+    cur = next;
+    value = nextV;
+  }
+  return Math.min(0, value - initial);
 }
 
 export function chooseAction(s: GameState, me: PlayerId, difficulty: AiDifficulty = 'standard'): Action {
@@ -200,7 +238,7 @@ export function chooseAction(s: GameState, me: PlayerId, difficulty: AiDifficult
     return legal[idx];
   }
   if (s.awaitingMulligan === me) return legal.find((a) => a.type === 'MULLIGAN' && a.keep === !shouldMulligan(s, me))!;
-  const b = newBudget(difficulty, difficulty === 'jonin' ? 420 : difficulty === 'standard' ? 260 : 80);
+  const b = newBudget(difficulty, difficulty === 'kage' ? 1800 : difficulty === 'sannin' ? 900 : difficulty === 'jonin' ? 420 : difficulty === 'standard' ? 260 : 80);
 
   if (s.pendingChoice) {
     let best = legal[0], bv = -Infinity;
@@ -228,6 +266,24 @@ export function chooseAction(s: GameState, me: PlayerId, difficulty: AiDifficult
   for (const p of plans) if (p.v > base + 0.05 && (!best || p.v > best.v)) best = p;
   if (!best) return fallback;
   if (difficulty === 'casual') return best.first.a;
+  if (isTopTier(difficulty)) {
+    const kage = difficulty === 'kage';
+    const candidates = plans.filter((p) => p.v > base + 0.05).sort((x, y) => y.v - x.v).slice(0, kage ? 7 : 4);
+    const quota = kage ? 140 : 110;
+    const steps = kage ? 3 : 2;
+    let chosen = best;
+    let chosenV = -Infinity;
+    for (const p of candidates) {
+      const v = p.v + 1.0 * opponentLoss(p.end ?? p.first.after, me, newBudget(difficulty, quota), steps, true);
+      if (v > chosenV) { chosen = p; chosenV = v; }
+    }
+    // Ending the turn can be safer when every promising move exposes the board.
+    if (fallback.type === 'END_TURN' && chosenV < WIN / 2) {
+      const safe = base + 1.0 * opponentLoss(s, me, newBudget(difficulty, quota), steps, true);
+      if (chosenV <= safe + 0.05) return fallback;
+    }
+    return chosen.first.a;
+  }
   return nearTiePick(s, me, difficulty, plans, best, base);
 }
 
@@ -253,12 +309,30 @@ function counterChoice(s: GameState, me: PlayerId, difficulty: AiDifficulty, leg
   const passV = evaluate(passed, me);
   const threat = incomingThreat(s, me, passed);
   let best = pass, bv = passV + 0.05 + (threat.trivial ? 1.5 : 0);
+  const top = isTopTier(difficulty);
+  const counters: Scored[] = [];
   for (const a of legal) {
     if (a === pass || b.left <= 0) continue;
     const after = rollout(sim(b, s, a), me, b);
     let v = evaluate(after, me);
     if (passed.winner === opponentOf(me) && after.winner !== opponentOf(me)) v += 50; // stop lethal
-    if (v > bv) { bv = v; best = a; }
+    if (top) counters.push({ a, v, after });
+    else if (v > bv) { bv = v; best = a; }
+  }
+  if (top && counters.length) {
+    const kage = difficulty === 'kage';
+    const steps = kage ? 3 : 2;
+    const quota = kage ? 100 : 70;
+    const adjusted = (state: GameState, v: number) => {
+      const score = v + opponentLoss(state, me, newBudget(difficulty, quota), steps, false);
+      const danger = !state.winner && state.players[me].life <= 6 ? Math.max(0, s.players[me].life - state.players[me].life) * 2 : 0;
+      return score - danger;
+    };
+    bv = adjusted(passed, passV) + 0.05 + (threat.trivial ? 1.5 : 0);
+    for (const c of counters.sort((x, y) => y.v - x.v).slice(0, kage ? 8 : 5)) {
+      const v = adjusted(c.after, c.v);
+      if (v > bv) { bv = v; best = c.a; }
+    }
   }
   return best;
 }

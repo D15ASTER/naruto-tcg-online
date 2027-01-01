@@ -124,6 +124,8 @@ export const en = {
   'settings.casual': 'Casual',
   'settings.standard': 'Standard',
   'settings.jonin': 'Jonin',
+  'settings.sannin': 'Sannin',
+  'settings.kage': 'Kage',
   'settings.duelSpeed': 'Duel Speed',
   'settings.normal': 'Normal',
   'settings.fast': 'Fast',
