@@ -5,6 +5,7 @@ import type { Env } from './cf-types';
 import { handlePublicEvents } from './events';
 import { handleIpaBeta } from './ipa-beta';
 import { handleGameStatsReport } from './game-stats';
+import { handleUserMessages } from './user-messages';
 import { MatchmakerDO, generateRoomCode, normalizeRoomCode } from './matchmaker';
 import { RoomDO } from './room';
 
@@ -148,6 +149,11 @@ export default {
     if (pathname.startsWith('/api/admin/')) {
       const res = await handleAdminRequest(request, env, pathname);
       if (res) return json(request, res.body, res.status);
+    }
+
+    if (pathname === '/api/messages' || pathname.startsWith('/api/messages/')) {
+      const res = await handleUserMessages(request, env, pathname);
+      return json(request, res.body, res.status, { 'Cache-Control': 'no-store' });
     }
 
     // ---- Online PvP (Auth-gated + Maintenance Mode) ----

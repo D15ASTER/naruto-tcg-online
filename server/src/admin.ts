@@ -2,6 +2,7 @@ import { getAdminGameStats } from './game-stats';
 // Public site config/assets hydration, match persistence, and Admin Portal API (/api/admin/*).
 import { authenticateRequest, computeEloDelta, ensureWinRewardColumns, loadProfanityRules, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
 import { handleAdminEvents } from './events';
+import { handleCreateUserMessage } from './user-messages';
 import { BUILT_IN_BLOCKED_COUNT, isUsernameBlocked, type ProfanityRules } from './profanity';
 import type { CfD1Database, Env } from './cf-types';
 import type { Format } from '../../engine/types';
@@ -628,6 +629,11 @@ export async function handleAdminRequest(
 
   const url = new URL(request.url);
   const method = request.method;
+
+  if (pathname === '/api/admin/messages') {
+    if (method !== 'POST') return { status: 405, body: { error: 'Method not allowed' } };
+    return handleCreateUserMessage(request, env);
+  }
 
   // Create & Manage Events (draft queue + one-way Send Live).
   const eventsRes = await handleAdminEvents(request, env, pathname);

@@ -1,0 +1,45 @@
+.scrim.ref-prev-scrim.creator-message-scrim {
+  position: fixed; inset: 0; z-index: 10060;
+  display: grid; place-items: center; box-sizing: border-box;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: rgba(3, 6, 12, .78);
+}
+.inspector.ref-prev.creator-message {
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+  box-sizing: border-box; width: min(360px, 100%); max-height: 100%;
+  margin: 0; padding: 20px; overflow-y: auto;
+  background: #0f1626; border: 1px solid rgba(232, 106, 12, .45);
+  border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, .7);
+  color: #fff; font: 400 14px/1.6 'Poppins', sans-serif; text-align: left;
+}
+.creator-message .creator-message-sender {
+  align-self: flex-start; padding: 3px 9px; border-radius: 6px;
+  background: rgba(232, 106, 12, .14); border: 1px solid rgba(232, 106, 12, .4);
+  color: #ff9a4d; font: 700 11px/1.4 'Poppins', sans-serif;
+  text-transform: uppercase; letter-spacing: .06em;
+}
+.creator-message h3 {
+  margin: 0; color: #fff; font: 800 20px/1.3 'Poppins', sans-serif;
+  text-transform: none; letter-spacing: 0; overflow-wrap: anywhere;
+}
+.creator-message p {
+  margin: 0; color: #dce2ec; font: 400 14px/1.6 'Poppins', sans-serif;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.creator-message .creator-message-error { color: #ff9c9c; font-size: 12px; }
+.creator-message .btn {
+  width: 100%; min-height: 44px; margin-top: 4px;
+  background: #e86a0c; border: 1px solid #e86a0c; border-radius: 10px;
+  color: #fff; font: 600 14px/1 'Poppins', sans-serif;
+  text-transform: none; letter-spacing: 0;
+}
+.creator-message .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.creator-message .btn:active:not(:disabled) { transform: scale(.97); }
+.creator-message .btn:disabled { opacity: .65; cursor: wait; }
+.creator-message-admin { margin: 12px 0; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 12px; }
+.creator-message-admin summary { cursor: pointer; font-weight: 600; }
+.creator-message-admin form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.creator-message-admin textarea { padding: 10px 12px; resize: vertical; font-weight: 400; }
+@media (max-width: 360px) {
+  .inspector.ref-prev.creator-message { padding: 16px; }
+}

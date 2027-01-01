@@ -20,6 +20,7 @@ import { AnimStudioIcon, BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, NewsIco
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { IpaBetaPanel } from './IpaBetaPanel';
 import { GameStatsPanel } from './GameStatsPanel';
+import { SendUserMessage } from './CreatorMessages';
 const AdminPromoStudio = lazyWithRetry(() => import('./AdminPromoStudio').then((m) => ({ default: m.AdminPromoStudio })));
 
 const AudioStudioIcon = () => (
@@ -540,6 +541,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
 
           {tab === 'users' && (
             <section className="adm-sec">
+              <SendUserMessage />
               <form className="adm-search-row" onSubmit={(e) => { e.preventDefault(); void loadUsers(userQuery); }}>
                 <input className="pvp-input" type="search" value={userQuery} onChange={(e) => setUserQuery(e.target.value)} placeholder="Search username or email…" />
                 <button type="submit" className="hm-chip on" disabled={busy}>Search</button>

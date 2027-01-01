@@ -144,3 +144,15 @@ CREATE INDEX IF NOT EXISTS idx_game_stats_created_at ON game_stats(created_at);
 CREATE INDEX IF NOT EXISTS idx_game_stats_user_id ON game_stats(user_id);
 INSERT OR IGNORE INTO site_config (key, value, updated_at)
       VALUES ('game_stats_tracking_since', CAST(CAST(strftime('%s','now') AS INTEGER) * 1000 AS TEXT), CAST(strftime('%s','now') AS INTEGER) * 1000);
+
+-- Private, one-time Creator messages shown on a player's next login or app open.
+CREATE TABLE IF NOT EXISTS user_messages (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        sender TEXT NOT NULL DEFAULT 'Creator',
+        created_at INTEGER NOT NULL,
+        seen_at INTEGER
+      );
+CREATE INDEX IF NOT EXISTS idx_user_messages_user ON user_messages(user_id, seen_at);

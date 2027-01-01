@@ -36,6 +36,7 @@ import { getLiveEvents, getLockedEventRewards, loadLiveEvents, subscribeEvents, 
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, EMOTE_IDS, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, loadActivePvpSession, clearActivePvpSession, type EmoteId, type PvpSession, type PvpStateMsg } from './lib/pvp';
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
+import { CreatorMessages } from './components/CreatorMessages';
 import { newSoloTracking, trackSolo, reportSoloGame, type SoloTracking } from './lib/gameStats';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
 import { BOARD_VFX_BY_ID } from './vfx/boardVfx';
@@ -1041,13 +1042,14 @@ export function App() {
       </div>
     );
   }
+  const creatorMessages = authReady && authUser && <CreatorMessages key={authUser.id} />;
   const adminBar = maint && isAdmin && <>
     <div className="mnt-bar" role="status"><span>{tr('duel.maintenanceLock')}</span>
       <button type="button" onClick={() => setLockAdmin(true)}>{tr('home.adminPortal')}</button></div>
     {lockAdmin && <AdminChunkBoundary onClose={() => setLockAdmin(false)}><Suspense fallback={<AdminLoadFallback />}><AdminPortal currentUser={authUser!} onClose={() => setLockAdmin(false)} /></Suspense></AdminChunkBoundary>}
   </>;
 
-  if (screen === 'home') return <>{adminBar}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} resumeLeaderColor={getCard(soloS.players.p1.leaderId)?.color} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
+  if (screen === 'home') return <>{adminBar}{creatorMessages}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} resumeLeaderColor={getCard(soloS.players.p1.leaderId)?.color} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
     authUser={authUser} onAuthUser={setAuthUser} siteData={siteData}
     onStart={(o) => start(o.tutorial ? { ...o, seed: TUTORIAL_SEED } : { ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))}
@@ -1056,7 +1058,7 @@ export function App() {
     onPvpJoinRoom={(code, name, ruleset) => pvpRef.current?.joinRoom(code, pvpDeckOpts(name, ruleset))}
     onPvpCancel={() => pvpRef.current?.disconnect()} /></>;
 
-  return (<>{adminBar}
+  return (<>{adminBar}{creatorMessages}
     <div className={'app duel ' + (dealActive && dealIntro ? 'deal-pending ' : '') + (dealActive ? 'deal-running ' : '') + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
       {(() => {
         const previewId = hoveredCard?.id ?? s.players[YOU].leaderId;
