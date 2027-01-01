@@ -511,6 +511,7 @@ export async function handleDeleteMe(
     env.DB.prepare("UPDATE matches SET p1_user_id = NULL, p1_name = 'Deleted Player' WHERE p1_user_id = ?").bind(id),
     env.DB.prepare("UPDATE matches SET p2_user_id = NULL, p2_name = 'Deleted Player' WHERE p2_user_id = ?").bind(id),
     env.DB.prepare('UPDATE matches SET winner_user_id = NULL WHERE winner_user_id = ?').bind(id),
+    env.DB.prepare('UPDATE game_stats SET user_id = NULL WHERE user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),
   ]);
 

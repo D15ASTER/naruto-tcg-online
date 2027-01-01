@@ -19,6 +19,7 @@ import { AltArtRegistrar } from './AltArtRegistrar';
 import { AnimStudioIcon, BugIcon, ChevronLeftIcon, CloseIcon, GlobeIcon, NewsIcon, PencilIcon, RefreshIcon, ScrollIcon, FrameIcon, ShieldIcon, SparklesIcon, StackIcon, SwordsIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { IpaBetaPanel } from './IpaBetaPanel';
+import { GameStatsPanel } from './GameStatsPanel';
 const AdminPromoStudio = lazyWithRetry(() => import('./AdminPromoStudio').then((m) => ({ default: m.AdminPromoStudio })));
 
 const AudioStudioIcon = () => (
@@ -27,7 +28,7 @@ const AudioStudioIcon = () => (
   </svg>
 );
 
-type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'animstudio' | 'audiostudio' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics' | 'protected' | 'ipa';
+type Tab = 'overview' | 'users' | 'matches' | 'assets' | 'cards' | 'holo' | 'masks' | 'emboss' | 'border' | 'devskins' | 'cutin' | 'animstudio' | 'audiostudio' | 'altart' | 'news' | 'bugs' | 'site' | 'events' | 'promo' | 'profanity' | 'cardeditor' | 'cosmetics' | 'protected' | 'ipa' | 'stats';
 
 interface AdminBugReport {
   id: string;
@@ -423,7 +424,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
   };
 
   const GROUPS = [
-    ['mod', 'Moderation', [['overview', 'Overview', ShieldIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['bugs', 'Bugs', BugIcon], ['news', 'News & Links', NewsIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['site', 'Site', GlobeIcon]]],
+    ['mod', 'Moderation', [['overview', 'Overview', ShieldIcon], ['stats', 'Stats', StackIcon], ['users', 'Users', UserIcon], ['profanity', 'Profanity', ShieldIcon], ['matches', 'Matches', SwordsIcon], ['bugs', 'Bugs', BugIcon], ['news', 'News & Links', NewsIcon], ['events', 'Manage Events', SparklesIcon], ['promo', 'Promo Studio', FrameIcon], ['site', 'Site', GlobeIcon]]],
     ['studio', 'Card Studio', [['holo', 'Holo Effects', SparklesIcon], ['masks', 'Masking', PencilIcon], ['border', 'Border Foil', FrameIcon], ['emboss', 'Embossing', StackIcon], ['cutin', 'Cut-In', FrameIcon], ['cardeditor', 'Card Editor', PencilIcon], ['cosmetics', 'Cosmetics', SparklesIcon], ['altart', 'Register Alt Art', StackIcon], ['protected', 'Protected Art', ShieldIcon], ['cards', 'Custom Cards', ScrollIcon], ['devskins', 'Dev Skins', SparklesIcon], ['assets', 'Assets & Cards', StackIcon]]],
     ['anim', 'Animation Studio', [['animstudio', 'Animation Studio', AnimStudioIcon]]],
     ['audio', 'Audio Studio', [['audiostudio', 'Audio Studio', AudioStudioIcon]]],
@@ -708,6 +709,7 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
           {tab === 'cutin' && <CutInEditor />}
           {tab === 'animstudio' && <AnimationStudio />}
           {tab === 'ipa' && <IpaBetaPanel />}
+          {tab === 'stats' && <GameStatsPanel />}
           {tab === 'audiostudio' && <AudioStudio />}
           {tab === 'altart' && <AltArtRegistrar />}
           {tab === 'cardeditor' && <CardEditorPanel siteData={siteData} flash={flash} fail={failMsg} />}

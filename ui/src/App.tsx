@@ -36,6 +36,7 @@ import { getLiveEvents, getLockedEventRewards, loadLiveEvents, subscribeEvents, 
 import { PvpClient, INITIAL_PVP_SESSION, REDACTED_CARD_ID, EMOTE_IDS, seatToPlayer, deckToPayload, cosmeticsToPayload, initialRoomParam, loadActivePvpSession, clearActivePvpSession, type EmoteId, type PvpSession, type PvpStateMsg } from './lib/pvp';
 import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, canUseGoldLeaders, canUseCustomNaruto, canUseCustomSasuke, type AuthUser } from './lib/auth';
 import { AuthSheet } from './components/AuthSheet';
+import { newSoloTracking, trackSolo, reportSoloGame, type SoloTracking } from './lib/gameStats';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
 import { BOARD_VFX_BY_ID } from './vfx/boardVfx';
 import { getSiteData, refreshSiteData, subscribeSiteData, setSiteDevViewer, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
@@ -53,7 +54,7 @@ interface Setup { you: string; ai: string; seed: number; aiDifficulty?: AiDiffic
 
 const SOLO_RESUME_KEY = 'naruto_tcg_solo_resume_v1';
 const SOLO_RESUME_TTL_MS = 24 * 60 * 60_000;
-interface SoloResumePayload { state: GameState; setup: Setup; log: string[]; inDuel: boolean; savedAt: number }
+interface SoloResumePayload { state: GameState; setup: Setup; log: string[]; inDuel: boolean; savedAt: number; tracking?: SoloTracking }
 function loadSoloResume(): SoloResumePayload | null {
   try {
     const raw = localStorage.getItem(SOLO_RESUME_KEY);
@@ -285,6 +286,8 @@ export function App() {
   });
   useEffect(() => { if (!setup.tutorial) saveEquippedDeck(setup.you); }, [setup.you, setup.tutorial]);
   const [soloS, setSoloS] = useState<GameState>(() => initialSoloResume.current?.state ?? newGame(setup));
+  const soloTracking = useRef<SoloTracking | null>(null);
+  if (!soloTracking.current) soloTracking.current = initialSoloResume.current?.tracking ?? newSoloTracking();
   const [mode, setMode] = useState<'solo' | 'pvp'>('solo');
   const [hoveredCard, setHoveredCard] = useState<{ id: string; artId: string } | null>(null);
   const [pvp, setPvp] = useState<PvpSession>(INITIAL_PVP_SESSION);
@@ -547,7 +550,7 @@ export function App() {
   // AI pacing: one action per natural beat so the player can watch it play (solo only).
   useEffect(() => {
     if (isPvp || soloS.winner || deciderOf(soloS) !== SOLO_AI) return;
-    const t = setTimeout(() => setSoloS((cur) => (cur === soloS ? applyAction(soloS, chooseAction(soloS, SOLO_AI, tutOn ? 'casual' : sfx.loadAiDiff())) : cur)), (sfx.fastDuel() ? 160 : 450) + Math.random() * (sfx.fastDuel() ? 80 : 200));
+    const t = setTimeout(() => setSoloS((cur) => (cur === soloS ? trackSolo(soloTracking.current!, cur, applyAction(soloS, chooseAction(soloS, SOLO_AI, tutOn ? 'casual' : sfx.loadAiDiff()))) : cur)), (sfx.fastDuel() ? 160 : 450) + Math.random() * (sfx.fastDuel() ? 80 : 200));
     return () => clearTimeout(t);
   }, [isPvp, soloS]);
 
@@ -662,7 +665,7 @@ export function App() {
   const act = (a: Action) => {
     setSel(null); setTgt(null); setPop(null); setPeek(null); setFxSel(null); setExSel(null);
     if (isPvp) pvpRef.current?.sendAction(a);
-    else setSoloS((cur) => applyAction(cur, a));
+    else setSoloS((cur) => trackSolo(soloTracking.current!, cur, applyAction(cur, a)));
   };
   // Auto-Pass: only when the human's sole legal action is a pure pass/skip (never Mulligan, choices with options, or any real move).
   const autoOnly = legal.length === 1 && !s.winner && !s.rps && !s.awaitingMulligan && (legal[0].type === 'END_TURN' || legal[0].type === 'PASS'
@@ -682,9 +685,15 @@ export function App() {
       if (soloS.winner) clearSoloResume();
       return;
     }
-    saveSoloResume({ state: soloS, setup, log: log.slice(-40), inDuel: screen === 'duel', savedAt: Date.now() });
+    saveSoloResume({ state: soloS, setup, log: log.slice(-40), inDuel: screen === 'duel', savedAt: Date.now(), tracking: soloTracking.current ?? undefined });
   }, [mode, started, tutOn, soloS, setup, log, screen]);
-  const start = (o: Setup) => { setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setDealIntro(true); setMulliganDealHold(!matchMedia('(prefers-reduced-motion: reduce)').matches); setDealShown({ p1: 0, p2: 0 }); setSel(null); setTgt(null); setPop(null); setFxSel(null); setPaused(false); setPauseSetup(false); setTicker(''); setStarted(true); setScreen('duel'); };
+  useEffect(() => {
+    const t = soloTracking.current;
+    if (!soloS.winner || !t || t.reported) return;
+    if (setup.tutorial || tutOn) { t.reported = true; return; }
+    try { reportSoloGame(t, soloS, sfx.loadAiDiff()); } catch { /* tracking must not affect the game */ }
+  }, [soloS, setup.tutorial, tutOn]);
+  const start = (o: Setup) => { soloTracking.current = newSoloTracking(); setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setDealIntro(true); setMulliganDealHold(!matchMedia('(prefers-reduced-motion: reduce)').matches); setDealShown({ p1: 0, p2: 0 }); setSel(null); setTgt(null); setPop(null); setFxSel(null); setPaused(false); setPauseSetup(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const leavePvp = () => {
     if (isPvp && !s.winner) {
       pvpRef.current?.sendResign();
@@ -704,8 +713,8 @@ export function App() {
     if (isPvp) pvpRef.current?.sendResign(); // server ends the match; both players stay for the result screen
     else {
       clearSoloResume();
-      setSoloS((cur) => cur.winner ? cur : { ...cur, winner: SOLO_AI, winReason: 'life', eventSeq: cur.eventSeq + 1,
-        events: [{ seq: cur.eventSeq + 1, turn: cur.turn, type: 'win', player: SOLO_AI, detail: 'forfeit' }] });
+      setSoloS((cur) => cur.winner ? cur : trackSolo(soloTracking.current!, cur, { ...cur, winner: SOLO_AI, winReason: 'life', eventSeq: cur.eventSeq + 1,
+        events: [{ seq: cur.eventSeq + 1, turn: cur.turn, type: 'win', player: SOLO_AI, detail: 'forfeit' }] }));
     }
     setPaused(false);
     setPauseSetup(false);

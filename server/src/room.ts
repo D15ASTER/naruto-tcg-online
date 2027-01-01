@@ -2,6 +2,8 @@
 import { applyAction, createGame, deciderOf, getLegalActions, opponentOf } from '../../engine/engine';
 import type { Action, DeckList, Format, GameState, PlayerId, Ruleset } from '../../engine/types';
 import { recordCompletedMatch, type CompletedMatchInput } from './admin';
+import { collectGameCounts, finishGameCounts, newGameCounts, type GameCounts } from './game-counts';
+import { recordGameStats, type GameStatsReport } from './game-stats';
 import { createWebSocketPair, webSocketResponse, type CfDurableObjectState, type CfWebSocket, type Env } from './cf-types';
 import { resolveAndValidateDeck, sanitizeCosmetics, sanitizeName } from './deck';
 import { EMOTE_IDS, type EmoteId, playerToSeat, seatToPlayer, type ClientMessage, type DeckPayload, type PlayerCosmetics, type Seat, type ServerMessage } from './protocol';
@@ -41,7 +43,7 @@ export interface RoomEngineOptions {
   seedFn?: () => number;
   firstFn?: () => PlayerId;
   rps?: boolean;
-  onMatchEnd?: (result: CompletedMatchInput) => void;
+  onMatchEnd?: (result: CompletedMatchInput, stats?: GameStatsReport) => void;
 }
 
 function randomSeed(): number {
@@ -102,7 +104,16 @@ export function actionsEqual(a: Action, b: Action): boolean {
 export class RoomEngine {
   readonly roomCode: string;
   private seats: [SeatRecord | null, SeatRecord | null] = [null, null];
-  private state: GameState | null = null;
+  private currentState: GameState | null = null;
+  private gameCounts: GameCounts = newGameCounts();
+  private get state(): GameState | null { return this.currentState; }
+  private set state(next: GameState | null) {
+    const prev = this.currentState;
+    this.currentState = next;
+    if (next) {
+      try { collectGameCounts(this.gameCounts, prev, next); } catch { /* stats must not affect the match */ }
+    }
+  }
   private matchRecorded = false;
   private rematchVotes = new Set<Seat>();
   private lastEmoteAt: [number, number] = [0, 0];
@@ -114,7 +125,7 @@ export class RoomEngine {
   private turnTimerKey: string | null = null;
   private timeouts: Record<PlayerId, number> = { p1: 0, p2: 0 };
   private timerNotice: string | null = null;
-  private readonly onMatchEnd?: (result: CompletedMatchInput) => void;
+  private readonly onMatchEnd?: (result: CompletedMatchInput, stats?: GameStatsReport) => void;
 
   constructor(roomCode: string, opts: RoomEngineOptions = {}) {
     this.roomCode = roomCode;
@@ -223,6 +234,8 @@ export class RoomEngine {
     if (!s0 || !s1) return;
     this.rematchVotes.clear();
     this.matchRecorded = false;
+    this.currentState = null;
+    this.gameCounts = newGameCounts();
     this.rpsStartedAt = this.useRps ? Date.now() : null;
     this.turnDeadlineMs = null;
     this.turnTimerKey = null;
@@ -246,6 +259,16 @@ export class RoomEngine {
     const s1 = this.seats[1];
     if (!s0 || !s1) return;
     this.matchRecorded = true;
+    let stats: GameStatsReport | undefined;
+    try {
+      const forfeited = reason === 'resign' || reason === 'timeout' || reason === 'disconnect';
+      stats = {
+        id: crypto.randomUUID(), mode: 'pvp',
+        result: forfeited ? 'forfeit' : this.state.winner,
+        difficulty: null, format: this.state.format, ruleset: this.state.ruleset,
+        stats: finishGameCounts(this.gameCounts, this.state),
+      };
+    } catch { /* stats must not affect the match */ }
     this.onMatchEnd({
       roomCode: this.roomCode,
       format: s0.format,
@@ -256,7 +279,7 @@ export class RoomEngine {
       winnerSeat: playerToSeat(this.state.winner),
       winnerLeaderId: (this.state.winner === 'p1' ? s0 : s1).deck.leaderId,
       reason: reason ?? this.state.winReason ?? 'win',
-    });
+    }, stats);
   }
 
   handleAction(seat: Seat, action: Action): { ok: true } | { ok: false; error: string } {
@@ -542,9 +565,10 @@ export class RoomDO {
 
     if (!this.engine) {
       this.engine = new RoomEngine(code, {
-        onMatchEnd: (result) => {
+        onMatchEnd: (result, stats) => {
           if (this.env?.DB) {
             void recordCompletedMatch(this.env.DB, result).catch(() => { /* non-fatal */ });
+            if (stats) void recordGameStats(this.env, stats).catch(() => { /* non-fatal */ });
           }
         },
       });

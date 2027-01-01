@@ -127,3 +127,20 @@ CREATE TABLE IF NOT EXISTS ipa_beta_latest (
 CREATE TABLE IF NOT EXISTS ipa_beta_tickets (
       token_hash TEXT PRIMARY KEY, build_id TEXT NOT NULL,
       session_hash TEXT NOT NULL, expires_at INTEGER NOT NULL);
+
+-- Aggregate stats for finished games, visible only in the Admin Portal.
+CREATE TABLE IF NOT EXISTS game_stats (
+        id TEXT PRIMARY KEY,
+        mode TEXT NOT NULL,
+        result TEXT NOT NULL,
+        difficulty TEXT,
+        format TEXT,
+        ruleset TEXT,
+        user_id TEXT,
+        stats TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+CREATE INDEX IF NOT EXISTS idx_game_stats_created_at ON game_stats(created_at);
+CREATE INDEX IF NOT EXISTS idx_game_stats_user_id ON game_stats(user_id);
+INSERT OR IGNORE INTO site_config (key, value, updated_at)
+      VALUES ('game_stats_tracking_since', CAST(CAST(strftime('%s','now') AS INTEGER) * 1000 AS TEXT), CAST(strftime('%s','now') AS INTEGER) * 1000);

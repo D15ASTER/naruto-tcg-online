@@ -4,6 +4,7 @@ import { authenticateRequest, handleDeleteMe, handleGetDecks, handlePutDecks, ha
 import type { Env } from './cf-types';
 import { handlePublicEvents } from './events';
 import { handleIpaBeta } from './ipa-beta';
+import { handleGameStatsReport } from './game-stats';
 import { MatchmakerDO, generateRoomCode, normalizeRoomCode } from './matchmaker';
 import { RoomDO } from './room';
 
@@ -130,6 +131,11 @@ export default {
 
     if (request.method === 'POST' && pathname === '/api/bugs') {
       const res = await handleSubmitBug(request, env);
+      return json(request, res.body, res.status);
+    }
+
+    if (request.method === 'POST' && pathname === '/api/game-stats') {
+      const res = await handleGameStatsReport(request, env);
       return json(request, res.body, res.status);
     }
 

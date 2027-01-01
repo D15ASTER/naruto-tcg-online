@@ -1,3 +1,4 @@
+import { getAdminGameStats } from './game-stats';
 // Public site config/assets hydration, match persistence, and Admin Portal API (/api/admin/*).
 import { authenticateRequest, computeEloDelta, ensureWinRewardColumns, loadProfanityRules, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
 import { handleAdminEvents } from './events';
@@ -632,6 +633,10 @@ export async function handleAdminRequest(
   const eventsRes = await handleAdminEvents(request, env, pathname);
   if (eventsRes) return eventsRes;
 
+  if (method === 'GET' && pathname === '/api/admin/stats/games') {
+    return getAdminGameStats(env);
+  }
+
   // GET /api/admin/stats
   if (method === 'GET' && pathname === '/api/admin/stats') {
     const now = Date.now();
@@ -808,6 +813,7 @@ export async function handleAdminRequest(
       const stmts = [
         env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
         env.DB.prepare('UPDATE users SET referred_by = NULL WHERE referred_by = ?').bind(userId),
+        env.DB.prepare('UPDATE game_stats SET user_id = NULL WHERE user_id = ?').bind(userId),
         env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
       ];
       if (target.referred_by) stmts.push(recount(target.referred_by));
