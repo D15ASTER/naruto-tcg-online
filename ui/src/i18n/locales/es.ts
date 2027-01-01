@@ -328,7 +328,7 @@ const messages: Messages = {
   "pvp.enterCode": "Escribe un código de sala de 4 caracteres",
   "news.categories": "Categorías de noticias",
   "news.events": "Eventos",
-  "news.news": "Noticias",
+  "news.news": "Notas del parche",
   "news.event": "EVENTO",
   "news.winEventTitle": "Evento de Líder personalizado por 5 victorias",
   "news.winEventBody": "Gana 5 partidas de PvP Online con un mazo Rojo o Azul para desbloquear el Líder Naruto personalizado o Sasuke personalizado.",

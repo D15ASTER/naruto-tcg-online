@@ -352,7 +352,7 @@ export const en = {
   // News
   'news.categories': 'News categories',
   'news.events': 'Events',
-  'news.news': 'News',
+  'news.news': 'Patch Notes',
   'news.event': 'EVENT',
   'news.winEventTitle': '5-Win Custom Leader Event',
   'news.winEventBody': 'Win 5 Online PvP matches with a Red or Blue deck to unlock the Custom Naruto or Custom Sasuke Leader.',

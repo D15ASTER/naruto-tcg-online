@@ -328,7 +328,7 @@ const messages: Messages = {
   "pvp.enterCode": "Saisissez un code de salon à 4 caractères",
   "news.categories": "Catégories d’actus",
   "news.events": "Événements",
-  "news.news": "Actus",
+  "news.news": "Notes de patch",
   "news.event": "ÉVÉNEMENT",
   "news.winEventTitle": "Événement Leader personnalisé : 5 victoires",
   "news.winEventBody": "Gagnez 5 matchs JcJ en ligne avec un deck Rouge ou Bleu pour débloquer le Leader Naruto personnalisé ou Sasuke personnalisé.",

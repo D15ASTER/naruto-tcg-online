@@ -328,7 +328,7 @@ const messages: Messages = {
   "pvp.enterCode": "4文字のルームコードを入力してください",
   "news.categories": "ニュースのカテゴリ",
   "news.events": "イベント",
-  "news.news": "ニュース",
+  "news.news": "パッチノート",
   "news.event": "イベント",
   "news.winEventTitle": "5勝カスタムリーダーイベント",
   "news.winEventBody": "赤または青のデッキでオンライン対戦に5勝すると、カスタムのナルトまたはサスケのリーダーを解放できます。",

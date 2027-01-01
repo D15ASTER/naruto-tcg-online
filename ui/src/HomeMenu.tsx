@@ -1711,6 +1711,12 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
   const [openNews, setOpenNews] = useState(false);
   const [openPostIds, setOpenPostIds] = useState<Record<string, boolean>>({});
   const sortedPosts = [...posts].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.createdAt > a.createdAt ? 1 : -1));
+  const latestPatch = posts.reduce<NewsPost | undefined>((latest, p) => p.category === 'patch' && (!latest || p.createdAt > latest.createdAt) ? p : latest, undefined);
+  const legacyIsPatch = news?.tag === 'PATCH NOTES';
+  const legacyIsLatest = Boolean(legacyIsPatch && news && (!latestPatch || news.updatedAt > latestPatch.createdAt));
+  const visiblePosts = tab === 'all'
+    ? sortedPosts.filter((p) => p.category !== 'patch' || (!legacyIsLatest && p.id === latestPatch?.id))
+    : sortedPosts;
   const eventCount = (winLive ? 1 : 0) + events.length + 1; // + ongoing Invite Rewards
   const showEvents = tab !== 'news';
   const showNews = tab !== 'events' && (Boolean(news) || sortedPosts.length > 0);
@@ -1751,7 +1757,7 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
               <span className="nh-foot"><small>{tr('news.ongoing')}</small><em>{tr('news.viewRewards')}</em></span>
             </button>
           )}
-          {showNews && sortedPosts.map((p) => {
+          {showNews && visiblePosts.map((p) => {
             const isOpen = Boolean(openPostIds[p.id]);
             const catLabel = p.category === 'patch' ? 'PATCH' : p.category.toUpperCase();
             return (
@@ -1765,7 +1771,7 @@ function NewsModal({ news, posts = [], winLive, events, onOpenWin, onOpenEvent, 
               </button>
             );
           })}
-          {showNews && news && (
+          {showNews && news && (tab !== 'all' || !legacyIsPatch || legacyIsLatest) && (
             <button type="button" className="nh-card" aria-expanded={openNews} onClick={() => setOpenNews((o) => !o)}>
               <span className="nh-top"><span className="nh-badge">{news.tag || 'NEWS'}</span><b>{news.title}</b></span>
               <span className={'nh-body' + (openNews ? '' : ' clamp')}>{news.body}</span>
