@@ -54,12 +54,15 @@ interface AdminStats {
 
 interface AdminMatch {
   id: string;
+  mode?: 'pvp' | 'solo';
+  difficulty?: string | null;
   roomCode: string;
   format: string;
   p1Name: string;
   p2Name: string;
   winnerSeat: number | null;
   reason: string | null;
+  replayId?: string | null;
   createdAt: number;
 }
 
@@ -96,7 +99,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
   return dataUrl;
 }
 
-export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; onClose: () => void }) {
+export function AdminPortal({ currentUser, onWatchReplay, onClose }: { currentUser: AuthUser; onWatchReplay?: (replayId: string) => void; onClose: () => void }) {
   const [tab, setTab] = useState<Tab | null>(null); // null = menu
   const [hub, setHub] = useState<'mod' | 'studio' | 'anim' | 'audio' | 'ipa' | null>(null); // null = hub choice
   const [rewardPreview, setRewardPreview] = useState(false);
@@ -606,20 +609,29 @@ export function AdminPortal({ currentUser, onClose }: { currentUser: AuthUser; o
                 {leaders.length === 0 && <p className="hm-note">No ranked players yet.</p>}
               </div>
 
-              <h3 className="adm-subhead">Recent PvP Matches</h3>
+              <h3 className="adm-subhead">Recent Matches (PvP & Solo)</h3>
               <div className="adm-list">
                 {matches.map((m) => (
                   <div key={m.id} className="adm-row">
                     <div className="adm-row-main">
-                      <b>{m.p1Name} vs {m.p2Name}</b>
-                      <small>Room {m.roomCode} · {m.format} · Winner: {m.winnerSeat === 0 ? m.p1Name : m.winnerSeat === 1 ? m.p2Name : '—'} ({m.reason ?? 'win'})</small>
+                      <b>{m.p1Name} vs {m.p2Name}{m.mode === 'solo' && m.difficulty ? ` (${m.difficulty.charAt(0).toUpperCase() + m.difficulty.slice(1)})` : ''}</b>
+                      <small>{m.mode === 'solo' ? 'Solo vs AI' : 'Room ' + m.roomCode} · {m.format} · Winner: {m.winnerSeat === 0 ? m.p1Name : m.winnerSeat === 1 ? m.p2Name : '—'} ({m.reason ?? 'win'})</small>
                     </div>
-                    <button type="button" className="hm-chip danger" aria-label="Void match" onClick={() => void handleVoidMatch(m.id)}>
-                      <TrashIcon /> Void
-                    </button>
+                    <div className="adm-row-acts">
+                      {m.replayId && onWatchReplay && (
+                        <button type="button" className="hm-chip on" onClick={() => { onClose(); onWatchReplay(m.replayId!); }}>
+                          Replay
+                        </button>
+                      )}
+                      {m.mode !== 'solo' && (
+                        <button type="button" className="hm-chip danger" aria-label="Void match" onClick={() => void handleVoidMatch(m.id)}>
+                          <TrashIcon /> Void
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
-                {!busy && matches.length === 0 && <p className="hm-note">No completed PvP matches recorded yet.</p>}
+                {!busy && matches.length === 0 && <p className="hm-note">No completed matches recorded yet.</p>}
               </div>
             </section>
           )}

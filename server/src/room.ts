@@ -4,6 +4,7 @@ import type { Action, DeckList, Format, GameState, PlayerId, Ruleset } from '../
 import { recordCompletedMatch, type CompletedMatchInput } from './admin';
 import { collectGameCounts, finishGameCounts, newGameCounts, type GameCounts } from './game-counts';
 import { recordGameStats, type GameStatsReport } from './game-stats';
+import { ENGINE_VERSION, recordMatchReplay, type ReplayData } from './replays';
 import { getSignals, samePlayer, type Signals } from './anti-alt';
 import { createWebSocketPair, webSocketResponse, type CfDurableObjectState, type CfWebSocket, type Env } from './cf-types';
 import { resolveAndValidateDeck, sanitizeCosmetics, sanitizeName } from './deck';
@@ -46,7 +47,7 @@ export interface RoomEngineOptions {
   seedFn?: () => number;
   firstFn?: () => PlayerId;
   rps?: boolean;
-  onMatchEnd?: (result: CompletedMatchInput, stats?: GameStatsReport) => void;
+  onMatchEnd?: (result: CompletedMatchInput, stats?: GameStatsReport, replay?: ReplayData) => void;
 }
 
 function randomSeed(): number {
@@ -109,6 +110,9 @@ export class RoomEngine {
   private seats: [SeatRecord | null, SeatRecord | null] = [null, null];
   private currentState: GameState | null = null;
   private gameCounts: GameCounts = newGameCounts();
+  private matchSeed = 0;
+  private matchFirst: PlayerId | undefined = undefined;
+  private matchActions: Action[] = [];
   private get state(): GameState | null { return this.currentState; }
   private set state(next: GameState | null) {
     const prev = this.currentState;
@@ -129,7 +133,7 @@ export class RoomEngine {
   private turnTimerKey: string | null = null;
   private timeouts: Record<PlayerId, number> = { p1: 0, p2: 0 };
   private timerNotice: string | null = null;
-  private readonly onMatchEnd?: (result: CompletedMatchInput, stats?: GameStatsReport) => void;
+  private readonly onMatchEnd?: (result: CompletedMatchInput, stats?: GameStatsReport, replay?: ReplayData) => void;
 
   constructor(roomCode: string, opts: RoomEngineOptions = {}) {
     this.roomCode = roomCode;
@@ -255,11 +259,14 @@ export class RoomEngine {
     this.turnTimerKey = null;
     this.timeouts = { p1: 0, p2: 0 };
     this.timerNotice = null;
+    this.matchSeed = this.seedFn();
+    this.matchFirst = this.useRps ? undefined : this.firstFn();
+    this.matchActions = [];
     this.state = createGame({
-      seed: this.seedFn(),
+      seed: this.matchSeed,
       format: s0.format,
       ruleset: s0.ruleset,
-      ...(this.useRps ? { rps: true } : { first: this.firstFn() }),
+      ...(this.useRps ? { rps: true } : { first: this.matchFirst }),
       decks: { p1: s0.deck, p2: s1.deck },
       names: { p1: s0.name, p2: s1.name },
       skipValidation: true, // Already validated via resolveAndValidateDeck on join.
@@ -283,6 +290,23 @@ export class RoomEngine {
         stats: finishGameCounts(this.gameCounts, this.state),
       };
     } catch { /* stats must not affect the match */ }
+    const replay: ReplayData = {
+      v: 1,
+      engineVersion: ENGINE_VERSION,
+      mode: 'pvp',
+      format: s0.format,
+      ruleset: s0.ruleset,
+      seed: this.matchSeed,
+      rps: this.useRps,
+      ...(this.matchFirst ? { first: this.matchFirst } : {}),
+      difficulty: null,
+      names: { p1: s0.name, p2: s1.name },
+      decks: { p1: s0.deck, p2: s1.deck },
+      cosmetics: { p1: s0.cosmetics, p2: s1.cosmetics },
+      actions: this.matchActions.slice(),
+      winner: this.state.winner,
+      endReason: reason ?? this.state.winReason ?? 'win',
+    };
     this.onMatchEnd({
       roomCode: this.roomCode,
       format: s0.format,
@@ -294,7 +318,7 @@ export class RoomEngine {
       winnerLeaderId: (this.state.winner === 'p1' ? s0 : s1).deck.leaderId,
       reason: reason ?? this.state.winReason ?? 'win',
       ...(this.selfMatch || samePlayer(s0.signals, s1.signals) ? { noContest: true } : {}),
-    }, stats);
+    }, stats, replay);
   }
 
   handleAction(seat: Seat, action: Action): { ok: true } | { ok: false; error: string } {
@@ -325,6 +349,7 @@ export class RoomEngine {
       return { ok: false, error: 'Illegal action' };
     }
     this.state = applyAction(this.state, matched);
+    this.matchActions.push(matched);
     this.timeouts[player] = 0; // a real action breaks the consecutive-timeout streak
     this.timerNotice = null;
     if (!this.state.rps) this.rpsStartedAt = null;
@@ -422,10 +447,23 @@ export class RoomEngine {
       ?? (this.state.rps.picks.p1 && !this.state.rps.picks.p2 ? 'p1'
         : this.state.rps.picks.p2 && !this.state.rps.picks.p1 ? 'p2'
         : this.firstFn());
-    const withWinner: GameState = this.state.rps.winner
-      ? this.state
-      : { ...this.state, rps: { ...this.state.rps, picks: {}, winner } };
-    this.state = applyAction(withWinner, { type: 'CHOOSE_TURN_ORDER', player: winner, first: winner });
+    if (!this.state.rps.winner) {
+      const loser: PlayerId = opponentOf(winner);
+      const rawWinPick = this.state.rps.picks[winner];
+      const winPick: 'rock' | 'paper' | 'scissors' = rawWinPick === 'rock' || rawWinPick === 'paper' || rawWinPick === 'scissors' ? rawWinPick : 'rock';
+      const losePick: 'rock' | 'paper' | 'scissors' = winPick === 'rock' ? 'scissors' : winPick === 'paper' ? 'rock' : 'paper';
+      if (!rawWinPick) {
+        const a1: Action = { type: 'RPS_PICK', player: winner, choice: winPick };
+        this.state = applyAction(this.state, a1);
+        this.matchActions.push(a1);
+      }
+      const a2: Action = { type: 'RPS_PICK', player: loser, choice: losePick };
+      this.state = applyAction(this.state, a2);
+      this.matchActions.push(a2);
+    }
+    const orderAct: Action = { type: 'CHOOSE_TURN_ORDER', player: winner, first: winner };
+    this.state = applyAction(this.state, orderAct);
+    this.matchActions.push(orderAct);
     this.rpsStartedAt = null;
     this.broadcastState();
     return true;
@@ -507,6 +545,7 @@ export class RoomEngine {
         const wasOwnTurn = !this.state.rps && !this.state.awaitingMulligan && this.state.activePlayer === stalled;
         const prevTurn = this.state.turn;
         this.state = applyAction(this.state, a);
+        this.matchActions.push(a);
         if (!wasOwnTurn) break; // response / mulligan / RPS: one auto-action hands control back
         if (this.state.turn !== prevTurn || this.state.activePlayer !== stalled) break;
       }
@@ -581,9 +620,23 @@ export class RoomDO {
 
     if (!this.engine) {
       this.engine = new RoomEngine(code, {
-        onMatchEnd: (result, stats) => {
+        onMatchEnd: (result, stats, replay) => {
           if (this.env?.DB) {
-            void recordCompletedMatch(this.env.DB, result).catch(() => { /* non-fatal */ });
+            void recordCompletedMatch(this.env.DB, result)
+              .then((matchId) => {
+                if (!replay) return;
+                const winnerUserId = result.noContest ? null : (result.winnerSeat === 0 ? result.p1UserId : result.p2UserId);
+                return recordMatchReplay(this.env.DB, {
+                  matchId,
+                  p1UserId: result.p1UserId ?? null,
+                  p2UserId: result.p2UserId ?? null,
+                  winnerSeat: result.noContest ? null : result.winnerSeat,
+                  winnerUserId: winnerUserId ?? null,
+                  reason: result.noContest ? 'no_contest_same_player' : (result.reason ?? 'win'),
+                  replay,
+                });
+              })
+              .catch(() => { /* non-fatal */ });
             if (stats && !result.noContest) void recordGameStats(this.env, stats).catch(() => { /* non-fatal */ });
           }
         },

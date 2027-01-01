@@ -9,15 +9,22 @@ function shortDate(ts: number): string {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+function diffLabel(d?: string | null): string {
+  if (!d) return '';
+  return d.charAt(0).toUpperCase() + d.slice(1);
+}
+
 export function LeaderboardModal({
   authUser,
   initialTab = 'leaderboard',
   onSignIn,
+  onWatchReplay,
   onClose,
 }: {
   authUser: AuthUser | null;
   initialTab?: 'leaderboard' | 'history';
   onSignIn?: () => void;
+  onWatchReplay?: (replayId: string) => void;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<'leaderboard' | 'history'>(initialTab);
@@ -90,10 +97,21 @@ export function LeaderboardModal({
               <div key={m.id} className="lb-row hist">
                 <span className={'lb-res ' + m.result}>{m.result === 'win' ? tr('lb.win') : tr('lb.loss')}</span>
                 <span className="lb-opp">
-                  {tr('lb.vs')} <b className={m.opponentIsDev ? 'dev-gold-name' : undefined}>{m.opponentName}</b>
-                  <small>{m.format === 'classic' ? tr('format.classic') : tr('settings.standard')}{m.reason === 'resign' ? tr('lb.concede') : ''}</small>
+                  {m.mode === 'solo' ? (
+                    <>Solo vs <b>AI</b>{m.difficulty ? <span className="lb-diff">{diffLabel(m.difficulty)}</span> : null}</>
+                  ) : (
+                    <>{tr('lb.vs')} <b className={m.opponentIsDev ? 'dev-gold-name' : undefined}>{m.opponentName}</b></>
+                  )}
+                  <small>{m.format === 'classic' ? tr('format.classic') : tr('settings.standard')}{m.reason === 'resign' || m.reason === 'forfeit' ? tr('lb.concede') : ''}</small>
                 </span>
-                <span className="lb-date">{shortDate(m.createdAt)}</span>
+                <span className="lb-right">
+                  <span className="lb-date">{shortDate(m.createdAt)}</span>
+                  {m.replayId && onWatchReplay && (
+                    <button type="button" className="lb-replay-btn" onClick={() => { onClose(); onWatchReplay(m.replayId!); }}>
+                      Replay
+                    </button>
+                  )}
+                </span>
               </div>
             ))
           )}

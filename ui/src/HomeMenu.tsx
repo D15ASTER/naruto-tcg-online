@@ -63,10 +63,10 @@ const TileIcon = ({ v }: { v: 'decks' | 'gallery' }) => {
   return <C />;
 };
 
-export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeLeaderColor, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel, authUser, onAuthUser, siteData }:
+export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeLeaderColor, cosmetics, onCosmetics, onStart, onResume, onSelectDeck, pvp, initialRoomCode, onPvpQuickMatch, onPvpJoinRoom, onPvpCancel, authUser, onAuthUser, siteData, onWatchReplay }:
   { customDecks: CustomDeck[]; onCustomDecks: (d: CustomDeck[]) => void; setup: DuelSetup; onSelectDeck: (you: string) => void; canResume: boolean; resumeLeaderColor?: string | null; cosmetics: Cosmetics; onCosmetics: (c: Cosmetics) => void; onStart: (o: DuelSetup) => void; onResume: () => void;
     pvp: PvpSession; initialRoomCode?: string | null; onPvpQuickMatch: (name: string, ruleset: Ruleset, targetQueueId?: string) => void; onPvpJoinRoom: (code: string, name: string, ruleset: Ruleset) => void; onPvpCancel: () => void;
-    authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData }) {
+    authUser: AuthUser | null; onAuthUser: (u: AuthUser | null) => void; siteData: PublicSiteData; onWatchReplay?: (replayId: string) => void }) {
   useI18n();
   const [view, setView] = useState<View>('main');
   const [modal, setModal] = useState<'setup' | 'prebattle' | 'settings' | 'rules' | 'swap' | 'pvp' | 'auth' | 'news' | 'pwa' | 'bug' | 'support' | 'welcome' | 'refPromo' | 'inviteRemind' | 'tutorial' | 'leaderboard' | null>(initialRoomCode ? (authUser ? 'prebattle' : 'auth') : null);
@@ -436,7 +436,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
           onClose={() => { setPendingPvp(false); setAuthPrompt(null); setModal(null); }}
         />
       )}
-      {showAdmin && authUser?.role === 'admin' && <AdminChunkBoundary onClose={() => setShowAdmin(false)}><Suspense fallback={<AdminLoadFallback />}><AdminPortal currentUser={authUser} onClose={() => setShowAdmin(false)} /></Suspense></AdminChunkBoundary>}
+      {showAdmin && authUser?.role === 'admin' && <AdminChunkBoundary onClose={() => setShowAdmin(false)}><Suspense fallback={<AdminLoadFallback />}><AdminPortal currentUser={authUser} onWatchReplay={onWatchReplay} onClose={() => setShowAdmin(false)} /></Suspense></AdminChunkBoundary>}
       {modal === 'swap' && (
         <div className="scrim hm-scrim" onClick={() => setModal(null)}>
           <div className="hm-sheet" role="dialog" aria-label={tr('home.swapAria')} onClick={(e) => e.stopPropagation()}>
@@ -554,6 +554,7 @@ export function HomeMenu({ customDecks, onCustomDecks, setup, canResume, resumeL
         <LeaderboardModal
           authUser={authUser}
           onSignIn={() => { setAuthPrompt(tr('home.historySignInPrompt')); setModal('auth'); }}
+          onWatchReplay={onWatchReplay}
           onClose={() => setModal(null)}
         />
       )}

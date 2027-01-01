@@ -6,6 +6,7 @@ import { getSignals, saveSignals } from './anti-alt';
 import { handlePublicEvents } from './events';
 import { handleIpaBeta } from './ipa-beta';
 import { handleGameStatsReport } from './game-stats';
+import { handleGetReplay, handleSaveSoloReplay } from './replays';
 import { handleUserMessages } from './user-messages';
 import { MatchmakerDO, generateRoomCode, normalizeRoomCode } from './matchmaker';
 import { RoomDO } from './room';
@@ -139,6 +140,17 @@ export default {
     if (request.method === 'POST' && pathname === '/api/game-stats') {
       const res = await handleGameStatsReport(request, env);
       return json(request, res.body, res.status);
+    }
+
+    if (request.method === 'POST' && pathname === '/api/replays/solo') {
+      const res = await handleSaveSoloReplay(request, env);
+      return json(request, res.body, res.status, { 'Cache-Control': 'no-store' });
+    }
+
+    const replayMatch = pathname.match(/^\/api\/replays\/([^/]+)$/);
+    if (request.method === 'GET' && replayMatch) {
+      const res = await handleGetReplay(request, env, decodeURIComponent(replayMatch[1]));
+      return json(request, res.body, res.status, { 'Cache-Control': 'no-store' });
     }
 
     if (pathname === '/api/admin/ipa' || pathname.startsWith('/api/ipa-beta/')) {

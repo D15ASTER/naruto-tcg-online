@@ -1,4 +1,5 @@
 import { isUsernameBlocked, type ProfanityRules } from './profanity';
+import { ensureMatchReplaysTable } from './replays';
 // Player authentication, password hashing (Web Crypto PBKDF2-SHA256), and session management.
 import type { CfD1Database, Env } from './cf-types';
 import { getSignals, samePlayer, saveSignals, SIGNUP_WINDOW_MS } from './anti-alt';
@@ -553,6 +554,9 @@ export async function handleDeleteMe(
     env.DB.prepare("UPDATE matches SET p2_user_id = NULL, p2_name = 'Deleted Player' WHERE p2_user_id = ?").bind(id),
     env.DB.prepare('UPDATE matches SET winner_user_id = NULL WHERE winner_user_id = ?').bind(id),
     env.DB.prepare('UPDATE game_stats SET user_id = NULL WHERE user_id = ?').bind(id),
+    env.DB.prepare("UPDATE match_replays SET p1_user_id = NULL, p1_name = 'Deleted Player' WHERE p1_user_id = ?").bind(id),
+    env.DB.prepare("UPDATE match_replays SET p2_user_id = NULL, p2_name = 'Deleted Player' WHERE p2_user_id = ?").bind(id),
+    env.DB.prepare('UPDATE match_replays SET winner_user_id = NULL WHERE winner_user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),
   ]);
 
@@ -674,57 +678,97 @@ export async function handleMyMatches(
   const auth = await authenticateRequest(env, request);
   if (!auth.ok) return { status: auth.status, body: { error: auth.error } };
   const uid = auth.user.id;
-  const res = await env.DB.prepare(
-    `SELECT m.id, m.room_code, m.format, m.p1_user_id, m.p1_name, m.p2_user_id, m.p2_name,
-            m.winner_seat, m.winner_user_id, m.reason, m.created_at,
-            u1.role AS p1_role, u2.role AS p2_role
-     FROM matches m
-     LEFT JOIN users u1 ON u1.id = m.p1_user_id
-     LEFT JOIN users u2 ON u2.id = m.p2_user_id
-     WHERE (m.p1_user_id = ? OR m.p2_user_id = ?) AND COALESCE(m.reason, '') <> 'no_contest_same_player'
-     ORDER BY m.created_at DESC
-     LIMIT 30`,
-  )
-    .bind(uid, uid)
-    .all<{
-      id: string;
-      room_code: string;
-      format: string;
-      p1_user_id: string | null;
-      p1_name: string;
-      p2_user_id: string | null;
-      p2_name: string;
-      winner_seat: string;
-      winner_user_id: string | null;
-      reason: string;
-      created_at: number;
-      p1_role: UserRole | null;
-      p2_role: UserRole | null;
-    }>();
+  await ensureMatchReplaysTable(env.DB);
+  const [pvpRes, soloRes] = await Promise.all([
+    env.DB.prepare(
+      `SELECT m.id, m.room_code, m.format, m.p1_user_id, m.p1_name, m.p2_user_id, m.p2_name,
+              m.winner_seat, m.winner_user_id, m.reason, m.created_at,
+              u1.role AS p1_role, u2.role AS p2_role, r.id AS replay_id
+       FROM matches m
+       LEFT JOIN users u1 ON u1.id = m.p1_user_id
+       LEFT JOIN users u2 ON u2.id = m.p2_user_id
+       LEFT JOIN match_replays r ON r.match_id = m.id
+       WHERE (m.p1_user_id = ? OR m.p2_user_id = ?) AND COALESCE(m.reason, '') <> 'no_contest_same_player'
+       ORDER BY m.created_at DESC
+       LIMIT 30`,
+    )
+      .bind(uid, uid)
+      .all<{
+        id: string;
+        room_code: string;
+        format: string;
+        p1_user_id: string | null;
+        p1_name: string;
+        p2_user_id: string | null;
+        p2_name: string;
+        winner_seat: number | string | null;
+        winner_user_id: string | null;
+        reason: string;
+        created_at: number;
+        p1_role: UserRole | null;
+        p2_role: UserRole | null;
+        replay_id: string | null;
+      }>(),
+    env.DB.prepare(
+      `SELECT id, format, difficulty, p2_name, winner_seat, reason, created_at
+       FROM match_replays
+       WHERE mode = 'solo' AND p1_user_id = ?
+       ORDER BY created_at DESC
+       LIMIT 30`,
+    )
+      .bind(uid)
+      .all<{
+        id: string;
+        format: string;
+        difficulty: string | null;
+        p2_name: string;
+        winner_seat: number | null;
+        reason: string | null;
+        created_at: number;
+      }>(),
+  ]);
 
-  return {
-    status: 200,
-    body: {
-      matches: (res.results ?? []).map((r) => {
-        const isP1 = r.p1_user_id === uid;
-        const opponentName = isP1 ? r.p2_name : r.p1_name;
-        const opponentRole = isP1 ? r.p2_role : r.p1_role;
-        const result = r.winner_user_id
-          ? r.winner_user_id === uid ? 'win' : 'loss'
-          : r.winner_seat === (isP1 ? 'p1' : 'p2') ? 'win' : 'loss';
-        return {
-          id: r.id,
-          roomCode: r.room_code,
-          format: r.format,
-          opponentName,
-          opponentIsDev: opponentRole === 'admin',
-          result,
-          reason: r.reason,
-          createdAt: r.created_at,
-        };
-      }),
-    },
-  };
+  const pvpList = (pvpRes.results ?? []).map((r) => {
+    const isP1 = r.p1_user_id === uid;
+    const opponentName = isP1 ? r.p2_name : r.p1_name;
+    const opponentRole = isP1 ? r.p2_role : r.p1_role;
+    const result = r.winner_user_id
+      ? r.winner_user_id === uid ? 'win' : 'loss'
+      : (r.winner_seat === (isP1 ? 0 : 1) || r.winner_seat === (isP1 ? 'p1' : 'p2')) ? 'win' : 'loss';
+    return {
+      id: r.id,
+      mode: 'pvp' as const,
+      difficulty: null as string | null,
+      roomCode: r.room_code,
+      format: r.format,
+      opponentName,
+      opponentIsDev: opponentRole === 'admin',
+      result,
+      reason: r.reason,
+      replayId: r.replay_id,
+      createdAt: r.created_at,
+    };
+  });
+
+  const soloList = (soloRes.results ?? []).map((s) => ({
+    id: 'solo:' + s.id,
+    mode: 'solo' as const,
+    difficulty: s.difficulty,
+    roomCode: 'SOLO',
+    format: s.format,
+    opponentName: s.p2_name || 'AI',
+    opponentIsDev: false,
+    result: s.winner_seat === 0 ? ('win' as const) : ('loss' as const),
+    reason: s.reason ?? 'win',
+    replayId: s.id,
+    createdAt: s.created_at,
+  }));
+
+  const merged = [...pvpList, ...soloList]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 40);
+
+  return { status: 200, body: { matches: merged } };
 }
 
 

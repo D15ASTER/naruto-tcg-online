@@ -163,3 +163,30 @@ CREATE TABLE IF NOT EXISTS user_messages (
         seen_at INTEGER
       );
 CREATE INDEX IF NOT EXISTS idx_user_messages_user ON user_messages(user_id, seen_at);
+
+-- Deterministic match replays (online PvP + logged-in solo vs AI).
+CREATE TABLE IF NOT EXISTS match_replays (
+        id TEXT PRIMARY KEY,
+        match_id TEXT UNIQUE,
+        mode TEXT NOT NULL,
+        format TEXT NOT NULL,
+        ruleset TEXT NOT NULL,
+        difficulty TEXT,
+        p1_user_id TEXT,
+        p1_name TEXT NOT NULL,
+        p2_user_id TEXT,
+        p2_name TEXT NOT NULL,
+        winner_seat INTEGER,
+        winner_user_id TEXT,
+        reason TEXT,
+        engine_version TEXT NOT NULL,
+        action_count INTEGER NOT NULL DEFAULT 0,
+        encoding TEXT NOT NULL DEFAULT 'json',
+        payload TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      );
+CREATE INDEX IF NOT EXISTS idx_match_replays_p1 ON match_replays(p1_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_match_replays_p2 ON match_replays(p2_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_match_replays_match ON match_replays(match_id);
+CREATE INDEX IF NOT EXISTS idx_match_replays_created ON match_replays(created_at DESC);

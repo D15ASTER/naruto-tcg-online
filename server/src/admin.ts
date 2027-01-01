@@ -1,4 +1,5 @@
 import { getAdminGameStats } from './game-stats';
+import { ensureMatchReplaysTable } from './replays';
 // Public site config/assets hydration, match persistence, and Admin Portal API (/api/admin/*).
 import { authenticateRequest, computeEloDelta, ensureWinRewardColumns, loadProfanityRules, toPublicUser, type PublicUser, type UserRole, type UserRow } from './auth';
 import { handleAdminEvents } from './events';
@@ -558,7 +559,7 @@ export async function handleGetAsset(
   });
 }
 
-export async function recordCompletedMatch(db: CfD1Database, input: CompletedMatchInput): Promise<void> {
+export async function recordCompletedMatch(db: CfD1Database, input: CompletedMatchInput): Promise<string> {
   const id = crypto.randomUUID();
   const now = Date.now();
   const winnerUserId = input.winnerSeat === 0 ? (input.p1UserId ?? null) : (input.p2UserId ?? null);
@@ -585,7 +586,7 @@ export async function recordCompletedMatch(db: CfD1Database, input: CompletedMat
     )
     .run();
 
-  if (input.noContest) return;
+  if (input.noContest) return id;
 
   if (winnerUserId && loserUserId && winnerUserId !== loserUserId) {
     const [wRow, lRow] = await Promise.all([
@@ -606,6 +607,7 @@ export async function recordCompletedMatch(db: CfD1Database, input: CompletedMat
       }
     }
   }
+  return id;
 }
 
 async function requireAdmin(
@@ -931,46 +933,92 @@ export async function handleAdminRequest(
   if (method === 'GET' && pathname === '/api/admin/matches') {
     const limitRaw = Number.parseInt(url.searchParams.get('limit') ?? '50', 10);
     const limit = Math.min(100, Math.max(1, Number.isFinite(limitRaw) ? limitRaw : 50));
-    const res = await env.DB.prepare(
-      `SELECT id, room_code, format, p1_user_id, p1_name, p2_user_id, p2_name,
-              winner_seat, winner_user_id, reason, created_at
-       FROM matches
-       ORDER BY created_at DESC
-       LIMIT ?`,
-    )
-      .bind(limit)
-      .all<{
-        id: string;
-        room_code: string;
-        format: string;
-        p1_user_id: string | null;
-        p1_name: string;
-        p2_user_id: string | null;
-        p2_name: string;
-        winner_seat: number | null;
-        winner_user_id: string | null;
-        reason: string | null;
-        created_at: number;
-      }>();
+    await ensureMatchReplaysTable(env.DB);
+    const [pvpRes, soloRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT m.id, m.room_code, m.format, m.p1_user_id, m.p1_name, m.p2_user_id, m.p2_name,
+                m.winner_seat, m.winner_user_id, m.reason, m.created_at, r.id AS replay_id
+         FROM matches m
+         LEFT JOIN match_replays r ON r.match_id = m.id
+         ORDER BY m.created_at DESC
+         LIMIT ?`,
+      )
+        .bind(limit)
+        .all<{
+          id: string;
+          room_code: string;
+          format: string;
+          p1_user_id: string | null;
+          p1_name: string;
+          p2_user_id: string | null;
+          p2_name: string;
+          winner_seat: number | null;
+          winner_user_id: string | null;
+          reason: string | null;
+          created_at: number;
+          replay_id: string | null;
+        }>(),
+      env.DB.prepare(
+        `SELECT id, format, difficulty, p1_user_id, p1_name, p2_name,
+                winner_seat, winner_user_id, reason, created_at
+         FROM match_replays
+         WHERE mode = 'solo'
+         ORDER BY created_at DESC
+         LIMIT ?`,
+      )
+        .bind(limit)
+        .all<{
+          id: string;
+          format: string;
+          difficulty: string | null;
+          p1_user_id: string | null;
+          p1_name: string;
+          p2_name: string;
+          winner_seat: number | null;
+          winner_user_id: string | null;
+          reason: string | null;
+          created_at: number;
+        }>(),
+    ]);
 
-    return {
-      status: 200,
-      body: {
-        matches: (res.results ?? []).map((m) => ({
-          id: m.id,
-          roomCode: m.room_code,
-          format: m.format,
-          p1UserId: m.p1_user_id,
-          p1Name: m.p1_name,
-          p2UserId: m.p2_user_id,
-          p2Name: m.p2_name,
-          winnerSeat: m.winner_seat,
-          winnerUserId: m.winner_user_id,
-          reason: m.reason,
-          createdAt: m.created_at,
-        })),
-      },
-    };
+    const combined = [
+      ...(pvpRes.results ?? []).map((m) => ({
+        id: m.id,
+        mode: 'pvp' as const,
+        difficulty: null as string | null,
+        roomCode: m.room_code,
+        format: m.format,
+        p1UserId: m.p1_user_id,
+        p1Name: m.p1_name,
+        p2UserId: m.p2_user_id,
+        p2Name: m.p2_name,
+        winnerSeat: m.winner_seat,
+        winnerUserId: m.winner_user_id,
+        reason: m.reason,
+        replayId: m.replay_id,
+        createdAt: m.created_at,
+      })),
+      ...(soloRes.results ?? []).map((s) => ({
+        id: 'solo:' + s.id,
+        mode: 'solo' as const,
+        difficulty: s.difficulty,
+        roomCode: 'SOLO',
+        format: s.format,
+        p1UserId: s.p1_user_id,
+        p1Name: s.p1_name,
+        p2UserId: null,
+        p2Name: s.p2_name,
+        winnerSeat: s.winner_seat,
+        winnerUserId: s.winner_user_id,
+        reason: s.reason,
+        replayId: s.id,
+        createdAt: s.created_at,
+      })),
+    ]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, limit);
+
+    return { status: 200, body: { matches: combined } };
   }
 
   // DELETE /api/admin/matches/:id
@@ -985,7 +1033,10 @@ export async function handleAdminRequest(
 
     if (!existing) return { status: 404, body: { error: 'Match not found' } };
 
-    const stmts = [env.DB.prepare('DELETE FROM matches WHERE id = ?').bind(matchId)];
+    const stmts = [
+      env.DB.prepare('DELETE FROM matches WHERE id = ?').bind(matchId),
+      env.DB.prepare('DELETE FROM match_replays WHERE match_id = ?').bind(matchId),
+    ];
     const loserUserId = existing.winner_seat === 0 ? existing.p2_user_id : existing.winner_seat === 1 ? existing.p1_user_id : null;
     if (existing.winner_user_id) {
       stmts.push(env.DB.prepare('UPDATE users SET wins = MAX(0, wins - 1) WHERE id = ?').bind(existing.winner_user_id));

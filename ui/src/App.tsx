@@ -38,6 +38,8 @@ import { fetchCurrentUser, getSessionToken, logoutAccount, canUseAltLeaders, can
 import { AuthSheet } from './components/AuthSheet';
 import { CreatorMessages } from './components/CreatorMessages';
 import { newSoloTracking, trackSolo, reportSoloGame, type SoloTracking } from './lib/gameStats';
+import { buildReplayTimeline, fetchReplay, uploadSoloReplay, type LoadedReplay } from './lib/replays';
+import type { DeckList } from '../../engine';
 import { DuelVfxOverlay } from './components/DuelVfxOverlay';
 import { BOARD_VFX_BY_ID } from './vfx/boardVfx';
 import { getSiteData, refreshSiteData, subscribeSiteData, setSiteDevViewer, getCardDisplayName, type PublicSiteData } from './lib/siteConfig';
@@ -289,7 +291,13 @@ export function App() {
   const [soloS, setSoloS] = useState<GameState>(() => initialSoloResume.current?.state ?? newGame(setup));
   const soloTracking = useRef<SoloTracking | null>(null);
   if (!soloTracking.current) soloTracking.current = initialSoloResume.current?.tracking ?? newSoloTracking();
-  const [mode, setMode] = useState<'solo' | 'pvp'>('solo');
+  const soloReplayRef = useRef<{ id: string; setup: Setup; decks: { p1: DeckList; p2: DeckList }; actions: Action[]; uploaded: boolean } | null>(null);
+  if (!soloReplayRef.current && !initialSoloResume.current) {
+    soloReplayRef.current = { id: crypto.randomUUID(), setup, decks: { p1: deckList(setup.you), p2: deckList(setup.ai) }, actions: [], uploaded: false };
+  }
+  const [mode, setMode] = useState<'solo' | 'pvp' | 'replay'>('solo');
+  const [replayState, setReplayState] = useState<(LoadedReplay & { stepIndex: number; playing: boolean; speed: 1 | 2 | 4; suppressFx: boolean }) | null>(null);
+  const [replayErr, setReplayErr] = useState<string | null>(null);
   const [hoveredCard, setHoveredCard] = useState<{ id: string; artId: string } | null>(null);
   const [pvp, setPvp] = useState<PvpSession>(INITIAL_PVP_SESSION);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
@@ -318,12 +326,16 @@ export function App() {
     return () => { client.disconnect(false); pvpRef.current = null; };
   }, []);
   const isPvp = mode === 'pvp' && !!pvp.stateMsg;
-  const YOU: PlayerId = isPvp ? seatToPlayer(pvp.stateMsg!.seat) : SOLO_YOU;
+  const isReplay = mode === 'replay' && !!replayState;
+  const YOU: PlayerId = isReplay
+    ? (authUser?.id && replayState.meta.p2UserId === authUser.id && replayState.meta.p1UserId !== authUser.id ? 'p2' : 'p1')
+    : isPvp ? seatToPlayer(pvp.stateMsg!.seat) : SOLO_YOU;
   const AI: PlayerId = YOU === 'p1' ? 'p2' : 'p1';
-  const oppName = isPvp ? pvp.stateMsg!.opponentName : 'AI';
+  const oppName = isReplay ? replayState.replay.names[AI] : isPvp ? pvp.stateMsg!.opponentName : 'AI';
+  const youName = isReplay ? replayState.replay.names[YOU] : (authUser?.username ?? tr('duel.you'));
   const oppDev = isPvp && pvp.stateMsg!.opponentIsDev === true;
   const oppLabel = (text: string) => devName(text, oppName, oppDev);
-  const s = isPvp ? pvp.stateMsg!.state : soloS;
+  const s = isReplay ? (replayState.states[replayState.stepIndex] ?? soloS) : isPvp ? pvp.stateMsg!.state : soloS;
   const [sel, setSel] = useState<Sel | null>(null);
   const [paused, setPaused] = useState(false);
   const [pauseSetup, setPauseSetup] = useState(false);
@@ -381,7 +393,9 @@ export function App() {
   // Admin event rewards: cosmetics governed by a live event stay hidden until the player earns them (saved picks are kept).
   const lockedEventRewards = getLockedEventRewards(liveEvents, authUser);
   const shownCosmeticsAll = withoutLockedEventRewards(devShownCosmetics, lockedEventRewards);
-  const cosmetics = deckCosmetics(setup.you, shownCosmeticsAll); // the active deck's cosmetics
+  const liveCosmetics = deckCosmetics(setup.you, shownCosmeticsAll); // the active deck's cosmetics
+  const replayYouCos = isReplay && replayState.replay.cosmetics?.[YOU] ? { ...DEFAULT_COSMETICS, ...replayState.replay.cosmetics[YOU], cardSkins: replayState.replay.cosmetics[YOU]?.cardSkins ?? {} } : null;
+  const cosmetics = replayYouCos ?? liveCosmetics;
   const [customDecks, setCustomDecksState] = useState(loadCustomDecks);
   DECKS = allDecks(customDecks.filter((d) => validateDeck(d).ok)); // only legal custom decks are playable
   const setCustomDecks = (d: typeof customDecks) => {
@@ -410,10 +424,11 @@ export function App() {
       setScreen('duel');
     }
   }, [pvp.status, pvp.stateMsg, mode]);
-  const oppCosmetics: Cosmetics | null = isPvp && pvp.stateMsg ? { ...DEFAULT_COSMETICS, ...pvp.stateMsg.opponentCosmetics, cardSkins: pvp.stateMsg.opponentCosmetics.cardSkins ?? {} } : null;
+  const replayOppCos: Cosmetics | null = isReplay && replayState.replay.cosmetics?.[AI] ? { ...DEFAULT_COSMETICS, ...replayState.replay.cosmetics[AI], cardSkins: replayState.replay.cosmetics[AI]?.cardSkins ?? {} } : null;
+  const oppCosmetics: Cosmetics | null = isReplay ? replayOppCos : isPvp && pvp.stateMsg ? { ...DEFAULT_COSMETICS, ...pvp.stateMsg.opponentCosmetics, cardSkins: pvp.stateMsg.opponentCosmetics.cardSkins ?? {} } : null;
   const youPlaymat = cosmetics.playmat ?? 'leaf';
-  // Opponent half: PvP shows their synced playmat (older clients/removed mats -> leaf); Solo bot uses the standard mat.
-  const oppPlaymat = isPvp ? (PLAYMATS.some((m) => m.id === oppCosmetics?.playmat) ? oppCosmetics!.playmat! : 'leaf') : 'leaf';
+  // Opponent half: PvP/Replay shows their synced playmat (older clients/removed mats -> leaf); Solo bot uses the standard mat.
+  const oppPlaymat = (isPvp || isReplay) ? (PLAYMATS.some((m) => m.id === oppCosmetics?.playmat) ? oppCosmetics!.playmat! : 'leaf') : 'leaf';
   const skin = (id: string, owner: GameEvent['player']) => (owner === YOU ? cardDisplayId(id, cosmetics, s.ruleset) : oppCosmetics && owner === AI ? cardDisplayId(id, oppCosmetics, s.ruleset) : rulesetArtId(id, s.ruleset));
   const skinProps = (id: string, owner: PlayerId) => {
     const c = owner === YOU ? cosmetics : owner === AI ? oppCosmetics : null;
@@ -428,8 +443,8 @@ export function App() {
     const prevScreen = prevScreenRef.current;
     prevWinnerRef.current = s.winner ?? null;
     prevScreenRef.current = screen;
-    // Hold only for a live finish inside an already-open duel (the Defeat Burn plays then); a hydrated/rejoined finished match shows the result at once.
-    if (screen !== 'duel' || !s.winner) {
+    // Hold only for a live finish inside an already-open duel (the Defeat Burn plays then); replays and hydrated finishes never hold.
+    if (screen !== 'duel' || !s.winner || isReplay) {
       // Rematch clears s.winner and Home leaves the duel: fade out a Defeat Burn SFX that is still playing.
       if (prev) sfx.stopDefeatBurn();
       clearFinalTimers();
@@ -483,8 +498,8 @@ export function App() {
 
   // Flag a finished duel so the Home Invite Rewards reminder can use its "after a duel" cadence.
   useEffect(() => {
-    if (screen === 'duel' && s.winner) { try { sessionStorage.setItem('ntcgo_invite_after_duel', '1'); } catch { /* ignore */ } }
-  }, [screen, s.winner]);
+    if (screen === 'duel' && s.winner && !isReplay) { try { sessionStorage.setItem('ntcgo_invite_after_duel', '1'); } catch { /* ignore */ } }
+  }, [screen, s.winner, isReplay]);
   useEffect(() => {
     document.documentElement.classList.toggle('duel-lock', screen === 'duel');
     document.body.classList.toggle('duel-lock', screen === 'duel');
@@ -503,7 +518,7 @@ export function App() {
     // Rematch clears s.winner (-> duel) and Home sets screen 'home' (-> menu); setBgmTrack crossfades, so tracks never overlap.
     // No cleanup stop: setBgmTrack is idempotent, so re-runs never restart or overlap a track.
     if (screen === 'duel' && s.winner && finalBgmHold) return; // final blow: duel BGM stays until the result sheet
-    if (screen === 'duel' && !s.winner) sfx.setBgmTrack('duel');
+    if (screen === 'duel' && (isReplay || !s.winner)) sfx.setBgmTrack('duel');
     else if (screen === 'duel' && s.winner && s.winner !== YOU) sfx.setBgmTrack('defeat');
     else if (screen === 'duel' && s.winner === YOU) sfx.setBgmTrack('victory');
     else if (screen === 'home') sfx.setBgmTrack('menu');
@@ -550,16 +565,23 @@ export function App() {
 
   // AI pacing: one action per natural beat so the player can watch it play (solo only).
   useEffect(() => {
-    if (isPvp || soloS.winner || deciderOf(soloS) !== SOLO_AI) return;
-    const t = setTimeout(() => setSoloS((cur) => (cur === soloS ? trackSolo(soloTracking.current!, cur, applyAction(soloS, chooseAction(soloS, SOLO_AI, tutOn ? 'casual' : sfx.loadAiDiff()))) : cur)), (sfx.fastDuel() ? 160 : 450) + Math.random() * (sfx.fastDuel() ? 80 : 200));
+    if (isPvp || isReplay || soloS.winner || deciderOf(soloS) !== SOLO_AI) return;
+    const t = setTimeout(() => setSoloS((cur) => {
+      if (cur !== soloS) return cur;
+      const aiAct = chooseAction(soloS, SOLO_AI, tutOn ? 'casual' : sfx.loadAiDiff());
+      const next = applyAction(soloS, aiAct);
+      if (next !== soloS) soloReplayRef.current?.actions.push(aiAct);
+      return trackSolo(soloTracking.current!, cur, next);
+    }), (sfx.fastDuel() ? 160 : 450) + Math.random() * (sfx.fastDuel() ? 80 : 200));
     return () => clearTimeout(t);
-  }, [isPvp, soloS]);
+  }, [isPvp, isReplay, soloS]);
 
   // Engine event stream -> VFX hooks, SFX, ticker (baselined on mount/reconnect to prevent stale replays).
   const lastEventSeqRef = useRef<number | null>(null);
   useEffect(() => {
     const prevSeq = lastEventSeqRef.current;
     lastEventSeqRef.current = s.eventSeq;
+    if (isReplay && replayState.suppressFx) return;
     if (prevSeq === null || s.eventSeq <= prevSeq) return;
     const fresh = s.events.filter((e) => e.seq > prevSeq);
     const leaderCue = leaderAttackRef.current;
@@ -662,11 +684,16 @@ export function App() {
   useEffect(() => { if (!callout) return; const t = setTimeout(() => setCallout(null), 1100); return () => clearTimeout(t); }, [callout]);
 
   const decider = deciderOf(s);
-  const legal = isPvp ? pvp.stateMsg!.legal : (decider === YOU ? getLegalActions(s, YOU) : []);
+  const legal = isReplay ? [] : isPvp ? pvp.stateMsg!.legal : (decider === YOU ? getLegalActions(s, YOU) : []);
   const act = (a: Action) => {
+    if (isReplay) return;
     setSel(null); setTgt(null); setPop(null); setPeek(null); setFxSel(null); setExSel(null);
     if (isPvp) pvpRef.current?.sendAction(a);
-    else setSoloS((cur) => trackSolo(soloTracking.current!, cur, applyAction(cur, a)));
+    else setSoloS((cur) => {
+      const next = applyAction(cur, a);
+      if (next !== cur) soloReplayRef.current?.actions.push(a);
+      return trackSolo(soloTracking.current!, cur, next);
+    });
   };
   // Auto-Pass: only when the human's sole legal action is a pure pass/skip (never Mulligan, choices with options, or any real move).
   const autoOnly = legal.length === 1 && !s.winner && !s.rps && !s.awaitingMulligan && (legal[0].type === 'END_TURN' || legal[0].type === 'PASS'
@@ -692,9 +719,110 @@ export function App() {
     const t = soloTracking.current;
     if (!soloS.winner || !t || t.reported) return;
     if (setup.tutorial || tutOn) { t.reported = true; return; }
-    try { reportSoloGame(t, soloS, sfx.loadAiDiff()); } catch { /* tracking must not affect the game */ }
-  }, [soloS, setup.tutorial, tutOn]);
-  const start = (o: Setup) => { soloTracking.current = newSoloTracking(); setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setDealIntro(true); setMulliganDealHold(!matchMedia('(prefers-reduced-motion: reduce)').matches); setDealShown({ p1: 0, p2: 0 }); setSel(null); setTgt(null); setPop(null); setFxSel(null); setPaused(false); setPauseSetup(false); setTicker(''); setStarted(true); setScreen('duel'); };
+    const diff = sfx.loadAiDiff();
+    try { reportSoloGame(t, soloS, diff); } catch { /* tracking must not affect the game */ }
+    const rec = soloReplayRef.current;
+    if (rec && !rec.uploaded && authUser) {
+      rec.uploaded = true;
+      const winEv = soloS.events.find((e) => e.type === 'win');
+      const endReason = winEv?.detail ?? soloS.winReason ?? 'win';
+      const order = rec.setup.turnOrder ?? 'rps';
+      void uploadSoloReplay({
+        id: rec.id,
+        format: soloS.format,
+        ruleset: soloS.ruleset,
+        seed: rec.setup.seed,
+        rps: order === 'rps',
+        ...(order !== 'rps' ? { first: order === 'second' ? 'p2' : 'p1' } : {}),
+        difficulty: diff,
+        decks: rec.decks,
+        cosmetics: { p1: liveCosmetics },
+        actions: rec.actions.slice(),
+        winner: soloS.winner,
+        endReason,
+      });
+    }
+  }, [soloS, setup.tutorial, tutOn, authUser]);
+
+  const openReplay = async (replayId: string) => {
+    setReplayErr(null);
+    try {
+      const { meta, replay } = await fetchReplay(replayId);
+      const loaded = buildReplayTimeline(meta, replay);
+      if (loaded.states.length === 0) {
+        setReplayErr('This replay was recorded on an older version and cannot be played.');
+        return;
+      }
+      clearFinalTimers();
+      setFx(null);
+      setCues([]);
+      setSel(null);
+      setTgt(null);
+      setPop(null);
+      setPeek(null);
+      setFxSel(null);
+      setExSel(null);
+      setPaused(false);
+      setJournal(false);
+      setTrashView(null);
+      setDealIntro(false);
+      setMulliganDealHold(false);
+      lastEventSeqRef.current = loaded.states[0].eventSeq;
+      setReplayState({ ...loaded, stepIndex: 0, playing: false, speed: 1, suppressFx: true });
+      setMode('replay');
+      setScreen('duel');
+    } catch (e) {
+      setReplayErr(e instanceof Error ? e.message : 'Could not load replay');
+    }
+  };
+
+  const exitReplay = () => {
+    clearFinalTimers();
+    setFx(null);
+    setCues([]);
+    setSel(null);
+    setReplayState(null);
+    setMode('solo');
+    setScreen('home');
+  };
+
+  const replayJump = (nextIdx: number) => {
+    setReplayState((cur) => {
+      if (!cur) return cur;
+      const clamped = Math.max(0, Math.min(cur.states.length - 1, nextIdx));
+      clearFinalTimers();
+      setFx(null);
+      setCues([]);
+      lastEventSeqRef.current = cur.states[clamped].eventSeq;
+      return { ...cur, stepIndex: clamped, playing: false, suppressFx: true };
+    });
+  };
+
+  useEffect(() => {
+    if (!isReplay || !replayState.playing) return;
+    if (replayState.stepIndex >= replayState.states.length - 1) {
+      setReplayState((cur) => (cur ? { ...cur, playing: false } : cur));
+      return;
+    }
+    const delay = replayState.speed === 1 ? 900 : replayState.speed === 2 ? 420 : 180;
+    const t = window.setTimeout(() => {
+      setReplayState((cur) => {
+        if (!cur || !cur.playing) return cur;
+        const nextIdx = Math.min(cur.states.length - 1, cur.stepIndex + 1);
+        const suppress = cur.speed > 1;
+        if (suppress) {
+          clearFinalTimers();
+          setFx(null);
+          setCues([]);
+          lastEventSeqRef.current = cur.states[nextIdx].eventSeq;
+        }
+        return { ...cur, stepIndex: nextIdx, playing: nextIdx < cur.states.length - 1, suppressFx: suppress };
+      });
+    }, delay);
+    return () => window.clearTimeout(t);
+  }, [isReplay, replayState?.playing, replayState?.stepIndex, replayState?.speed, replayState?.states.length]);
+
+  const start = (o: Setup) => { soloTracking.current = newSoloTracking(); soloReplayRef.current = { id: crypto.randomUUID(), setup: o, decks: { p1: deckList(o.you), p2: deckList(o.ai) }, actions: [], uploaded: false }; setReplayState(null); setTutOn(!!o.tutorial); if (o.tutorial) setTutKey((k) => k + 1); setMode('solo'); setLog([]); setJournal(false); setTrashView(null); setSetup(o); setSoloS(newGame(o)); setDealIntro(true); setMulliganDealHold(!matchMedia('(prefers-reduced-motion: reduce)').matches); setDealShown({ p1: 0, p2: 0 }); setSel(null); setTgt(null); setPop(null); setFxSel(null); setPaused(false); setPauseSetup(false); setTicker(''); setStarted(true); setScreen('duel'); };
   const leavePvp = () => {
     if (isPvp && !s.winner) {
       pvpRef.current?.sendResign();
@@ -979,7 +1107,7 @@ export function App() {
     <div className={'row supports' + dropCls(p, 'support')} data-vfx-support-row={p} data-drop-zone={p === YOU ? 'support' : undefined}>
       {s.players[p].supports.map((x, slot) => {
         if (!x) return <div key={'e' + slot} className="sslot" />;
-        const hidden = p === AI && !x.revealed;
+        const hidden = !isReplay && p === AI && !x.revealed;
         const q: Sel = { owner: p, zone: 'support', cardId: x.cardId, slot };
         const backSleeve = p === YOU ? cosmetics.sleeve : oppCosmetics?.sleeve;
         const oppSleeve = hidden ? cardBackArt('character', backSleeve) : undefined;
@@ -1046,11 +1174,21 @@ export function App() {
   const adminBar = maint && isAdmin && <>
     <div className="mnt-bar" role="status"><span>{tr('duel.maintenanceLock')}</span>
       <button type="button" onClick={() => setLockAdmin(true)}>{tr('home.adminPortal')}</button></div>
-    {lockAdmin && <AdminChunkBoundary onClose={() => setLockAdmin(false)}><Suspense fallback={<AdminLoadFallback />}><AdminPortal currentUser={authUser!} onClose={() => setLockAdmin(false)} /></Suspense></AdminChunkBoundary>}
+    {lockAdmin && <AdminChunkBoundary onClose={() => setLockAdmin(false)}><Suspense fallback={<AdminLoadFallback />}><AdminPortal currentUser={authUser!} onWatchReplay={(id) => { setLockAdmin(false); void openReplay(id); }} onClose={() => setLockAdmin(false)} /></Suspense></AdminChunkBoundary>}
   </>;
 
-  if (screen === 'home') return <>{adminBar}{creatorMessages}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} resumeLeaderColor={getCard(soloS.players.p1.leaderId)?.color} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
-    authUser={authUser} onAuthUser={setAuthUser} siteData={siteData}
+  const replayErrModal = replayErr && (
+    <div className="scrim hm-scrim" onClick={() => setReplayErr(null)}>
+      <div className="hm-sheet replay-err-modal" role="dialog" aria-modal="true" aria-label="Replay error" onClick={(e) => e.stopPropagation()}>
+        <h3>Replay Unavailable</h3>
+        <p className="hm-note">{replayErr}</p>
+        <button type="button" className="btn" onClick={() => setReplayErr(null)}>{tr('common.close')}</button>
+      </div>
+    </div>
+  );
+
+  if (screen === 'home') return <>{adminBar}{creatorMessages}{replayErrModal}<HomeMenu customDecks={customDecks} onCustomDecks={setCustomDecks} setup={setup} canResume={started && !soloS.winner} resumeLeaderColor={getCard(soloS.players.p1.leaderId)?.color} cosmetics={cosmeticsAll} onCosmetics={setCosmetics}
+    authUser={authUser} onAuthUser={setAuthUser} siteData={siteData} onWatchReplay={(id) => void openReplay(id)}
     onStart={(o) => start(o.tutorial ? { ...o, seed: TUTORIAL_SEED } : { ...o, seed: randomSeed() })} onResume={() => { setMode('solo'); setScreen('duel'); }}
     onSelectDeck={(you) => setSetup((p) => ({ ...p, you, ai: sameFormat(you).some((d) => d.key === p.ai) ? p.ai : sameFormat(you).find((d) => d.key !== you)!.key }))}
     pvp={pvp} initialRoomCode={initialRoomCode}
@@ -1058,8 +1196,8 @@ export function App() {
     onPvpJoinRoom={(code, name, ruleset) => pvpRef.current?.joinRoom(code, pvpDeckOpts(name, ruleset))}
     onPvpCancel={() => pvpRef.current?.disconnect()} /></>;
 
-  return (<>{adminBar}{creatorMessages}
-    <div className={'app duel ' + (dealActive && dealIntro ? 'deal-pending ' : '') + (dealActive ? 'deal-running ' : '') + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
+  return (<>{adminBar}{creatorMessages}{replayErrModal}
+    <div className={'app duel ' + (isReplay ? 'replay-mode ' : '') + (dealActive && dealIntro ? 'deal-pending ' : '') + (dealActive ? 'deal-running ' : '') + (reduced ? 'reduced ' : '') + (cues.some((c) => c.kind === 'hit' && c.amount >= 4) ? 'shake-lg ' : cues.some((c) => c.kind === 'hit') ? 'shake-md ' : '') + (targeting || exOn || (fxOn && !fxList) ? 'targeting' : '') + (exOn || (fxOn && !fxList) ? ' fx-targeting' : '')}>
       {(() => {
         const previewId = hoveredCard?.id ?? s.players[YOU].leaderId;
         const previewArt = hoveredCard?.artId ?? cardDisplayId(s.players[YOU].leaderId, cosmetics, s.ruleset);
@@ -1104,19 +1242,31 @@ export function App() {
         data-playmat={cosmetics.playmat ?? 'leaf'}>
         <section className={'side opp' + (s.activePlayer === AI ? ' active' : '')} data-playmat={oppPlaymat}>
           <div className="ai-tag">
-            <span>{oppDev ? <span className="dev-gold-name">{oppName}</span> : oppName}</span>
+            <span>{oppDev ? <span className="dev-gold-name">{oppName}</span> : oppName}{isReplay ? ' · ' + s.players[AI].hand.length + ' hand' : ''}</span>
             <div className="hud-acts">
               {isPvp && (
                 <button type="button" className={'hud-btn' + (emoteOpen ? ' on' : '')} disabled={targeting || fxOn || exOn} aria-label={tr('duel.quickEmotes')} aria-expanded={emoteOpen} onClick={() => setEmoteOpen((o) => !o)}>
                   <span aria-hidden="true">💬</span>
                 </button>
               )}
-              <button type="button" className="hud-btn" disabled={targeting || fxOn || exOn} aria-label={tr('duel.journalAria')} aria-haspopup="dialog" aria-expanded={journal} onClick={() => { setEmoteOpen(false); setJournal(true); }}>
-                <ScrollIcon />
-              </button>
-              <button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label={tr('duel.matchMenu')} aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setEmoteOpen(false); setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button>
+              {!isReplay && (
+                <>
+                  <button type="button" className="hud-btn" disabled={targeting || fxOn || exOn} aria-label={tr('duel.journalAria')} aria-haspopup="dialog" aria-expanded={journal} onClick={() => { setEmoteOpen(false); setJournal(true); }}>
+                    <ScrollIcon />
+                  </button>
+                  <button type="button" className="menu-btn" disabled={targeting || fxOn || exOn} aria-label={tr('duel.matchMenu')} aria-haspopup="dialog" aria-expanded={paused} onClick={() => { setEmoteOpen(false); setPauseSetup(false); setPaused(true); }}><i /><i /><i /></button>
+                </>
+              )}
+              {isReplay && <span className="replay-pill">REPLAY</span>}
             </div>
           </div>
+          {isReplay && (
+            <div className="replay-opp-hand" aria-label={oppName + ' hand'}>
+              {s.players[AI].hand.length === 0 ? <span className="replay-hand-empty">No cards in hand</span> : s.players[AI].hand.map((h) => (
+                <Card key={h.uid} id={h.cardId} {...skinProps(h.cardId, AI)} className="replay-mini-card" onClick={() => setSel({ owner: AI, zone: 'hand', cardId: h.cardId, uid: h.uid })} />
+              ))}
+            </div>
+          )}
           {resbar(AI)}{supportRow(AI)}<div className="arena">{charRow(AI)}</div>
         </section>
 
@@ -1150,9 +1300,9 @@ export function App() {
           <div className="fan" style={{ width: `calc(${step * Math.max(0, hand.length - 1)}px + var(--hand-card-w))` }}>
             {hand.map((h, i) => {
               const off = i - (hand.length - 1) / 2;
-              return <span key={h.uid} data-vfx-hand-card={h.uid} onPointerDown={(e) => { if (e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legal.some((a) => a.type === 'SUMMON' && a.handUid === h.uid && (!tutOn || h.cardId !== 'N-002')) ? 'tut-summonable ' : '') + (legal.some((a) => a.type === 'SET_SUPPORT' && a.handUid === h.uid && (!tutOn || h.cardId === 'N-002')) ? 'tut-support-hand ' : '') + (legal.some((a) => a.type === 'SUMMON_EX' && a.handUid === h.uid) ? 'tut-ex-hand ' : '') + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
+              return <span key={h.uid} data-vfx-hand-card={h.uid} onPointerDown={(e) => { if (!isReplay && e.button === 0 && !targeting && !fxOn && !exOn) { anyDrag.current = true; setHd({ uid: h.uid, cardId: h.cardId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, zone: null }); } }}><Card id={h.cardId} {...skinProps(h.cardId, YOU)} className={'in-hand ' + (legal.some((a) => a.type === 'SUMMON' && a.handUid === h.uid && (!tutOn || h.cardId !== 'N-002')) ? 'tut-summonable ' : '') + (legal.some((a) => a.type === 'SET_SUPPORT' && a.handUid === h.uid && (!tutOn || h.cardId === 'N-002')) ? 'tut-support-hand ' : '') + (legal.some((a) => a.type === 'SUMMON_EX' && a.handUid === h.uid) ? 'tut-ex-hand ' : '') + (legalHand.has(h.cardId) ? 'legal' : '') + effectReady({ owner: YOU, zone: 'hand', cardId: h.cardId }) + (hd?.moved && hd.uid === h.uid ? ' lifting' : '')}
                 style={{ left: i * step, rotate: off * 2.5 + 'deg', translate: '0 ' + off * off * 2.2 + 'px', zIndex: i } as CSSProperties}
-                onClick={() => { if (dragged.current) { dragged.current = false; return; } if (fxOn) setFxSel(null); else if (exOn) setExSel(null); else if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
+                onClick={() => { if (isReplay) { setSel({ owner: YOU, zone: 'hand', cardId: h.cardId, uid: h.uid }); return; } if (dragged.current) { dragged.current = false; return; } if (fxOn) setFxSel(null); else if (exOn) setExSel(null); else if (!targeting) { setPop(null); setPeek((v) => (v === h.uid ? null : h.uid)); } }} /></span>
             })}
           </div>
         </section>
@@ -1285,7 +1435,7 @@ export function App() {
         {isPvp && pvp.status === 'connecting' && <div className="pvp-pill pvp-conn lost" role="status">{tr('duel.connectionLost')}</div>}
         {isPvp && pvp.status !== 'connecting' && !pvp.stateMsg!.opponentConnected && !s.winner && <OppDropCountdown key={pvp.stateMsg!.opponentDisconnectedAtMs ?? 0} msg={pvp.stateMsg!} name={oppName} />}
         {callout && sfx.loadCallouts() && <div key={callout.key} className="ai-callout" role="status">{oppLabel(callout.text)}</div>}
-        <DuelVfxOverlay s={s} you={YOU} reduced={reduced} onOpeningDeal={(dealing) => { setMulliganDealHold(dealing); if (!dealing) setDealIntro(false); }} onDealStep={(owner, launched) => setDealShown((cur) => ({ ...cur, [owner]: launched }))} leaderColors={{ p1: getCard(s.players.p1.leaderId)?.color ?? null, p2: getCard(s.players.p2.leaderId)?.color ?? null }} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
+        <DuelVfxOverlay s={s} you={YOU} reduced={reduced || (isReplay && replayState.suppressFx)} onOpeningDeal={(dealing) => { setMulliganDealHold(dealing); if (!dealing) setDealIntro(false); }} onDealStep={(owner, launched) => setDealShown((cur) => ({ ...cur, [owner]: launched }))} leaderColors={{ p1: getCard(s.players.p1.leaderId)?.color ?? null, p2: getCard(s.players.p2.leaderId)?.color ?? null }} artFor={(id, owner) => ({ src: skinProps(id, owner).src ?? artOf(id) ?? '', artId: skin(id, owner) })} />
         {fx && <div key={fx.key} className={'fx fx-' + fx.kind} />}
         {cues.map((c) => c.kind === 'hit' ? <span key={c.key}><i className={'impact-ring ' + c.side} aria-hidden="true" /><b className={'hit-pop ' + c.side} aria-hidden="true">-{c.amount}</b></span> : null)}
 
@@ -1324,7 +1474,7 @@ export function App() {
           </div>
         )}
 
-        {s.rps && !s.winner && (() => {
+        {!isReplay && s.rps && !s.winner && (() => {
           const rps = s.rps;
           const myPick = rps.picks[YOU];
           const oppPicked = Boolean(rps.picks[AI]);
@@ -1388,7 +1538,7 @@ export function App() {
           </div>
         )}
 
-        {s.pendingChoice?.player === YOU && (
+        {!isReplay && s.pendingChoice?.player === YOU && (
           <div className="scrim">
             <div className="sheet">
               {s.pendingChoice.effect === 'scryTop' && s.pendingChoice.options[0] ? (() => {
@@ -1439,7 +1589,7 @@ export function App() {
           </div>
         )}
 
-        {s.winner && !resultHeld && (() => {
+        {!isReplay && s.winner && !resultHeld && (() => {
           const winEv = s.events.find((e) => e.type === 'win');
           const reason = winEv?.detail === 'resign' || winEv?.detail === 'forfeit' ? (s.winner === YOU ? tr('result.oppForfeited', { name: oppName }) : tr('result.youForfeited'))
             : winEv?.detail === 'disconnect' ? tr('result.oppDisconnected', { name: oppName })
@@ -1532,6 +1682,56 @@ export function App() {
           />
         )}
         {duelAuth && <AuthSheet user={authUser} onAuth={(u) => { setAuthUser(u); if (u) setDuelAuth(false); }} onClose={() => setDuelAuth(false)} />}
+
+        {isReplay && (replayState.divergedAt !== null || replayState.versionMismatch) && (
+          <div className="replay-banner" role="status">
+            {replayState.divergedAt !== null
+              ? `This replay was recorded on an older version — stopped at move ${replayState.divergedAt}.`
+              : `Recorded on engine ${replayState.replay.engineVersion}.`}
+          </div>
+        )}
+        {isReplay && (() => {
+          const maxStep = Math.max(0, replayState.states.length - 1);
+          const atEnd = replayState.stepIndex >= maxStep;
+          const winId = s.winner ?? (atEnd ? replayState.replay.winner : null);
+          const winName = winId ? replayState.replay.names[winId] : null;
+          const nextSpeed = (): 1 | 2 | 4 => (replayState.speed === 1 ? 2 : replayState.speed === 2 ? 4 : 1);
+          return (
+            <div className="replay-bar" role="region" aria-label="Replay controls">
+              <div className="replay-top">
+                <span className="replay-meta">
+                  <b>T{s.turn}</b> · {replayState.stepIndex}/{maxStep}
+                  {winName && atEnd ? <span className="replay-win-tag">Winner: {winName}{replayState.replay.endReason && replayState.replay.endReason !== 'life' && replayState.replay.endReason !== 'win' ? ` (${replayState.replay.endReason})` : ''}</span> : <span className="replay-names">{youName} vs {oppName}</span>}
+                </span>
+                <input
+                  type="range"
+                  className="replay-scrub"
+                  aria-label="Replay progress"
+                  min={0}
+                  max={maxStep}
+                  value={replayState.stepIndex}
+                  onChange={(e) => replayJump(Number(e.target.value))}
+                />
+              </div>
+              <div className="replay-btns">
+                <button type="button" className="rp-btn" aria-label="Step back" disabled={replayState.stepIndex <= 0} onClick={() => replayJump(replayState.stepIndex - 1)}>◀</button>
+                <button type="button" className="rp-btn play" aria-label={replayState.playing ? 'Pause' : 'Play'} onClick={() => {
+                  setReplayState((cur) => {
+                    if (!cur) return cur;
+                    if (!cur.playing && cur.stepIndex >= cur.states.length - 1) {
+                      lastEventSeqRef.current = cur.states[0].eventSeq;
+                      return { ...cur, stepIndex: 0, playing: true, suppressFx: cur.speed > 1 };
+                    }
+                    return { ...cur, playing: !cur.playing, suppressFx: cur.speed > 1 };
+                  });
+                }}>{replayState.playing ? '❚❚' : '▶'}</button>
+                <button type="button" className="rp-btn" aria-label="Step forward" disabled={atEnd} onClick={() => replayJump(replayState.stepIndex + 1)}>▶|</button>
+                <button type="button" className="rp-btn speed" aria-label="Playback speed" onClick={() => setReplayState((cur) => (cur ? { ...cur, speed: nextSpeed() } : cur))}>{replayState.speed}x</button>
+                <button type="button" className="rp-btn exit" onClick={exitReplay}>Exit</button>
+              </div>
+            </div>
+          );
+        })()}
       </main>
     </div>
   </>);

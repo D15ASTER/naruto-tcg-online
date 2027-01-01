@@ -202,12 +202,15 @@ export interface LeaderboardEntry {
 
 export interface MatchHistoryEntry {
   id: string;
+  mode?: 'pvp' | 'solo';
+  difficulty?: string | null;
   roomCode: string;
   format: string;
   opponentName: string;
   opponentIsDev: boolean;
   result: 'win' | 'loss';
   reason: string;
+  replayId?: string | null;
   createdAt: number;
 }
 
